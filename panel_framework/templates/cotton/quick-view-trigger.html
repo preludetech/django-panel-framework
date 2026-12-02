@@ -7,7 +7,9 @@ so a plain click opens the drawer while a modified click, a middle click or
 "open in new tab" still reaches the page natively. No hx-push-url: the
 drawer's state is never in the URL. No title either: the drawer takes its
 title only from the frame it loads, so it cannot flip between the text of
-whichever cell opened it and the frame's own title.
+whichever cell opened it and the frame's own title. Without an href the row
+has no page of its own: the link falls back to url so the anchor stays valid,
+and data-no-full-page tells the drawer to drop its "Open full page" link.
 {% endcomment %}
 <a href="{% firstof href url %}"
    hx-get="{{ url }}"
@@ -16,4 +18,5 @@ whichever cell opened it and the frame's own title.
    hx-sync="#quick-view-body:replace"
    aria-controls="quick-view"
    aria-expanded="false"
+   {% if not href %}data-no-full-page{% endif %}
    {{ attrs }}>{{ slot }}</a>

@@ -774,6 +774,7 @@ document.addEventListener("alpine:init", () => {
         _open(trigger) {
             if (!this._qvDialog.open) this._showDialog();
             this._openLink.href = trigger.href;
+            this._openLink.hidden = trigger.hasAttribute("data-no-full-page");
             // Focus moves to the heading so a keyboard reader lands in the
             // drawer; closing returns it to the trigger.
             this._title.focus();
