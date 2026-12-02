@@ -1985,3 +1985,23 @@ def test_a_bulk_picker_form_holds_its_own_request_error_holder(
     ]
     assert len(run_holders) == 1
     assert not list(run_holders[0].iterancestors("form"))
+
+
+def test_a_disabled_confirm_reason_sits_under_the_picker_not_after_the_message(
+    mock_site_context: Site,
+) -> None:
+    """The reason used to render after the count line, two lines below the picker."""
+
+    class _Picker(forms.Form):
+        cohort = forms.ChoiceField(choices=[("", "---"), ("1", "One")])
+
+    document = _render_confirmation(
+        confirm_disabled=True,
+        confirm_disabled_reason="Choose a cohort first.",
+        form=_Picker(),
+    )
+
+    (body,) = document.cssselect("[data-modal-scroll]")
+    reason = body.cssselect("#bulk-confirm-reason")[0]
+    picker = body.cssselect("form")[0]
+    assert reason.getprevious() is picker
