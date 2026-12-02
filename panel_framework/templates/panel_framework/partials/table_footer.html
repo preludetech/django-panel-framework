@@ -3,9 +3,12 @@ The footer of every table: how many entries match at the left, the pager at
 the right. Nothing renders for an empty table, whose
 body already says so. A static table includes it with just `entry_count`,
 `page_obj`, `base_url` and `region_id`, plus `extra_params` and `push_url`
-to keep its own query string and address bar in step with the page.
+to keep its own query string and address bar in step with the page. A paged
+list inside a padded card body passes `flush="true"`, which drops the side
+padding so the count lines up with the list, and `pagination` from
+`list_page_links`.
 {% endcomment %}
-<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 {% if flush %}pt-3{% else %}px-4 py-3 sm:px-6{% endif %}">
     {% include "panel_framework/partials/entry_count.html" %}
     <c-panel-pagination :page_obj="page_obj"
                         :base_url="base_url"

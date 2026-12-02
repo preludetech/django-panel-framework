@@ -16,6 +16,10 @@ Attributes:
 The default slot holds the trailing content (a badge, a figure, a progress
 bar). It sits above the stretched link so its controls stay clickable.
 
+The `trigger` slot holds the record's quick view trigger
+(partials/quick_view_button.html). It sits directly after the title, at the
+left, above the stretched link, never at the row's far end.
+
 The `footer` slot is the item footer: the buttons that act on this entry
 (Edit, Remove), inside <c-data-table-actions>. It sits under the title and
 detail, its left edge on the title's, so every row's buttons line up whatever
@@ -24,11 +28,13 @@ the detail's length.
 
 <li class="relative flex items-center gap-3 py-3 {{ class }}" {{ attrs }}>
     <div class="min-w-0 grow">
+        {% if trigger %}<div class="flex min-w-0 items-center gap-1">{% endif %}
         {% if href %}
-            <a href="{{ href }}" class="font-medium text-on-surface no-underline hover:text-primary after:absolute after:inset-0 after:content-['']">{{ title }}</a>
+            <a href="{{ href }}" class="{% if trigger %}min-w-0 {% endif %}font-medium text-on-surface no-underline hover:text-primary after:absolute after:inset-0 after:content-['']">{{ title }}</a>
         {% else %}
             <span class="font-medium">{{ title }}</span>
         {% endif %}
+        {% if trigger %}<span data-row-trigger class="relative z-10 inline-flex shrink-0">{{ trigger }}</span></div>{% endif %}
         {% if detail %}<p class="text-sm text-muted">{{ detail }}</p>{% endif %}
         {% if footer %}<div data-item-footer class="relative z-10 mt-3">{{ footer }}</div>{% endif %}
     </div>

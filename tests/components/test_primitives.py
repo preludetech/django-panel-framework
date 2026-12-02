@@ -46,6 +46,16 @@ PRIMITIVE_DEFAULTS = [
         id="panel-button",
     ),
     pytest.param(
+        '<c-panel-button variant="ghost" size="small" tone="error">Delete</c-panel-button>',
+        ['class="panel-btn panel-btn-ghost panel-btn-sm text-error "', "Delete"],
+        id="panel-button-with-the-error-tone",
+    ),
+    pytest.param(
+        '<c-panel-button dropdown="true" tone="error">Delete</c-panel-button>',
+        ['role="menuitem"', "text-error", "Delete"],
+        id="panel-button-menu-item-with-the-error-tone",
+    ),
+    pytest.param(
         '<c-panel-button-group variant="right" class="ms-auto">Go</c-panel-button-group>',
         ["flex justify-end", "ms-auto", "Go"],
         id="panel-button-group",
@@ -193,6 +203,11 @@ def test_a_primitive_renders_its_documented_props_and_slot(
             "<c-panel-button>Hi</c-panel-button>",
             {"panel-btn-sm", " disabled", "autofocus", "aria-label"},
             id="panel-button-has-no-default-size-or-flags",
+        ),
+        pytest.param(
+            '<c-panel-button variant="ghost">Hi</c-panel-button>',
+            {"text-error", "text-muted"},
+            id="panel-button-without-a-tone-keeps-its-variants-colour",
         ),
         pytest.param(
             "<c-panel-dropdown-menu>Hi</c-panel-dropdown-menu>",

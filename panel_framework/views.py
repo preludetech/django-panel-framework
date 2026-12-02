@@ -778,9 +778,8 @@ class _BulkConfirmation:
     #: classified. The title counts these, as the sentence does, so the two
     #: never disagree on a mixed selection. None means every row changes.
     changed_count: int | None = None
-    #: Shown beside the disabled confirm button when no selected row would
-    #: change, or when the action's form has no valid choice yet. An `error`
-    #: takes its place.
+    #: Why the confirm is disabled when no selected row would change, shown
+    #: as a warning callout in the body. An `error` takes its place.
     disabled_reason: str = ""
     #: True when the confirmed run happens inside the request, so the dialog
     #: locks until it ends; a background run returns at once.
@@ -788,9 +787,21 @@ class _BulkConfirmation:
 
     def context(self) -> dict[str, object]:
         title_count = self.count if self.changed_count is None else self.changed_count
+        # With nothing to change the title is the action's label: a sentence
+        # counting zero records says nothing the warning does not.
+        nothing_to_change = bool(self.disabled_reason) and not self.error
+        title = (
+            self.title
+            or (f"{self.action.label}?" if nothing_to_change else "")
+            or self.action.confirmation_title(title_count, self.cleaned_data)
+        )
+        sentence = self.wording.sentence if self.wording else ""
         return {
-            "title": self.title
-            or self.action.confirmation_title(title_count, self.cleaned_data),
+            "title": title,
+            "nothing_to_change": nothing_to_change,
+            # The body never repeats the title, so a sentence the title was
+            # worded from is left out.
+            "show_sentence": sentence.removesuffix(".") + "?" != title,
             "action": self.action,
             "action_url": self.action_url,
             "selection": self.selection,
@@ -1056,10 +1067,10 @@ def _handle_bulk_action(
                         sentence=f"{count_noun(queryset.model, count)} selected."
                     ),
                     expected_count=count,
-                    confirm_disabled=True,
+                    # The confirm stays enabled: submitting without a choice
+                    # answers with the picker's own field error.
                     form=picker,
                     title=f"{action.label}?",
-                    disabled_reason=action.picker_prompt(picker),
                 ),
             )
 

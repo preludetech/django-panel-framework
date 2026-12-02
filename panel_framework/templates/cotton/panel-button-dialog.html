@@ -1,0 +1,19 @@
+<c-vars url="" label="" variant="primary" class="" />
+
+{% comment %}
+A button in a dialog footer (<c-modal-footer>'s default slot): full size
+from md up and small below it, which the footer's own rule sets. Cancel is
+the footer's, never one of these.
+
+Attributes:
+  url      Given: the button opens the dialog this URL's GET returns
+           (a <c-modal-trigger>), labelled by `label`.
+  label    The trigger's text, with `url`. Without `url` the default slot is
+           the button's content.
+  variant  "primary" (default) for the one confirm; "error" when it deletes.
+
+Every other attribute (type, href, aria_label, icon_left, hx-*, data-*) reaches
+the button unchanged. There is no `size`: the place decides it.
+{% endcomment %}
+
+{% if url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}

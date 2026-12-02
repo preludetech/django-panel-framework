@@ -1,8 +1,13 @@
 {% comment %}
 The modal fragment a bulk action's htmx POST returns, loaded into the shared
 #app-modal. Context: title, action, action_url, selection, count, noun, error, notice,
-wording, expected_count, confirm_disabled, confirm_disabled_reason (the text that
-disables the confirm button; shown in the body, directly under the picker), form (the action's own form, if any).
+wording, expected_count, confirm_disabled, confirm_disabled_reason (why the
+confirm button is disabled: a callout in the body, an error when the request
+was refused and a warning when no selected row would change; the warning lists
+why each row is skipped and stands in for the confirmation text), nothing_to_change,
+show_sentence, form (the action's own form, if any). A picker with nothing
+chosen shows no prompt and leaves the confirm enabled; submitted empty, the
+field shows its own error.
 With JavaScript off the server renders it into #app-modal, open over the page,
 and passes page_url: Cancel and the close control are then links back to it.
 {% endcomment %}
@@ -15,8 +20,11 @@ and passes page_url: Cancel and the close control are then links back to it.
 
 <c-modal-body>
 {% if form %}{% include "panel_framework/partials/bulk_picker.html" %}{% endif %}
-{% if confirm_disabled_reason %}<p id="bulk-confirm-reason" class="text-muted">{{ confirm_disabled_reason }}</p>{% endif %}
-{% include "panel_framework/partials/bulk_confirmation_message.html" %}
+{% if confirm_disabled_reason %}<c-panel-callout tone="{% if error %}error{% else %}warning{% endif %}" id="bulk-confirm-reason">{{ confirm_disabled_reason }}{% if nothing_to_change and wording.skip_lines %}
+    <ul class="list-disc pl-5" data-skip-reasons>
+        {% for line in wording.skip_lines %}<li>{{ line }}</li>{% endfor %}
+    </ul>{% endif %}</c-panel-callout>{% endif %}
+{% if not nothing_to_change %}{% include "panel_framework/partials/bulk_confirmation_message.html" %}{% endif %}
 {% if runs_in_request %}<p id="bulk-run-status" role="status" x-text="runningMessage"></p>{% endif %}
 {% include "panel_framework/partials/request_error.html" with message="This did not finish. Some changes may not have been made. Reload the list to see which, then run it again." only %}
 </c-modal-body>

@@ -46,17 +46,18 @@ when htmx swaps this fragment in.
                         </select>
                     </label>
                 {% elif entry.filter.widget == "grouped_checklist" %}
-                    <fieldset class="space-y-2 border-0 p-0">
+                    <fieldset class="space-y-2 border-0 p-0" {% if entry.searchable %}x-data="filterSearch"{% endif %}>
                         <legend class="px-0 text-xs font-semibold uppercase tracking-wide text-muted">{{ entry.filter.label }}</legend>
+                        {% if entry.searchable %}{% include "panel_framework/partials/filter_search.html" with label=entry.filter.label only %}{% endif %}
                         {% for group in entry.groups %}
-                            <details class="group rounded-md border border-border">
+                            <details class="group rounded-md border border-border" data-filter-group>
                                 <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm font-semibold">
                                     {{ group.label|default:entry.filter.label }}
                                     <c-panel-icon name="dropdown" class="size-4 text-muted group-open:rotate-180" />
                                 </summary>
                                 <div class="space-y-1 px-3 pb-2">
                                     {% for choice in group.choices %}
-                                        <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-normal text-on-surface">
+                                        <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-normal text-on-surface" data-filter-option data-label="{{ choice.label|lower }}">
                                             <input type="checkbox" name="{{ query.key }}-{{ entry.filter.key }}" value="{{ choice.value }}" {% if choice.selected %}checked{% endif %}>
                                             {{ choice.label }}
                                         </label>

@@ -3,9 +3,12 @@ The selection bar: shown only while rows are selected or a run is going. At
 every width it takes the toolbar's row above the table and sticks under the
 site header (--sidebar-top, the header's height), so it stays in reach while a
 long list scrolls.
-The first four permitted non-destructive bulk actions are text buttons; the
-others and every destructive action (last, in error text, under a rule) sit
-under a "More actions" menu. Server-rendered visible so the actions work
+From md up the first four permitted non-destructive bulk actions are text
+buttons; the others and every destructive action (last, in error text, under a
+rule) sit under a "More actions" menu. Below md there is no menu: every action
+is a text button on a line of its own, all starting at the bar's left edge,
+destructive ones last in error text, and the bar scrolls when they run past
+its height. Server-rendered visible so the actions work
 without JavaScript; the stylesheet hides it until tableSelection takes over.
 barStyle sets the bar's display rather than x-show, and the stylesheet's
 panel-table-selection-bar animation fades it in rather than x-transition:
@@ -20,7 +23,7 @@ right edge however the group wraps. Without JavaScript only the action buttons
 show: the checkbox, count, link and Clear are x-cloak, and the count is empty
 until tableSelection fills it.
 {% endcomment %}
-<div class="panel-table-selection-bar sticky top-[var(--sidebar-top,0px)] z-10 flex min-h-16.75 items-start gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 md:px-6"
+<div class="panel-table-selection-bar sticky top-[var(--sidebar-top,0px)] z-10 flex min-h-16.75 items-start gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-md:max-h-[70dvh] max-md:overflow-y-auto md:px-6"
      data-selection-bar-pending
      x-bind:style="barStyle"
      data-page-count="{{ page_obj|length }}"
@@ -37,7 +40,7 @@ until tableSelection fills it.
                   x-text="selectAllLabel"></c-panel-button>
         <span x-show="allMatchingMode" x-cloak class="text-sm text-muted">Changing page, sort or filters clears the selection.</span>
         <span x-ref="excluded" hidden></span>
-        <fieldset x-show="actionsVisible" class="m-0 flex min-w-0 flex-wrap items-center gap-2 rounded-none border-0 p-0">
+        <fieldset x-show="actionsVisible" data-selection-actions class="m-0 flex min-w-0 rounded-none border-0 p-0 max-md:basis-full max-md:flex-col max-md:items-start max-md:gap-0 max-md:[&_button]:justify-start max-md:[&_button]:text-left md:flex-wrap md:items-center md:gap-2">
             {% querystring request.GET as qs %}
             {% for entry in promoted_bulk_actions %}
                 <c-panel-button type="submit"
@@ -51,7 +54,22 @@ until tableSelection fills it.
                 </c-panel-button>
             {% endfor %}
             {% if overflow_bulk_actions %}
-                <span class="contents" x-cloak>
+                {% comment %}Below md the overflow actions are buttons in the column, not a menu.{% endcomment %}
+                <span class="contents md:hidden" data-selection-overflow-inline>
+                    {% for entry in overflow_bulk_actions %}
+                        <c-panel-button type="submit"
+                                  variant="ghost"
+                                  size="small"
+                                  tone="{% if entry.action.destructive %}error{% endif %}"
+                                  formaction="{{ entry.url }}{{ qs }}"
+                                  hx-post="{{ entry.url }}{{ qs }}"
+                                  hx-target="#app-modal-body"
+                                  hx-swap="innerHTML">
+                            {{ entry.action.label }}
+                        </c-panel-button>
+                    {% endfor %}
+                </span>
+                <span class="hidden md:contents" x-cloak>
                 <c-panel-dropdown-menu aria_label="More actions" trigger_variant="ghost" trigger_size="small" panel_class="fixed w-64">
                     <c-slot name="trigger">
                         More
@@ -78,7 +96,7 @@ until tableSelection fills it.
                 with no script.
                 {% endcomment %}
                 <noscript>
-                    <details class="group relative">
+                    <details class="group relative max-md:hidden">
                         <summary class="panel-btn panel-btn-ghost panel-btn-sm list-none marker:hidden [&::-webkit-details-marker]:hidden">
                             More
                             <c-panel-icon name="dropdown" class="size-4 transition-transform group-open:rotate-180" />

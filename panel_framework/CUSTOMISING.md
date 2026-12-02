@@ -251,6 +251,15 @@ Notes that do not fit a row:
   below md (`max-md:px-2 max-md:py-1.5 max-md:text-sm`, with no height set, so the footer's buttons
   match every other small button on a phone), and `whitespace-nowrap` inside
   `.panel-data-table-actions`. A host whose button class differs copies them onto its own.
+- `panel-button`: `tone="error"` adds `text-error` to the button, in a dropdown menu and outside
+  one. The selection bar uses it for a destructive action below md. A wrapper keeps the colour.
+- `panel-button-table-cell`, `panel-button-footer`, `panel-button-header` and
+  `panel-button-dialog` are the buttons a template uses, one per place. Each forwards to
+  `panel-button` (or to `modal-trigger`, given `url` and `label`) with the size for its place:
+  `size="small"` for the first three and none for the dialog. An override of `panel-button`
+  therefore serves all four. A template never passes `size`. It takes the wrapper for the place.
+  `buttons_setting_their_own_size` in `panel_framework.testing.template_rules` lists the buttons in
+  your templates that set one.
 - `panel-dropdown-menu`: `trigger_variant` and `trigger_size` are the trigger button's `variant` and
   `size`. A wrapper maps them to whatever its own button takes. The framework passes `size="small"` to
   get the small button.
@@ -268,6 +277,14 @@ Notes that do not fit a row:
   `tests/playwright/assertions.py` checks a loaded page. A list page's `intro_template_name`
   renders inside the list's card, above the toolbar; the card is flush, so the template pads
   itself.
+- A form in a panel is a `FormPanel`, whose template (`panel_framework/panels/form_panel.html`)
+  lays the form out. A panel template of your own extends it and fills `panel_form_before` or
+  `panel_form_after`. `inline_forms_outside_a_form_panel` in the same module lists the templates
+  that include `partials/inline_record_form.html` themselves.
+- A long filter's search box is `partials/filter_search.html`, inside an element with
+  `x-data="filterSearch"`. An override of the toolbar or the sheet keeps `data-filter-option` and a
+  lower-cased `data-label` on each option and `data-filter-group` on each group, because the
+  script selects on them.
 - `panel-date` with `short` always renders the day and month ("3 Nov") and no year. `panel-date` and
   `panel-datetime` format with Django's `date` filter (`j M Y`, and `H:i` for the time) in the current
   time zone.

@@ -581,6 +581,21 @@ def test_data_table_flow(
 
         page.evaluate("window.scrollTo(0, 0)")
         more = page.get_by_role("button", name="More actions")
+        if width < 768:
+            # A phone has no More menu: every action is a button on a line of
+            # its own, all starting at the same left edge.
+            expect(more).to_be_hidden()
+            boxes = [
+                button.bounding_box()
+                for button in bar.locator("fieldset button:visible").all()
+            ]
+            assert len(boxes) > 4, "the overflow actions are missing on a phone"
+            assert len({round(box["x"]) for box in boxes if box}) == 1, (
+                "phone bulk actions do not share a left edge"
+            )
+            tops = [round(box["y"]) for box in boxes if box]
+            assert tops == sorted(set(tops)), "two phone bulk actions share a line"
+            continue
         chevron = more.locator("svg")
         expect(chevron).to_have_css("rotate", "none")
         more.click()

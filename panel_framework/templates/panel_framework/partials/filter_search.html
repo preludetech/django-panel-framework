@@ -1,0 +1,15 @@
+{% comment %}
+The search field above a long filter's options, inside an element that carries
+x-data="filterSearch". Typing narrows the options by label, case ignored. The
+field has no name, so a filter form never submits it, and Enter narrows rather
+than submitting the form around it. Context: label (the filter's label).
+{% endcomment %}
+<input type="search"
+       x-model="query"
+       x-on:input="filter"
+       x-on:keydown.enter.prevent="filter"
+       autocomplete="off"
+       aria-label="Search {{ label }}"
+       placeholder="Search…"
+       data-filter-search
+       class="text-sm">

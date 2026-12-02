@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import csv
 import io
-from typing import cast
+from typing import Literal, cast
 
 import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured
-from django.core.paginator import Page
+from django.core.paginator import Page, Paginator
 from django.db.models import QuerySet
 from django.http import (
     Http404,
@@ -29,7 +29,14 @@ from panel_framework.bulk_actions import BulkAction
 from panel_framework.context import PanelContext
 from panel_framework.filters import ChoiceFilter, TableFilter
 from panel_framework.panels import DataTablePanel
-from panel_framework.tables import Column, DataTable, ExportColumn
+from panel_framework.tables import (
+    FILTER_SEARCH_THRESHOLD,
+    Column,
+    DataTable,
+    ExportColumn,
+    list_page_links,
+    page_links,
+)
 from panel_framework.views import (
     BaseViewConfig,
     ListViewConfig,
@@ -1540,6 +1547,46 @@ def test_an_empty_state_template_replaces_the_fixed_text_in_the_cards(
     assert card.text_content().strip() == "Nothing here yet in emptystate-table."
 
 
+def test_an_empty_state_template_pads_itself_so_its_holder_adds_no_padding(
+    mock_site_context: Site,
+) -> None:
+    document = _render_empty_state_table()
+
+    (cell,) = document.cssselect("table tbody td")
+    (card,) = document.cssselect("ul li")
+    assert "py-8" not in cell.get("class").split()
+    assert not {"py-8", "px-4"} & set(card.get("class").split())
+
+
+class _FixedEmptyTextDataTable(StubDataTable):
+    empty_state_template_name = None
+    empty_message = "No rows."
+
+
+class _FixedEmptyTextTablePanel(DataTablePanel):
+    title = "Fixed empty text"
+    data_table = _FixedEmptyTextDataTable
+    table_key = "fixedempty"
+
+
+def test_a_table_with_no_empty_state_template_pads_its_fixed_text(
+    mock_site_context: Site,
+) -> None:
+    panel = _bind_table_panel(_FixedEmptyTextTablePanel)
+
+    document = lxml.html.fromstring(
+        render_to_string(
+            panel.region_template_name, panel.get_context_data(), request=panel.request
+        )
+    )
+
+    (cell,) = document.cssselect("table tbody td")
+    (card,) = document.cssselect("ul li")
+    assert cell.text_content().strip() == "No rows."
+    assert "py-8" in cell.get("class").split()
+    assert {"py-8", "px-4"} <= set(card.get("class").split())
+
+
 def test_an_empty_state_template_is_not_rendered_on_a_page_with_rows(
     mock_site_context: Site,
 ) -> None:
@@ -2090,3 +2137,205 @@ def test_a_compact_table_puts_compact_in_the_context() -> None:
     context = _bind_sequence_panel(StubCompactTablePanel).get_context_data()
 
     assert context["compact"] is True
+
+
+# Pagination links of a paged list that is not a data table.
+
+
+def _list_page(number: int, pages: int = 3) -> Page:
+    return Paginator(list(range(pages * 10)), 10).page(number)
+
+
+def test_list_page_links_carry_the_page_number_in_the_page_parameter() -> None:
+    links = list_page_links(_list_page(2))
+
+    assert links["previous"] == {"number": 1, "changes": {"page": 1}}
+    assert links["next"] == {"number": 3, "changes": {"page": 3}}
+    assert links["pages"] == [
+        {"number": 1, "changes": {"page": 1}, "current": False},
+        {"number": 2, "changes": {"page": 2}, "current": True},
+        {"number": 3, "changes": {"page": 3}, "current": False},
+    ]
+
+
+def test_list_page_links_carry_the_page_number_in_a_named_parameter() -> None:
+    links = list_page_links(_list_page(1), param="courses-page")
+
+    assert links["next"] == {"number": 2, "changes": {"courses-page": 2}}
+    assert [
+        link["changes"] for link in cast(list[dict[str, object]], links["pages"])
+    ] == [
+        {"courses-page": 1},
+        {"courses-page": 2},
+        {"courses-page": 3},
+    ]
+
+
+def test_list_page_links_have_no_previous_on_the_first_page_and_no_next_on_the_last() -> (
+    None
+):
+    assert list_page_links(_list_page(1))["previous"] is None
+    assert list_page_links(_list_page(3))["next"] is None
+
+
+def test_list_page_links_elide_a_long_range_as_a_tables_links_do() -> None:
+    page = _list_page(10, pages=20)
+    query = StubDataTable.parse_query(RequestFactory().get("/"), "stub")
+
+    list_pages = cast(list[dict[str, object]], list_page_links(page)["pages"])
+    table_pages = cast(list[dict[str, object]], page_links(page, query)["pages"])
+
+    assert [link["number"] for link in list_pages] == [
+        link["number"] for link in table_pages
+    ]
+    gaps = [link for link in list_pages if link["number"] is None]
+    assert gaps == [{"number": None, "changes": {}, "current": False}] * 2
+
+
+def test_the_table_footer_renders_a_lists_links_flush_with_the_list() -> None:
+    page = _list_page(2)
+    html = render_to_string(
+        "panel_framework/partials/table_footer.html",
+        {
+            "entry_count": "30 courses",
+            "page_obj": page,
+            "base_url": "/p",
+            "page_url": "/p",
+            "region_id": "courses",
+            "pagination": list_page_links(page, param="courses-page"),
+            "flush": "true",
+        },
+        request=RequestFactory().get("/p", {"tab": "all"}),
+    )
+
+    footer = lxml.html.fromstring(html)
+    classes = footer.get("class").split()
+    assert "pt-3" in classes
+    assert "px-4" not in classes
+    (count,) = footer.cssselect("[data-entry-count]")
+    assert count.text == "30 courses"
+    hrefs = [link.get("href") for link in footer.cssselect("a[href]")]
+    assert hrefs
+    for href in hrefs:
+        assert "courses-page=" in href
+        assert "tab=all" in href
+
+
+# The search field above a long filter's options.
+
+
+def _long_filter_panel(
+    count: int, widget: Literal["chips", "select", "grouped_checklist"] = "chips"
+) -> type[DataTablePanel]:
+    class _LongFilter(ChoiceFilter):
+        def get_groups(
+            self, request: HttpRequest
+        ) -> list[tuple[str, list[tuple[str, str]]]]:
+            return [("First", self.choices[:1]), ("Rest", self.choices[1:])]
+
+    filter_ = _LongFilter(
+        "kind",
+        "Kind",
+        lookup="kind",
+        choices=[(f"k{number}", f"Kind {number}") for number in range(count)],
+        always_shown=True,
+    )
+    filter_.widget = widget
+
+    class _LongFilterTable(StubDataTable):
+        @staticmethod
+        def get_filters() -> list[TableFilter]:
+            return [filter_]
+
+    class _LongFilterTablePanel(DataTablePanel):
+        title = "Long filter"
+        data_table = _LongFilterTable
+        table_key = "stub"
+
+    return _LongFilterTablePanel
+
+
+def _search_scopes(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return document.cssselect('[x-data="filterSearch"]')
+
+
+@pytest.mark.django_db
+def test_a_filter_with_more_choices_than_the_threshold_opens_with_a_search_field(
+    mock_site_context: Site,
+) -> None:
+    document = _render_defaulted_filter_table(
+        {}, _long_filter_panel(FILTER_SEARCH_THRESHOLD + 1)
+    )
+
+    (scope,) = _search_scopes(document)
+    (search,) = scope.cssselect("input[data-filter-search]")
+    assert document.cssselect("[data-filter-search]") == [search]
+    assert search.get("type") == "search"
+    assert search.get("aria-label") == "Search Kind"
+    # Unnamed, so a filter form never submits what was typed.
+    assert search.get("name") is None
+    options = scope.cssselect("a[data-filter-option]")
+    assert [option.get("data-label") for option in options] == [
+        f"kind {number}" for number in range(FILTER_SEARCH_THRESHOLD + 1)
+    ]
+    assert scope.index(search) < scope.index(options[0])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("widget", ["chips", "select", "grouped_checklist"])
+def test_a_filter_with_no_more_choices_than_the_threshold_has_no_search_field(
+    mock_site_context: Site, widget: Literal["chips", "select", "grouped_checklist"]
+) -> None:
+    document = _render_defaulted_filter_table(
+        {}, _long_filter_panel(FILTER_SEARCH_THRESHOLD, widget)
+    )
+
+    assert _search_scopes(document) == []
+    assert document.cssselect("[data-filter-search]") == []
+    assert "Kind 0" in document.text_content()
+
+
+@pytest.mark.django_db
+def test_a_long_grouped_checklist_is_searchable_in_the_toolbar_and_in_the_sheet(
+    mock_site_context: Site,
+) -> None:
+    document = _render_defaulted_filter_table(
+        {}, _long_filter_panel(FILTER_SEARCH_THRESHOLD + 1, "grouped_checklist")
+    )
+
+    toolbar_form, sheet_fieldset = _search_scopes(document)
+    assert toolbar_form.tag == "form"
+    assert sheet_fieldset.tag == "fieldset"
+    assert sheet_fieldset.xpath("ancestor::dialog")
+    for scope, group_tag in ((toolbar_form, "fieldset"), (sheet_fieldset, "details")):
+        (search,) = scope.cssselect("input[data-filter-search]")
+        assert search.get("aria-label") == "Search Kind"
+        assert search.get("name") is None
+        groups = scope.cssselect("[data-filter-group]")
+        assert [group.tag for group in groups] == [group_tag, group_tag]
+        assert [
+            [
+                option.get("data-label")
+                for option in group.cssselect("[data-filter-option]")
+            ]
+            for group in groups
+        ] == [
+            ["kind 0"],
+            [f"kind {number}" for number in range(1, FILTER_SEARCH_THRESHOLD + 1)],
+        ]
+        for option in scope.cssselect("[data-filter-option]"):
+            assert option.tag == "label"
+            assert option.cssselect("input[type='checkbox'][name='stub-kind']")
+
+
+@pytest.mark.django_db
+def test_a_search_fields_text_is_not_carried_by_the_filter_form(
+    mock_site_context: Site,
+) -> None:
+    document = _render_defaulted_filter_table(
+        {}, _long_filter_panel(FILTER_SEARCH_THRESHOLD + 1, "grouped_checklist")
+    )
+
+    for search in document.cssselect("[data-filter-search]"):
+        (form,) = search.xpath("ancestor::form")
+        assert search not in form.cssselect("[name]")

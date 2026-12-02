@@ -1055,16 +1055,20 @@ document.addEventListener("alpine:init", () => {
         // A control inside the bar that empties the selection takes the bar
         // away with it, so focus is moved to the page checkbox that is
         // actually on screen: the header's from md up, the card list's below.
+        // The card list's row is hidden while the bar shows, so the search
+        // waits for the bar's going to bring it back.
         _returnFocus(event) {
             if (!event.target.closest("[data-total-count]")) return;
-            const box = Array.from(
-                this.$root.querySelectorAll("[data-select-all]"),
-            ).find(
-                (candidate) =>
-                    candidate.offsetParent !== null &&
-                    !candidate.closest("[data-total-count]"),
-            );
-            if (box) box.focus();
+            this.$nextTick(() => {
+                const box = Array.from(
+                    this.$root.querySelectorAll("[data-select-all]"),
+                ).find(
+                    (candidate) =>
+                        candidate.offsetParent !== null &&
+                        !candidate.closest("[data-total-count]"),
+                );
+                if (box) box.focus();
+            });
         },
 
         clearSelection(event) {
@@ -1190,6 +1194,28 @@ document.addEventListener("alpine:init", () => {
     // active tab. data-target and data-select are selectors, data-swap an
     // htmx swap style (outerHTML by default). The host sits inside or beside
     // the region it refreshes.
+    // The search field above a long filter's options. An option shows when
+    // its label contains the text, case ignored; a group with no option left
+    // is hidden. A collapsed group (the filter sheet's <details>) opens while
+    // there is text, so its matches are in view.
+    Alpine.data("filterSearch", () => ({
+        query: "",
+
+        filter() {
+            const text = this.query.trim().toLowerCase();
+            this.$root.querySelectorAll("[data-filter-option]").forEach((option) => {
+                option.hidden = !option.dataset.label.includes(text);
+            });
+            this.$root.querySelectorAll("[data-filter-group]").forEach((group) => {
+                group.hidden =
+                    group.querySelector("[data-filter-option]:not([hidden])") === null;
+                if (text !== "" && group.tagName === "DETAILS") {
+                    group.open = true;
+                }
+            });
+        },
+    }));
+
     Alpine.data("eventRefresh", () => ({
         _handlers: [],
         init() {

@@ -14,6 +14,11 @@ class _FileFieldForm(forms.Form):
     attachment = forms.FileField()
 
 
+class _HelpTextForm(forms.Form):
+    name = forms.CharField(help_text="As it appears on your certificate.")
+    note = forms.CharField(required=False)
+
+
 def _render(form: forms.Form) -> str:
     return render_to_string(
         "panel_framework/partials/inline_record_form.html",
@@ -50,6 +55,45 @@ def test_the_form_holds_no_submit_button() -> None:
     root = lxml.html.fromstring(_render(_TextFieldsForm()))
 
     assert root.cssselect("button") == []
+
+
+def test_the_fields_stack_in_one_column_with_a_capped_width() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm()))
+
+    (fields,) = root.cssselect("[data-form-fields]")
+    classes = fields.get("class").split()
+    assert "flex-col" in classes
+    assert "max-w-md" in classes
+    assert "flex-wrap" not in classes
+    assert [
+        [control.get("name") for control in field.cssselect("input")]
+        for field in fields.cssselect(".form-field")
+    ] == [["name"], ["note"]]
+
+
+def test_help_text_renders_under_its_field_with_the_id_the_input_names() -> None:
+    root = lxml.html.fromstring(_render(_HelpTextForm()))
+
+    name_field, note_field = root.cssselect("[data-form-fields] .form-field")
+    (help_text,) = name_field.cssselect("#id_name_helptext")
+    assert help_text.text_content() == "As it appears on your certificate."
+    (control,) = name_field.cssselect("input")
+    assert "id_name_helptext" in control.get("aria-describedby").split()
+    assert name_field.index(help_text) > name_field.index(control)
+    assert note_field.cssselect("p") == []
+
+
+def test_each_fields_error_renders_inside_its_own_field() -> None:
+    root = lxml.html.fromstring(_render(_HelpTextForm({"name": "", "note": "x"})))
+
+    name_field, note_field = root.cssselect("[data-form-fields] .form-field")
+    (error,) = root.cssselect("[role='alert']:not([data-request-error])")
+    assert error.getparent() is name_field
+    assert error.get("id") == "id_name_error"
+    assert error.text_content() == "This field is required."
+    # The error is the field's last line, under its help text.
+    assert name_field.index(error) == len(name_field) - 1
+    assert note_field.cssselect("[role='alert']") == []
 
 
 def _render_submit(**extra: str) -> lxml.html.HtmlElement:

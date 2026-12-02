@@ -7,6 +7,79 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.3.0] - 2026-12-02
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - cotton/panel-button.html
+  - cotton/panel-empty-state.html
+  - cotton/panel-list-row.html
+  - cotton/panel-toolbar.html
+  - panel_framework/partials/bulk_confirmation.html
+  - panel_framework/partials/bulk_confirmation_message.html
+  - panel_framework/partials/inline_record_form.html
+  - panel_framework/partials/table_footer.html
+  - panel_framework/partials/table_selection_bar.html
+  - panel_framework/partials/table_sheet.html
+  - panel_framework/partials/table_toolbar.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+A panel that holds a form has one layout, a button takes its size from where it sits, and bulk
+dialogs say less.
+
+Added:
+
+- `FormPanel` in `panel_framework.panels`, with the template
+  `panel_framework/panels/form_panel.html`. It renders the form of its inline `FormPanelAction` in
+  the body and the submit in the card footer. The action sets `renders_in_footer = False`,
+  `template_name = INLINE_FORM_TEMPLATE` and `inline_form_id`. `submit_label` words the button. A
+  subclass template fills `panel_form_before` or `panel_form_after`. A `FormPanel` with no
+  available inline form action, or one with no `inline_form_id`, raises `ImproperlyConfigured`.
+- Four buttons named after their place: `c-panel-button-table-cell`, `c-panel-button-footer`,
+  `c-panel-button-header` and `c-panel-button-dialog`. The first three are small and `secondary`.
+  The dialog button is full size and `primary`. Each takes `variant`, forwards every other
+  attribute to the button, and opens a dialog when given `url` and `label`. A template never passes
+  `size`. It takes the wrapper for the place.
+- `c-panel-button` takes `tone="error"` outside a dropdown menu too. It colours the label and
+  leaves the variant alone.
+- `c-panel-list-row` has a `trigger` slot for the record's quick view trigger. The row renders it
+  directly after the title, in `[data-row-trigger]`.
+- `list_page_links(page_obj, param="page")` in `panel_framework.tables` builds the pagination links
+  of a paged list that is not a `DataTable`. Pass the result to `partials/table_footer.html` as
+  `pagination`, with `flush="true"` inside a padded card body.
+- A filter with more than `FILTER_SEARCH_THRESHOLD` (8) choices opens with a search box that
+  narrows its options by label, in the toolbar popover and in the filter sheet's grouped checklist.
+  The new `filterSearch` Alpine component in `alpine-components.js` does the narrowing. The search
+  box has no `name`, so no form submits it.
+- Two rules in `panel_framework.testing.template_rules` for a host's own invariant tests:
+  `buttons_setting_their_own_size` and `inline_forms_outside_a_form_panel`.
+
+Changed:
+
+- The fields of `partials/inline_record_form.html` stack in one column capped at `max-w-md`. Each
+  field's help text and error sit under that field. Before, the fields wrapped side by side and the
+  errors came after all of them.
+- A bulk action with a picker no longer shows "Choose a … first." and no longer disables the
+  confirm button before a choice. Confirming with nothing chosen answers 422 with the field's own
+  error. `BulkAction.picker_prompt()` is gone, so delete any override.
+- A bulk dialog's body no longer repeats its title. When the title is the confirmation sentence
+  asked as a question, the body leaves the sentence out. An action that words its own title still
+  gets the sentence.
+- When no selected row would change, the bulk dialog's title is the action's label and the body is
+  one warning callout, `#bulk-confirm-reason`, that lists the skip reasons.
+- Below md the selection bar lists every bulk action as a button on its own line, destructive ones
+  last in error text. The More menu shows from md up only.
+- With bulk actions, the card list's "Select all on this page" row is a header row above a rule,
+  `[data-card-select-all]`. The toolbar's mobile row leaves its own rule out there
+  (`mobile_rule` on `c-panel-toolbar`).
+- `c-panel-empty-state` pads itself: 24px above and below, 16px each side. A table's empty row
+  adds no padding of its own around an empty state template.
+
 ## [0.2.0] - 2026-11-28
 
 ```yaml

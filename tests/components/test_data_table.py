@@ -348,6 +348,101 @@ def test_only_destructive_menu_items_read_in_error_text(
     assert red == ["Discard", "Purge"]
 
 
+def _overflow_inline(document: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
+    (inline,) = document.cssselect("fieldset > [data-selection-overflow-inline]")
+    return inline
+
+
+def test_the_overflow_actions_are_also_buttons_shown_only_below_md(
+    mock_site_context: Site,
+) -> None:
+    document = _render(_bulk_panel(_SEVEN_ACTIONS))
+
+    inline = _overflow_inline(document)
+    assert "md:hidden" in inline.get("class").split()
+    buttons = inline.cssselect("button[type='submit']")
+    assert _bar_labels(buttons) == ["Mark processed (classified)", "Discard", "Purge"]
+    for button in buttons:
+        assert button.get("role") is None
+        assert {"panel-btn", "panel-btn-ghost", "panel-btn-sm"} <= set(
+            button.get("class").split()
+        )
+        assert button.get("formaction")
+        assert button.get("hx-post") == button.get("formaction")
+        assert button.get("hx-target") == "#app-modal-body"
+
+
+def test_only_destructive_inline_overflow_buttons_read_in_error_text(
+    mock_site_context: Site,
+) -> None:
+    document = _render(_bulk_panel(_SEVEN_ACTIONS))
+
+    buttons = _overflow_inline(document).cssselect("button")
+    red = [b for b in buttons if "text-error" in b.get("class").split()]
+    assert _bar_labels(red) == ["Discard", "Purge"]
+
+
+def test_the_more_menu_shows_only_from_md(mock_site_context: Site) -> None:
+    document = _render(_bulk_panel(_SEVEN_ACTIONS))
+
+    (menu,) = document.cssselect("fieldset > span [role='menu']")
+    (wrapper,) = [
+        span for span in document.cssselect("fieldset > span") if menu in span.iter()
+    ]
+    assert wrapper.get("data-selection-overflow-inline") is None
+    assert {"hidden", "md:contents"} <= set(wrapper.get("class").split())
+
+
+def test_the_bars_actions_stack_one_per_line_below_md(
+    mock_site_context: Site,
+) -> None:
+    document = _render(_bulk_panel(_SEVEN_ACTIONS))
+
+    (actions,) = document.cssselect("fieldset[data-selection-actions]")
+    classes = set(actions.get("class").split())
+    assert {"max-md:flex-col", "max-md:items-start", "md:flex-wrap"} <= classes
+
+
+def test_four_non_destructive_actions_render_no_inline_overflow(
+    mock_site_context: Site,
+) -> None:
+    document = _render(_bulk_panel(_FOUR_ACTIONS))
+
+    assert document.cssselect("[data-selection-overflow-inline]") == []
+    assert len(document.cssselect("fieldset[data-selection-actions] button")) == 4
+
+
+def test_a_bulk_tables_card_list_opens_with_a_select_all_header_row(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-a", kind="a")
+
+    document = _render(_bulk_panel([StubBulkAction()]))
+
+    (row,) = document.cssselect("[data-card-select-all]")
+    classes = set(row.get("class").split())
+    assert {"border-b", "border-border", "md:hidden"} <= classes
+    # Hidden with the toolbar while the selection bar takes its place.
+    assert row.get("x-bind:class") == "toolbarClass"
+    (checkbox,) = row.cssselect("input[type='checkbox'][data-select-all]")
+    assert checkbox.get("aria-label") == "Select all on this page"
+    assert row.text_content().strip() == "Select all on this page"
+    # It is the list's header: the cards follow it.
+    (cards,) = document.cssselect("ul")
+    order = list(document.iter())
+    assert order.index(row) < order.index(cards)
+
+
+def test_a_table_without_bulk_actions_has_no_select_all_row(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-a", kind="a")
+
+    document = _render(StubDetailTablePanel)
+
+    assert document.cssselect("[data-card-select-all]") == []
+
+
 def test_four_non_destructive_actions_render_no_menu(mock_site_context: Site) -> None:
     document = _render(_bulk_panel(_FOUR_ACTIONS))
 
@@ -394,7 +489,9 @@ def test_a_bulk_table_without_controls_keeps_the_toolbars_row_height(
     it still holds that row's height, or the table would move under it."""
     document = _render(_bulk_panel([StubBulkAction()]))
 
-    (toolbar,) = document.xpath('//*[@*[name()="x-bind:class"]="toolbarClass"]')
+    (toolbar,) = document.xpath(
+        '//*[@*[name()="x-bind:class"]="toolbarClass"][not(@data-card-select-all)]'
+    )
     assert "lg:min-h-16.75" in toolbar.get("class").split()
 
 

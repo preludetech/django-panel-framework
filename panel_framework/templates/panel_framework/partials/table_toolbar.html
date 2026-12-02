@@ -41,22 +41,26 @@ work with JavaScript off.
     {% comment %}
     A filter with many values: a checkbox per choice under its group heading,
     applied with one submit. A GET form of its own, carrying the table's
-    other state as hidden inputs, so it works with JavaScript off too.
+    other state as hidden inputs, so it works with JavaScript off too. A long
+    list (entry.searchable) opens with a search field that narrows the
+    checkboxes and hides a group with none left.
     {% endcomment %}
     <form method="get"
           action="{{ page_url }}"
           hx-get="{{ base_url }}"
           hx-target="#{{ region_id }}"
           hx-swap="outerHTML"
+          {% if entry.searchable %}x-data="filterSearch"{% endif %}
           class="mt-1 max-h-96 w-72 space-y-3 overflow-y-auto {% if nested %}ps-2{% else %}surface bg-surface absolute z-10 p-3{% endif %}">
         {% for name, value in entry.form_hidden_inputs %}
             <input type="hidden" name="{{ name }}" value="{{ value }}">
         {% endfor %}
+        {% if entry.searchable %}{% include "panel_framework/partials/filter_search.html" with label=entry.filter.label only %}{% endif %}
         {% for group in entry.groups %}
-            <fieldset class="space-y-1 border-0 p-0">
+            <fieldset class="space-y-1 border-0 p-0" data-filter-group>
                 {% if group.label %}<legend class="px-0 text-xs font-semibold uppercase tracking-wide text-muted">{{ group.label }}</legend>{% endif %}
                 {% for choice in group.choices %}
-                    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-normal normal-case text-on-surface">
+                    <label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-normal normal-case text-on-surface" data-filter-option data-label="{{ choice.label|lower }}">
                         <input type="checkbox" name="{{ query.key }}-{{ entry.filter.key }}" value="{{ choice.value }}" {% if choice.selected %}checked{% endif %}>
                         {{ choice.label }}
                     </label>
@@ -72,15 +76,19 @@ work with JavaScript off.
     {% comment %}
     The choices of one filter. Each is a control, so it takes the row-link
     style rather than the prose underline. Nested in the "Add filter"
-    popover they render in flow with no box of their own.
+    popover they render in flow with no box of their own. The list scrolls
+    inside the popover, and a long one (entry.searchable) opens with a search
+    field that narrows it.
     {% endcomment %}
-    <div class="mt-1 min-w-40 space-y-1 {% if nested %}ps-2{% else %}surface bg-surface absolute z-10 p-2{% endif %}">
+    <div {% if entry.searchable %}x-data="filterSearch"{% endif %} class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto {% if nested %}ps-2{% else %}surface bg-surface absolute z-10 p-2{% endif %}">
+        {% if entry.searchable %}{% include "panel_framework/partials/filter_search.html" with label=entry.filter.label only %}{% endif %}
         {% for choice in choices %}
             {% querystring request.GET choice.changes as qs %}
             <a href="{{ page_url }}{{ qs }}"
                hx-get="{{ base_url }}{{ qs }}"
                hx-target="#{{ region_id }}"
                hx-swap="outerHTML"
+               data-filter-option data-label="{{ choice.label|lower }}"
                class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">
                 <span class="size-4 shrink-0">
                     {% if choice.selected %}<c-panel-icon name="check" class="size-4" />{% endif %}
@@ -115,7 +123,8 @@ reason, and is nothing below lg.
 {% endcomment %}
 <c-panel-toolbar layout="{% if searchable or toolbar or exports %}row{% elif bulk_actions %}reserve{% else %}none{% endif %}"
                  bound_class="{% if bulk_actions %}toolbarClass{% endif %}"
-                 sheet_key="{% if toolbar %}{{ query.key }}-sheet{% endif %}">
+                 sheet_key="{% if toolbar %}{{ query.key }}-sheet{% endif %}"
+                 mobile_rule="{% if not bulk_actions %}true{% endif %}">
     <c-slot name="search">
         {% if searchable %}
             <form id="{{ query.key }}-search"
@@ -126,7 +135,7 @@ reason, and is nothing below lg.
                   hx-sync="this:replace"
                   hx-target="#{{ region_id }}"
                   hx-swap="outerHTML"
-                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 md:max-w-72 md:flex-1 md:p-0 {% if toolbar or sortable_columns %}pb-0{% else %}border-b border-border pb-3 md:border-0{% endif %}">
+                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 md:max-w-72 md:flex-1 md:p-0 {% if toolbar or sortable_columns %}pb-0{% elif bulk_actions %}pb-3{% else %}border-b border-border pb-3 md:border-0{% endif %}">
                 {% for name, value in hidden_inputs %}
                     <input type="hidden" name="{{ name }}" value="{{ value }}">
                 {% endfor %}

@@ -341,6 +341,10 @@ def _flash_error_lines(form: forms.BaseForm) -> list[str]:
     return lines
 
 
+#: The template of a form rendered inline in a `FormPanel`.
+INLINE_FORM_TEMPLATE = "panel_framework/partials/inline_record_form.html"
+
+
 class FormPanelAction(ModalPanelAction):
     """An action whose dialog is a form.
 
@@ -360,6 +364,10 @@ class FormPanelAction(ModalPanelAction):
     autofocus_first_field: bool = True
     #: Fields whose change re-renders the dialog, so later fields can depend on them.
     refresh_on_change: tuple[str, ...] = ()
+    #: The id of the `<form>` when the action renders inline in a `FormPanel`
+    #: (`renders_in_footer = False`, with `INLINE_FORM_TEMPLATE` as its
+    #: template). The panel's footer submit names the form by it.
+    inline_form_id: str = ""
 
     def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
         posting = ctx.request.method == "POST"
@@ -460,6 +468,7 @@ class FormPanelAction(ModalPanelAction):
                 autofocus=self.autofocus_first_field,
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
+            "form_id": self.inline_form_id,
         }
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:

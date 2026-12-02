@@ -23,10 +23,15 @@ __all__ = [
     "ExportColumn",
     "RelatedListColumn",
     "TableQuery",
+    "list_page_links",
 ]
 
 if TYPE_CHECKING:
     from panel_framework.views import StatusBadge
+
+#: A filter with more options than this opens with a search field that narrows
+#: them by label.
+FILTER_SEARCH_THRESHOLD = 8
 
 
 @dataclass(frozen=True)
@@ -128,8 +133,21 @@ def page_links(page_obj: Page, query: TableQuery) -> dict[str, object]:
     table's state, and every other parameter on the page, untouched.
     """
 
+    return _page_links(page_obj, query.page_changes)
+
+
+def list_page_links(page_obj: Page, param: str = "page") -> dict[str, object]:
+    """The pagination links of a paged list that is not a `DataTable` (a list
+    of rows in a panel), whose page number travels in `param`. Pass the result
+    to `partials/table_footer.html` as `pagination`."""
+    return _page_links(page_obj, lambda number: {param: number})
+
+
+def _page_links(
+    page_obj: Page, changes: Callable[[int], dict[str, object]]
+) -> dict[str, object]:
     def _link(number: int) -> dict[str, object]:
-        return {"number": number, "changes": query.page_changes(number)}
+        return {"number": number, "changes": changes(number)}
 
     pages: list[dict[str, object]] = [
         {**_link(number), "current": number == page_obj.number}
@@ -715,6 +733,8 @@ def _toolbar_entry(
         "changed": set(values) != set(table_filter.default),
         "choices": [_choice(value, label) for value, label in choices],
         "remove_changes": query.filter_changes(table_filter.key, []),
+        # A long list of options opens with a search field above it.
+        "searchable": len(choices) > FILTER_SEARCH_THRESHOLD,
     }
     if table_filter.widget == "grouped_checklist":
         # The checklist is a form of its own, so it carries the rest of the

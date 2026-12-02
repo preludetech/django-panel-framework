@@ -20,7 +20,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sites.models import Site
 from django.contrib.sites.requests import RequestSite
-from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.core.exceptions import PermissionDenied
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.template.loader import render_to_string
@@ -48,6 +48,7 @@ from panel_framework.models import BulkActionRun, RunStatus
 from panel_framework.views import (
     REFRESH_IDS_LIMIT,
     SectionConfigBase,
+    _BulkConfirmation,
     _handle_action,
     _ResolvedAction,
 )
@@ -221,33 +222,6 @@ class _PickerBulkAction(StubBulkAction):
 
     def confirmation_title(self, count: int, cleaned_data: dict[str, object]) -> str:
         return f"Move to {cleaned_data['target']}?"
-
-
-def _labelled_picker(label: str) -> forms.Form:
-    class Picker(forms.Form):
-        target = forms.CharField(label=label)
-
-    return Picker()
-
-
-@pytest.mark.parametrize(
-    ("label", "prompt"),
-    [
-        ("Cohort", "Choose a cohort first."),
-        ("Organisation", "Choose an organisation first."),
-        ("User", "Choose a user first."),
-        ("Unit", "Choose a unit first."),
-    ],
-)
-def test_the_picker_prompt_words_its_article_from_the_field_label(
-    label: str, prompt: str
-) -> None:
-    assert _PickerBulkAction().picker_prompt(_labelled_picker(label)) == prompt
-
-
-def test_the_picker_prompt_for_a_form_with_no_fields_names_the_action() -> None:
-    with pytest.raises(ImproperlyConfigured, match="_PickerBulkAction"):
-        _PickerBulkAction().picker_prompt(forms.Form())
 
 
 def test_empty_selection_with_a_form_action_renders_the_error_instead_of_crashing(
@@ -1122,7 +1096,16 @@ def test_confirm_is_disabled_when_nothing_would_change(
     document = lxml.html.fromstring(response.content.decode())
     (submit,) = document.cssselect("form button[type='submit']")
     assert submit.get("disabled") is not None
-    assert "2 are already processed and will be skipped." in response.content.decode()
+    # One warning callout says nothing will change and lists why; the dialog
+    # has no "Mark 0 processed" sentence or title beside it.
+    (reason,) = document.cssselect("#bulk-confirm-reason")
+    assert "bg-warning/10" in reason.get("class").split()
+    assert submit.get("aria-describedby") == "bulk-confirm-reason"
+    assert [li.text_content() for li in reason.cssselect("[data-skip-reasons] li")] == [
+        "2 are already processed and will be skipped."
+    ]
+    assert document.cssselect("ul") == reason.cssselect("ul")
+    assert "Mark 0" not in response.content.decode()
 
 
 def test_confirm_is_enabled_when_something_would_change(
@@ -2005,3 +1988,236 @@ def test_a_disabled_confirm_reason_sits_under_the_picker_not_after_the_message(
     reason = body.cssselect("#bulk-confirm-reason")[0]
     picker = body.cssselect("form")[0]
     assert reason.getprevious() is picker
+
+
+# -- a picker with nothing chosen, and a body that does not repeat its title --
+
+
+def _post_picker_with_status(**data: str) -> tuple[lxml.html.HtmlElement, int]:
+    request = RequestFactory().post(
+        "/stubs/__actions/stub_picker",
+        {"mode": "all_matching", **data},
+        HTTP_HX_REQUEST="true",
+    )
+    request.user = make_staff_user()
+    panel = _stub_panel(request)
+    response = _handle_action(
+        request, _ResolvedAction(_PickerBulkAction(), panel.ctx), panel
+    )
+    assert isinstance(response, HttpResponse)
+    return lxml.html.fromstring(response.content.decode()), response.status_code
+
+
+def _confirm_button(document: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
+    (submit,) = document.cssselect("footer form button[type='submit']")
+    return submit
+
+
+def test_a_pickers_first_confirmation_shows_no_prompt_and_an_enabled_confirm(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, status = _post_picker_with_status()
+
+    assert status == 200
+    assert document.cssselect("#bulk-confirm-reason") == []
+    assert "first." not in document.text_content()
+    assert document.cssselect("[role='alert']:not([data-request-error])") == []
+    submit = _confirm_button(document)
+    assert submit.get("disabled") is None
+    assert submit.get("aria-describedby") is None
+    (title,) = document.cssselect("h2")
+    assert title.text_content().strip() == "Move to target?"
+    assert "1 stub model selected." in document.text_content()
+
+
+def test_confirming_a_picker_with_nothing_chosen_answers_with_the_fields_own_error(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, status = _post_picker_with_status(
+        confirmed="1", expected_count="1", target=""
+    )
+
+    assert status == 422
+    (error,) = document.cssselect("[role='alert']:not([data-request-error])")
+    assert error.get("id") == "id_target_error"
+    assert error.text_content() == "This field is required."
+    (picker,) = document.cssselect("form[hx-vals]")
+    assert error.getparent() is picker
+    assert document.cssselect("#bulk-confirm-reason") == []
+    assert "first." not in document.text_content()
+    assert _confirm_button(document).get("disabled") is None
+
+
+def test_a_picker_with_a_choice_previews_it_under_the_actions_own_title(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, status = _post_picker_with_status(refresh="1", target="Cohort B")
+
+    assert status == 200
+    (title,) = document.cssselect("h2")
+    assert title.text_content().strip() == "Move to Cohort B?"
+    assert "This will affect 1 stub models." in document.text_content()
+    assert _confirm_button(document).get("disabled") is None
+
+
+def _confirmation(
+    action: BulkAction,
+    *,
+    wording: ConfirmationWording | None = None,
+    changed_count: int | None = None,
+    confirm_disabled: bool = False,
+    disabled_reason: str = "",
+    error: str = "",
+    status: int = 200,
+) -> _BulkConfirmation:
+    return _BulkConfirmation(
+        count=2,
+        noun="rows",
+        action=action,
+        action_url="/bulk",
+        selection=Selection(mode="keys", keys=["a", "b"]),
+        error=error,
+        status=status,
+        wording=wording,
+        expected_count=2,
+        confirm_disabled=confirm_disabled,
+        changed_count=changed_count,
+        disabled_reason=disabled_reason,
+    )
+
+
+def _render_confirmation_of(confirmation: _BulkConfirmation) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(
+        render_to_string(
+            "panel_framework/partials/bulk_confirmation.html",
+            confirmation.context(),
+            request=RequestFactory().post("/bulk"),
+        )
+    )
+
+
+def test_the_body_leaves_out_a_sentence_the_title_was_worded_from() -> None:
+    confirmation = _confirmation(
+        _PermittedStubAction(),
+        wording=ConfirmationWording(
+            sentence="Retire 2 rows.",
+            skip_lines=["1 is already retired and will be skipped."],
+            consequences=["They stay retired."],
+        ),
+        changed_count=2,
+    )
+
+    context = confirmation.context()
+    document = _render_confirmation_of(confirmation)
+
+    assert context["title"] == "Retire 2 rows?"
+    assert context["show_sentence"] is False
+    (body,) = document.cssselect("[data-modal-scroll]")
+    assert "Retire 2 rows" not in body.text_content()
+    assert [li.text_content().strip() for li in body.cssselect("li")] == [
+        "1 is already retired and will be skipped."
+    ]
+    assert "They stay retired." in body.text_content()
+
+
+def test_the_body_shows_the_sentence_under_a_title_the_action_words_itself() -> None:
+    confirmation = _confirmation(
+        StubBulkAction(),
+        wording=ConfirmationWording(sentence="This will affect 2 stub models."),
+    )
+
+    context = confirmation.context()
+    document = _render_confirmation_of(confirmation)
+
+    assert context["title"] == "Mark processed?"
+    assert context["show_sentence"] is True
+    (body,) = document.cssselect("[data-modal-scroll]")
+    assert "This will affect 2 stub models." in body.text_content()
+
+
+def test_a_confirmation_with_no_wording_still_shows_the_plain_count() -> None:
+    confirmation = _confirmation(StubBulkAction())
+
+    document = _render_confirmation_of(confirmation)
+
+    assert confirmation.context()["show_sentence"] is True
+    (body,) = document.cssselect("[data-modal-scroll]")
+    assert "This will affect 2 rows." in body.text_content()
+
+
+# -- nothing to change -------------------------------------------------------
+
+
+def test_with_nothing_to_change_the_title_is_the_actions_label(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"row-{i}", is_active=False) for i in range(2)]
+    path, data = _classified_post(stubs)
+
+    response = fetch(path, method="post", data=data, htmx=True)
+
+    document = lxml.html.fromstring(response.content.decode())
+    (title,) = document.cssselect("h2")
+    assert title.text_content().strip() == "Mark processed (classified)?"
+    (reason,) = document.cssselect("#bulk-confirm-reason")
+    assert "Nothing to change: all 2 selected stub models will be skipped." in " ".join(
+        reason.text_content().split()
+    )
+    # The warning stands in for the confirmation text.
+    assert "This will affect" not in document.text_content()
+    assert reason.get("role") != "alert"
+
+
+def test_confirming_when_nothing_would_change_is_refused(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"row-{i}", is_active=False) for i in range(2)]
+    path, data = _classified_post(stubs, confirmed="1", expected_count="2")
+
+    response = fetch(path, method="post", data=data, htmx=True)
+
+    assert response.status_code == 422
+    document = lxml.html.fromstring(response.content.decode())
+    assert len(document.cssselect("#bulk-confirm-reason [data-skip-reasons] li")) == 1
+
+
+def test_nothing_to_change_is_a_warning_and_a_refused_request_an_error() -> None:
+    wording = ConfirmationWording(
+        sentence="Retire 0 rows.",
+        skip_lines=["2 are already retired and will be skipped."],
+    )
+    nothing = _confirmation(
+        _PermittedStubAction(),
+        wording=wording,
+        confirm_disabled=True,
+        changed_count=0,
+        disabled_reason="Nothing to change: all 2 selected rows will be skipped.",
+    )
+    refused = _confirmation(
+        _PermittedStubAction(),
+        wording=wording,
+        changed_count=0,
+        error="The request was not valid",
+        status=422,
+    )
+
+    assert nothing.context()["nothing_to_change"] is True
+    assert nothing.context()["title"] == "Retire?"
+    assert refused.context()["nothing_to_change"] is False
+    assert refused.context()["confirm_disabled"] is True
+
+    (warning,) = _render_confirmation_of(nothing).cssselect("#bulk-confirm-reason")
+    assert "bg-warning/10" in warning.get("class").split()
+    assert warning.get("role") != "alert"
+    assert len(warning.cssselect("[data-skip-reasons] li")) == 1
+
+    (error,) = _render_confirmation_of(refused).cssselect("#bulk-confirm-reason")
+    assert error.get("role") == "alert"
+    assert "The request was not valid" in error.text_content()
+    assert error.cssselect("[data-skip-reasons]") == []

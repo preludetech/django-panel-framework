@@ -71,9 +71,13 @@
         It has to be inside the bulk form, not the search form in the toolbar
         above: the handlers sync every page checkbox they find through the
         bulk form. It sits inside this wrapper so that it hides on the same
-        width the cards do.
+        width the cards do. It is the header of the card list, as the column
+        headers are of the table: below md it closes the toolbar, which leaves
+        its own rule out, and the rule under this row separates it from the
+        first card. toolbarClass hides it while the selection bar, which has
+        its own page checkbox, takes the toolbar's place.
         {% endcomment %}
-        <div class="px-4 py-2 sm:px-6 {% if cards_when_narrow %}@min-[58rem]:hidden{% else %}md:hidden{% endif %}">
+        <div data-card-select-all x-bind:class="toolbarClass" class="border-b border-border px-4 pb-3 sm:px-6 {% if searchable or toolbar %}pt-0 md:pt-3{% else %}pt-3{% endif %} {% if cards_when_narrow %}@min-[58rem]:hidden{% else %}md:hidden{% endif %}">
             <label class="inline-flex items-center gap-2 text-sm">
                 <input type="checkbox"
                        aria-label="Select all on this page"
@@ -211,7 +215,7 @@
                     {% else %}
                         {# The empty state is not a row, so it takes none of the row hover. #}
                         <tr class="hover:bg-transparent">
-                            <td colspan="{{ table_colspan }}" class="text-center text-muted py-8">
+                            <td colspan="{{ table_colspan }}" class="text-center text-muted {% if not empty_state_template_name %}py-8{% endif %}">
                                 {% if empty_state_template_name %}{% include empty_state_template_name %}{% else %}{{ empty_message }}{% endif %}
                             </td>
                         </tr>
@@ -234,7 +238,7 @@
                                     detail_id="{{ region_id }}-card-detail-{{ forloop.counter }}" />
             {% endfor %}
         {% else %}
-            <li class="py-8 text-center text-muted">{% if empty_state_template_name %}{% include empty_state_template_name %}{% else %}{{ empty_message }}{% endif %}</li>
+            <li class="text-center text-muted {% if not empty_state_template_name %}px-4 py-8{% endif %}">{% if empty_state_template_name %}{% include empty_state_template_name %}{% else %}{{ empty_message }}{% endif %}</li>
         {% endif %}
     </ul>
     </div>

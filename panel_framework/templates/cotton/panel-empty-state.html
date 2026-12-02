@@ -11,6 +11,11 @@ Attributes:
            muted line with no vertical padding or icon (default: the full
            centred state).
 
+The full state owns its padding, 24px above and below and 16px each side, so
+the message never touches the edge of a narrow card and the state stays about
+as tall as a few rows of the list it stands in for. Whatever holds it (a
+table's empty row, a card body) adds none of its own.
+
 The default slot holds the one action a caller offers from here, e.g. a
 button to create the first record or retry after an error. The caller
 writes the wording for every case; this component draws none of its own.
@@ -22,7 +27,7 @@ writes the wording for every case; this component draws none of its own.
         {{ slot }}
     </div>
 {% else %}
-    <div class="flex flex-col items-center gap-3 py-10 text-center" {{ attrs }}>
+    <div class="flex flex-col items-center gap-3 px-4 py-6 text-center" {{ attrs }}>
         {% if icon %}<span aria-hidden="true" class="text-muted"><c-panel-icon :name="icon" class="size-8" /></span>{% endif %}
         <p class="text-muted">{{ message }}</p>
         {{ slot }}

@@ -26,6 +26,7 @@ from panel_framework.actions import (
     EditableListEditAction,
     EditableListRemoveAction,
     EditAction,
+    FormPanelAction,
     PanelAction,
     count_noun,
     count_phrase,
@@ -44,6 +45,7 @@ __all__ = [
     "DataTablePanel",
     "EditableListPanel",
     "EditableListSummary",
+    "FormPanel",
     "InstanceDetailsPanel",
     "Panel",
     "PanelStack",
@@ -271,6 +273,50 @@ class Panel:
             "region_template_name": self.region_template_name,
             "refresh_events": self.refresh_events,
         }
+
+
+class FormPanel(Panel):
+    """A panel that holds one form, laid out the one standard way: the fields
+    stacked in a narrow column in the body, the submit in the card footer.
+
+    The form belongs to the panel's inline form action: the first available
+    `FormPanelAction` with `renders_in_footer = False`. That action sets
+    `inline_form_id` and uses `INLINE_FORM_TEMPLATE`, so the fragment it
+    answers a save or a 422 with is the form the panel rendered. A subclass
+    template extends `form_panel.html` and fills `panel_form_before` or
+    `panel_form_after` to put content around the fields.
+    """
+
+    template_name = "panel_framework/panels/form_panel.html"
+    #: The footer submit's label and its label while the request runs.
+    submit_label: str = "Save"
+    submit_loading_text: str = "Saving…"
+
+    def get_form_action(self) -> FormPanelAction:
+        for action in self.available_actions:
+            if isinstance(action, FormPanelAction) and not action.renders_in_footer:
+                if not action.inline_form_id:
+                    raise ImproperlyConfigured(
+                        f"{type(action).__name__} renders inline in "
+                        f"{type(self).__name__}, so it must set inline_form_id."
+                    )
+                return action
+        raise ImproperlyConfigured(
+            f"{type(self).__name__} has no available inline form action. Hide "
+            "the panel from a request that may not use its form."
+        )
+
+    def get_submit_label(self) -> str:
+        return self.submit_label
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        action = self.get_form_action()
+        context["inline_form"] = action.get_context_data(self.ctx)
+        context["form_id"] = action.inline_form_id
+        context["submit_label"] = self.get_submit_label()
+        context["submit_loading_text"] = self.submit_loading_text
+        return context
 
 
 class PanelStack(Panel):

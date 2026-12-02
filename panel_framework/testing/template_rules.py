@@ -16,6 +16,7 @@ import lxml.html
 
 __all__ = [
     "anchors_without_classes",
+    "buttons_setting_their_own_size",
     "dialog_footer_problems",
     "dialog_parts_source",
     "dialogs_declaring_the_wide_size",
@@ -32,6 +33,7 @@ __all__ = [
     "hand_styled_control_links",
     "hand_written_tables",
     "hand_written_touch_heights",
+    "inline_forms_outside_a_form_panel",
     "loading_texts_ending_in_three_dots",
     "python_files_setting_the_modal_trigger_by_hand",
     "request_error_holders",
@@ -160,6 +162,47 @@ def hand_written_touch_heights(
             if "trigger_variant=" in menu and "min-h-11" in menu:
                 offenders.append(f"{path.name}: {menu[:80]}")
     return offenders
+
+
+def buttons_setting_their_own_size(
+    root: Path, button_tags: Collection[str], exempt: Collection[str] = ()
+) -> list[str]:
+    """Each button under `root` that passes `size` itself.
+
+    A button's size follows from where it sits, so a template takes the
+    wrapper for the place (`panel-button-table-cell`, `panel-button-footer`,
+    `panel-button-header`, `panel-button-dialog`) and never sets it.
+    `button_tags` are the cotton tag names, without the `c-` prefix, that
+    accept a size. `exempt` names the files that define those wrappers.
+    """
+    tags = "|".join(re.escape(tag) for tag in button_tags)
+    offenders: list[str] = []
+    for path in _html_files(root):
+        if path.name in exempt:
+            continue
+        for found in re.findall(rf"<c-(?:{tags})(?=[\s/>])[^>]*>", path.read_text()):
+            if re.search(r'\bsize="', found):
+                offenders.append(f"{_relative(path, root)}: {found[:80]}")
+    return offenders
+
+
+INLINE_FORM_INCLUDE = "panel_framework/partials/inline_record_form.html"
+
+
+def inline_forms_outside_a_form_panel(
+    root: Path, exempt: Collection[str] = ()
+) -> list[str]:
+    """Each template under `root` that includes the inline form partial itself.
+
+    A form in a panel is a `FormPanel`, whose template lays the form out; a
+    panel adds content around it through `panel_form_before` and
+    `panel_form_after`.
+    """
+    return [
+        _relative(path, root)
+        for path in _html_files(root)
+        if path.name not in exempt and INLINE_FORM_INCLUDE in path.read_text()
+    ]
 
 
 def expand_chevrons_that_do_not_turn(root: Path) -> list[str]:

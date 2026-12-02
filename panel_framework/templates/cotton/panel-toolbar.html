@@ -1,4 +1,4 @@
-<c-vars layout="row" bound_class="" sheet_key="" />
+<c-vars layout="row" bound_class="" sheet_key="" mobile_rule="true" />
 
 {% comment %}
 Toolbar — the row above a table holding its search and filters, with a
@@ -16,6 +16,9 @@ Attributes:
   sheet_key    Makes the mobile row an Alpine sidePanel, so a button in it
                can open the dialog it holds. The key is the sidePanel's
                storage key. Default none: a plain row.
+  mobile_rule  Draw the rule under the mobile row (default). Empty when the
+               element under the toolbar draws that rule itself, as a card
+               list's "Select all on this page" row does.
 
 Named slots: search (a form, the first child of the row), filters and actions
 (both shown from md up, the actions pushed to the end by their own
@@ -39,7 +42,7 @@ Usage:
         {{ actions }}
     </div>
     {% if mobile.strip %}
-        <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 md:hidden"
+        <div class="flex flex-wrap items-center gap-2 {% if mobile_rule %}border-b border-border {% endif %}px-4 py-3 md:hidden"
              {% if sheet_key %}x-data="sidePanel" data-storage-key="{{ sheet_key }}" data-mobile-only="true"{% endif %}>
             {{ mobile }}
         </div>

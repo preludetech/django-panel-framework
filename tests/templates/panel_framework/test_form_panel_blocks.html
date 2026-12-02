@@ -1,0 +1,10 @@
+{% extends "panel_framework/panels/form_panel.html" %}
+
+{% comment %}
+This is only used in the tests: a form panel template that puts content
+around the fields, as a consumer's panel would.
+{% endcomment %}
+
+{% block panel_form_before %}<p data-testid="before-form">Signed in as ada@example.com</p>{% endblock panel_form_before %}
+
+{% block panel_form_after %}<p data-testid="after-form">Forgot your password?</p>{% endblock panel_form_after %}

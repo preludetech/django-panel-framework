@@ -223,21 +223,6 @@ class BulkAction:
             return None
         return self.form_class(data)
 
-    def picker_prompt(self, form: forms.Form) -> str:
-        """Beside the disabled confirm while `form` has no valid choice:
-        what to choose, worded from its first field's label. The article is
-        "an" before a, e, i and o only, since most labels in u ("user",
-        "unit") take "a"; an action whose label reads otherwise overrides
-        this."""
-        if not form.fields:
-            raise ImproperlyConfigured(
-                f"{type(self).__name__}'s form has no fields to choose from."
-            )
-        name, field = next(iter(form.fields.items()))
-        noun = str(field.label or name.replace("_", " ")).lower()
-        article = "an" if noun[:1] in "aeio" else "a"
-        return f"Choose {article} {noun} first."
-
     def has_permission(self, request: HttpRequest) -> bool:
         return True
 

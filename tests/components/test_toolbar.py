@@ -184,6 +184,24 @@ def test_toolbar_sheet_key_makes_the_mobile_row_a_side_panel() -> None:
     assert mobile.get("data-mobile-only") == "true"
 
 
+def test_toolbar_mobile_row_draws_a_rule_under_itself_by_default() -> None:
+    html = render_cotton(
+        '<c-panel-toolbar><c-slot name="mobile"><i></i></c-slot></c-panel-toolbar>'
+    )
+
+    (mobile,) = _parse(html).xpath('.//div[contains(@class, "md:hidden")]')
+    assert {"border-b", "border-border"} <= set(mobile.get("class").split())
+
+
+def test_toolbar_mobile_row_leaves_the_rule_to_the_element_under_it() -> None:
+    html = render_cotton(
+        '<c-panel-toolbar mobile_rule=""><c-slot name="mobile"><i></i></c-slot></c-panel-toolbar>'
+    )
+
+    (mobile,) = _parse(html).xpath('.//div[contains(@class, "md:hidden")]')
+    assert "border-b" not in mobile.get("class").split()
+
+
 def test_toolbar_mobile_row_is_plain_without_a_sheet_key() -> None:
     html = render_cotton(
         '<c-panel-toolbar><c-slot name="mobile"><i></i></c-slot></c-panel-toolbar>'

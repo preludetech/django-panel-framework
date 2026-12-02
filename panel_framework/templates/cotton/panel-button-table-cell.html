@@ -1,0 +1,19 @@
+<c-vars url="" label="" variant="secondary" class="" />
+
+{% comment %}
+A button in a table row or on a card: small and outlined, a destructive
+action's trigger included (the red goes on its dialog's confirm). It sits
+inside <c-data-table-actions>, which owns the gap.
+
+Attributes:
+  url      Given: the button opens the dialog this URL's GET returns
+           (a <c-modal-trigger>), labelled by `label`.
+  label    The trigger's text, with `url`. Without `url` the default slot is
+           the button's content.
+  variant  "secondary" (default); "link" for a text action.
+
+Every other attribute (type, href, aria_label, icon_left, hx-*, data-*) reaches
+the button unchanged. There is no `size`: the place decides it.
+{% endcomment %}
+
+{% if url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}

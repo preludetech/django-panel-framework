@@ -35,6 +35,7 @@ FRAMEWORK_SCRIPT = (
     FRAMEWORK_ROOT / "static" / "panel_framework" / "js" / "alpine-components.js"
 )
 INLINE_FORM = PARTIALS_DIR / "inline_record_form.html"
+PANELS_DIR = TEMPLATES_DIR / "panel_framework" / "panels"
 # Every template that renders inside #app-modal or a bottom sheet.
 DIALOG_TEMPLATES = (
     *sorted((TEMPLATES_DIR / "panel_framework" / "modal").glob("*.html")),
@@ -755,3 +756,138 @@ def test_every_entry_trigger_names_its_entry() -> None:
     named = re.findall(r"\baria_label=", source)
 
     assert len(triggers) == len(named) != 0
+
+
+BUTTON_TAGS = ("panel-button", "modal-trigger")
+
+
+def _write(root: Path, name: str, source: str) -> None:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source)
+
+
+def test_a_button_passing_its_own_size_is_reported(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "panels/courses.html",
+        '<c-panel-button variant="secondary" size="small">Edit</c-panel-button>\n'
+        '<c-modal-trigger url="/x" label="Add"\n'
+        '                 size="small" />\n',
+    )
+
+    assert template_rules.buttons_setting_their_own_size(tmp_path, BUTTON_TAGS) == [
+        'panels/courses.html: <c-panel-button variant="secondary" size="small">',
+        'panels/courses.html: <c-modal-trigger url="/x" label="Add"\n'
+        '                 size="small" />',
+    ]
+
+
+def test_a_button_taking_the_wrapper_for_its_place_passes(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "courses.html",
+        '<c-panel-button-table-cell url="/x" label="Edit" />\n'
+        '<c-panel-button-footer variant="primary">Add</c-panel-button-footer>\n'
+        "<c-panel-button-header>Export</c-panel-button-header>\n"
+        '<c-panel-button-dialog type="submit">Save</c-panel-button-dialog>\n'
+        "<c-panel-button>Plain</c-panel-button>\n",
+    )
+
+    assert template_rules.buttons_setting_their_own_size(tmp_path, BUTTON_TAGS) == []
+
+
+def test_only_the_named_button_tags_are_checked_for_a_size(tmp_path: Path) -> None:
+    """A tag whose name only starts with a button tag's name, and an attribute
+    whose name only ends in `size`, are something else."""
+    _write(
+        tmp_path,
+        "courses.html",
+        '<c-panel-button-group size="small">Go</c-panel-button-group>\n'
+        '<c-panel-chip size="xs">New</c-panel-chip>\n'
+        '<c-panel-dropdown-menu trigger_size="small">Menu</c-panel-dropdown-menu>\n'
+        '<c-panel-button trigger_size="small">Go</c-panel-button>\n',
+    )
+
+    assert template_rules.buttons_setting_their_own_size(tmp_path, BUTTON_TAGS) == []
+
+
+def test_the_files_that_define_the_button_wrappers_may_set_a_size(
+    tmp_path: Path,
+) -> None:
+    source = '<c-panel-button size="small">{{ slot }}</c-panel-button>\n'
+    _write(tmp_path, "cotton/panel-button-footer.html", source)
+    _write(tmp_path, "panels/courses.html", source)
+
+    offenders = template_rules.buttons_setting_their_own_size(
+        tmp_path, BUTTON_TAGS, exempt=("panel-button-footer.html",)
+    )
+
+    assert offenders == [
+        'panels/courses.html: <c-panel-button size="small">',
+    ]
+
+
+BUTTON_WRAPPERS = (
+    "panel-button-dialog.html",
+    "panel-button-footer.html",
+    "panel-button-header.html",
+    "panel-button-table-cell.html",
+)
+
+
+@pytest.mark.parametrize("name", BUTTON_WRAPPERS)
+def test_a_button_wrapper_takes_no_size_of_its_own(name: str) -> None:
+    """The place decides the size, so a wrapper has no `size` prop for a
+    template to set."""
+    (declared,) = re.findall(r"<c-vars(.*?)/>", (COMPONENTS_DIR / name).read_text())
+
+    assert not re.search(r"\bsize=", declared)
+
+
+INLINE_FORM_INCLUDE = (
+    '{% include "panel_framework/partials/inline_record_form.html" %}\n'
+)
+
+
+def test_a_template_including_the_inline_form_itself_is_reported(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, "panels/name.html", INLINE_FORM_INCLUDE)
+    _write(tmp_path, "panels/nested/password.html", INLINE_FORM_INCLUDE)
+    _write(
+        tmp_path,
+        "panels/picture.html",
+        '{% extends "panel_framework/panels/form_panel.html" %}\n'
+        "{% block panel_form_before %}<p>Current picture</p>{% endblock %}\n",
+    )
+
+    assert template_rules.inline_forms_outside_a_form_panel(tmp_path) == [
+        "panels/name.html",
+        "panels/nested/password.html",
+    ]
+
+
+def test_the_form_panel_template_is_exempt_by_name(tmp_path: Path) -> None:
+    _write(tmp_path, "panels/form_panel.html", INLINE_FORM_INCLUDE)
+    _write(tmp_path, "panels/name.html", INLINE_FORM_INCLUDE)
+
+    offenders = template_rules.inline_forms_outside_a_form_panel(
+        tmp_path, exempt=("form_panel.html",)
+    )
+
+    assert offenders == ["panels/name.html"]
+
+
+def test_only_the_form_panel_template_includes_the_inline_form() -> None:
+    """A framework panel that holds a form is a FormPanel; no other panel
+    template lays the form out itself."""
+    assert template_rules.inline_forms_outside_a_form_panel(PANELS_DIR) == [
+        "form_panel.html"
+    ]
+    assert (
+        template_rules.inline_forms_outside_a_form_panel(
+            PANELS_DIR, exempt=("form_panel.html",)
+        )
+        == []
+    )

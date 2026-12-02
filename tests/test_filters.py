@@ -21,7 +21,7 @@ from panel_framework.filters import (
     TableFilter,
     ToggleFilter,
 )
-from panel_framework.tables import DataTable, _toolbar_entry
+from panel_framework.tables import FILTER_SEARCH_THRESHOLD, DataTable, _toolbar_entry
 from tests.helpers import make_stub
 from tests.stub_models import StubModel
 from tests.stub_panels import StubChildDataTable, StubDataTable, StubPlainDataTable
@@ -362,3 +362,33 @@ def test_an_unknown_period_value_is_ignored_with_no_error(widget: str) -> None:
 
     assert query.filters == {}
     assert rows.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("count", "searchable"),
+    [
+        (FILTER_SEARCH_THRESHOLD - 1, False),
+        (FILTER_SEARCH_THRESHOLD, False),
+        (FILTER_SEARCH_THRESHOLD + 1, True),
+    ],
+)
+@pytest.mark.parametrize("widget", _WIDGETS)
+def test_a_filter_is_searchable_only_with_more_choices_than_the_threshold(
+    widget: str, count: int, searchable: bool
+) -> None:
+    filter_ = ChoiceFilter(
+        "kind",
+        "Kind",
+        lookup="kind",
+        choices=[(str(number), f"Kind {number}") for number in range(count)],
+    )
+    table = _table_over(filter_, widget)
+    request = RequestFactory().get("/")
+
+    entry = _toolbar_entry(request, table.parse_query(request, "t"), filter_)
+
+    assert entry["searchable"] is searchable
+
+
+def test_the_filter_search_threshold_is_eight_choices() -> None:
+    assert FILTER_SEARCH_THRESHOLD == 8

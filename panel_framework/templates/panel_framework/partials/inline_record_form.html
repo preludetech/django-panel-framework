@@ -9,10 +9,13 @@ hx-indicator and hx-disabled-elt at that button by id, so the button shows
 its loading label and is disabled while the request runs. The form targets
 itself, so a 422 swaps the errors in place; a save answers 204 (or 200 with
 the re-rendered form) and focus returns to the first field by id. A field
-error is one line under the field row: the message alone, role=alert, with
-the id Django names in the input's aria-describedby. The form spaces its
+error is one line under its own field: the message alone, role=alert, with
+the id Django names in the input's aria-describedby. The fields are the one
+standard layout of a panel form: stacked one under another in a column capped
+at max-w-md, each with its label above and its help text and error below, so
+no two fields share a row and none runs the panel's width. The form spaces its
 children with a flex gap, not space-y: the hidden request-error element is the
-last child, and sibling margins would leave 12px under the field row, where a
+last child, and sibling margins would leave 12px under the fields, where a
 gap is only laid out between visible children. With JavaScript off the form
 posts plainly, which is why it carries a method, an action and a CSRF token;
 the action then redirects to the page with the outcome as a flash.
@@ -33,16 +36,15 @@ the action then redirects to the page with the outcome as a flash.
     {% if form.non_field_errors %}
         <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout>
     {% endif %}
-    <div class="flex flex-wrap gap-3">
+    <div class="flex max-w-md flex-col gap-4" data-form-fields>
         {% for field in form.visible_fields %}
-            <div class="form-field min-w-48 grow">
+            <div class="form-field">
                 {{ field.label_tag }}
                 {{ field }}
+                {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="mt-1 text-sm text-muted">{{ field.help_text }}</p>{% endif %}
+                {% include "panel_framework/partials/field_error.html" with field=field extra_class="mt-1 text-sm" only %}
             </div>
         {% endfor %}
     </div>
     {% include "panel_framework/partials/request_error.html" only %}
-    {% for field in form.visible_fields %}
-        {% include "panel_framework/partials/field_error.html" with field=field extra_class="text-sm" only %}
-    {% endfor %}
 </form>

@@ -1,0 +1,18 @@
+<c-vars url="" label="" variant="secondary" class="" />
+
+{% comment %}
+A button in a panel header (the card's `header_action` slot) or the page
+header: small. The one main create action is `primary`.
+
+Attributes:
+  url      Given: the button opens the dialog this URL's GET returns
+           (a <c-modal-trigger>), labelled by `label`.
+  label    The trigger's text, with `url`. Without `url` the default slot is
+           the button's content.
+  variant  "secondary" (default); "primary" for the one main action.
+
+Every other attribute (type, href, aria_label, icon_left, hx-*, data-*) reaches
+the button unchanged. There is no `size`: the place decides it.
+{% endcomment %}
+
+{% if url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}

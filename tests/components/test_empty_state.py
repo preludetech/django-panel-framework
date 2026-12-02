@@ -56,3 +56,18 @@ def test_compact_size_renders_the_slot() -> None:
     )
 
     assert "Add" in html
+
+
+def test_the_full_state_pads_itself_on_every_side() -> None:
+    html = render_cotton('<c-panel-empty-state icon="search" message="No results" />')
+
+    (classes,) = re.findall(r'<div class="([^"]*)"', html)
+    assert {"px-4", "py-6"} <= set(classes.split())
+    assert "py-10" not in classes.split()
+
+
+def test_the_compact_state_adds_no_padding() -> None:
+    html = render_cotton('<c-panel-empty-state size="compact" message="None" />')
+
+    assert "px-4" not in html
+    assert "py-6" not in html

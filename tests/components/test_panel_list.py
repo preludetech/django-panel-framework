@@ -118,3 +118,40 @@ def test_a_row_without_a_footer_slot_has_no_footer() -> None:
     row = _row('title="Intro course"', "<span>badge</span>")
 
     assert row.cssselect("[data-item-footer]") == []
+
+
+def test_a_trigger_slot_renders_directly_after_the_title() -> None:
+    row = _row(
+        'title="Intro course" href="/courses/1/"',
+        '<c-slot name="trigger"><button type="button">Quick view</button></c-slot>',
+    )
+
+    (trigger,) = row.cssselect("[data-row-trigger]")
+    assert trigger.text_content() == "Quick view"
+    (title,) = row.cssselect("a")
+    assert title.getnext() is trigger
+    # Above the stretched link, so the control inside it takes the click.
+    assert {"relative", "z-10", "shrink-0"} <= set(trigger.get("class").split())
+    assert "min-w-0" in title.get("class").split()
+
+
+def test_the_trigger_follows_an_unlinked_title_too() -> None:
+    row = _row(
+        'title="Intro course" detail="via Cohort A"',
+        '<c-slot name="trigger"><button type="button">Quick view</button></c-slot>',
+    )
+
+    (trigger,) = row.cssselect("[data-row-trigger]")
+    title = trigger.getprevious()
+    assert title.tag == "span"
+    assert title.text == "Intro course"
+    # The detail stays under the title and trigger, not beside them.
+    assert trigger.getparent().getnext().text == "via Cohort A"
+
+
+def test_a_row_without_a_trigger_slot_has_no_trigger_wrapper() -> None:
+    row = _row('title="Intro course" href="/courses/1/"')
+
+    assert row.cssselect("[data-row-trigger]") == []
+    (title,) = row.cssselect("a")
+    assert title.getparent().get("class") == "min-w-0 grow"
