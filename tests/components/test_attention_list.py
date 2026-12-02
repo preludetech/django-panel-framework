@@ -134,6 +134,23 @@ def test_a_quick_view_url_adds_one_trigger_beside_the_row() -> None:
     assert triggers[0].get("aria-label") == "Quick view: Thandi Mokoena"
 
 
+def test_the_quick_view_trigger_sits_in_the_subject_block_not_at_the_rows_end() -> None:
+    """The trigger used to be the row's last child, at the far right of the
+    row, away from the name it opens. It now follows the name inside the
+    subject block."""
+    html = render_cotton(
+        '<c-panel-attention-row subject="Thandi Mokoena" href="/learners/42/" user_id="42" '
+        'quick_view_url="/learners/42/__quick-view" />'
+    )
+
+    root = lxml.html.fromstring(html)
+    (trigger,) = root.xpath('.//a[@aria-controls="quick-view"]')
+    (name_block,) = trigger.xpath("preceding-sibling::div")
+
+    assert trigger.getparent().tag == "div"
+    assert name_block.xpath('.//a[@href="/learners/42/"]')
+
+
 def test_a_person_row_links_the_chip_and_name_together_with_the_reason_inside() -> None:
     html = render_cotton(
         '<c-panel-attention-row subject="Thandi Mokoena" href="/learners/42/" '
