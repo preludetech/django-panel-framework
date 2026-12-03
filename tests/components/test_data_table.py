@@ -321,11 +321,27 @@ def test_the_more_menu_lists_the_remaining_then_the_destructive_actions(
     document = _render(_bulk_panel(_SEVEN_ACTIONS))
 
     (menu,) = document.cssselect("fieldset > span [role='menu']")
-    assert _bar_labels(menu.cssselect("[role='menuitem']")) == [
+    items = menu.cssselect("[role='menuitem']")
+    assert _bar_labels([i for i in items if "lg:hidden" not in i.get("class")]) == [
         "Mark processed (classified)",
         "Discard",
         "Purge",
     ]
+
+
+def test_the_more_menu_holds_the_promoted_actions_first_for_tablet_widths(
+    mock_site_context: Site,
+) -> None:
+    """Between md and lg the promoted buttons are hidden, so the menu repeats
+    them first, hidden again from lg up."""
+    document = _render(_bulk_panel(_SEVEN_ACTIONS))
+
+    (menu,) = document.cssselect("fieldset > span [role='menu']")
+    items = menu.cssselect("[role='menuitem']")
+    assert _bar_labels(items[:4]) == ["Mark processed", "Archive", "Export", "Deactivate"]
+    assert all("lg:hidden" in item.get("class") for item in items[:4])
+    for button in document.cssselect("fieldset > button[type='submit']"):
+        assert "md:max-lg:hidden" in button.get("class")
 
 
 def test_the_more_menu_rule_sits_between_the_two_groups(
@@ -335,7 +351,7 @@ def test_the_more_menu_rule_sits_between_the_two_groups(
 
     (menu,) = document.cssselect("fieldset > span [role='menu']")
     roles = [child.get("role") for child in menu]
-    assert roles == ["menuitem", "separator", "menuitem", "menuitem"]
+    assert roles == ["menuitem"] * 5 + ["separator", "menuitem", "menuitem"]
 
 
 def test_only_destructive_menu_items_read_in_error_text(
@@ -409,7 +425,7 @@ def test_four_non_destructive_actions_render_no_inline_overflow(
     document = _render(_bulk_panel(_FOUR_ACTIONS))
 
     assert document.cssselect("[data-selection-overflow-inline]") == []
-    assert len(document.cssselect("fieldset[data-selection-actions] button")) == 4
+    assert len(document.cssselect("fieldset[data-selection-actions] > button")) == 4
 
 
 def test_a_bulk_tables_card_list_opens_with_a_select_all_header_row(
@@ -443,10 +459,13 @@ def test_a_table_without_bulk_actions_has_no_select_all_row(
     assert document.cssselect("[data-card-select-all]") == []
 
 
-def test_four_non_destructive_actions_render_no_menu(mock_site_context: Site) -> None:
+def test_four_non_destructive_actions_get_a_menu_only_between_md_and_lg(
+    mock_site_context: Site,
+) -> None:
     document = _render(_bulk_panel(_FOUR_ACTIONS))
 
-    assert document.cssselect("fieldset [role='menu']") == []
+    (wrapper,) = document.cssselect("fieldset > span.md\\:contents")
+    assert "lg:hidden" in wrapper.get("class").split()
 
 
 def test_a_menu_of_destructive_actions_alone_has_no_rule(
@@ -454,9 +473,8 @@ def test_a_menu_of_destructive_actions_alone_has_no_rule(
 ) -> None:
     document = _render(_bulk_panel([*_FOUR_ACTIONS, StubDiscardBulkAction()]))
 
-    assert (
-        len(document.cssselect("fieldset > span [role='menu'] [role='menuitem']")) == 1
-    )
+    items = document.cssselect("fieldset > span [role='menu'] [role='menuitem']")
+    assert len([i for i in items if "lg:hidden" not in i.get("class")]) == 1
     assert document.cssselect("fieldset [role='separator']") == []
 
 

@@ -16,6 +16,7 @@ changed_template_paths:
   - cotton/panel-card.html
   - panel_framework/panels/_panel_base.html
   - panel_framework/panels/_editable_list_base.html
+  - panel_framework/partials/table_selection_bar.html
 requires_settings_change: false
 requires_tailwind_rebuild: true
 ```
@@ -40,6 +41,10 @@ Changed:
 - An editable list's Add trigger sits in the panel header whether or not the list has entries.
   The empty state shows its message alone. At the cap the footer still shows the cap line.
 - `c-panel-card`'s header wraps: on a narrow card the `header_action` slot drops under the heading.
+- The selection bar is one row as tall as the toolbar between `md` and `lg`. The promoted action
+  buttons are hidden there and every action sits in the More menu, promoted ones first. Below `md`
+  and from `lg` up it is unchanged. A host that overrides `table_selection_bar.html` should copy the
+  `md:max-lg:hidden` and `lg:hidden` classes.
 
 Upgrade: set `renders_in_header = True` on each of your panel's add/create actions. Remove any
 `panel_header_action` override that rendered one by hand, and add

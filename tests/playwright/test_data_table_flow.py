@@ -93,6 +93,66 @@ def _check_bar_takes_toolbar_place(page: Page, list_url: str) -> None:
     expect(search, "toolbar shown beside the bar at 768px").to_be_hidden()
 
 
+def _check_bar_folds_promoted_actions_at_tablet_width(
+    page: Page, list_url: str
+) -> None:
+    """Between md and lg the bar is one row as tall as the toolbar, because
+    the promoted actions sit in the More menu instead of beside it. It used to
+    wrap to a second row. On a desktop they are text buttons, and on a phone
+    every action is still a button on its own line."""
+    table = page.locator("#stubs-table")
+    bar = page.locator("[data-total-count]")
+    search = table.get_by_role("searchbox")
+    promoted = bar.locator("fieldset > button[formaction]")
+    more = page.get_by_role("button", name="More actions")
+    toolbar_height = """el => {
+        let row = el;
+        while (row.parentElement && !row.parentElement.contains(
+            document.querySelector('#stubs-table table'))) row = row.parentElement;
+        return row.getBoundingClientRect().height;
+    }"""
+
+    page.set_viewport_size(QA_VIEWPORTS[1])
+    page.goto(list_url)
+    expected = search.evaluate(toolbar_height)
+    table.locator("tbody input[name='keys']:visible").first.check()
+    expect(bar).to_be_visible()
+    bar_box = bar.bounding_box()
+    assert bar_box is not None
+    assert abs(bar_box["height"] - expected) <= 1, (
+        f"bar is {bar_box['height']}px tall at 768px, the toolbar {expected}px"
+    )
+    assert promoted.count() == 4
+    for index in range(4):
+        expect(promoted.nth(index), "promoted action shown at 768px").to_be_hidden()
+    more.click()
+    menu = page.get_by_role("menu", name="More actions")
+    expect(menu.get_by_role("menuitem").first).to_be_visible()
+    assert menu.get_by_role("menuitem").all_inner_texts()[:4] == [
+        text.strip() for text in promoted.all_inner_texts()
+    ]
+    expect(menu.get_by_role("menuitem").last).to_have_text(re.compile("Discard"))
+
+    page.set_viewport_size(QA_VIEWPORTS[2])
+    page.goto(list_url)
+    table.locator("tbody input[name='keys']:visible").first.check()
+    for index in range(4):
+        expect(promoted.nth(index), "promoted action hidden at 1920px").to_be_visible()
+    more.click()
+    expect(
+        page.get_by_role("menu", name="More actions").get_by_role("menuitem")
+    ).to_have_count(1)
+
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    page.goto(list_url)
+    table.locator("ul li input[name='keys']").first.check()
+    expect(more).to_be_hidden()
+    boxes = [b.bounding_box() for b in bar.locator("fieldset button:visible").all()]
+    assert len(boxes) == 5, "a phone lists every action, once"
+    tops = [round(box["y"]) for box in boxes if box]
+    assert tops == sorted(set(tops)), "two phone bulk actions share a line"
+
+
 def _check_clearing_bar_returns_focus(page: Page, list_url: str) -> None:
     """Emptying the selection hides the bar that held focus, so focus goes to
     the page checkbox on screen: the header's on desktop, the card list's on
@@ -614,6 +674,7 @@ def test_data_table_flow(
         )
 
     _check_bar_takes_toolbar_place(page, list_url)
+    _check_bar_folds_promoted_actions_at_tablet_width(page, list_url)
     _check_clearing_bar_returns_focus(page, list_url)
 
 
