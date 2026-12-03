@@ -147,8 +147,9 @@ def _check_bar_folds_promoted_actions_at_tablet_width(
     page.goto(list_url)
     table.locator("ul li input[name='keys']").first.check()
     expect(more).to_be_hidden()
-    boxes = [b.bounding_box() for b in bar.locator("fieldset button:visible").all()]
-    assert len(boxes) == 5, "a phone lists every action, once"
+    phone_actions = bar.locator("fieldset button:visible")
+    expect(phone_actions, "a phone lists every action, once").to_have_count(5)
+    boxes = [b.bounding_box() for b in phone_actions.all()]
     tops = [round(box["y"]) for box in boxes if box]
     assert tops == sorted(set(tops)), "two phone bulk actions share a line"
 
