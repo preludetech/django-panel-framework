@@ -7,6 +7,42 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-card.html
+  - panel_framework/panels/_panel_base.html
+  - panel_framework/panels/_editable_list_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+A panel's add/create actions sit in the panel header, beside the heading.
+
+Added:
+
+- `PanelAction.renders_in_header`. An action that sets it renders in the panel header instead of
+  the footer. The panel's context holds those actions as `panel_header_actions`, and
+  `_panel_base.html` fills the `panel_header_action` block with them by default. A page header
+  still renders it like any other panel-level action.
+- `panel_framework.testing.action_rules`: `add_actions_not_in_header(actions, verbs, exempt)`
+  reports each action whose label starts with an add verb (Add, Create, Register, Import, New)
+  and that still renders in the footer. `subclasses_of(PanelAction)` gathers the actions to check.
+
+Changed:
+
+- `CreateInstanceAction` and `EditableListAddAction` set `renders_in_header = True`.
+- An editable list's Add trigger sits in the panel header whether or not the list has entries.
+  The empty state shows its message alone. At the cap the footer still shows the cap line.
+- `c-panel-card`'s header wraps: on a narrow card the `header_action` slot drops under the heading.
+
+Upgrade: set `renders_in_header = True` on each of your panel's add/create actions. Remove any
+`panel_header_action` override that rendered one by hand, and add
+`action_rules.add_actions_not_in_header` to your invariant tests.
+
 ## [0.3.0] - 2026-12-02
 
 ```yaml

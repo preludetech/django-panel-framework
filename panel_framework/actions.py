@@ -167,6 +167,11 @@ class PanelAction:
     #: but its trigger renders per row (the panel exposes its URL through
     #: `row_action_urls`) rather than in the panel's footer.
     renders_in_footer: bool = True
+    #: True for an add/create action (Add, Create, Register, Import, New): its
+    #: trigger renders in the panel header, beside the heading, instead of the
+    #: footer. Read only while `renders_in_footer` is True; a page header
+    #: still renders it like any other panel-level action.
+    renders_in_header: bool = False
     #: The request parameter naming the row a row-scoped action acts on.
     row_param: str | None = None
 
@@ -562,6 +567,7 @@ class CreateInstanceAction(FormPanelAction):
     """
 
     variant: str = "primary"
+    renders_in_header = True
     submit_buttons: list[dict[str, str]] = [
         ADD_ANOTHER_BUTTON,
         {"label": "Add", "variant": "primary", "loading_text": "Adding…"},
@@ -946,6 +952,7 @@ class _EditableListAction(PanelAction):
 class EditableListAddAction(_EditableListAction, FormPanelAction):
     action_name = "add_entry"
     capability_verb = "add"
+    renders_in_header = True
     submit_buttons = [{"label": "Add", "variant": "primary", "loading_text": "Adding…"}]
 
     def __init__(self, panel: EditableListPanel) -> None:

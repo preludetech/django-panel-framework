@@ -167,6 +167,23 @@ To put content around the fields, extend `panel_framework/panels/form_panel.html
 `panel_form_before` or `panel_form_after`. A panel template never includes
 `partials/inline_record_form.html` itself.
 
+### Where an action renders
+
+A panel-level action renders in the card footer by default. A panel's add/create action (its label
+starts with Add, Create, Register, Import or New) sets `renders_in_header = True` and renders in the
+panel header, right of the heading. The footer is for a form's submit and for status lines. An
+action with `renders_in_footer = False` renders per row instead.
+
+```python
+class RegisterForCourseAction(FormPanelAction):
+    label = "Register for a course"
+    action_name = "register_for_course"
+    renders_in_header = True
+```
+
+`panel_framework.testing.action_rules.add_actions_not_in_header` checks this rule in a host's
+invariant tests.
+
 ### Buttons
 
 A button's size follows from where it sits. A template never passes `size`. It takes the wrapper
@@ -184,7 +201,7 @@ button. With `url` and `label` it opens the dialog that URL returns:
 
 ```django
 <c-panel-button-table-cell url="{{ edit_url }}" label="Edit" />
-<c-panel-button-footer variant="primary" href="{{ new_url }}">Add course</c-panel-button-footer>
+<c-panel-button-header variant="primary" href="{{ new_url }}">Add course</c-panel-button-header>
 ```
 
 `tone="error"` on `c-panel-button` colours the label of a destructive action and leaves the

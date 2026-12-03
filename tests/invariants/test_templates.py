@@ -15,9 +15,10 @@ from django.db.models import Model
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 
+from panel_framework.actions import PanelAction
 from panel_framework.context import PanelContext
 from panel_framework.panels import Panel, TabSet
-from panel_framework.testing import template_rules
+from panel_framework.testing import action_rules, template_rules
 from panel_framework.views import SectionConfigBase
 from tests.helpers import make_stub
 from tests.stub_panels import StubDetailsPanel, StubHiddenPanel
@@ -62,6 +63,25 @@ RAW_TAILWIND_PALETTE_CLASS = re.compile(
 
 class _PlainPanel(Panel):
     title = "Plain"
+
+
+class _AddThingAction(PanelAction):
+    label = "Add thing"
+    action_name = "add_thing"
+    renders_in_header = True
+
+
+class _ArchiveAction(PanelAction):
+    label = "Archive"
+    variant = "secondary"
+    action_name = "archive"
+
+
+class _PanelWithHeaderAndFooterActions(Panel):
+    title = "With actions"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [_AddThingAction(), _ArchiveAction()]
 
 
 class _PanelWithTwoRefreshEvents(Panel):
@@ -168,6 +188,42 @@ def test_a_panel_with_no_actions_renders_no_footer(mock_site_context: Site) -> N
     html = _render(_bind(_PlainPanel))
 
     assert "<footer" not in html
+
+
+@pytest.mark.django_db
+def test_an_add_action_renders_in_the_panel_header_and_the_rest_in_the_footer(
+    mock_site_context: Site,
+) -> None:
+    document = lxml.html.fromstring(_render(_bind(_PanelWithHeaderAndFooterActions)))
+
+    (header,) = document.cssselect("header")
+    (footer,) = document.cssselect("footer")
+    assert "Add thing" in header.text_content()
+    assert "Add thing" not in footer.text_content()
+    assert "Archive" in footer.text_content()
+    assert "Archive" not in header.text_content()
+
+
+def test_an_add_action_left_in_the_footer_is_reported() -> None:
+    class AddInFooter(PanelAction):
+        label = "Register for a thing"
+
+    class RowAdd(PanelAction):
+        label = "Add note"
+        renders_in_footer = False
+
+    assert action_rules.add_actions_not_in_header(
+        [AddInFooter, RowAdd, _AddThingAction, _ArchiveAction]
+    ) == [f"{AddInFooter.__module__}.{AddInFooter.__qualname__} ('Register for a thing')"]
+
+
+def test_every_framework_add_action_renders_in_the_panel_header() -> None:
+    framework_actions = [
+        cls
+        for cls in action_rules.subclasses_of(PanelAction)
+        if cls.__module__.startswith("panel_framework.")
+    ]
+    assert action_rules.add_actions_not_in_header(framework_actions) == []
 
 
 @pytest.mark.django_db

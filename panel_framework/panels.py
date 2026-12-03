@@ -252,8 +252,9 @@ class Panel:
         """The context `template_name` renders with.
 
         Subclasses call `super()` and add keys. Actions the request may not
-        use are already filtered out. `actions` holds the footer's triggers;
-        `row_action_urls` maps each row-scoped action's name to its URL, for
+        use are already filtered out. `panel_header_actions` holds the
+        triggers beside the heading (add/create actions, `renders_in_header`);
+        `actions` holds the footer's triggers; `row_action_urls` maps each row-scoped action's name to its URL, for
         the cell template that renders its trigger per row.
         """
         available = self.available_actions
@@ -263,7 +264,16 @@ class Panel:
             "name": self.ctx.name,
             "base_url": self.ctx.base_url,
             "title": self.title,
-            "actions": [action for action in available if action.renders_in_footer],
+            "panel_header_actions": [
+                action
+                for action in available
+                if action.renders_in_footer and action.renders_in_header
+            ],
+            "actions": [
+                action
+                for action in available
+                if action.renders_in_footer and not action.renders_in_header
+            ],
             "row_action_urls": {
                 action.action_name: action.get_action_url(self.ctx)
                 for action in available

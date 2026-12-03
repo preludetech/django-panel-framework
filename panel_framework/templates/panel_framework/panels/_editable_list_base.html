@@ -31,13 +31,14 @@
             {% endfor %}
         </c-panel-list>
     {% else %}
-        <c-panel-empty-state message="{{ empty_message }}">
-            {% if add_trigger %}{% include "panel_framework/partials/editable_list_add_trigger.html" %}{% endif %}
-        </c-panel-empty-state>
+        <c-panel-empty-state message="{{ empty_message }}" />
     {% endif %}
 {% endblock panel_body %}
 
+{% block panel_header_action %}
+    {% if add_trigger %}{% include "panel_framework/partials/editable_list_add_trigger.html" %}{% endif %}
+{% endblock panel_header_action %}
+
 {% block panel_actions %}
     {% if cap_line %}<p class="text-sm text-muted" tabindex="-1" data-editable-list-cap>{{ cap_line }}</p>{% endif %}
-    {% if entries and add_trigger %}{% include "panel_framework/partials/editable_list_add_trigger.html" %}{% endif %}
 {% endblock panel_actions %}

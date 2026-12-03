@@ -26,6 +26,7 @@ PUBLIC_MODULES = [
     "run_records",
     "tables",
     "testing",
+    "testing.action_rules",
     "testing.template_rules",
     "views",
     "widgets",

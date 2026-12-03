@@ -1181,17 +1181,17 @@ def test_an_editable_list_shows_only_its_own_parents_entries(
     assert len(root.xpath("//section[@data-panel='entries']//ul/li")) == 1
 
 
-def test_an_empty_editable_list_shows_the_message_and_one_add_trigger_in_the_body(
+def test_an_empty_editable_list_shows_the_message_and_the_add_trigger_in_the_header(
     mock_site_context: Site,
 ) -> None:
     root = _entries_html(make_stub())
 
     assert "No entries yet." in root.text_content()
-    assert len(_add_triggers(root, "//div[@class]")) == 1
-    assert _add_triggers(root, "//footer") == []
+    assert len(_add_triggers(root, "//header")) == 1
+    assert len(_add_triggers(root, "//*")) == 1
 
 
-def test_an_editable_list_with_entries_has_the_add_trigger_in_the_footer(
+def test_an_editable_list_with_entries_has_the_add_trigger_in_the_header(
     mock_site_context: Site,
 ) -> None:
     parent = make_stub()
@@ -1199,7 +1199,7 @@ def test_an_editable_list_with_entries_has_the_add_trigger_in_the_footer(
 
     root = _entries_html(parent)
 
-    assert len(_add_triggers(root, "//footer")) == 1
+    assert len(_add_triggers(root, "//header")) == 1
     assert len(_add_triggers(root, "//*")) == 1
 
 
@@ -1381,7 +1381,7 @@ def test_an_editable_list_below_its_cap_shows_the_add_trigger_and_no_cap_line(
     root = _capped_entries_html(make_stub(), 1)
 
     assert _cap_lines(root) == []
-    assert len(_add_triggers(root, "//footer")) == 1
+    assert len(_add_triggers(root, "//header")) == 1
 
 
 def test_a_full_editable_list_shows_neither_when_the_add_is_denied(
