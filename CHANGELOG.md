@@ -28,6 +28,8 @@ Added:
   the footer. The panel's context holds those actions as `panel_header_actions`, and
   `_panel_base.html` fills the `panel_header_action` block with them by default. A page header
   still renders it like any other panel-level action.
+- `INLINE_FORM_TEMPLATE` joins `panel_framework.actions.__all__`. A host's own inline form action
+  already imported it.
 - `panel_framework.testing.action_rules`: `add_actions_not_in_header(actions, verbs, exempt)`
   reports each action whose label starts with an add verb (Add, Create, Register, Import, New)
   and that still renders in the footer. `subclasses_of(PanelAction)` gathers the actions to check.

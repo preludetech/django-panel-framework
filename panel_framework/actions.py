@@ -46,6 +46,7 @@ __all__ = [
     "EditableListEditAction",
     "EditableListRemoveAction",
     "FormPanelAction",
+    "INLINE_FORM_TEMPLATE",
     "ModalPanelAction",
     "PanelAction",
     "ReasonMixin",
