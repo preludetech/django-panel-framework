@@ -61,7 +61,7 @@ icon trails, so the DOM still holds only the one link to href.
                 {% if reason %}<p class="text-sm text-muted">{{ reason }}</p>{% endif %}
             {% endif %}
             </div>
-            {% if trigger.strip %}{{ trigger }}{% elif quick_view_url %}{% include "panel_framework/partials/quick_view_button.html" with href=href url=quick_view_url label=subject extra_class="relative z-10" only %}{% endif %}
+            {% if trigger.strip %}{{ trigger }}{% elif quick_view_url %}{% include "panel_framework/partials/quick_view_button.html" with href=href url=quick_view_url label=subject extra_class="relative z-10 max-md:-my-3" only %}{% endif %}
         </div>
         {% if slot.strip %}<div class="min-w-0 lg:grow">{{ slot }}</div>{% endif %}
     </div>

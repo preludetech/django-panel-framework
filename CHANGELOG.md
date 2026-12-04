@@ -7,6 +7,12 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+### Fixed
+
+- `panel-attention-row`: below md the quick view icon is now level with the name's first line. The 44px trigger used to hang below it.
+
 ## [0.4.0] - 2026-12-03
 
 ```yaml
