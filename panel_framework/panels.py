@@ -51,11 +51,22 @@ __all__ = [
     "PanelStack",
     "TabSet",
     "entry_count_text",
+    "region_id_for",
 ]
 
 #: How many permitted, non-destructive bulk actions the selection bar shows
 #: as buttons. Every other action goes under More.
 PROMOTED_BULK_ACTION_COUNT = 4
+
+
+def region_id_for(panel_url: str) -> str:
+    """The DOM id of the region the panel at `panel_url` renders in.
+
+    A link from outside the page can carry it as a fragment to land on that
+    panel. A `DataTablePanel` is the exception: its region is named by its
+    `table_key`.
+    """
+    return "panel-" + re.sub(r"[^\w-]+", "-", panel_url).strip("-")
 
 
 def entry_count_text(page_obj: Page, singular: object, plural: object) -> str:
@@ -237,7 +248,7 @@ class Panel:
         Derived from the panel's own URL, so it is unique on the page and no
         consumer ever writes one by hand.
         """
-        return "panel-" + re.sub(r"[^\w-]+", "-", self.ctx.base_url).strip("-")
+        return region_id_for(self.ctx.base_url)
 
     @cached_property
     def available_actions(self) -> list[PanelAction]:

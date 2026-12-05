@@ -33,6 +33,7 @@ from panel_framework.panels import (
     TabSet,
     neighbour_index,
     promote_bulk_actions,
+    region_id_for,
 )
 from panel_framework.tables import Column, DataTable, ExportColumn
 from panel_framework.views import (
@@ -149,6 +150,15 @@ def test_two_children_get_different_region_ids() -> None:
     first, second = _Tabs(_ctx()).get_children()
 
     assert first.region_id != second.region_id
+
+
+def test_region_id_for_names_the_region_of_the_panel_at_that_url() -> None:
+    stack = _Stack(_ctx())
+
+    assert region_id_for(stack.ctx.base_url) == stack.region_id
+    assert region_id_for("/accounts/profile/__panels/password") == (
+        "panel-accounts-profile-__panels-password"
+    )
 
 
 def test_tab_set_reads_its_active_child_from_the_request_path() -> None:

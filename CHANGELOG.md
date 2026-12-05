@@ -9,6 +9,10 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 
 ## [Unreleased]
 
+### Added
+
+- `panel_framework.panels.region_id_for(panel_url)`: the DOM id of the region the panel at that URL renders in, the same id `Panel.region_id` gives. A host that links to a page at one of its panels builds the fragment with it instead of repeating the rule.
+
 ### Fixed
 
 - `panel-attention-row`: below md the quick view icon is now level with the name's first line. The 44px trigger used to hang below it.
