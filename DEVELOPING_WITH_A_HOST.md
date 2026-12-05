@@ -86,7 +86,7 @@ locked copy is in use: link again.
 
 ### 5. Release a change to the host
 
-1. Commit the change in the framework, tag it and push the tag.
+1. Release the change in the framework: see `RELEASING.md`.
 2. In the host, bump the tag in `pyproject.toml`, run `uv lock`, and run the host's tests, all in
    one host change.
 
@@ -97,11 +97,12 @@ so a sync can't swap the link out before the check sees it.
 
 ## Optional: paired worktrees
 
-If the host uses git worktrees, give the framework a worktree with the same branch name and have
-the host's link step pick it, falling back to the locked copy when there isn't one:
+If the host uses git worktrees, give each host branch that changes the framework a framework
+worktree and branch of the same name, and have the host's link step pick it. A host branch without
+one keeps the locked copy:
 
 ```sh
-dir="${PANEL_FRAMEWORK_DIR:-$PANEL_FRAMEWORK_REPO/$(git branch --show-current)}"
+dir="$PANEL_FRAMEWORK_REPO/$(git branch --show-current)"
 if [ -f "$dir/pyproject.toml" ]; then
     uv pip install --no-deps -e "$dir"
     export UV_NO_SYNC=1
@@ -110,5 +111,10 @@ else
 fi
 ```
 
-Create the framework worktree by hand:
-`git -C "$PANEL_FRAMEWORK_REPO" worktree add "<branch>" -b "<branch>"`.
+Create the framework worktree from `main`:
+`git -C "$PANEL_FRAMEWORK_REPO" worktree add -b "<branch>" "<branch>" main`.
+
+While the host branch is in progress, push the framework branch and pin the host to its commit, so
+the host's CI installs the code its tests need. When the host branch is ready to merge, rebase the
+framework branch onto `main`, fast-forward `main` to it, run the framework's tests there, release
+by `RELEASING.md`, and pin the host to the tag. A host should not merge while it pins a commit.

@@ -1,0 +1,21 @@
+# Releasing
+
+A release is a commit on `main` and a tag on that commit. Tags are never moved, and `main` is
+never rewritten.
+
+1. Start from a clean `main` that holds the change, with `uv run pytest` passing.
+2. Pick the version. Before 1.0: a fix raises the patch number; a new feature or a breaking change
+   raises the minor number. A breaking change follows the deprecation rule at the top of
+   `CHANGELOG.md`.
+3. Set `version` in `pyproject.toml`, then run `uv lock` so `uv.lock` records it.
+4. Add the `## [<version>] - <date>` entry at the top of the entries in `CHANGELOG.md`. It opens
+   with the flag block that says what the upgrade asks of a host, then lists the changes under
+   `Added`, `Changed`, `Fixed` and `Removed`.
+5. Update the tag in the install snippet in `README.md`.
+6. If a template or `panel_framework/css/` changed, run `npm run panel_framework_css` and include
+   the rebuilt stylesheet. CI fails when the committed stylesheet is not the build's output.
+7. Commit all of it as `Release v<version>`.
+8. Check the release: `uv run python -m tests.check_release_tag v<version>` prints nothing.
+9. Tag the commit `v<version>`, then push `main` and the tag.
+
+A host then pins the tag: see `DEVELOPING_WITH_A_HOST.md`.
