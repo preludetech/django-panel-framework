@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 __all__ = [
     "ADD_ANOTHER_BUTTON",
     "CHOOSE_AGAIN_MESSAGE",
+    "INLINE_FORM_TEMPLATE",
     "ConfirmAction",
     "CreateInstanceAction",
     "DeleteAction",
@@ -46,7 +47,6 @@ __all__ = [
     "EditableListEditAction",
     "EditableListRemoveAction",
     "FormPanelAction",
-    "INLINE_FORM_TEMPLATE",
     "ModalPanelAction",
     "PanelAction",
     "ReasonMixin",
@@ -611,6 +611,10 @@ class EditAction(FormPanelAction):
     submit_buttons: list[dict[str, str]] = [
         {"label": "Save", "variant": "primary"},
     ]
+    #: Queued as a success message when the form saves; empty queues none.
+    #: Over htmx it shows as a toast only where the host attaches queued
+    #: messages to the response, as an out-of-band fragment in a toast region.
+    success_message: str = ""
 
     def __init__(
         self,
@@ -643,11 +647,21 @@ class EditAction(FormPanelAction):
         model_form.save()
         instance = self.event_instance(model_form)
         response = HttpResponse(status=204)
+        if self.success_message:
+            messages.success(ctx.request, self.success_message)
+            # htmx drops a 204's body, and the toast rides in the body. The
+            # 200 swaps nothing: a dialog closes on closeModal, and a form in
+            # a panel stays put while the panel's refresh event shows the
+            # saved values.
+            response.status_code = 200
+            response["HX-Reswap"] = "none"
         # The page heading is named by the section, not by str(instance), so
         # the title a save sends back has to come from the same place.
         response["HX-Trigger"] = build_hx_trigger(
             self.get_success_events(instance),
-            close_modal=True,
+            # A form in a panel has an inline_form_id; a row action's form
+            # is a dialog too.
+            close_modal=not self.inline_form_id,
             title=ctx.config.get_instance_label(instance),
         )
         return response

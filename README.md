@@ -163,6 +163,13 @@ class RenamePanel(FormPanel):
 `submit_label` defaults to "Save". A `FormPanel` whose request has no such action raises
 `ImproperlyConfigured`, so hide the panel from a request that may not use its form.
 
+An `EditAction` saves a model form this way too. Set `success_message` to have a save queue it
+with Django's `messages`. The save then answers 200 with `HX-Reswap: none` rather than 204, because
+htmx drops a 204's body. A form in a panel stays where it is, and a dialog closes. Over htmx the
+message shows as a toast only where the host's middleware adds queued messages to the response, as
+an out-of-band fragment appended to a toast region. With JavaScript off it shows on the page the
+save redirects to.
+
 To put content around the fields, extend `panel_framework/panels/form_panel.html` and fill
 `panel_form_before` or `panel_form_after`. A panel template never includes
 `partials/inline_record_form.html` itself.

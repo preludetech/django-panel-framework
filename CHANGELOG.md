@@ -11,7 +11,12 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 
 ### Added
 
+- `EditAction.success_message`. A save queues it with Django's `messages` and answers 200 with `HX-Reswap: none` instead of 204, so the message can reach the page as a toast. A dialog edit still closes, and a form in a panel stays where it is. A host that wrapped `EditAction.form_valid` to do the same can set the attribute instead.
 - `panel_framework.panels.region_id_for(panel_url)`: the DOM id of the region the panel at that URL renders in, the same id `Panel.region_id` gives. A host that links to a page at one of its panels builds the fragment with it instead of repeating the rule.
+
+### Changed
+
+- A save from an `EditAction` with an `inline_form_id` (a form in a panel) no longer sends `closeModal` in its `HX-Trigger`. No dialog is open to close.
 
 ### Fixed
 

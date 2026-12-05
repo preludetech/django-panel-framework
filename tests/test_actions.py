@@ -25,6 +25,7 @@ from django.test import RequestFactory
 
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
+    INLINE_FORM_TEMPLATE,
     ConfirmAction,
     CreateInstanceAction,
     DeleteAction,
@@ -880,6 +881,103 @@ def test_edit_action_form_valid_saves_and_returns_trigger(
         {"itemChanged": [str(item.pk)]}, close_modal=True, title="New Name"
     )
     assert "HX-Redirect" not in response
+
+
+class _InlineEditAction(EditAction):
+    """An edit form rendered in a panel rather than a dialog."""
+
+    template_name = INLINE_FORM_TEMPLATE
+    renders_in_footer = False
+    inline_form_id = "stub-edit-form"
+    autofocus_first_field = False
+    success_message = "Name saved"
+
+
+def _edit_post(post: dict[str, str], *, htmx: bool = True) -> HttpRequest:
+    headers = {"HX-Request": "true"} if htmx else {}
+    request = RequestFactory().post("/", post, headers=headers)
+    request.user = make_staff_user()
+    request.session = {}
+    request._messages = FallbackStorage(request)
+    return request
+
+
+@pytest.mark.django_db
+def test_an_inline_edit_answers_200_that_swaps_nothing_and_queues_its_message(
+    mock_site_context: Site,
+) -> None:
+    """htmx drops a 204's body, so the toast needs a 200; the form stays put."""
+    item = make_stub(name="Old Name")
+    action = _InlineEditAction(
+        form_class=_StubModelForm,
+        form_title="Edit Item",
+        instance=item,
+        success_events=("itemChanged",),
+    )
+    request = _edit_post({"name": "New Name"})
+
+    response = action.handle_submit(_ctx(request, item))
+
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert response["HX-Trigger"] == build_hx_trigger(
+        {"itemChanged": [str(item.pk)]}, close_modal=False, title="New Name"
+    )
+    assert [str(m) for m in get_messages(request)] == ["Name saved"]
+
+
+@pytest.mark.django_db
+def test_a_dialog_edit_with_a_success_message_answers_200_and_closes_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    item = make_stub(name="Old Name")
+    action = EditAction(
+        form_class=_StubModelForm, form_title="Edit Item", instance=item
+    )
+    action.success_message = "Saved"
+    request = _edit_post({"name": "New Name"})
+
+    response = action.handle_submit(_ctx(request, item))
+
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert json.loads(response["HX-Trigger"])["closeModal"] == {}
+    assert [str(m) for m in get_messages(request)] == ["Saved"]
+
+
+@pytest.mark.django_db
+def test_an_edit_without_a_success_message_queues_none(
+    mock_site_context: Site,
+) -> None:
+    item = make_stub(name="Old Name")
+    action = _InlineEditAction(
+        form_class=_StubModelForm, form_title="Edit Item", instance=item
+    )
+    action.success_message = ""
+    request = _edit_post({"name": "New Name"})
+
+    response = action.handle_submit(_ctx(request, item))
+
+    assert response.status_code == 204
+    assert "HX-Reswap" not in response
+    assert list(get_messages(request)) == []
+
+
+@pytest.mark.django_db
+def test_a_plain_inline_edit_post_redirects_with_the_message_queued(
+    mock_site_context: Site,
+) -> None:
+    """With JavaScript off the page reloads and shows the message as a flash."""
+    item = make_stub(name="Old Name")
+    action = _InlineEditAction(
+        form_class=_StubModelForm, form_title="Edit Item", instance=item
+    )
+    request = _edit_post({"name": "New Name"}, htmx=False)
+
+    response = action.handle_submit(_ctx(request, item))
+
+    assert response.status_code == 303
+    assert [str(m) for m in get_messages(request)] == ["Name saved"]
 
 
 class _LabelledConfig(RecordingCapabilityConfig):
