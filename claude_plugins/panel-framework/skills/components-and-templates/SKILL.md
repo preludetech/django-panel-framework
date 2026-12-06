@@ -1,0 +1,152 @@
+---
+name: components-and-templates
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, refocusAfterRequest, tabStrip). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
+allowed-tools: Read, Grep, Glob, Skill
+---
+
+# Components and templates
+
+## Where the inventory lives
+
+The framework's templates are in `panel_framework/templates/` inside the installed package;
+`panel_framework.__file__` locates it. Do not copy a component list into a host's docs: read the
+directory, which is always current.
+
+- `panel_framework/templates/cotton/`: the cotton components. `data-table`, `data-table-card`,
+  `data-table-actions` and `data-table-cells/` draw tables; `modal-header`, `modal-body`,
+  `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs; the `panel-*` set draws
+  everything else (page, header, toolbar, card, list, callout, button, chip, badge, date,
+  pagination, dropdown menu, skeleton, stat tiles, definition lists).
+- `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
+  selection bar, empty state, modal host, quick view host, discard prompt, error summary,
+  breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell), `views/` and `panels/`.
+- `panel_framework/templatetags/panel_tags.py` and `data_table_tags.py`: the tags and filters
+  the templates load. They are private: a host calls the components, not the tag modules.
+- `panel_framework/CUSTOMISING.md` lists every primitive, the shell pieces and the hooks an
+  override keeps. When the file is not on disk, read
+  `https://raw.githubusercontent.com/preludetech/django-panel-framework/v<plugin version>/panel_framework/CUSTOMISING.md`,
+  with `<plugin version>` read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
+- `panel_framework/reference.py` builds the reference page from
+  `panel_framework/templates/panel_framework/reference/_examples.html`: one rendered example of
+  each component, the quickest way to see one.
+
+A component tag is a template file: `<c-panel-callout>` is `cotton/panel-callout.html`. A tag with
+no file behind it renders nothing and fails the framework's cotton name check, so look the file up
+before writing a tag.
+
+## Overriding a template
+
+Django uses the first template it finds for a path. To replace a framework template, add one at
+the same path (`panel_framework/partials/modal_host.html`, `cotton/panel-card.html`) in a
+directory listed in the host's template `DIRS`, or in an app listed before `panel_framework` in
+the settings' installed-apps list. Override the smallest piece: the shell is split into small templates for that
+reason (`panel_framework/CUSTOMISING.md`, "Templates"). An override keeps the ids, `data-*`
+attributes and Alpine names the original carries, because the framework's scripts find elements
+through them (`panel-framework:host-contract` lists the ids).
+
+A host's own wrapper around a primitive (its button, its back link) is the host's. A framework
+template never includes a host component or template: it draws every control with its own
+`panel-*` primitive.
+
+## Controls are components
+
+Framework templates draw their buttons, chips, callouts, dates, pagination and dropdown menus with
+the package's primitives: `panel-button`, `panel-button-group`, `panel-chip`, `panel-callout`,
+`panel-back-link`, `panel-date`, `panel-datetime`, `panel-pagination`, `panel-dropdown-menu`,
+`panel-dropdown-menu-separator`, `panel-icon` and `panel-page`. The framework's own styles
+(`.panel-surface`, `.panel-canvas`, `.panel-heading`, `.panel-btn`, the modal host, the selection
+bar and the compact table) live in the package's compiled stylesheet, not in a host's component
+CSS.
+
+Every anchor in a panel page is a control. The base layer underlines every `<a>`, and that
+underline means "a link inside prose", which these templates never hold. A control takes the
+component for its job:
+
+- A person: `<c-panel-person-link>` (avatar and name), the one way a person is linked from a row,
+  a card, an attention list or a dialog.
+- A way back: `<c-panel-back-link>`.
+- A text action ("Edit", "Change", "Clear all"): `<c-panel-button variant="link">`.
+- A clickable row, a sort header or a filter choice: the row-link style (`no-underline
+  text-on-surface`, or `text-muted` for a secondary one).
+
+An anchor whose class list names neither `no-underline` nor `btn` has been forgotten.
+`panel_framework.testing.template_rules.anchors_without_classes` and `hand_styled_control_links`
+enforce this; the Alpine and button rules are in `panel-framework:actions-and-bulk-actions`.
+
+## Padding, gaps and phones
+
+- Every control has padding on all four sides. The base `<select>` rule draws its chevron inside
+  the end padding, clear of the edge.
+- Siblings sit apart through the container (`gap-*` or `space-*`); children carry no margins.
+- A list value in a details panel sits flush with its label: the bullets line up with the label's
+  first letter. Override the base `ul` margin (`ml-0`) and keep wrapped lines under the text. Its
+  items sit close together: override the base list spacing (`space-y-1`, `py-0` on each item). The
+  exception is a list of rows that each carry a title, a muted line and a bar: `space-y-2`, at
+  least 8px, with no rule or box between rows.
+- On a phone a button is as wide as its label and as tall as at desktop; its 44px hit area is
+  invisible (`panel-framework:actions-and-bulk-actions`).
+- A standalone text link (a name alone on its line or in a row, not part of a sentence) gets an
+  invisible 44px-tall hit area on a phone, the way a button does, and sits far enough from the
+  control beside it (a quick view icon) that the two hit areas never overlap. A link inside a
+  sentence or a comma-separated list stays inline text at its text height.
+- A status badge stays on one line, so its label is a few words naming the state, short enough to
+  fit a 375px phone card's value cell. The detail goes in the flag's reason beside it, never in the
+  label. A reason shows only when it adds a fact the badge lacks (a number of days). Two badges
+  never say the same thing: a badge that already covers a flag shows alone.
+- Vertical space follows one scale, and the components own it:
+  - 4px (`space-y-1`) inside one field: the items of one list value (8px, `space-y-2`, for rows
+    that each carry a title, a muted line and a bar).
+  - 12px (`gap-y-3`, `mt-3`) between the fields of a card or an inline
+    `<c-panel-definition-list>`, and between a card's title block and its fields.
+  - 16px (`py-4`) above and below a card's content, with the list's rule between cards.
+
+  A card template takes this spacing from `<c-panel-definition-list>` and `<c-data-table-card>`,
+  plus `mt-3` above its fields; it sets no `gap-y-1` or `mt-1` of its own.
+- Every card value except the title reads `<column header>: <value>` through
+  `<c-panel-definition-row label>`; no value floats under the title without its label. A custom
+  `card_template_name` labels its values the same way the default card does.
+- A card's buttons sit in its item footer (`data-item-footer`, `mt-3`), 12px under the last field.
+  A card that holds both per-item buttons and whole-row buttons draws one rule above the whole-row
+  buttons, spanning the card's content column. A card with only whole-row buttons draws no rule.
+
+## The stylesheet
+
+The compiled stylesheet is a build output of the package's CSS sources and of the Tailwind classes
+its templates use. After any change to those sources or to a class in a framework template, run
+`npm run panel_framework_css` in the package; a stale stylesheet fails the package's token and
+template tests. A host that builds its own Tailwind stylesheet instead runs
+`manage.py write_panel_framework_css` before each build (`panel-framework:host-contract`), and its
+own build command is the `Tailwind build command` key in `.claude/panel-framework/config.md`.
+When the key is blank, report it as missing.
+
+## Alpine components
+
+The framework registers its components in `panel_framework/js/alpine-components.js` and
+`panel_framework/js/shell-components.js`. The CSP build of Alpine runs no inline expression, so a
+handler is a method name (`x-on:click="toggle"`), and every name a template binds is declared by
+its component. Components owned by another skill: `rowDetail`, `childRows`, `tableSelection`,
+`filterSearch` and the `bulkRuns` store are in `panel-framework:tables-and-filters`; `appModal` and
+`quickView` are in `panel-framework:dialogs-and-quick-view`. The rest, with the template that
+mounts each:
+
+- `panelDropdownMenu`: opens, closes and positions a dropdown menu, moves focus into it on a
+  keyboard open and closes on Esc, outside click and window scroll. Mounted by
+  `cotton/panel-dropdown-menu.html`.
+- `sidePanel`: owns the navigation dialog, its toggle and the mobile sheet's open state, and
+  declares `running` (always false) for the shared close control. Mounted by the shell wrapper in
+  `panel_framework/shell/base.html`, and by `cotton/panel-toolbar.html` when `sheet_key` is set.
+- `refreshTimer`: polls its own `hx-get` while the browser tab is visible, every
+  `data-poll-seconds`, through the global `visibilityPoller` helper in `shell-components.js`.
+  Mounted by the menu count in `panel_framework/partials/sidebar_nav.html`.
+- `eventRefresh`: refetches its region when a domain event named in `data-refresh-events` fires on
+  `<body>`, keeping the current query string; `data-url`, `data-target`, `data-select` and
+  `data-swap` shape the request. Mounted by `panel_framework/partials/list_refresh.html` and
+  `panel_framework/views/_instance_header.html`.
+- `refocusAfterRequest`: after an htmx request, focuses the element whose id `data-refocus-id`
+  names, so a submit button disabled for its request does not drop focus to `<body>`. Mounted by
+  `panel_framework/partials/inline_record_form.html`.
+- `tabStrip`: scrolls the tab strip so the active tab is in view on a narrow screen. Mounted by
+  `panel_framework/panels/_tab_nav.html`.
+
+A new component is registered in one of those two files, and a template that names an
+unregistered `x-data` stays inert.
