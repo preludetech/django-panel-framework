@@ -10,7 +10,144 @@ All optional.
 | `PANEL_TABLE_PAGE_SIZE` | `10` | Rows per page for a table with no `page_size` of its own. |
 | `PANEL_FRAMEWORK_SITE_RESOLVER` | `panel_framework.sites.current_site_or_none` | Dotted path of a callable that takes the request and returns its `Site`, or `None`. A project serving several sites from one process must set its own. |
 
-## Panels and components
+## Host requirements
+
+The framework works as installed. A project that mounts it provides these, and a system check
+reports each one that is missing. `manage.py check` runs them. An id in
+`SILENCED_SYSTEM_CHECKS` silences a warning.
+
+- **Icons.** Every icon is drawn through `c-panel-icon`, which takes `name`, `class` and
+  `aria_label`. `panel_framework.checks.REQUIRED_ICON_NAMES` is the set of names the framework's
+  templates draw, and the package ships a body for each. A project that overrides `c-panel-icon`
+  must draw every name in that set. A name the project's own data supplies (a sidebar item's
+  `icon`, an empty state's `icon`) needs a body too, or rendering raises `TemplateDoesNotExist`.
+- **The page shell.** `panel_framework_view` renders `panel_framework/shell/base.html` unless the
+  view passes `template_name`. A project's own base template includes the pieces in
+  `panel_framework/shell/`: `styles.html`, `scripts.html`, `alpine.html`, `toasts.html`,
+  `navigation.html` and `overlays.html`. It must carry the CSRF token in `hx-headers` on `<body>`,
+  wrap the navigation and main region in a `sidePanel` element, and put the page in
+  `#interface-main` with the overlays outside it.
+- **Scripts.** Load htmx 2.x, then `panel_framework/js/shell-components.js`, then
+  `panel_framework/js/alpine-components.js`, then the project's own Alpine components, and
+  Alpine's CSP build last.
+- **Element ids.** The framework's scripts find elements by id. A project does not reuse
+  `#interface-main`, `#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`,
+  `#page-title`, `#app-modal`, `#app-modal-body`, `#scope-announcer`, `#toast-region-polite`,
+  `#toast-region-assertive` or any id starting `quick-view`.
+- **Stylesheet.** A project that builds its own Tailwind stylesheet runs
+  `manage.py write_panel_framework_css` before each build and imports the file it writes.
+- **Site resolution.** `PANEL_FRAMEWORK_SITE_RESOLVER` names a callable that takes the request and
+  returns its `Site`, or `None` or a `RequestSite` for a request that belongs to no site.
+  `panel_framework.sites.resolve_site(request)` calls it once per request and returns the `Site` or
+  `None`. An unimportable or non-callable path, or a return value of any other type, raises
+  `ImproperlyConfigured`. The default honours `settings.SITE_ID` over the host name, so a project
+  serving several sites from one process sets its own resolver.
+- **A durable task backend.** A bulk action over `BULK_BACKGROUND_THRESHOLD` rows runs as a
+  background task. Set `TASKS["default"]["BACKEND"]` to a durable backend and run a worker.
+- **Housekeeping.** The framework schedules nothing. `panel_framework.housekeeping` holds the
+  sweeps a project schedules over the models that hold run records:
+  `mark_unpicked_runs_failed(model, max_age_seconds)` closes a queued record no worker took;
+  `mark_orphaned_runs_failed(model, max_age_seconds)` closes a running record started longer ago
+  than that; `delete_finished_records` deletes records finished more than `retention_days` ago;
+  `sweep_run_records` does all three for one model and returns `(unpicked, orphaned, deleted)`.
+  Neither closing sweep requeues or reruns the work. Each takes an optional `report_closed`
+  callback, called once per closed record with its model, primary key and site id.
+- **Public names.** A module lists what a project may import in `__all__`. `tasks`, `checks`,
+  `field_display` and `templatetags` are private.
+
+### System checks
+
+| Id | Level | Fires when |
+| --- | --- | --- |
+| `panel_framework.E001` | error | a name in a panel's `fields` is not a field, property or method on its model |
+| `panel_framework.E002` | error | a panel declares `fields` but no `model` |
+| `panel_framework.E003` | error | a value in a panel's `children` is not a `Panel` subclass |
+| `panel_framework.E004` | error | a `DataTablePanel`, or a `ListViewConfig` that declares `list_view`, has no `table_key` |
+| `panel_framework.E005` | error | a `table_key` is not lowercase letters, digits and underscores |
+| `panel_framework.E006` | error | two descendant tables of one container share a `table_key` |
+| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export` |
+| `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
+| `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
+| `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
+| `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
+| `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
+| `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
+
+The panel checks (E001 to E009) walk every `Panel` and `ListViewConfig` subclass reachable from the
+root URLconf, which they import first. `panel_framework.W002` counts sites, so it runs only under
+`migrate` or `manage.py check --database default`.
+
+## Panels and views
+
+### Panels
+
+A `Panel` subclass is a definition: `model`, `fields`, `children`, `template_name`,
+`refresh_events`. An instance is bound fresh per request from a `PanelContext` and is what
+renders, so a definition holds no request state. The shapes are in `panel_framework.panels`:
+
+| Class | What it shows |
+| --- | --- |
+| `PanelStack` | its children, one under another |
+| `TabSet` | its children as tabs |
+| `DataTablePanel` | a data table in a card |
+| `InstanceDetailsPanel` | the `fields` of the bound instance, read-only, or editable with `editable = True` and a `form_class` |
+| `EditableListPanel` | the entries that belong to the page's instance, each with Edit and Remove, and one Add trigger |
+
+An `EditableListPanel` sets `form_class` (or overrides `get_form_class()`) and `parent_field`, the
+foreign key from an entry to the page's instance. It also sets `refresh_events`, and may set
+`empty_message`, `noun`, `max_entries` (the cap line replaces the Add trigger) and `layout`
+(`"list"`, the default, or `"table"`). It implements `get_entries()` and `get_summary(entry)`,
+which returns an `EditableListSummary(title, detail)`.
+
+### Context
+
+`PanelContext` carries the request, the bound instance and the list-level scope.
+`ctx.once(key, load)` runs `load` the first time the request asks for `key` and returns the stored
+value afterwards, so a dialog's hooks that each need the same row reach the database once. The
+key must name everything the value depends on, since every context of one request shares the
+store. A `load` that raises stores nothing.
+
+### Lazy panels
+
+`panel_framework.lazy_panels.LazyBodyPanel` is for a body that costs a gather. The first render is
+a skeleton that fetches the body, and `get_loaded_context()` runs only on that fetch.
+
+- `load_label`: the link text a browser without JavaScript follows.
+- `skeleton_shape` and `skeleton_lines`: the skeleton's shape.
+- `show_as_of = True`: draws "As of <time>" above the body. `get_loaded_context()` returns the
+  aware datetime the data was computed under `"as_of"`. Without one the stamp is the render time.
+  `None` shows no stamp, and a naive or non-datetime value raises.
+- `get_loaded_context()` raises `panel_framework.errors.PanelBodyTooLargeError` for a body that is
+  too large, and the region shows the error's message in place of the body.
+
+### Views
+
+Each section is a class that subclasses a config in `panel_framework.views` and is mounted
+through `panel_framework_view(sections, request, path_string, url_name=...)`.
+
+- `ListViewConfig`: a section's table page. It declares `list_view` (the table panel), a
+  `table_key`, and optionally `quick_view`. `get_back_link(request, instance)` returns the
+  `(label, url)` an instance page's back link goes to, or `None` for the section's own list.
+- `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`.
+- `InstanceView`: `get_actions()` returns the actions that belong to the instance as a whole.
+  `get_header_actions()` picks which of them the page header draws, all by default.
+  `header_refresh_events` names the events that make the header fetch itself again.
+  `get_status_badge()` returns a `StatusBadge`, `get_stats()` returns `HeaderStat`s and
+  `get_subtitle()` returns one line under the heading.
+- `in_menu = False` keeps a section out of the menu while its paths still resolve.
+  `section.is_in_menu(request)` also applies `is_visible` and `is_available`.
+- A section with `list_view = None` has no list page: its bare list path is a 404 when
+  `in_menu = False`, and raises `ImproperlyConfigured` when the section is still in the menu.
+
+### Layout inside a panel
+
+A page has three layers: the header band (`.panel-surface`), the canvas (`.panel-canvas`) and the
+cards on it. The canvas holds boxes only (a `c-panel-card`, a boxed `c-panel-stat-tile` or a table
+panel), so a notice, a date line or a button goes inside the card it is about. Each panel does
+one job: a tab with several jobs is a `PanelStack` with one panel per job. A panel's title is the
+only heading for its job, and nothing inside a card is boxed again.
+
+## Form panels, buttons and rows
 
 ### Form panels
 
@@ -120,3 +257,372 @@ For a paged list that is not a `DataTable`, `list_page_links(page_obj, param="pa
 
 A filter with more than 8 choices opens with a search box that narrows its options by label. The
 number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a setting.
+
+## Tables and filters
+
+### The table
+
+`panel_framework.tables` holds `DataTable`, `Column` and `TableQuery`. A `DataTable` subclass sets:
+
+| Member | Meaning |
+| --- | --- |
+| `get_queryset(request)` | the rows, scoped to what the request may see, with every relation a column reads already selected or prefetched |
+| `get_columns()` | the `Column`s, left to right |
+| `search_fields` | the fields the search box looks in |
+| `default_sort` | the `sort_field` the queryset's own ordering already applies |
+| `noun`, `noun_singular` | the words the caption, footer, selection bar and bulk dialogs use; empty means the model's verbose names |
+| `get_filters()` | the table's filters |
+| `get_export_columns()` | the export's columns; an empty list turns the export off |
+| `get_row_label(row)` | the accessible name of the row's selection checkbox |
+| `empty_message`, `empty_no_results`, `empty_state_template_name` | the empty states |
+| `page_size` | rows per page, else `PANEL_TABLE_PAGE_SIZE` |
+| `compact` | shorter rows from `md` up |
+| `card_template_name`, `cards_when_narrow` | the card body used below `md`, and whether the cards show whenever the table's own container is too narrow |
+
+A column sorts only when `sortable = True`. Its `sort_field` defaults to `text_attr` or `attr`,
+and a sort naming a field no sortable column owns is dropped.
+
+`TableQuery` is one table's slice of the query string: search, sort, page and filters, each
+prefixed with the `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`), so two tables on one page
+never read each other's parameters. Build a link to another state of a table from the query's
+`*_changes` methods.
+
+### Row detail, child rows and computed rows
+
+- `row_detail_template_name` renders a template under each row behind a toggle.
+  `has_row_detail(row)` hides the toggle for a row with nothing to show.
+- `has_child_rows = True` with `get_child_rows(row)` nests full rows under a group row, for a
+  hierarchy such as a course outline. `child_rows_collapsed = True` starts every group closed.
+  `get_row_template_name(row)` replaces a row's cells, for a note row. Child rows cannot combine
+  with `row_detail_template_name`, and a table with child rows cannot have bulk actions. Both raise
+  `ImproperlyConfigured` on render.
+- A table whose rows are computed overrides `get_row_sequence(request)` to return a list of row
+  objects. It pages and shows its empty state and nothing more: no `search_fields`, filters,
+  sortable columns, export columns or bulk actions, and `noun` and `noun_singular` must be set.
+  The panel class checks this when it is defined.
+
+### Filters
+
+`panel_framework.filters` holds the filter classes. Each is a `TableFilter` with a `key`, a
+`label` and a `lookup`.
+
+| Filter | Narrows by |
+| --- | --- |
+| `ChoiceFilter` | a fixed, or per-request, set of choices |
+| `RelatedChoiceFilter` | choices from another model's rows, through a `get_queryset` scoped like the table's |
+| `BooleanFilter` | a field, when its value is `"1"` |
+| `ToggleFilter` | nothing itself: the table reads the switch from its query |
+| `PeriodFilter` | a date field within the last N calendar days, today included, from midnight in the project's time zone |
+
+`widget` is `"chips"`, `"select"` or `"grouped_checklist"` (with `get_groups` returning the
+headings). `multiple = False` makes a filter single-select. `always_shown` draws a filter with no
+value set. A filter with a `default` always has a selection, so its chip has no remove control. A
+value that fails `validate` is dropped, never an error. Filtering and sorting both return to page
+1. A filter with more than `panel_framework.tables.FILTER_SEARCH_THRESHOLD` options opens with a
+search field.
+
+### Selection bar
+
+The bar shows while rows are selected or a bulk run is going. The first
+`panel_framework.panels.PROMOTED_BULK_ACTION_COUNT` permitted non-destructive bulk actions, in
+registration order, get a button from `lg` up. Every other action sits under a "More" menu, and a
+destructive action (`BulkAction.destructive`) is always there, last. "Select all N" selects every
+row the filters match, and changing the page, sort or filters clears the selection. A bulk result
+states counts: a headline ("N records changed") and one line per skip reason.
+
+The Alpine components behind a table are `rowDetail` (the row-detail toggle), `childRows` (the
+chevrons), `tableSelection` (the selection state and the bar) and `filterSearch`. The `bulkRuns`
+store keeps a background run's progress across region swaps.
+
+## Actions and bulk actions
+
+### Actions
+
+An action is the operation and a trigger is the button that starts it. A panel lists its actions in
+`get_actions()` and a table lists the actions over selected rows in `get_bulk_actions()`. The
+classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `ConfirmAction`,
+`DeleteAction`, `CreateInstanceAction`, `EditAction` and `ReasonMixin`.
+
+| Member | Meaning |
+| --- | --- |
+| `renders_in_header` | draw the trigger in the panel header |
+| `renders_in_footer` | draw it in the panel footer, or per row when `False` |
+| `submit_buttons` | a form's buttons |
+| `row_param` | the parameter a row-scoped action reads |
+| `get_row_object(ctx)` | the row `row_param` names, looked up in `get_row_queryset(ctx)` (404 when absent), once per request |
+| `get_hidden_fields(ctx)` | the name-to-value pairs the submit posts back as hidden inputs |
+
+A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every
+fragment.
+
+`ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the
+hooks `get_title` and `get_confirm_context`. `refusal_response(ctx, *, title, message,
+status=422)` renders a refusal and `ConfirmAction.refuse` calls it. `DeleteAction` extends it, and
+its `get_known_blocked_reason(ctx, instance)` returns a refusal known without collecting the
+cascade.
+
+`ReasonMixin` adds a reason to the dialog, validated by a `ReasonForm` (`reason_form_class`).
+List it first in the bases. An action with its own submit overrides `handle_confirmed_submit`, not
+`handle_submit`. `reason_max_length` is set on the `ReasonForm` subclass and `reason_required`
+refuses an empty reason. A `reason_choices` list of `(value, label)` pairs adds a required choice
+ahead of the text, and `get_reason_choices(ctx)` supplies it per request. The submit reads
+`ctx.reason` and `ctx.reason_choice`.
+
+### Permissions
+
+The framework asks the host one question: may this request hold this capability on this object. An
+action answers it in two hooks.
+
+- `permission_object(ctx)` is the object asked about: the page's instance, or on a list-level
+  action the list's scope (`ctx.scope_object()`). `DeleteAction` narrows it to the instance alone.
+- `has_permission(ctx)` is `True` for an action with no capability, `False` when
+  `permission_object` returns `None`, and otherwise the config's answer.
+
+The capability is the action's `capability`, or what `get_capability(ctx)` returns. Edit, create
+and delete derive it from the model (`change_`, `add_`, `delete_<model>`). `is_offered(ctx)`
+decides whether a permitted action's trigger renders, and `is_available(ctx)` is permission and
+offer together. A trigger that is not available does not render, and the server refuses a
+hand-built request for it all the same.
+
+`EditableListPanel.get_actions()` returns `EditableListAddAction`, `EditableListEditAction` and
+`EditableListRemoveAction`, each asking its capability of the parent instance. A subclass sets
+`derive_capability = False` to state its own `capability`.
+
+### Adding records
+
+`panel_framework.actions.ADD_ANOTHER_BUTTON` is the "Add and add another" button. In `form_valid`,
+`wants_add_another(ctx)` detects it and `add_another_response(ctx, events, "Added <name>.")`
+returns the dialog again with an empty form and that status message. Put the button ahead of "Add"
+in `submit_buttons`, as `CreateInstanceAction` does.
+
+### Forms with a file field
+
+A `ModelForm` with a `FileField` or `ImageField` on a `FormPanelAction` uploads with no further
+host code. A form with a file field posts as `multipart/form-data`. A field whose widget is
+exactly Django's `ClearableFileInput` gets `panel_framework.widgets.PanelClearableFileInput`, which
+shows the current file's basename and a Remove checkbox when the field is not required. A form
+that declares its own widget keeps it. After a 422 the file input is empty, and each file field
+the person had filled in gets `panel_framework.actions.CHOOSE_AGAIN_MESSAGE`.
+
+The host owns the storage alias on the model field, size and type validators (the framework limits
+neither), and a reverse-proxy body limit at or above the largest accepted file. The form must
+accept Django's `(data, files)` arguments, because `FormPanelAction.get_form_kwargs` passes
+`files`.
+
+A request that fails with nothing to swap in (a 413, a 5xx, a network error) shows an error
+callout and Save works again. A response that carries a toast of its own gets no framework
+message. A host that shows a failed response some other way sets
+`event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler.
+
+### Bulk actions
+
+`panel_framework.bulk_actions` holds row selection and the action that runs once over the
+selected rows.
+
+- `PermittedBulkAction[ActorT]` is the base a project subclasses. It changes only the rows its
+  user may change: `permitted` decides which, read once for the preview and once for the run so
+  the two agree. `scope_for_request` supplies the scope `permitted` narrows by and has no
+  default, so an unscoped action returns `None` itself.
+- Each skip reason is worded twice: `confirmation_skip_line` for the preview and `result_line`
+  for the result.
+- `register_bulk_action` files an action class under its table and name, and
+  `bulk_actions_for_table` returns them in registration order.
+- `destructive` is true when `variant` is `"error"`.
+
+Over `BULK_BACKGROUND_THRESHOLD` rows the run is a background task, and fewer run inline.
+
+### Bulk runs and their site
+
+`BulkActionRun` is a plain model with an explicit `site` foreign key, and `BulkActionRun.objects`
+filters by no site. Use only these:
+
+- `BulkActionRun.objects.for_request(request)` reads in a view. A request that resolves to no site
+  sees no runs.
+- `BulkActionRun.objects.for_site(site_id)` reads in a worker or a sweep, which has no request.
+- `BulkActionRun.objects.create(site=site, ...)` starts a run. `PermittedBulkAction` does this
+  itself.
+
+`.all()`, `.filter()`, `.get()` and a related manager each see every site's runs, and `Site` has no
+reverse accessor for this reason. When no site resolves, the bulk-action view answers 422 before
+the preview, and `execute` raises `PermissionDenied`.
+
+## Dialogs and the quick view
+
+Two shared elements hold every fragment the framework loads. `#app-modal` is the modal, driven by
+the `appModal` Alpine component. `#quick-view` is the drawer a table row opens, driven by
+`quickView`. A project's shell includes both.
+
+### Dialogs
+
+A dialog is three sibling components and nothing else at the top level: `c-modal-header`,
+`c-modal-body` and `c-modal-footer`. It takes one of three shapes:
+
+| Template | Use |
+| --- | --- |
+| `panel_framework/modal/confirm.html` | one form: the body, the reason field when `reason_form` is set, one confirm button |
+| `panel_framework/modal/message.html` | states something and ends in a Close; used for refusals and empty messages |
+| `panel_framework/modal/form.html` | a multi-field form that renders `hidden_fields` |
+
+`c-modal-footer` draws its own Cancel at the left (`cancel`, `cancel_href`, `cancel_click`,
+`focus_cancel`) and the slot's actions at the right. With `stepping="true"` it draws Previous and
+Next slots instead and no Cancel. A footer's Cancel or Close calls `cancel()` and drops the input.
+The header close control and Esc call `requestClose()`, which goes through the discard prompt for
+a dirty form. A dialog's loading text ends in the ellipsis character, and its `hx-disabled-elt` is
+`find button[type='submit']`.
+
+A confirm that deletes is `error` and one that changes a state is `primary`, set by the action's
+`confirm_variant`. A notice anywhere on a framework page is `c-panel-callout` with a `tone`
+(`info`, `warning`, `error` or `success`) and a `title`, and a message a script fills in goes in
+`partials/request_error.html`. A confirm that would change nothing is disabled, with its reason in
+a warning callout the confirm names with `aria-describedby`. Only a dialog's body scrolls. A
+fragment opts in to the wide size with `data-modal-size="wide"` on its root.
+
+### The modal host
+
+`partials/modal_host.html` holds the one `<dialog id="app-modal">`.
+
+- A request whose target is `#app-modal-body` clears the previous fragment and records its
+  trigger. When the fragment lands, `appModal` calls `showModal()`. A `closeModal` event on
+  `<body>` closes it, which is how a 204 success is seen.
+- Closing returns focus to the trigger, or to `#main-content` when a swap removed it. The dialog
+  closes before htmx saves history.
+- After each fragment lands, its form's values are the baseline for the dirty-form guard. A dirty
+  form held by Esc or `requestClose()` shows the discard prompt.
+- `running` is true while a confirm that runs in the request is under way. The footer Cancel and
+  the header close control are disabled and Esc does nothing. Every host of those components
+  declares `running`, because the CSP build of Alpine throws on an undeclared name.
+- `#app-modal-status` is a polite live region where a result that replaces the body is announced.
+
+A validation error returns HTTP 422 with the form re-rendered, and the dialog never closes on it.
+`appModal` then focuses the fragment's `[data-error-summary]`, else its first
+`[aria-invalid="true"]` field. Every other re-render focuses the fragment's `[autofocus]` element.
+
+### The quick view
+
+`panel_framework.quick_view.QuickView` feeds the drawer a row opens. A `ListViewConfig` names it in
+`quick_view`, and `None` means rows have none and the route answers 404. It is bound fresh per
+request with `request` and `instance`, which the framework has already authorised.
+
+| Member | Meaning |
+| --- | --- |
+| `template_name` | the template the drawer renders: the body only |
+| `get_title()` | the heading, `str(instance)` by default |
+| `get_subtitle()` | one muted line under it; empty means none |
+| `get_context_data()` | the template's context |
+| `refresh_events` | events that make an open drawer refetch when one names the shown instance in `event.detail.ids`; a closed or dirty drawer is marked stale |
+
+A non-htmx request to the quick view URL redirects to the instance's full page. A row opens it
+through `partials/quick_view_button.html` (`href`, `url`, `label`), which wraps
+`c-quick-view-trigger`. A plain click opens the drawer. A click with a modifier key, a middle click
+and "open in new tab" reach the full page.
+
+`#quick-view` opens with `show()` at every width, never `showModal()`, so the list behind it stays
+usable. It is a bottom sheet below 768px, a side drawer from 768px and a docked drawer from
+1280px. The header's "Open full page" link (`#quick-view-open`) is its one link to the record. A
+failed load shows an error callout with a Retry button. Dismissing a drawer whose body holds an
+edited field goes through the discard prompt.
+
+## Testing
+
+### Stubs
+
+The package's own tests use stub models (`tests/stub_models.py`, built by the `make_stub*` helpers
+in `tests/helpers.py`), stub panels, tables, filters, actions and quick views
+(`tests/stub_panels.py`), and a test URLconf (`tests/root_urls.py`). The `_panel_test_tables`
+session fixture in `tests/conftest.py` registers each stub model under the `panel_framework` label
+and creates and drops its table. A new stub model is added in `stub_models.py`, in the
+registration lines and in that fixture's `stub_models` list.
+
+`tests/stub_panels.py` is imported under two module paths, by pytest and by the URL resolver, so it
+fetches each model through `apps.get_model` at call time and builds a class that needs a model for
+its `Meta` inside a `functools.cache` function.
+
+### Rule functions
+
+`panel_framework.testing` holds two modules a project calls from its own invariant tests. Each
+function takes what to walk and returns the offending entries as strings, so a test asserts the
+list is empty. Whatever differs between a project and the framework (a button tag, an exempt file,
+an allowed set) is an argument.
+
+- `panel_framework.testing.template_rules` checks templates: hand-styled control links, anchors
+  without classes, hand-written tables, buttons setting their own size, hand-drawn alerts,
+  request-error holders, and the dialog rules (`dialogs_missing_a_part`,
+  `dialogs_with_a_footer_inside_the_body`, `dialogs_padding_their_own_body`,
+  `dialogs_using_a_button_group`, `dialogs_declaring_the_wide_size`, `dialog_footer_problems`). Its
+  `__all__` is the full list.
+- `panel_framework.testing.action_rules` checks actions. `subclasses_of(PanelAction)` gathers every
+  subclass, and `add_actions_not_in_header` fails an action whose label starts with an add verb and
+  that renders in the footer. A class a project exempts is named by its dotted path.
+
+`tests/invariants/test_templates.py` calls the same functions on the framework's templates and is
+the pattern to copy.
+
+### The bulk-run scoping guard
+
+`tests/invariants/test_bulk_run_scoping.py` parses each production `.py` file with `ast` and
+reports every use of `BulkActionRun` whose manager call does not name a site. `unscoped_run_reads(path)`
+returns `"<path>:<line>: <what>"` for each one. A project copies the file and points its root path
+constant at its own code. Scope the read to fix a failure rather than widening the allowance.
+
+### Browser tests
+
+Browser flows live in `tests/playwright/`, each marked `playwright` and
+`django_db(transaction=True)`, because the live server runs in another thread. The
+`live_server_site` fixture sets the test `Site`'s domain to the live server's host. A flow signs in
+with a Django `Client` and adds its session cookie to the browser context. Run each flow at the
+three QA viewports and call `assert_no_horizontal_overflow`. `assert_canvas_holds_only_boxes`
+fails on visible text or a control on the canvas outside a panel box.
+
+`panel_framework.urls` mounts a reference page under `DEBUG`, behind staff-only access, showing
+every component in every state. A new component gets an example there.
+
+## Templates, components and scripts
+
+### Where things live
+
+The framework's templates are in `panel_framework/templates/`. `cotton/` holds the components:
+`data-table`, `data-table-card`, `data-table-actions` and `data-table-cells/` draw tables;
+`modal-header`, `modal-body`, `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs;
+the `panel-*` set draws everything else. `panel_framework/templates/panel_framework/` holds
+`partials/`, `modal/`, `shell/`, `views/` and `panels/`. A component tag is a template file:
+`<c-panel-callout>` is `cotton/panel-callout.html`. A tag with no file behind it renders nothing.
+`panel_framework/reference.py` builds the reference page from
+`panel_framework/templates/panel_framework/reference/_examples.html`.
+
+### Overriding a template
+
+Django uses the first template it finds for a path. To replace a framework template, add one at
+the same path in a directory listed in the project's template `DIRS`, or in an app listed before
+`panel_framework` in `INSTALLED_APPS`. Override the smallest piece. An override keeps the ids,
+`data-*` attributes and Alpine names the original carries. `panel_framework/CUSTOMISING.md` lists
+every primitive, the shell pieces and the hooks an override keeps.
+
+### Controls
+
+Framework templates draw controls with the package's primitives: `panel-button`,
+`panel-button-group`, `panel-chip`, `panel-callout`, `panel-back-link`, `panel-date`,
+`panel-datetime`, `panel-pagination`, `panel-dropdown-menu`, `panel-icon` and `panel-page`.
+Every anchor is a control: `c-panel-person-link` links a person, `c-panel-back-link` goes back, and
+`c-panel-button` with `variant="link"` is a text action.
+
+### The stylesheet
+
+The compiled stylesheet is built from the package's CSS sources and the Tailwind classes its
+templates use. After changing either, run `npm run panel_framework_css` in the package, or its
+token and template tests fail.
+
+### Alpine components
+
+The framework registers its components in `panel_framework/js/alpine-components.js` and
+`panel_framework/js/shell-components.js`. The CSP build of Alpine runs no inline expression, so a
+handler is a method name and every name a template binds is declared by its component. A template
+that names an unregistered `x-data` stays inert.
+
+| Component | What it does | Mounted by |
+| --- | --- | --- |
+| `panelDropdownMenu` | opens, closes and positions a dropdown menu; closes on Esc, outside click and scroll | `cotton/panel-dropdown-menu.html` |
+| `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
+| `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible | the menu count in `panel_framework/partials/sidebar_nav.html` |
+| `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
+| `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
+| `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |

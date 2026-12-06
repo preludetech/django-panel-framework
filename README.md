@@ -118,8 +118,68 @@ Outside contributions (pull requests, patches) are not accepted for now.
 
 ## Reference
 
-Settings, form panels, where an action renders, buttons, list rows and filter search are in
-`docs/reference.md`. What you can change is in `panel_framework/CUSTOMISING.md`.
+Settings, host requirements, system checks, panels and views, tables and filters, actions, dialogs,
+the quick view, testing, templates and Alpine components are in `docs/reference.md`. What you can change is in `panel_framework/CUSTOMISING.md`.
+
+## Claude Code plugin
+
+The repository ships a Claude Code plugin, `panel-framework`. It gives Claude the framework's rules
+as skills (panels, tables, actions, dialogs, testing, templates and what a project must provide),
+plus `/panel-framework:init` and `/panel-framework:update`.
+
+Install it from the marketplace this repository holds:
+
+```
+/plugin install panel-framework --marketplace preludetech/django-panel-framework
+```
+
+To try a checkout instead, point Claude Code at the plugin directory:
+
+```
+claude --plugin-dir claude_plugins/panel-framework
+```
+
+### Loading it in a project through settings
+
+To have every contributor get the plugin at the version the project pins, add this to the
+project's `.claude/settings.json`. Set `ref` to the tag in the project's `pyproject.toml`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "panel-framework": {
+      "source": {
+        "source": "github",
+        "repo": "preludetech/django-panel-framework",
+        "ref": "v0.5.1"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "panel-framework@panel-framework": true
+  }
+}
+```
+
+Each person then runs this once:
+
+```
+claude plugin install panel-framework@panel-framework --scope project
+```
+
+Claude Code offers the marketplace only after you trust the folder, so a repository you have not
+opened and trusted yet will not load it. Move `ref` to the new tag whenever you bump the
+dependency.
+
+### Setting it up
+
+Run `/panel-framework:init`. It needs the `plugin-base` plugin. Without `plugin-base`, set up by
+hand:
+
+1. Create `.claude/panel-framework/config.md` from
+   `claude_plugins/panel-framework/templates/config.md` and fill in each key.
+2. Merge `claude_plugins/panel-framework/templates/settings.json` into `.claude/settings.json`.
+3. Follow `claude_plugins/panel-framework/resources/init_steps.md`.
 
 ## Component reference
 
