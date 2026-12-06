@@ -1,0 +1,286 @@
+---
+name: actions-and-bulk-actions
+description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction and EditAction; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, an add or edit form, a file upload, or when deciding which panel holds an action."
+allowed-tools: Read, Grep, Glob, Skill
+---
+
+# Actions and bulk actions
+
+An action is the operation; a trigger is the button or link that starts it. A panel lists its
+actions in `get_actions()`, and a table lists the actions over its selected rows in
+`get_bulk_actions()`. The table and its selection bar are in `panel-framework:tables-and-filters`;
+the dialog an action opens and the quick view are in `panel-framework:dialogs-and-quick-view`.
+
+## Actions
+
+`actions.py` holds the shapes. `PanelAction` is a button and what submitting it does.
+`FormPanelAction`, `CreateInstanceAction`, `EditAction` and `DeleteAction` build on it.
+
+- `renders_in_header` places the action in the panel header, beside the heading
+  (`header_actions` in the panel's context). `renders_in_footer` places it in the panel footer, or
+  inline (per row) when `False`.
+- `submit_buttons` names a form's buttons.
+- `row_param` names the parameter a row-scoped action reads. `get_row_object(ctx)` looks that row
+  up in `get_row_queryset(ctx)` (404 when absent), once per request.
+- `get_hidden_fields(ctx)` returns the name-to-value pairs the submit posts back as hidden inputs:
+  the row `row_param` names, by default. `ConfirmAction` and `FormPanelAction` pass it to their
+  template as `hidden_fields`, and `modal/confirm.html` and `modal/form.html` render it.
+- The form hooks take `ctx`. The action's URL is `action_url` in every fragment. A GET to an
+  action with no `template_name` answers 405. `CreateInstanceAction`'s form never takes the page's
+  instance.
+
+### The confirm dialog
+
+`ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the
+hooks `get_title` and `get_confirm_context`. `refusal_response(ctx, *, title, message, status=422)`
+renders a refusal in `modal/message.html`, and `ConfirmAction.refuse` calls it.
+
+`DeleteAction` extends it. Its `get_known_blocked_reason(ctx, instance)` returns a refusal known
+without collecting the cascade.
+
+`ReasonMixin` adds a reason to the dialog: a `ReasonForm` (`forms.py`, `reason_form_class`) whose
+field `modal/confirm.html` renders in the body, validated in `handle_submit`.
+
+- List it first in the bases, so the reason is validated before any other submit handling. An
+  action with its own submit overrides `handle_confirmed_submit`, never `handle_submit`.
+- `reason_max_length` on the `ReasonForm` subclass is the length the host's own store takes.
+- `reason_required = True` refuses an empty reason. Use it when the record needs a why.
+- A `reason_choices` list of `(value, label)` pairs adds a choice ahead of the text, which becomes
+  its "Details". A choice is then always required, whatever `reason_required` says. Override
+  `get_reason_choices(ctx)` when the list is per request: the same list renders and validates.
+- The submit reads the text from `ctx.reason` and the choice's value from `ctx.reason_choice`.
+  With neither option set the dialog is the plain optional reason.
+
+`StubConfirmReasonAction` and `StubRequiredReasonAction` in `tests/stub_panels.py` are the worked
+examples.
+
+### The permission seam
+
+The framework asks one question of the host, through the panel's config: may this request hold this
+capability on this object. An action answers it in two hooks.
+
+- `permission_object(ctx)` is the object the capability is asked about. By default it is the
+  instance the page shows, or on a list-level action the list's own scope (`ctx.scope_object()`).
+  `DeleteAction` narrows it to the instance alone, since there is nothing to delete without one.
+- `has_permission(ctx)` is `True` for an action with no capability, `False` when
+  `permission_object` returns `None`, and otherwise the config's answer.
+- The capability is the action's `capability`, or what `get_capability(ctx)` returns. Edit, create
+  and delete derive it from the model (`change_`, `add_`, `delete_<model>`).
+
+A page whose instance the host's rules have nothing to say about overrides `permission_object` to
+return the object they do cover, and `has_permission` when the answer is not a capability at all.
+`is_offered(ctx)` decides whether a permitted action's trigger renders; an action that is permitted
+but not offered still resolves, so a stale submit is refused with a reason, not a 404.
+`is_available(ctx)` is both. A trigger that is not available does not render, and the server
+refuses a hand-built request for it all the same.
+
+How the host words capabilities and which models they cover is the host's: read the skill named by
+the `Host panel skill` key in `.claude/panel-framework/config.md`. When the key is blank, report it
+as missing and apply only the rules above.
+
+### Editable lists
+
+`EditableListPanel.get_actions()` returns `EditableListAddAction`, `EditableListEditAction` and
+`EditableListRemoveAction`. Each derives its capability from the entry model and asks it of the
+parent instance. A subclass sets `derive_capability = False` to state its own `capability` (or
+`None`). The panel itself is in `panel-framework:defining-a-panel`.
+
+## Bulk actions
+
+`bulk_actions.py` holds row selection and the action that runs once over the selected rows.
+
+- `PermittedBulkAction[ActorT]` is the base a host subclasses. It changes only the rows its user
+  may change: `permitted` decides which, read once per preview and once per run so the two agree.
+  `scope_for_request` supplies the scope `permitted` narrows by and has no default: an action that
+  is unscoped on purpose returns `None` itself.
+- Each skip reason is worded in both tenses: `confirmation_skip_line` for the preview and
+  `result_line` for the result. A result states counts and names only the rows that failed; the
+  wording is in `panel-framework:tables-and-filters`.
+- `register_bulk_action` files an action class under its table and name, and `bulk_actions_for_table`
+  returns them. Registration order is the selection bar's order.
+- `destructive` is true when `variant` is `"error"`. The selection bar puts a destructive action
+  last.
+- A table with child rows, or backed by a sequence, has no bulk actions; the framework raises on
+  render.
+
+A bulk action over more than `BULK_BACKGROUND_THRESHOLD` rows (default 250) runs as a background
+task; fewer run inline. A durable task backend and its warning are in
+`panel-framework:host-contract`. A background run started from a table keeps its progress in the
+`bulkRuns` store, described in `panel-framework:tables-and-filters`.
+
+### Bulk runs and their site
+
+`BulkActionRun` is a plain `models.Model` with an explicit `site` foreign key, and
+`BulkActionRun.objects` filters by no site. It exposes three things, and a host uses nothing else:
+
+- `BulkActionRun.objects.for_request(request)` for a read in a view. A request that resolves to no
+  site sees no runs, never every site's.
+- `BulkActionRun.objects.for_site(site_id)` for a worker or a sweep, which has no request and reads
+  by the site id it was given.
+- `BulkActionRun.objects.create(site=site, ...)` to start a run. Name the site. `PermittedBulkAction`
+  does this itself, from `panel_framework.sites.resolve_site(ctx.request)`.
+
+Never read through `.objects.all()`, `.filter()`, `.get()` or a related manager: each sees every
+site's runs. The model has no reverse accessor from `Site` for this reason.
+
+When no site resolves, the bulk-action view answers 422 ("This request belongs to no site.") before
+the preview, and `execute` raises `PermissionDenied` as a backstop. How the host's resolver is set
+is in `panel-framework:host-contract`.
+
+## Triggers and buttons
+
+A button's size and variant follow from where it sits:
+
+| Place | Size | Variant |
+| --- | --- | --- |
+| Dialog footer (`<c-modal-footer>`) | default from `md` up, small below | Cancel `secondary`; the one confirm `primary`, or `error` when it deletes |
+| Panel header, panel footer, page header | small | `primary` for the panel's one main create action; `secondary` for the rest |
+| Table row, card | small | `secondary`, a destructive action's trigger included; never `primary` or `error`: the red goes on its dialog's confirm |
+| Toolbar (Filter, Sort, Export), pager | small | `secondary` |
+| Selection bar | small | `ghost`, text only |
+| Text action in content ("Edit", "Change", "Clear all") | small | `link` |
+
+A hand-written button takes the wrapper for its place, which sets the size and the default variant,
+and never a `size` of its own: `<c-panel-button-table-cell>` in a table row or card,
+`<c-panel-button-footer>` in a panel footer, `<c-panel-button-header>` in a panel or page header,
+`<c-panel-button-dialog>` in a dialog footer. Each renders a `<c-modal-trigger>` when it is given
+`url`, else a `<c-panel-button>`. Every trigger the framework renders is `size="small"`
+(`{% render_action %}`, `<c-modal-trigger>`). The dialog footer's pair is full size from `md` up and
+small below it. A panel holds at most one `primary` button outside a dialog.
+
+- A button looks the same at every width. Below `md` the shared stylesheet gives every panel button
+  an invisible 44px-tall hit area and leaves its look alone, so a small button stays about 32px
+  tall on a phone, a dialog footer's included (the footer's 16px padding holds the 6px the hit area
+  reaches past the button). A text field is 44px tall on a phone. No template or button rule adds a
+  height to a button.
+- Buttons in a table cell or a card sit inside `<c-data-table-actions>`, which owns the gap. The
+  buttons carry no margins.
+- A table row's buttons sit in columns by what they act on. A button for one item in a cell sits in
+  its own column, on the same line as its item; the buttons that act on the whole row take the last
+  column. One cell never stacks both kinds. A desktop table row keeps its buttons in its actions
+  cell.
+- A list row's or card's buttons for its own entry sit in the entry's item footer: the `footer`
+  slot of `<c-panel-list-row>` or `<c-panel-table-card>`, under the title and detail, left edge on
+  the title's left edge, inside `<c-data-table-actions>`. Each button is as wide as its label; none
+  stretches to fill the line or shares a line with the detail. The row's trailing slot holds a
+  badge, figure or progress bar, never the entry's buttons.
+- A quick view trigger (`partials/quick_view_button.html`) sits directly after the name of the
+  record it opens, at the left: the `trigger` slot of `<c-panel-list-row>` and
+  `<c-panel-attention-row>`. It never sits at the row's far end. Its icon is centred on the name's
+  first line at every width; on a phone the 44px hit area is centred on that line too, not hung
+  below it.
+- On a card, a button for one item sits under that item, inside the item's block. The card never
+  gathers every item's buttons under one shared label. Where the same label repeats for several
+  items, each button's accessible name names its item ("Deactivate Staff member").
+- A row the viewer cannot act on states its fields and leaves its buttons column empty: no note
+  saying why, no link to the page where it can be changed. Where a spec keeps a withheld action on
+  the row, it is a disabled button whose own short label says why ("Needs permission"); no text
+  sits beside it.
+- A cell or card footer that holds buttons holds buttons only. A sentence beside a button wraps in
+  the narrow cell and makes the row tall; the reason goes in the button's label or nowhere.
+- A disabled button does nothing: it renders `disabled` with no `hx-*` or `x-on` attributes, so a
+  click opens no dialog and sends no request. The server still refuses a hand-built request for the
+  action with the denied dialog.
+- A row's own record is opened in the quick view. Detail a row does not need to be scanned (who
+  made an entry, and when) lives there, not in the row.
+- Two buttons in one row each name their object, so no two share a bare verb.
+
+The verbs a host uses on its buttons come from the skill named by the `Vocabulary skill` key in
+`.claude/panel-framework/config.md`. When the key is blank, report it as missing and apply only the
+rule that no two buttons in a row share a bare verb.
+
+## Adding and editing records
+
+- Adding a record by hand is a form for one record with "Add" and "Add and add another", so a person
+  adds one, reads the outcome and adds the next. `panel_framework.actions.ADD_ANOTHER_BUTTON` is the
+  one "Add and add another" button. In `form_valid`, `wants_add_another(ctx)` detects it and
+  `add_another_response(ctx, events, "Added <name>.")` returns the dialog again with an empty form
+  and that status message, keeping it open while the panels behind it refresh. Put the button ahead
+  of "Add" in `submit_buttons` (`CreateInstanceAction` does).
+- A textarea that asks for one record per line is an import wearing a form's clothes. A list goes
+  to an import page with a preview.
+- A record's own name is a field on its Settings panel, posted inline to the `edit` action
+  (`renders_in_footer = False`), not a dialog. Dialogs are for confirmations and multi-field forms.
+- A form in a panel is a `FormPanel`, which lays every form out the same way: the fields stacked one
+  under another in a column capped at `max-w-md`, each with its label above, its help text and its
+  error under it. Two fields never share a row and no field stretches to the panel's width. A panel
+  adds content around the fields through the `panel_form_before` and `panel_form_after` blocks; no
+  panel template includes `partials/inline_record_form.html` itself.
+- A form in a panel puts its submit button(s) in the card footer (the `actions` slot, right-aligned
+  above the rule, where Deactivate sits), never beside or under the fields. The fields and their
+  error lines stay in the body. `FormPanel`'s template renders `partials/inline_record_form.html` in
+  `panel_body` and fills `panel_actions` with `{{ block.super }}` then
+  `partials/inline_record_form_submit.html` (`form_id`, optional `label`). The submit names its form
+  with `form=`, so the form posts with JavaScript off and the button survives a 422 swapping the
+  form. The form points `hx-indicator` and `hx-disabled-elt` at the button's id
+  (`<form_id>-submit`). A form the framework does not render follows the same shape.
+- An inline form works with JavaScript off: `partials/inline_record_form.html` carries a method, an
+  action and a CSRF token, and a `FormPanelAction` with `renders_in_footer = False` answers a POST
+  that has no `HX-Request` header with a 303 to the page, the save or the field errors as a flash.
+  A template that renders its own inline form carries the same three, and a test that reads such an
+  action's fragment sends `HX-Request: true`.
+- An inline form in a panel shows a field error as one line under its field: the message alone,
+  never prefixed with the field's label, with `role="alert"`. The input names it with
+  `aria-describedby` and carries `aria-invalid`. It gets no notice box and no error summary.
+- An element that takes focus only by script, so a screen reader announces it (a result heading, a
+  notice, an error summary: `tabindex="-1"`), shows no outline. One shared rule does this. Buttons,
+  links and fields keep their focus rings.
+
+## Forms with a file field
+
+A `ModelForm` with a `FileField` or `ImageField` on a `FormPanelAction` (`EditAction`,
+`CreateInstanceAction`), in a dialog or the inline record form, uploads with no host code beyond the
+form. The framework does the rest:
+
+- A form with a file field posts as `multipart/form-data` (`form.is_multipart`, in `modal/form.html`
+  and `partials/inline_record_form.html`).
+- A field whose widget is exactly Django's `ClearableFileInput` gets
+  `panel_framework.widgets.PanelClearableFileInput` (`widgets.py`): "Current file:" and the
+  basename, never a link or the storage key, and a "Remove" checkbox when the field is not required.
+  A form that declares a widget of its own, a subclass included, keeps it. The checkbox's id is the
+  file input's id plus `_clear`, so it follows the form's prefix and `auto_id`.
+- A browser cannot be handed a file back, so after a 422 the file input is empty. Each file field the
+  person had filled in and that has no error of its own gets
+  `panel_framework.actions.CHOOSE_AGAIN_MESSAGE`.
+- While a file is going up, the submit button's loading text reads "Uploading…".
+- The discard prompt counts a chosen file as a change.
+- A request that fails with nothing to swap in (a 413 or 5xx, a network error, a timeout) shows an
+  error callout, the form's `partials/request_error.html`, and Save works again. A 413 says the file
+  may be too large; anything else says the changes could not be saved. A 403 or 404 from a user's
+  own submit reloads the page instead, except inside `[data-htmx-owns-errors]`; any other 403 or 404
+  gets the message. Every form a dialog submits includes the partial, a template that renders its
+  own form and the bulk confirm form included.
+- A form whose failure the generic message misdescribes passes its own to the partial as `message`.
+  The bulk confirm form does: a failed run may have changed some records, so "could not be saved" is
+  wrong there.
+- A `refresh_on_change` request is a GET and carries no files, so a file field's errors do not stop
+  the dialog re-rendering, and a file already chosen is dropped. Put file fields after the fields
+  that refresh the dialog.
+
+The host owns:
+
+- The storage alias on the model field, from the skill named by the `File storage skill` key in
+  `.claude/panel-framework/config.md`. When the key is blank, report it as missing and leave the
+  alias to the project's default.
+- Size and type validators on the form or the model field. The framework limits neither.
+- A reverse-proxy body limit (nginx `client_max_body_size`) at or above the largest file the
+  validators allow. Below it, the proxy answers 413 before Django runs and the person sees the "file
+  may be too large" message, not a field error. A proxy that drops the connection mid-upload shows
+  the generic request error instead.
+- A form that accepts Django's `(data, files)` arguments. `FormPanelAction.get_form_kwargs` passes
+  `files`, so a form whose `__init__` is `def __init__(self, data=None, *, ...)` raises `TypeError`.
+  Take `files` after `data` and pass both to `super().__init__(data, files)`.
+
+A response that carries a toast of its own gets no framework message: the toast is the message. A
+host that shows a failed response some other way sets
+`event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler. Without the
+flag, the person sees both. `StubUploadAction` and `StubInlineUploadAction` in `tests/stub_panels.py`
+are the worked examples.
+
+## Placement
+
+A control sits beside the thing it changes. A Settings panel holds only the actions with no home of
+their own. A panel that lists a thing the person is meant to act on offers those actions on that
+panel, and each row links to the thing's own page. Which page of a host holds which action is the
+host's: read the skill named by the `Host panel skill` key in `.claude/panel-framework/config.md`.
+When the key is blank, report it as missing and apply only the rule above.
