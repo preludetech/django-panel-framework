@@ -1,0 +1,209 @@
+---
+name: tables-and-filters
+description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row detail and child rows, sequence-backed tables, the selection bar, and the rowDetail, childRows and tableSelection Alpine components. Use when adding or changing a table, a column, a filter, a sort, a table footer, an empty state or the selection bar."
+allowed-tools: Read, Grep, Glob, Skill
+---
+
+# Tables and filters
+
+A `DataTablePanel` shows a `DataTable` in a card. The panel is in `panel-framework:defining-a-panel`;
+the actions a table's rows and selection run are in `panel-framework:actions-and-bulk-actions`;
+the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
+
+## The table
+
+`tables.py` holds `DataTable`, `Column` and `TableQuery`. A `DataTable` subclass sets:
+
+- `get_queryset(request)`: the rows. It scopes the rows to what the request may see and
+  `select_related`s or `prefetch_related`s every relation a column or the export reads.
+- `get_columns()`: the `Column`s, left to right. A column sorts only when `sortable = True`; its
+  `sort_field` defaults to `text_attr` or `attr`. A sort naming a field no sortable column owns is
+  dropped, not passed to `order_by`.
+- `search_fields`: the fields the search box looks in.
+- `noun` and `noun_singular`: the words the caption, footer, selection bar and bulk dialogs use.
+  Empty means the model's verbose names, which is wrong when a table shows a model under another
+  name.
+- `default_sort`: the `sort_field` the queryset's own ordering already applies, so that column's
+  header reads as sorted and its first click flips the direction.
+- `get_filters()`, `get_export_columns()` and `get_row_label(row)`. An empty export list turns the
+  export off. `get_row_label` is the accessible name of a row's selection checkbox.
+- `empty_message`, `empty_no_results` and `empty_state_template_name`.
+
+`TableQuery` is one table's own slice of the query string: search, sort, page and filters, all
+prefixed with the table's `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`). Two tables on one
+page never read each other's parameters. Build a link to another state of a table from the query's
+`*_changes` methods, never from a hand-written query string.
+
+A table's rows per page are its `page_size`, else the project setting `PANEL_TABLE_PAGE_SIZE`
+(default 10). Set `page_size` only for a table that needs another count. Settings are declared in
+`panel-framework:host-contract`.
+
+`compact = True` shortens rows from `md` up, for a dense table. Cards keep their padding.
+`card_template_name` replaces the default card body below `md`, and `cards_when_narrow` shows the
+cards wherever the table's own container is too narrow for its columns, including beside an open
+quick view.
+
+`field_display` resolves a field's label and value for the table and the details panel. It is
+vendored from Django's admin utilities and is private: a host never imports it.
+
+## Rows
+
+### Row detail
+
+`row_detail_template_name` renders a template under each row, behind a toggle (a disclosure below
+`md`). `has_row_detail(row)` hides the toggle for a row with nothing to show. The `rowDetail`
+Alpine component runs the toggle: it finds the detail element named by the button's
+`aria-controls`, flips its `hidden` and sets the button's `aria-expanded`. Without JavaScript the
+detail shows.
+
+### Child rows
+
+Child rows are for a hierarchy shown in one table, a course outline or a folder tree.
+`has_child_rows = True` with `get_child_rows(row)` nests full rows under a group row.
+
+- A group row carries the row-detail chevron (`size-8`, `aria-expanded`, `aria-controls` naming
+  its child rows) beside its title. Its children are the indented rows under it, open by default.
+  `child_rows_collapsed = True` starts every group closed, nested groups included, once Alpine
+  starts. Every row shows without JavaScript.
+- An empty group shows its note as a child row. A note row is `get_row_template_name(row)`, not a
+  column: the template replaces the row's cells from the primary column to the last, and renders
+  with `object` and `row`. A note has no checkbox and no row detail.
+- Child rows cannot be combined with `row_detail_template_name`, and a table with child rows
+  cannot have bulk actions. The framework raises `ImproperlyConfigured` for both, on render.
+- The `childRows` Alpine component runs the chevrons. Its state is a map of closed rows. A
+  group's chevron names its own row in `data-row`, and a child row names every group above it in
+  `data-parents`, so closing a group hides all its descendants and reopening it restores each one
+  as its own group left it. The ids travel in data attributes because the CSP build of Alpine
+  passes no arguments. There is no transition: a table row's display cannot animate. A swap of the
+  region starts a fresh instance in the starting state. The table and the card list below `md` each
+  carry their own `x-data` and share nothing.
+- The worked examples are `StubChildRowsDataTable` and `StubCollapsedChildRowsDataTable` in
+  `tests/stub_panels.py`, with `compact = True` in `StubCompactDataTable`.
+
+### Sequence-backed tables
+
+A table whose rows are computed, not stored, has its panel override `get_row_sequence(request)` to
+return a list of row objects. `get_queryset` stays a `QuerySet` for every other table. Such a
+table pages and shows its empty state, nothing more: no `search_fields`, no filters, no sortable
+column and no export columns, and `noun` and `noun_singular` must be set because there is no model
+to name them. The panel class checks this when it is defined. A sequence table has no bulk
+actions either; that, like child rows with bulk actions, raises on render whether or not the user
+may run them.
+
+## Layout rules
+
+- The footer states the entry count at the left, in line with the pager, on a single-page table
+  too ("12 records", "Showing 1–10 of 80 records"). It renders from `entry_count`, so a table
+  never writes its own. A paged `<c-panel-table>` uses the same footer, never a bare pager. A list
+  that holds more records than it shows is paged with it, never stopped at "Showing N of M".
+- An empty table shows `<c-panel-empty-state>` inside the data table's empty row, which carries
+  `hover:bg-transparent` so the empty state takes no row hover.
+- Every empty message is `<c-panel-empty-state>`: full size where it stands in for a whole panel
+  body or table, `size="compact"` for a line inside a panel that holds other content. No template
+  writes its own muted "No … yet" paragraph. The component owns its padding, and the row or card
+  that holds it adds none.
+- On cards, "Select all on this page" is the header of the card list. It sits above a full-width
+  rule that separates it from the first card, as column headers sit above a table's rows.
+- A table that scrolls sideways in its own region pins its row-header column (`sticky left-0`)
+  from `sm` up only. Below `sm` the whole table scrolls, the row header with it. Every table in
+  that region scrolls or wraps; none clips its last column.
+- A record a list cannot show a figure for is a row like the rest, in its place in the list's
+  order. A short warning takes the place of the figure or bar. It is never a callout above the
+  list.
+- A list of records in a panel is rows that share one shape: the name in `font-medium`, the detail
+  under it in `text-sm text-muted`, the figure at the end in `tabular-nums`. A progress bar in a
+  row is `<c-panel-progress-bar size="small">`, with the percentage in a fixed-width,
+  right-aligned span so the figures of stacked rows line up. Values are never joined into a
+  sentence with dashes, and one word names a relation everywhere.
+- A numbered list with an action on each entry is a data table inside `.panel-data-table`: one
+  `<tr>` per entry with its number, title and type in cells and its action in a
+  `<c-data-table-actions>` cell, spaced by the table's own row padding. It is never a flex list
+  with a button at the far end. A short list of records the user adds to, edits and removes is an
+  `EditableListPanel`, not a hand-built table.
+- A row of figures is `<c-panel-stat-row>`, a grid at every width, so the labels line up.
+
+## Filters
+
+`filters.py` holds the declared filters. Each is a `TableFilter` with a `key`, a `label` and a
+`lookup`:
+
+- `ChoiceFilter`: a fixed, or per-request, set of choices.
+- `RelatedChoiceFilter`: choices from another model's rows. Its `get_queryset` is scoped the same
+  way the table's is, so a value outside the scope is invisible and dropped.
+- `BooleanFilter`: an on/off toggle that narrows by a field when its value is `"1"`.
+- `ToggleFilter`: an on/off switch that narrows nothing itself; the table reads it from its query.
+- `PeriodFilter`: rows whose date field falls in the last N calendar days, today included, counted
+  from midnight in the project's time zone.
+
+`widget` picks the control: `"chips"`, `"select"` or `"grouped_checklist"` (checkboxes under the
+headings `get_groups` returns, for a filter with many values). `multiple = False` makes a filter
+single-select. `always_shown` draws the filter with no value set; otherwise it appears once
+applied or opened from "Add filter". A filter with a `default` always has a selection, so its chip
+has no remove control and "Clear all" returns it to the default. A value that fails `validate`
+(guessed, stale, out of scope) is dropped, never an error.
+
+Filtering and sorting both return to page 1.
+
+### Filter and sort rules
+
+- A filter dropdown is a `<details>` whose `<summary>` carries `list-none marker:hidden
+  [&::-webkit-details-marker]:hidden` and ends in `<c-icon name="dropdown">`, never the browser's
+  triangle. A group nested inside a popover carries no `surface`: the popover is the one box.
+- On a phone, Filter and Sort are two controls in the toolbar. Filter opens the filter sheet
+  (selects and grouped checklists, one group per facet, never a chip cloud; chips show the values
+  already applied). Sort opens a menu of columns; choosing the active column again flips its
+  direction.
+- A filter with more than `panel_framework.tables.FILTER_SEARCH_THRESHOLD` (8) options opens with
+  a search field above its options, in the popover and in the filter sheet. Typing narrows the
+  options by label, case ignored, and hides a group with no option left. The `filterSearch` Alpine
+  component runs it. A popover's option list scrolls inside the popover.
+- Controls that belong together sit together: Filter next to Sort, the search field next to its
+  filters, each sized to its content.
+- From `md` up the toolbar is one row: search, filters, "Add filter", "Clear all" and Export. The
+  search field shrinks (`md:flex-1 md:min-w-40 md:max-w-72`) before anything wraps.
+
+## Selection bar
+
+The selection bar shows only while rows are selected or a bulk run is going. It has one position
+at every width: it replaces the whole toolbar above the table and sticks under the site header
+while the page scrolls. From `md` up it is one row at the toolbar's height. On a phone it may be
+taller than the toolbar. Search, filters and export are out of reach until the selection clears.
+Every control stays inside the bar at 375px.
+
+- Actions are ghost, text-only, `size="small"` buttons.
+  `panel_framework.panels.PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions get a
+  button each, from `lg` up, when the table sets `promote_bulk_actions`.
+- On a phone the bar lists every action, one per line, each starting at the same left edge under
+  the count, destructive ones last in error text. There is no "More" menu on a phone; the bar
+  scrolls when the actions run past its height.
+- From `md` to `lg` every action, promoted ones included, sits under "More", so the bar holds the
+  count, "Select all N", More and Clear on one row.
+- From `lg` up, every action without a button sits under "More". A destructive action
+  (`BulkAction.destructive`, a `variant` of `"error"`) never takes a button: it is last in the
+  menu, in error text, under a rule when a non-destructive entry sits above it.
+- More is a `<c-dropdown-menu>`. Without JavaScript it is a `<details>` with the same panel, rule
+  and error tone, never a row of loose buttons.
+- The count reads "N selected". "Select all N" (a `variant="link"` button) selects every row the
+  filters match, and reads "Deselect all" once it has. "Deselect all" empties the whole selection,
+  as Clear does; it does not go back to the rows ticked before. "Clear" empties the selection and
+  sits alone at the right edge.
+- Changing page, sort or filters clears the selection.
+- A bulk result states counts: the headline "N records changed", then one line per skip reason
+  ("N records already up to date"). It names only the rows that failed, never the skipped ones.
+
+### The `tableSelection` component
+
+`tableSelection` is the Alpine component on the table's region. It reads the total and page row
+counts from the selection bar's `data-total-count` and `data-page-count`, and removes the
+`data-selection-bar-pending` attribute that keeps the stylesheet hiding the bar until Alpine has
+started; from then on `x-show` decides.
+
+- `count` is the number of selected rows. `mode` is `"keys"` (submit the ticked rows) or
+  `"all_matching"` (submit every row the filters match, minus the keys in `excluded`). The mode
+  travels in a hidden input that belongs to the bulk form alone, never the search form in the
+  toolbar.
+- The bar is visible while there is a selection or a background run. The toolbar and the bar swap
+  through one bound class and style so they change in the same frame.
+- A background run started from the table lives in the `bulkRuns` Alpine store, keyed by the
+  region's id, because every region swap rebuilds this component. While one runs, the count line
+  reads "<label> is running…".
