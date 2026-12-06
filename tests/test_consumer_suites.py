@@ -129,15 +129,22 @@ def run_failing(bad: Path):
     return run
 
 
-def test_exit_code_is_one_and_names_the_consumer_when_one_fails(
-    tmp_path, monkeypatch, capsys
-):
+@pytest.fixture
+def failing_consumer(tmp_path, monkeypatch) -> Path:
     good = make_consumer(tmp_path, "good", "- Test command: pytest\n")
     bad = make_consumer(tmp_path, "bad", "- Test command: pytest\n")
     write_consumer_list(tmp_path, monkeypatch, good, bad)
+    return bad
 
-    assert main([], run_failing(bad)) == 1
-    assert str(bad) in capsys.readouterr().out
+
+def test_exit_code_is_one_when_one_consumer_fails(failing_consumer):
+    assert main([], run_failing(failing_consumer)) == 1
+
+
+def test_failing_consumer_is_named_in_the_output(failing_consumer, capsys):
+    main([], run_failing(failing_consumer))
+
+    assert str(failing_consumer) in capsys.readouterr().out
 
 
 def test_exit_code_is_zero_when_only_the_passing_consumer_is_run(tmp_path, monkeypatch):
