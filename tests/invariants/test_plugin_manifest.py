@@ -123,6 +123,12 @@ def config_template_problems(text: str) -> list[str]:
     return problems
 
 
+def checklist_problems(text: str) -> list[str]:
+    if not re.search(r"^## Visual checklist$", text, re.MULTILINE):
+        return ["the visual checklist has no '## Visual checklist' heading"]
+    return []
+
+
 def _write_skill(
     root: Path,
     *,
@@ -273,3 +279,15 @@ def test_config_template_problems_reports_a_planted_bad_template(
     text: str, expected: str
 ) -> None:
     assert any(expected in problem for problem in config_template_problems(text))
+
+
+def test_the_visual_checklist_has_no_problems() -> None:
+    text = (PLUGIN_DIR / "resources" / "visual_checklist.md").read_text()
+
+    assert checklist_problems(text) == []
+
+
+def test_checklist_problems_reports_a_planted_checklist_without_the_heading() -> None:
+    problems = checklist_problems("# Checklist\n\n- A bullet.\n")
+
+    assert any("## Visual checklist" in problem for problem in problems)

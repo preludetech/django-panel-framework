@@ -57,6 +57,11 @@ Read the skill that matches the work. Each is `panel-framework:<name>`.
 - `panel-framework:components-and-templates`: cotton components, template tags, overriding
   templates, padding and phone rules. Read it when editing a template or a component.
 
+## The visual checklist
+
+`resources/visual_checklist.md` lists what to check in a screenshot of a panel-framework page at
+every viewport. Read it when reviewing a page's layout, or after changing a template or a component.
+
 ## Config keys
 
 `.claude/panel-framework/config.md` holds one bullet per key, all set by the host:
