@@ -1,0 +1,166 @@
+---
+name: defining-a-panel
+description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, DataTablePanel, InstanceDetailsPanel and EditableListPanel; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, or the layout of a card."
+allowed-tools: Read, Grep, Glob, Skill
+---
+
+# Defining a panel
+
+A page is declared, not templated: a `Panel` subclass says what the page holds, a view config says
+where it is mounted. This skill covers both, then the layout rules every panel follows. What the
+host must provide first is in `panel-framework:host-contract`.
+
+## Panels
+
+`panels.py` holds the shapes. A `Panel` subclass is a definition: `model`, `fields`, `children`,
+`template_name`, `refresh_events`. An instance is bound fresh per request from a `PanelContext`,
+and the instance is what renders, so a definition holds no request state.
+
+- `PanelStack`: its children, one under another.
+- `TabSet`: its children as tabs.
+- `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
+  `panel-framework:tables-and-filters`.
+- `InstanceDetailsPanel`: the `fields` of the bound instance, read-only, or editable with
+  `editable = True` and a `form_class`.
+- `EditableListPanel`: a short list of the entries that belong to the page's instance, each with
+  Edit and Remove, and one Add trigger. A subclass sets:
+  - `form_class` (or overrides `get_form_class()`) and `parent_field`, the foreign key from the
+    entry to the page's instance;
+  - `empty_message`;
+  - `refresh_events`. `panel_framework.E009` fails without it, since the list would never show a
+    change;
+  - `noun`, which names an entry in the dialogs;
+  - `max_entries`, which caps the list. The cap line replaces the Add trigger;
+  - `layout`, `"list"` (default) or `"table"`.
+
+  It implements `get_entries()` and `get_summary(entry)`, which returns an
+  `EditableListSummary(title, detail)`.
+
+`fields` names must be a field, property or method on `model` (`panel_framework.E001`), and a panel
+that sets `fields` sets `model` (`panel_framework.E002`). Every value in `children` is a `Panel`
+subclass (`panel_framework.E003`). The full list of checks is in `panel-framework:host-contract`.
+
+The package's own examples are in `tests/stub_panels.py` (`StubPairStack`, `StubDetailsPanel`,
+`StubEditableListPanel`, `StubCappedEditableListPanel`) over the models in `tests/stub_models.py`.
+The reference page shows each component rendered.
+
+### Context
+
+`PanelContext` (`context.py`) carries the request, the bound instance and the list-level scope.
+`ctx.once(key, load)` reads a value once per request: a dialog's hooks each ask for the same row,
+and only the first ask reaches the database. The key names everything the value depends on,
+because every context of the request shares the store. A `load` that raises stores nothing.
+
+New fields on `PanelContext` have a default, so an existing subclass keeps working.
+
+### Lazy panels
+
+`LazyBodyPanel` (`lazy_panels.py`) is for a body that costs a gather. The first render is a
+skeleton that fetches the body; `get_loaded_context()` runs only on that fetch.
+
+- `load_label` is the link text a browser without JavaScript follows.
+- `skeleton_shape` and `skeleton_lines` shape the skeleton.
+- A body that is too large raises `PanelBodyTooLargeError` (`errors.py`) from
+  `get_loaded_context()`; the region shows the error's message in place of the body.
+- `show_as_of = True` draws "As of <time>" above the loaded body (`partials/as_of.html`, the
+  `as_of` block of `panels/_lazy_region.html`). Use it when the data is gathered or cached: return
+  the time it was computed, as an aware datetime, under `"as_of"` from `get_loaded_context()`.
+  Without one the stamp is the render time, which is wrong for older data. `None` (nothing
+  computed yet) shows the body with no stamp. A naive or non-datetime value raises.
+
+## Views
+
+`views.py` holds the page configs. Each section is a class that subclasses one of them and is
+mounted through `panel_framework_view`.
+
+- `ListViewConfig`: a section's table page, with its quick view. It declares `list_view` (the
+  table panel) and a `table_key`. Without a `table_key` it fails `panel_framework.E004`.
+- `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`,
+  usually a `PanelStack` or `TabSet`, bound to the instance on every request.
+- `InstanceView`: `get_actions()` holds the actions that belong to the instance as a whole and
+  owns their URLs. `get_header_actions()` picks which of them the page header draws (all, by
+  default), so a view can keep an action reachable while a Settings panel offers it instead.
+  `header_refresh_events` names the domain events that make the header (stats and tab counts)
+  fetch itself again.
+- `StatusBadge` and `HeaderStat`, from `get_status_badge()` and `get_stats()`, feed the header;
+  `get_subtitle()` returns one muted line under the heading.
+
+### Menu and paths
+
+`in_menu = False` on a section keeps it out of the menu while its paths still resolve. Use it for
+a record reached from another section's page rather than from a list. Ask
+`section.is_in_menu(request)`, which also applies `is_visible` and `is_available`; the menu and
+`first_visible_section` both use it. The default is `True`.
+
+A section with `list_view = None` has no list page. Its bare list path is a 404 when
+`in_menu = False`, and raises `ImproperlyConfigured` when the section is still in the menu.
+
+`ListViewConfig.get_back_link(request, instance)` returns the `(label, url)` an instance page's
+back link goes to, or `None` for the section's own list (the default). Override it when the
+record is reached from another page's row, so going back returns the reader to that page.
+
+## Page header
+
+`<c-panel-page-header>` states each fact once.
+
+- Its `badge` slot carries a state only when it differs from the default (Inactive, Pending).
+- Stats stay out when the tabs already count them.
+- No action sits in the header band's body. Each action lives with the thing it changes; the
+  header holds only the instance-wide actions `get_header_actions()` picks.
+- A list page opens with its heading and its toolbar, so the list starts at the top. Help lives
+  in a dialog the page opens, or in the docs.
+
+The mobile navigation toggle (`partials/panel_toggle.html`) is the first item in the heading's
+row, at the left of the `<h1>` and centred on it. It comes from
+`<c-panel-page-header panel_toggle="true">` or from the `_main_base.html` header band, never from
+a row or wrapper of its own above the heading.
+
+Every page in an area built on panels has the same three layers: the header band
+(`.panel-surface`, the heading and its toggle), the canvas (`.panel-canvas`) and the cards on it.
+A page whose body another app renders is wrapped in that structure, its content inside a
+`<c-panel-card>`; it never fills the content column bare. Better still, its job becomes a panel
+with framework actions that call the other app's forms and flows. The exception is a step on the
+way in, such as set-password or reauthenticate: it keeps an entrance layout, a centred heading
+and a full-width button with no shell, so the person finishes the step before anything else is
+offered.
+
+## Layout inside a panel
+
+- Everything on the canvas sits inside a box: a `<c-panel-card>`, a boxed `<c-panel-stat-tile>` or
+  a table panel. The canvas holds boxes and nothing else. A callout, a date line ("Figures as
+  of..."), a paragraph, a button, an empty state or a stepper is never a sibling of the cards. It
+  goes inside the card it is about:
+  - a notice at the top of that card's body;
+  - the date its data is from, as the card's `description`;
+  - an add or create button in the card's header beside the title;
+  - a submit in the card's `actions` slot.
+
+  Page navigation (a stepper, tabs) goes in the header band. A box carries `data-panel-box`,
+  which the component sets.
+- A panel's add and create actions (Add, Create, Register, Import, New) sit in the panel header,
+  right of the heading, wrapping under it on a narrow card. The action sets
+  `renders_in_header = True` and `_panel_base.html` renders it there; no template overrides
+  `panel_header_action` to place one by hand. The footer holds a form's submit and status lines
+  such as an editable list's cap line, never an add button. An empty state says the list is
+  empty and repeats no add button: the header already holds it.
+- Each panel does one job. A tab that does several jobs is a `PanelStack` of panels, one per job
+  (a project's Settings tab: Name, Members, Status), never one card with sub-headings.
+- A panel's title is the only heading for its job. Nothing inside the panel repeats or nests a
+  heading for a different job.
+- `<c-panel-card>` looks the same flush or not: the header draws no rule, and `card_flush` only
+  drops the body padding. A panel never adds its own rule, border or uppercase sub-heading inside
+  the card.
+- A part built for its own page and embedded in a panel (a conversation thread) drops its own
+  header, sits on the panel's padding, and a bar along the card's bottom edge follows the card's
+  rounded corners.
+- Inside a panel, space separates items. A list of people or records is rows in a grid with a
+  gap, one column per kind of content (person, role, buttons), so the columns line up.
+- A list of records the person acts on gives each row its own actions, on the row's line, so
+  picking a record and acting on it is one click. A radio plus a shared button below the list is
+  the form this replaces.
+- `<c-panel-list>` is the one list that draws a rule between its rows. Nothing else inside a
+  panel does, and nothing inside a panel is boxed: a group within a panel is a section with its
+  own heading, separated from the next by space, never a card inside the card.
+
+An action's own rules (triggers, buttons, permissions, placement beyond the header) are in
+`panel-framework:actions-and-bulk-actions`.
