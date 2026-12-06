@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from django.conf import global_settings
+
 import panel_framework
 from panel_framework import config as framework_config
 
@@ -115,7 +117,9 @@ def undeclared_settings(names: list[str]) -> list[str]:
     return [
         name
         for name in names
-        if name not in declared and not hasattr(panel_framework_checks(), name)
+        if name not in declared
+        and not hasattr(panel_framework_checks(), name)
+        and not hasattr(global_settings, name)
     ]
 
 
@@ -283,3 +287,13 @@ def test_missing_repo_paths_reports_a_missing_file() -> None:
     paths = repo_paths("Read `README.md` and `docs/no_such_page.md`.")
 
     assert missing_repo_paths(paths) == ["docs/no_such_page.md"]
+
+
+def test_undeclared_settings_accepts_a_django_setting() -> None:
+    assert undeclared_settings(named_settings("Add it to `INSTALLED_APPS`.")) == []
+
+
+def test_undeclared_settings_still_reports_an_invented_setting() -> None:
+    names = named_settings("Set `PANEL_FRAMEWORK_NO_SUCH_SETTING`.")
+
+    assert undeclared_settings(names) == ["PANEL_FRAMEWORK_NO_SUCH_SETTING"]
