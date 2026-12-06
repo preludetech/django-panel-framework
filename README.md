@@ -130,7 +130,8 @@ plus `/panel-framework:init` and `/panel-framework:update`.
 Install it from the marketplace this repository holds:
 
 ```
-/plugin install panel-framework --marketplace preludetech/django-panel-framework
+/plugin marketplace add preludetech/django-panel-framework
+/plugin install panel-framework@panel-framework
 ```
 
 To try a checkout instead, point Claude Code at the plugin directory:
