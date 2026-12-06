@@ -114,21 +114,38 @@ def test_uv_run_command_is_wrapped_in_a_single_uv_run(tmp_path, monkeypatch):
     assert "--with-editable" in wrapped
 
 
-def test_exit_code_is_non_zero_when_any_consumer_fails(tmp_path, monkeypatch, capsys):
-    good = make_consumer(tmp_path, "good", "- Test command: pytest\n")
-    bad = make_consumer(tmp_path, "bad", "- Test command: pytest\n")
+def write_consumer_list(tmp_path: Path, monkeypatch, *consumers: Path) -> None:
     listing = tmp_path / "consumers.txt"
-    listing.write_text(f"{good}\n{bad}\n")
+    listing.write_text("".join(f"{consumer}\n" for consumer in consumers))
     monkeypatch.setattr(suites, "CONSUMER_LIST", listing)
 
+
+def run_failing(bad: Path):
     def run(consumer: Path, command: str) -> subprocess.CompletedProcess[str]:
         if command == suites.IMPORT_CHECK:
             return completed(0, f"{REPO_ROOT}/panel_framework/__init__.py\n")
         return completed(1 if consumer == bad else 0)
 
-    assert main([], run) == 1
-    assert main([str(good)], run) == 0
+    return run
+
+
+def test_exit_code_is_one_and_names_the_consumer_when_one_fails(
+    tmp_path, monkeypatch, capsys
+):
+    good = make_consumer(tmp_path, "good", "- Test command: pytest\n")
+    bad = make_consumer(tmp_path, "bad", "- Test command: pytest\n")
+    write_consumer_list(tmp_path, monkeypatch, good, bad)
+
+    assert main([], run_failing(bad)) == 1
     assert str(bad) in capsys.readouterr().out
+
+
+def test_exit_code_is_zero_when_only_the_passing_consumer_is_run(tmp_path, monkeypatch):
+    good = make_consumer(tmp_path, "good", "- Test command: pytest\n")
+    bad = make_consumer(tmp_path, "bad", "- Test command: pytest\n")
+    write_consumer_list(tmp_path, monkeypatch, good, bad)
+
+    assert main([str(good)], run_failing(bad)) == 0
 
 
 def test_missing_consumer_list_is_an_error(tmp_path, monkeypatch):
