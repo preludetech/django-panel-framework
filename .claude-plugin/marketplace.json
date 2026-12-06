@@ -1,0 +1,14 @@
+{
+  "name": "panel-framework",
+  "description": "Claude Code skills for django-panel-framework.",
+  "owner": {
+    "name": "Prelude Technologies"
+  },
+  "plugins": [
+    {
+      "name": "panel-framework",
+      "source": "./claude_plugins/panel-framework",
+      "description": "Skills for building and reviewing pages with django-panel-framework: panels, tables, actions, filters, dialogs and the tests that enforce each rule."
+    }
+  ]
+}
