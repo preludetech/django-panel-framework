@@ -37,3 +37,47 @@ if settings.DEBUG:
 ```
 
 Open it to see a component rendered before deciding how to use it.
+
+## The other skills
+
+Read the skill that matches the work. Each is `panel-framework:<name>`.
+
+- `panel-framework:host-contract`: what a project must provide, and every system check. Read it
+  when installing the framework or when a `panel_framework.` check fires.
+- `panel-framework:defining-a-panel`: panels, views, `PanelContext`, lazy bodies. Read it when
+  declaring a page.
+- `panel-framework:tables-and-filters`: tables, columns, filters, search, sorting, paging, row
+  detail and the selection bar. Read it when building or changing a data table.
+- `panel-framework:actions-and-bulk-actions`: actions, triggers, permissions, bulk actions. Read it
+  when adding an operation a user starts.
+- `panel-framework:dialogs-and-quick-view`: dialogs, sheets, the quick view, the modal host. Read
+  it when an action or a row opens an overlay.
+- `panel-framework:testing-panels`: stub models and panels, fixtures, the rule functions. Read it
+  when writing or running a test for a panel.
+- `panel-framework:components-and-templates`: cotton components, template tags, overriding
+  templates, padding and phone rules. Read it when editing a template or a component.
+
+## Config keys
+
+`.claude/panel-framework/config.md` holds one bullet per key, all set by the host:
+
+- `Manage command`: runs the host's `manage.py`. `/panel-framework:init` uses it. Defined in
+  `resources/init_steps.md` of the plugin.
+- `Test command`: runs the host's tests. `panel-framework:testing-panels` defines its use.
+- `Tailwind build command`: rebuilds the host's stylesheet. `panel-framework:components-and-templates`
+  defines its use.
+- `Testing skill`: the host's own test fixtures. `panel-framework:testing-panels` defines it.
+- `Icon skill`: the host's icon set. `panel-framework:host-contract` defines it.
+- `File storage skill`: the host's storage aliases. `panel-framework:actions-and-bulk-actions`
+  defines it.
+- `Vocabulary skill`: the verbs on the host's buttons. `panel-framework:actions-and-bulk-actions`
+  and `panel-framework:dialogs-and-quick-view` define it.
+- `Host panel skill`: the host's own panel rules, defined below.
+
+A blank key is a missing key. Report it as missing, apply only the generic rules and carry on.
+
+### Host panel skill
+
+When `Host panel skill` is set, invoke that skill with the `Skill` tool for the host's own panel
+rules: which page holds which action, and the host's layout. When it is blank, say so, and carry
+on with the generic rules in these skills.

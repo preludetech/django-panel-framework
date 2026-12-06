@@ -16,6 +16,18 @@ PLUGIN_NAME = "panel-framework"
 LISTING_LIMIT = 1536
 SKILL_LINE_LIMIT = 500
 
+CONFIG_KEYS = [
+    "Manage command",
+    "Test command",
+    "Tailwind build command",
+    "Testing skill",
+    "Icon skill",
+    "File storage skill",
+    "Vocabulary skill",
+    "Host panel skill",
+]
+CONFIG_BULLET = re.compile(r"^- ([^:\n]+):[ \t]*(.*)$", re.MULTILINE)
+
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 FRONTMATTER_LINE = re.compile(r"^([A-Za-z_-]+):[ \t]*(.*)$", re.MULTILINE)
 
@@ -83,6 +95,31 @@ def skill_problems(skill_dir: Path) -> list[str]:
                 problems.append(
                     f"{skill_dir.name}: {relative} is not named in SKILL.md"
                 )
+    return problems
+
+
+def settings_template_problems(template: dict[str, object]) -> list[str]:
+    problems: list[str] = []
+    if "enabledPlugins" in template:
+        problems.append("the settings template sets enabledPlugins")
+    permissions = template.get("permissions")
+    allowed = permissions.get("allow") if isinstance(permissions, dict) else None
+    if not isinstance(allowed, list) or f"Skill({PLUGIN_NAME}:*)" not in allowed:
+        problems.append(f"the settings template does not allow Skill({PLUGIN_NAME}:*)")
+    return problems
+
+
+def config_template_problems(text: str) -> list[str]:
+    bullets = CONFIG_BULLET.findall(text)
+    keys = [key for key, _ in bullets]
+    problems: list[str] = []
+    if keys != CONFIG_KEYS:
+        problems.append(f"the config template keys are {keys}, not {CONFIG_KEYS}")
+    problems.extend(
+        f"the config template gives {key} the value {value!r}"
+        for key, value in bullets
+        if value.strip()
+    )
     return problems
 
 
@@ -192,3 +229,47 @@ def test_no_skill_file_sits_outside_a_skill_directory() -> None:
     ]
 
     assert stray == []
+
+
+def test_the_settings_template_has_no_problems() -> None:
+    template = json.loads((PLUGIN_DIR / "templates" / "settings.json").read_text())
+
+    assert settings_template_problems(template) == []
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        (
+            {
+                "enabledPlugins": {},
+                "permissions": {"allow": ["Skill(panel-framework:*)"]},
+            },
+            "enabledPlugins",
+        ),
+        ({"permissions": {"allow": []}}, "does not allow"),
+    ],
+)
+def test_settings_template_problems_reports_a_planted_bad_template(
+    template: dict[str, object], expected: str
+) -> None:
+    assert any(expected in problem for problem in settings_template_problems(template))
+
+
+def test_the_config_template_has_no_problems() -> None:
+    text = (PLUGIN_DIR / "templates" / "config.md").read_text()
+
+    assert config_template_problems(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("# T\n- Manage command: uv run manage.py\n", "the value"),
+        ("# T\n- Manage command:\n", "keys are"),
+    ],
+)
+def test_config_template_problems_reports_a_planted_bad_template(
+    text: str, expected: str
+) -> None:
+    assert any(expected in problem for problem in config_template_problems(text))
