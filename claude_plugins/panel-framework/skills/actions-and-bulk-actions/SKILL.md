@@ -173,7 +173,7 @@ small below it. A panel holds at most one `primary` button outside a dialog.
   gathers every item's buttons under one shared label. Where the same label repeats for several
   items, each button's accessible name names its item ("Deactivate Staff member").
 - A row the viewer cannot act on states its fields and leaves its buttons column empty: no note
-  saying why, no link to the page where it can be changed. Where a spec keeps a withheld action on
+  saying why, no link to the page where it can be changed. Where a withheld action stays on
   the row, it is a disabled button whose own short label says why ("Needs permission"); no text
   sits beside it.
 - A cell or card footer that holds buttons holds buttons only. A sentence beside a button wraps in
