@@ -87,7 +87,7 @@ whose manager call does not name a site.
   over the real tree asserts the list is empty once the allowed pairs are removed. The allowance is
   a set of `(file, manager)` pairs, and the package's only entry is the worker's `_base_manager`
   read in `bulk_runs.py`.
-- A host copies the file and points `PACKAGE_ROOT` at its own code. Do not widen the allowance to
+- A host copies the file and points the file's root path constant at its own code. Do not widen the allowance to
   fix a failure: scope the read.
 - The guard is tested with generated source: `tmp_path` modules holding one unscoped read per
   parametrised case (`filter`, `get`, `all`, `objects` kept in a variable, both private managers)
