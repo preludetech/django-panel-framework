@@ -214,7 +214,9 @@ def test_an_add_action_left_in_the_footer_is_reported() -> None:
 
     assert action_rules.add_actions_not_in_header(
         [AddInFooter, RowAdd, _AddThingAction, _ArchiveAction]
-    ) == [f"{AddInFooter.__module__}.{AddInFooter.__qualname__} ('Register for a thing')"]
+    ) == [
+        f"{AddInFooter.__module__}.{AddInFooter.__qualname__} ('Register for a thing')"
+    ]
 
 
 def test_every_framework_add_action_renders_in_the_panel_header() -> None:

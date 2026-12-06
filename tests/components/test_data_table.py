@@ -338,7 +338,12 @@ def test_the_more_menu_holds_the_promoted_actions_first_for_tablet_widths(
 
     (menu,) = document.cssselect("fieldset > span [role='menu']")
     items = menu.cssselect("[role='menuitem']")
-    assert _bar_labels(items[:4]) == ["Mark processed", "Archive", "Export", "Deactivate"]
+    assert _bar_labels(items[:4]) == [
+        "Mark processed",
+        "Archive",
+        "Export",
+        "Deactivate",
+    ]
     assert all("lg:hidden" in item.get("class") for item in items[:4])
     for button in document.cssselect("fieldset > button[type='submit']"):
         assert "md:max-lg:hidden" in button.get("class")
