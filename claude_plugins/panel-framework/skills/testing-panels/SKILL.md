@@ -1,0 +1,117 @@
+---
+name: testing-panels
+description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the _panel_test_tables session fixture, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, and Playwright flows against the reference page. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
+allowed-tools: Read, Grep, Glob, Skill
+---
+
+# Testing panels
+
+The package's own tests prove the framework without any host app: stub models, stub panels and a
+test URLconf stand in for a host. A host proves its own panels the same way and adds the framework's
+rule functions over its own templates and actions. The general test standard (layout, markers,
+fixtures) is the skill named by the `Testing skill` key in `.claude/panel-framework/config.md`.
+When the key is blank, report it as missing and use plain pytest and pytest-django conventions.
+
+## Stubs
+
+- Stub models are in `tests/stub_models.py`, built by the `make_stub*` helpers in
+  `tests/helpers.py`. They have no factories. They are test-only, with no migrations.
+- The `_panel_test_tables` session fixture in `tests/conftest.py` is autouse. It registers each stub
+  model in the app registry under the `panel_framework` label, creates the tables the test database
+  lacks, and drops the same tables and pops the registry entries at the end. Add a new stub model in
+  three places: `stub_models.py`, the registration lines and the `stub_models` list in that fixture.
+  The unblock covers only the schema work on either side of the `yield`: holding it open across the
+  `yield` would let an unmarked test write rows outside a transaction.
+- Stub panels, tables, filters, actions and quick views are in `tests/stub_panels.py`, and
+  the stub config is the `ListViewConfig` the test URLs serve. A new behaviour gets a stub there
+  before it gets a test; `StubQuickView` is the worked example of a quick view.
+- `tests/root_urls.py` is the test URLconf: `tests/urls.py` under `test-panel/`, plus the admin so
+  the staff-only redirect resolves. An autouse fixture points the root URLconf setting at it, so a test reverses
+  only names that URLconf holds (`panel_framework_test:framework` and the reference page).
+- Other autouse fixtures keep tests isolated: the stub file storage is a per-test temporary
+  directory, the recording capability stub is reset before and after each test, and the test
+  template directory and the framework's own template directory come ahead of the project's, so a
+  host's override of a framework component never changes what a framework test renders.
+- `make_staff_user` builds the staff user a test acts as. `mock_site_context` and `site` fixtures
+  (`tests/standalone_fixtures.py`) give the standalone site.
+
+## The double-import hazard
+
+`tests/stub_panels.py` is loaded twice under two module paths: by pytest as a test helper and by
+Django's URL resolver through `tests/urls.py`. A module-level `import` of `stub_models` in it would
+register the stub models at an unexpected moment, before `_panel_test_tables` has run, and could
+define them twice. So `stub_panels.py` fetches each model through `apps.get_model` (or a small
+function that imports on first use) at call time, never at import time. A class that needs a model
+for its `Meta` is built inside a `functools.cache` function. Follow the same rule in any new stub
+module that the URLconf imports.
+
+## Rule functions a host runs
+
+`panel_framework.testing` holds two modules a host calls from its own invariant tests. Each
+function walks the files or classes it is given and returns the offending entries as strings, so a
+test asserts the list is empty. None names a host path, tag or spelling: whatever differs between
+the framework and a host (a button tag, a prose-exempt file, an allowed set) is an argument.
+
+- `panel_framework.testing.template_rules` checks templates: hand-styled control links, anchors
+  without classes, hand-written tables and touch heights, buttons setting their own size, expanding
+  chevrons that do not turn, hand-drawn alerts, request-error holders, and the dialog rules (a
+  header, body and footer, no footer inside the body, no padded body, no button group, loading
+  text, disabled elements, the wide size). Their meaning is in
+  `panel-framework:tables-and-filters`, `panel-framework:actions-and-bulk-actions` and
+  `panel-framework:dialogs-and-quick-view`. Read the module's `__all__` for the full list.
+- `panel_framework.testing.action_rules` checks actions: `subclasses_of(PanelAction)` gathers every
+  subclass at any depth, and `add_actions_not_in_header` fails an action whose label starts with
+  an add verb (the module's list of add verbs) and that renders in the footer. A class a host exempts is named by its
+  dotted path.
+
+A host test calls a function with its template root and its own arguments, then asserts the result
+is `[]`. The package's `tests/invariants/test_templates.py` calls the same functions on the
+framework's templates and is the pattern to copy. Pass a host template directory only after the
+host's components are named the way the rule expects, or pass the host's names as the arguments.
+
+Three package invariants also cover code a host extends: `test_reason_mixin.py` (every
+`ReasonMixin` subclass submits through the mixin's `handle_submit`), `test_alpine_registration.py`
+(every `x-data` name a framework template uses is registered by `Alpine.data`, unless the host
+supplies it) and `test_public_names.py` (a file outside the framework imports only names a module
+lists in `__all__`). `tests/test_import_guard.py` fails on a framework import of any host module:
+reach host behaviour through a setting.
+
+## The bulk-run scoping guard
+
+`tests/invariants/test_bulk_run_scoping.py` enforces the rule in
+`panel-framework:actions-and-bulk-actions`. It parses each production `.py` file with `ast`
+(directories named `tests` and `migrations` excluded) and reports every use of `BulkActionRun`
+whose manager call does not name a site.
+
+- `unscoped_run_reads(path)` returns `"<path>:<line>: <what>"` for each offending read. The test
+  over the real tree asserts the list is empty once the allowed pairs are removed. The allowance is
+  a set of `(file, manager)` pairs, and the package's only entry is the worker's `_base_manager`
+  read in `bulk_runs.py`.
+- A host copies the file and points `PACKAGE_ROOT` at its own code. Do not widen the allowance to
+  fix a failure: scope the read.
+- The guard is tested with generated source: `tmp_path` modules holding one unscoped read per
+  parametrised case (`filter`, `get`, `all`, `objects` kept in a variable, both private managers)
+  must each be reported, and one scoped read per case must not. Add a case for any new unscoped
+  shape before widening the matcher.
+- A last test asserts a `Site` has no `bulkactionrun_set` reverse accessor, so a read through the
+  site cannot skip the scoping.
+
+## Playwright against the reference page
+
+Browser flows live in `tests/playwright/`, each marked `playwright` and
+`django_db(transaction=True)`: the live server runs in another thread, so the test's rows must be
+committed.
+
+- The `live_server_site` fixture sets the test `Site`'s domain to the live server's host, because
+  the site is resolved from the request host.
+- The test URLconf has no login page, so a flow signs in with a Django `Client` and adds its
+  session cookie to the browser context of that test only.
+- Run each flow at the three QA viewports (listed in the playwright helpers) and call
+  `assert_no_horizontal_overflow`. `assert_canvas_holds_only_boxes` fails on visible text or a
+  control on the canvas outside a panel box; call it from the browser test of any new page.
+- An autouse fixture removes htmx's settle delay: a click that lands inside it is dropped, which
+  makes flows flaky and cannot happen to a person.
+- `test_component_reference_flow.py` drives the reference page: `panel_framework.urls` mounts it
+  under `DEBUG` behind staff-only access, and it shows every component in every state. A new
+  component gets an example there, and a flow that needs a component in a state opens it from that
+  page instead of building a stub panel.
