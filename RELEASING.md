@@ -8,14 +8,16 @@ never rewritten.
    raises the minor number. A breaking change follows the deprecation rule at the top of
    `CHANGELOG.md`.
 3. Set `version` in `pyproject.toml`, then run `uv lock` so `uv.lock` records it.
-4. Add the `## [<version>] - <date>` entry at the top of the entries in `CHANGELOG.md`. It opens
+4. Set `version` in `claude_plugins/panel-framework/.claude-plugin/plugin.json` to the same
+   value.
+5. Add the `## [<version>] - <date>` entry at the top of the entries in `CHANGELOG.md`. It opens
    with the flag block that says what the upgrade asks of a host, then lists the changes under
    `Added`, `Changed`, `Fixed` and `Removed`.
-5. Update the tag in the install snippet in `README.md`.
-6. If a template or `panel_framework/css/` changed, run `npm run panel_framework_css` and include
+6. Update the tag in the install snippet in `README.md`.
+7. If a template or `panel_framework/css/` changed, run `npm run panel_framework_css` and include
    the rebuilt stylesheet. CI fails when the committed stylesheet is not the build's output.
-7. Commit all of it as `Release v<version>`.
-8. Check the release: `uv run python -m tests.check_release_tag v<version>` prints nothing.
-9. Tag the commit `v<version>`, then push `main` and the tag.
+8. Commit all of it as `Release v<version>`.
+9. Check the release: `uv run python -m tests.check_release_tag v<version>` prints nothing.
+10. Tag the commit `v<version>`, then push `main` and the tag.
 
 A host then pins the tag: see `DEVELOPING_WITH_A_HOST.md`.
