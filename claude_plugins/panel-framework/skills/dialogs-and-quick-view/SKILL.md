@@ -1,0 +1,204 @@
+---
+name: dialogs-and-quick-view
+description: "How django-panel-framework dialogs, sheets and the quick view look and behave: the three dialog parts and shapes, the footer, confirm tone and verbs, notices, the shared chrome, the quick view (QuickView, #quick-view), the modal host (#app-modal, appModal), the wide size, the 422 re-render and focus. Use when adding or changing a dialog, a confirm, a sheet or a quick view, when a dialog's footer, focus or close behaviour is wrong, and when capturing feedback on how one looks."
+allowed-tools: Read, Grep, Glob, Skill
+---
+
+# Dialogs, sheets and the quick view
+
+A dialog is what an action opens; the actions themselves are in
+`panel-framework:actions-and-bulk-actions`. Two shared elements hold every fragment the framework
+loads. `#app-modal` is the modal: it dims and blocks the page, and its behaviour is the `appModal`
+Alpine component. `#quick-view` is the drawer a table row opens: the page behind it stays usable,
+and its behaviour is the `quickView` component. A host's shell includes both
+(`panel-framework:host-contract`).
+
+## Dialog structure
+
+- Every dialog is three sibling components and nothing else at the top level: `<c-modal-header>`,
+  `<c-modal-body>`, `<c-modal-footer>`. The body owns the padding and the gap between its blocks;
+  the footer is never inside the body or another padded element.
+- A dialog takes one of three shapes. `panel_framework/modal/confirm.html` is one `<form>` holding
+  the body, the reason field when `reason_form` is set, and a footer with one confirm button; a
+  subclass keeps only its title, body and hidden fields. `panel_framework/modal/message.html`
+  states something and ends in a Close the footer focuses (refusals, "unavailable", empty
+  messages). `panel_framework/modal/form.html` is a multi-field form that renders `hidden_fields`.
+  A multi-step dialog keeps its own template but still uses `<c-modal-body>`,
+  `partials/error_summary.html` and `<c-panel-callout>`.
+- The discard prompt (`panel_framework/partials/discard_prompt.html`) puts its body in
+  `<c-modal-body>` and ends in the same footer.
+- A confirmation is a modal in `#app-modal`, never a page of its own. Without JavaScript the
+  confirmation URL renders the page it came from with the same modal chrome open over it, its
+  Cancel a link back to that page.
+
+`panel_framework.testing.template_rules.dialogs_missing_a_part`,
+`dialogs_with_a_footer_inside_the_body`, `dialogs_padding_their_own_body` and
+`dialogs_using_a_button_group` enforce the structure.
+
+## The footer
+
+- `<c-modal-footer>` renders its own Cancel at the left (`cancel`, `cancel_href`, `cancel_click`,
+  `focus_cancel`), the actions in the default slot at the right, the primary last; three or more
+  group at the right. No template writes a Cancel button or a `cancel` slot.
+  `<c-button-group>` is for buttons outside a dialog.
+- `<c-modal-footer stepping="true">` is the exception, for a dialog that steps through a list:
+  Previous at the left (`previous` slot), Next at the right (`next` slot), no Cancel, no Close; the
+  header X, Esc and the backdrop close it.
+- A footer's Cancel or Close calls `cancel()`: it drops the input and never asks to discard. Only
+  the header close control and Esc call `requestClose()`, which goes through the dirty-form guard.
+- A dialog's loading text ends in the ellipsis character "…", and its `hx-disabled-elt` is
+  `find button[type='submit']`. `loading_texts_ending_in_three_dots` and
+  `dialogs_disabling_more_than_their_submit_buttons` enforce both.
+- A button's size and variant in the footer are in `panel-framework:actions-and-bulk-actions`.
+
+`dialog_footer_problems` enforces the footer's shape.
+
+## Confirm tone and verbs
+
+Tone follows the effect. A confirm that deletes a row (Delete, Remove) is `error`; one that flips
+a state (Deactivate, Reactivate, `is_active`) is `primary`, as the bulk actions are. It is the
+action's `confirm_variant`, and `DeleteAction` sets `error`.
+
+The verbs on a confirm and its trigger come from the skill named by the `Vocabulary skill` key in
+`.claude/panel-framework/config.md`. When the key is blank, report it as missing and apply only the
+rule that no two buttons in a row share a bare verb.
+
+## Notices
+
+- An error, a warning, a failed request or any other notice on a panel-framework page is
+  `<c-panel-callout tone title>` (`info`, `warning`, `error`, `success`): in a panel, a dialog, a
+  sheet, a quick view and a form's error summary alike. No template or script draws one as
+  coloured text, and none writes `role="alert"`: the callout carries it. Never a hand-built
+  `bg-error/10` box.
+- A message a script fills in is a callout too: a failed request shows in
+  `partials/request_error.html`, the one `[data-request-error]` holder, and the script sets its
+  text and never builds markup. The one exception is a field's own error, a line under its field
+  drawn by `partials/field_error.html`. `hand_drawn_alerts` and `request_error_holders` enforce
+  both.
+- A callout sits inside a card, a dialog body, a sheet or the quick view, never on the canvas.
+- A sentence that stands in for panel content the viewer may not see ("Question detail is hidden:
+  …") is a plain `<p>` in the panel body, not a callout.
+- A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its
+  confirm enabled. Submitting without a value returns the dialog with the field's own error under
+  the field, as any form does.
+- A confirm that would change nothing is disabled, and its reason is a
+  `<c-panel-callout tone="warning">` in the body, which the confirm names with `aria-describedby`.
+  A disabled confirm's reason is never in the footer.
+
+## Body content
+
+- Body text in a dialog is one size, the base size; only the title in `<c-modal-header>` differs.
+  Lists, consequences, notices and errors in the body take no `text-sm`.
+- A list of options in a dialog (radio choices, search results) is separated by space. An option
+  draws no border of its own and options have no dividers between them; the group's own container
+  is the one box.
+- A field's hint sits directly under the field as its help text, and a search's empty message
+  takes the results' place below it. An empty result list renders nothing.
+- Only a dialog's body scrolls. The header and footer stay put and span the dialog's full width, so
+  their rules reach both edges, and the body has the same padding left and right.
+- The body shows that it scrolls: its scrollbar track is always visible, and a fade sits at the
+  body's bottom edge while content lies below the fold, gone once the end is reached. `appModal`
+  measures the track and keeps the fade's state current.
+- The modal host and the side panel clip horizontal overflow and the title wraps, so a dialog stays
+  inside the viewport at every width, 375px included, title and every button included.
+
+## Sheets and shared chrome
+
+Every sheet and dialog shares one chrome: on a phone it rises from the bottom with rounded top
+corners (`bottom-sheet` / `bottom-sheet-bare`) and opens with a header holding the title and a
+close control (`aria-label="Close"`, `<c-panel-close-button>`), as `#quick-view`,
+`<c-modal-header>` and the filter sheet have. A host's own navigation sheet is the host's: it is
+shell navigation, not a framework sheet.
+
+## The wide size
+
+`#app-modal` has one wide size, for previews of content that needs reading width (tables, code,
+images); no other dialog widens. A fragment opts in by putting `data-modal-size="wide"` on its
+root. It changes the width (about `min(92vw, 64rem)` from 640px up) and the max-height (95dvh);
+the height, the scrolling and the sticky header stay the shared rule's.
+`dialogs_declaring_the_wide_size` lists the dialogs that declare it.
+
+## The modal host: `appModal`
+
+`partials/modal_host.html` is the one `<dialog id="app-modal">`. Every action's fragment loads into
+`#app-modal-body`; a fragment supplies its own title through `<c-modal-header>`.
+
+- Opening. A request whose target is the body clears the previous fragment and records its
+  trigger. When the fragment lands, `appModal` calls `showModal()` if the dialog is closed, so
+  native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A 204 never
+  swaps, so that event is how a success is seen.
+- Closing returns focus to the recorded trigger, or to `#main-content` when a swap removed the
+  trigger. The dialog also closes before htmx saves history, so Back never reopens it.
+- Dirty-form guard. After each fragment lands, the form's values are the baseline, so a field
+  edited and changed back reads clean. A dirty form held by Esc or `requestClose()` shows the
+  discard prompt in the fragment's place; "Keep editing" brings the form back with everything
+  typed into it, and Discard closes. A backdrop click closes only a fragment with no form.
+- `running` is true while a confirm that runs in the request (a bulk action on
+  `BULK_BACKGROUND_THRESHOLD` rows or fewer, whose form carries `data-runs-in-request`) is under
+  way: from the request's start until `htmx:afterRequest` (any outcome) or the dialog's `close`.
+  While it is true, the footer Cancel and the header close control are disabled, Esc does nothing,
+  and a `role="status"` line in the body, `bulk-run-status`, reads "This is running and can't be
+  stopped. Wait for it to finish." Cancel and the close control name it with `cancel_describedby`
+  and `describedby`. Every host of those components declares `running` (the CSP Alpine build
+  throws on an undeclared name), false when it has no in-request run. The picker's refresh
+  requests never set it.
+- `#app-modal-status` is a polite live region inside the dialog, outside the body, where a result
+  that replaces the body is announced. A host that shadows the modal host keeps it.
+
+### The 422 re-render and focus
+
+A validation error returns HTTP 422 with the form re-rendered, and htmx swaps it into the body. A
+dialog never closes on 422. `appModal` takes a fresh dirty baseline for every fragment that lands
+(first open, "Add and add another", a 422), then focuses the fragment's `[data-error-summary]`, or
+else its first `[aria-invalid="true"]` field, once the swap has settled. Every other re-render
+focuses the fragment's `[autofocus]` element. A dialog's Cancel carries `autofocus`.
+
+## The quick view
+
+`quick_view.py` holds `QuickView`, the feed for the drawer opened from one row of a
+`ListViewConfig` table. A `ListViewConfig` names it in `quick_view` (`None` means rows have none,
+and the quick-view route answers 404). It is bound fresh per request with `request` and
+`instance`, and the framework has already authorised the instance.
+
+- `template_name` is the template the drawer renders. It holds the body only.
+- `get_title()` is the heading (`str(instance)` by default), `get_subtitle()` one muted line under
+  it (empty means none), `get_context_data()` the template's context.
+- `refresh_events` names domain events. When one names the shown instance in
+  `event.detail.ids`, an open drawer refetches itself, and a closed or dirty one is marked stale
+  so the next open refetches.
+
+`StubQuickView` in `tests/stub_panels.py` is the worked example. A non-htmx request to the quick
+view URL redirects to the instance's full page.
+
+A row opens it through `partials/quick_view_button.html` (`href`, `url`, `label`), which wraps
+`<c-quick-view-trigger>`. A plain click opens the drawer; a click with a modifier key, a middle
+click and "open in new tab" reach the full page. Placement of the trigger on a row is in
+`panel-framework:actions-and-bulk-actions`.
+
+- `#quick-view` opens with `show()` at every width, never `showModal()`: no scrim, no inert page,
+  the list behind it stays tappable. It is a bottom sheet below 768px, a side drawer over the page
+  from 768px, and a drawer docked beside the page from 1280px.
+- The header's "Open full page" icon (`#quick-view-open`, its href taken from the trigger) is the
+  quick view's one link to the record's full page. A `QuickView` template's body carries no link
+  of its own to that page. A trigger without `href` has no full page, and the link is hidden.
+- The drawer owns its heading, subtitle, Open link and close control. The heading takes its text
+  only from the loaded frame, so it never shows the previous record's name while a load is under
+  way.
+
+### `quickView`
+
+- Opening. A trigger's request is intercepted before it is sent: the drawer opens, takes focus on
+  the heading, shows a skeleton and marks the body `aria-busy`. A second click on the shown row
+  closes the drawer; a click on another row loads that one. When the frame lands, the heading and
+  subtitle are set, the live region `#quick-view-status` announces "Showing <title>", and each
+  trigger's `aria-expanded` follows what is shown.
+- A failed load replaces the body with an error callout and a Retry button, and the next open
+  refetches.
+- Dismissing (Esc, the close control, a second click on the shown row) goes through the same
+  discard prompt as `appModal` when the body holds an edited, unsent field. Hidden inputs do not
+  count. Esc steps aside when a modal dialog is open or another layer has already used the key.
+- `running` is declared and always false: the shared footer and close control bind it, and the CSP
+  Alpine build throws on a name no scope declares.
+- The body is `data-htmx-owns-errors`: a failed request in it shows the retry callout, not a page
+  reload.
+- The drawer closes before htmx saves history, so Back never reopens it.
