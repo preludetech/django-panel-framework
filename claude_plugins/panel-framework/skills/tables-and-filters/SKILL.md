@@ -171,8 +171,8 @@ taller than the toolbar. Search, filters and export are out of reach until the s
 Every control stays inside the bar at 375px.
 
 - Actions are ghost, text-only, `size="small"` buttons.
-  `panel_framework.panels.PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions get a
-  button each, from `lg` up, when the table sets `promote_bulk_actions`.
+  The first `panel_framework.panels.PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive
+  actions, in registration order, get a button each from `lg` up.
 - On a phone the bar lists every action, one per line, each starting at the same left edge under
   the count, destructive ones last in error text. There is no "More" menu on a phone; the bar
   scrolls when the actions run past its height.
