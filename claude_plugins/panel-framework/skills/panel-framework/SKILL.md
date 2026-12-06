@@ -66,11 +66,11 @@ every viewport. Read it when reviewing a page's layout, or after changing a temp
 
 `.claude/panel-framework/config.md` holds one bullet per key, all set by the host:
 
-- `Manage command`: runs the host's `manage.py`. `/panel-framework:init` uses it. Defined in
-  `resources/init_steps.md` of the plugin.
-- `Test command`: runs the host's tests. `panel-framework:testing-panels` defines its use.
+- `Manage command`: runs the host's `manage.py`. `/panel-framework:init` (through
+  `resources/init_steps.md`) and `/panel-framework:update` use it.
+- `Test command`: runs the host's tests. `/panel-framework:update` uses it.
 - `Tailwind build command`: rebuilds the host's stylesheet. `panel-framework:components-and-templates`
-  defines its use.
+  and `/panel-framework:update` use it.
 - `Testing skill`: the host's own test fixtures. `panel-framework:testing-panels` defines it.
 - `Icon skill`: the host's icon set. `panel-framework:host-contract` defines it.
 - `File storage skill`: the host's storage aliases. `panel-framework:actions-and-bulk-actions`

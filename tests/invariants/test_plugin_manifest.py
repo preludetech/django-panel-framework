@@ -123,6 +123,20 @@ def config_template_problems(text: str) -> list[str]:
     return problems
 
 
+def unread_config_key_problems(plugin_dir: Path) -> list[str]:
+    """A key is read when its name sits in backticks in a skill, command or resource."""
+    sources = "\n".join(
+        path.read_text()
+        for folder in ("skills", "commands", "resources")
+        for path in sorted((plugin_dir / folder).rglob("*.md"))
+    )
+    return [
+        f"the config key {key!r} is read by no skill, command or resource"
+        for key in CONFIG_KEYS
+        if f"`{key}`" not in sources
+    ]
+
+
 def checklist_problems(text: str) -> list[str]:
     if not re.search(r"^## Visual checklist$", text, re.MULTILINE):
         return ["the visual checklist has no '## Visual checklist' heading"]
@@ -291,3 +305,19 @@ def test_checklist_problems_reports_a_planted_checklist_without_the_heading() ->
     problems = checklist_problems("# Checklist\n\n- A bullet.\n")
 
     assert any("## Visual checklist" in problem for problem in problems)
+
+
+def test_every_config_key_is_read_by_something() -> None:
+    assert unread_config_key_problems(PLUGIN_DIR) == []
+
+
+def test_unread_config_key_problems_reports_a_planted_plugin(tmp_path: Path) -> None:
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "commands").mkdir()
+    (tmp_path / "resources").mkdir()
+    (tmp_path / "commands" / "x.md").write_text("Uses `Manage command` only.\n")
+
+    problems = unread_config_key_problems(tmp_path)
+
+    assert any("'Test command'" in problem for problem in problems)
+    assert not any("'Manage command'" in problem for problem in problems)

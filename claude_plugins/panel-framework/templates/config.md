@@ -1,13 +1,14 @@
 # Panel Framework Configuration
 
-<!-- The command that runs the host's `manage.py`. `resources/init_steps.md` and the host-contract
-     skill run it. -->
+<!-- The command that runs the host's `manage.py`. `resources/init_steps.md` and the update command
+     run it. -->
 - Manage command:
 
-<!-- The command that runs the host's tests. The testing-panels skill reads it. -->
+<!-- The command that runs the host's tests. The update command reads it. -->
 - Test command:
 
-<!-- The command that rebuilds the host's stylesheet. The components-and-templates skill reads it. -->
+<!-- The command that rebuilds the host's stylesheet. The components-and-templates skill and the
+     update command read it. -->
 - Tailwind build command:
 
 <!-- The host skill for its own test fixtures. The testing-panels skill reads it. -->
