@@ -109,7 +109,7 @@ What a review checks in a screenshot of a panel-framework page, at every viewpor
 - Content embedded in a panel shows no second header or rule, starts on the panel's left padding,
   and a bottom bar keeps the card's rounded corners.
 - A row the viewer cannot act on shows its fields and an empty buttons column, with no
-  explanatory note or link in its place; where a spec keeps a withheld action, it is a disabled
+  explanatory note or link in its place; where the page deliberately keeps a withheld action, it is a disabled
   button with a short label ("Needs permission") and no text beside it. Clicking it does nothing.
 - No cell or card footer that holds a button also holds a sentence; no text wraps beside a button.
 - Every card value but the title has its column header before it ("Type: Form"), and the card's
