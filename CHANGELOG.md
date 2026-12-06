@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.5.1] - 2026-12-06
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Changed
+
+- Documentation only. `RELEASING.md` says how a release is cut, and `DEVELOPING_WITH_A_HOST.md` describes one paired package worktree per host branch.
+
 ## [0.5.0] - 2026-12-05
 
 ```yaml
