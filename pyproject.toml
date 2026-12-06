@@ -37,7 +37,7 @@ dev = [
 packages = ["panel_framework"]
 
 [tool.hatch.build.targets.sdist]
-include = ["panel_framework", "LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml"]
+include = ["panel_framework", "docs", "LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -38,6 +38,13 @@ if settings.DEBUG:
 
 Open it to see a component rendered before deciding how to use it.
 
+## The API reference
+
+`docs/reference.md` documents the settings, form panels, where an action renders, buttons, list
+rows and filter search. It is a path in the package repository. When the file is not on disk, read
+`https://raw.githubusercontent.com/preludetech/django-panel-framework/v<plugin version>/docs/reference.md`,
+with `<plugin version>` read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
+
 ## The other skills
 
 Read the skill that matches the work. Each is `panel-framework:<name>`.

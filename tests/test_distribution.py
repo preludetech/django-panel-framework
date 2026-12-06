@@ -123,6 +123,7 @@ def test_wheel_holds_what_the_default_shell_serves(
         "README.md",
         "CHANGELOG.md",
         "pyproject.toml",
+        "docs/reference.md",
     ],
 )
 def test_sdist_holds_file(sdist: Path, member: str) -> None:

@@ -21,7 +21,8 @@ COTTON_DIR = TEMPLATES_DIR / "cotton"
 STATIC_DIR = PACKAGE_DIR / "static"
 CHECKS_FILE = PACKAGE_DIR / "checks.py"
 HOST_CONTRACT_DIR = PLUGIN_DIR / "skills" / "host-contract"
-SCANNED_FILES = sorted(PLUGIN_DIR.rglob("*.md"))
+REFERENCE_FILE = REPO_ROOT / "docs" / "reference.md"
+SCANNED_FILES = sorted([*PLUGIN_DIR.rglob("*.md"), REFERENCE_FILE])
 
 DOTTED_NAME = re.compile(r"(?<![\w.])panel_framework\.[A-Za-z_][\w.]*")
 CHECK_ID = re.compile(r"panel_framework\.[EW]\d{3}")
@@ -148,6 +149,10 @@ def _label(path: Path) -> str:
 
 def test_the_scan_found_files() -> None:
     assert SCANNED_FILES
+
+
+def test_the_reference_holds_no_external_link() -> None:
+    assert re.findall(r"https?://\S+", REFERENCE_FILE.read_text()) == []
 
 
 def test_every_dotted_name_resolves() -> None:

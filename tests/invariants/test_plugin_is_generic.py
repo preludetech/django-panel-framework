@@ -8,7 +8,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCANNED = [REPO_ROOT / "claude_plugins" / "panel-framework"]
+SCANNED = [
+    REPO_ROOT / "claude_plugins" / "panel-framework",
+    REPO_ROOT / "docs" / "reference.md",
+]
 DENYLIST = (
     # Host words
     "freedom_ls",
@@ -73,7 +76,7 @@ def scanned_files() -> list[Path]:
     return sorted(
         path
         for root in SCANNED
-        for path in root.rglob("*")
+        for path in (root.rglob("*") if root.is_dir() else [root])
         if path.is_file() and "__pycache__" not in path.parts
     )
 
