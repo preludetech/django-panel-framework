@@ -90,6 +90,8 @@ __all__ = [
     "build_menu_items",
     "first_visible_section",
     "panel_framework_view",
+    "scope_create_view",
+    "scope_root_view",
     "sections_by_url_name",
 ]
 
