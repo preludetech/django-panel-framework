@@ -354,8 +354,17 @@ document.addEventListener("alpine:init", () => {
             });
 
             // A 204 never swaps, so success is only observable as this event.
+            // Focus goes back to the trigger here, not only in the close
+            // handler: Chromium fires "close" at the next rendering frame,
+            // and the panel refresh this same response starts can swap in
+            // before that. The refresh's focus keeper must find focus on the
+            // trigger, inside the region it replaces, to move it into the
+            // new region.
             trackListener(this._handlers, document.body, "closeModal", () => {
                 this._dialog.close();
+                if (this._trigger && document.body.contains(this._trigger)) {
+                    this._trigger.focus({ preventScroll: true });
+                }
             });
 
             trackListener(this._handlers, this._dialog, "close", () => {
@@ -368,6 +377,15 @@ document.addEventListener("alpine:init", () => {
                 // A host that shadows modal_host.html may lack the region.
                 const status = document.getElementById("app-modal-status");
                 if (status) status.textContent = "";
+                // A refresh that swapped the trigger out before this event
+                // fired has already placed focus in its new region: keep it.
+                const active = document.activeElement;
+                const placed =
+                    active &&
+                    active !== document.body &&
+                    active.isConnected &&
+                    !this._dialog.contains(active);
+                if (placed && !(this._trigger && document.body.contains(this._trigger))) return;
                 focusTriggerOrMain(this._trigger);
             });
 
