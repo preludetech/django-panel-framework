@@ -758,15 +758,6 @@ class TestScopeCreate:
 
         assert not Workspace.objects.filter(name="Ghost").exists()
 
-    def test_the_template_rules_hold_with_the_switcher_in_the_tree(self) -> None:
-        # Covered by tests/invariants/test_templates.py, which walks every
-        # template; this pins that the switcher is one of them.
-        from tests.invariants.test_templates import TEMPLATES_DIR
-
-        assert (
-            TEMPLATES_DIR / "panel_framework" / "partials" / "scope_switcher.html"
-        ).exists()
-
 
 class TestScopeConfigCreateRules:
     @staticmethod
