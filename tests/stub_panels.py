@@ -19,7 +19,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from django import forms
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -61,6 +61,7 @@ from panel_framework.panels import (
     TabSet,
 )
 from panel_framework.quick_view import QuickView
+from panel_framework.scoping import ScopeDenied
 from panel_framework.tables import Column, DataTable, ExportColumn
 from panel_framework.views import (
     BaseViewConfig,
@@ -69,6 +70,9 @@ from panel_framework.views import (
     NavGroup,
     SectionConfigBase,
 )
+
+if TYPE_CHECKING:
+    from tests.stub_models import Workspace
 
 
 class RecordingCapabilityConfig(SectionConfigBase):
@@ -907,3 +911,61 @@ class StubMenulessConfig(RecordingCapabilityConfig, ListViewConfig):
 STUB_CONFIG = [NavGroup("Stubs", [StubListConfig, StubBaseConfig])]
 
 MENULESS_CONFIG = [NavGroup("Menuless", [StubMenulessConfig, StubListConfig])]
+
+
+class StubScopedDataTable(StubDataTable):
+    """The stub list with row links that stay inside the scoped interface."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                template_name="cotton/data-table-cells/link.html",
+                text_attr="name",
+                url_name="panel_framework_test:scoped_framework",
+                url_path_template="scoped-stubs/{pk}",
+                sortable=True,
+                card="primary",
+            ),
+        ]
+
+
+#: The workspace slug whose visitors the gated section hides itself from.
+GATED_HIDDEN_IN = "beta"
+
+
+def _request_workspace(request: HttpRequest) -> Workspace:
+    return cast("Workspace", vars(request)["workspace"])
+
+
+@functools.cache
+def scoped_stub_config() -> list[NavGroup]:
+    """Two sections for the scoped interface: a list whose rows belong to the
+    workspace their name starts with, and a section a workspace can hide.
+
+    Built on first use because the list's ``model`` is the lazily fetched stub
+    model."""
+
+    class StubScopedListConfig(RecordingCapabilityConfig, ListViewConfig):
+        url_name = "scoped-stubs"
+        menu_label = "Scoped stubs"
+        model = _stub_model()
+        list_view = StubScopedDataTable
+        table_key = "scoped-stubs"
+        instance_view = StubInstanceView
+
+        @classmethod
+        def authorise_instance(cls, request: HttpRequest, instance: Model) -> None:
+            if not str(instance).startswith(f"{_request_workspace(request).slug}-"):
+                raise ScopeDenied
+
+    class StubGatedConfig(StubBaseConfig):
+        url_name = "gated"
+        menu_label = "Gated"
+
+        @classmethod
+        def is_visible(cls, request: HttpRequest) -> bool:
+            return _request_workspace(request).slug != GATED_HIDDEN_IN
+
+    return [NavGroup("Scoped", [StubScopedListConfig, StubGatedConfig])]

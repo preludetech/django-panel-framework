@@ -9,6 +9,7 @@ import lxml.html
 import pytest
 
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.messages import get_messages
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404, HttpRequest, HttpResponse
@@ -18,7 +19,7 @@ from django.urls import resolve, reverse
 from panel_framework.scoping import ScopeConfig, resolve_scope
 from panel_framework.views import NavGroup, panel_framework_view
 from tests.helpers import add_member, make_staff_user, make_workspace
-from tests.stub_models import Workspace
+from tests.stub_models import StubModel, Workspace
 from tests.stub_panels import STUB_CONFIG, StubMenulessConfig
 from tests.urls import SCOPED_URL_NAME, workspace_scope
 from tests.view_helpers import call_view, fetch, fetch_scoped, make_request
@@ -331,6 +332,97 @@ class TestSwitching:
 
         assert response.status_code == 200
         assert "Now viewing" not in response.content.decode()
+
+
+class TestSwitchThatCannotKeepItsPage:
+    def test_a_switch_onto_a_section_the_new_scope_hides_lands_on_a_visible_one(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user, "beta", "gated/", htmx=True, HTTP_X_SCOPE_SWITCH="true"
+        )
+
+        assert response.status_code == 200
+        assert response["HX-Push-Url"] == reverse(
+            SCOPED_URL_NAME, kwargs={"workspace_slug": "beta", "path_string": "stubs"}
+        )
+        links = [
+            option.get("hx-get") for option in _switcher(response).cssselect("button")
+        ]
+        assert all(link.endswith("/stubs") for link in links if link)
+
+    def test_the_same_url_without_the_header_is_a_404(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(user, "beta", "gated/", htmx=True)
+
+        assert response.status_code == 404
+
+    def test_a_visible_section_keeps_its_page_and_sets_no_push_url(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user, "acme", "gated/", htmx=True, HTTP_X_SCOPE_SWITCH="true"
+        )
+
+        assert response.status_code == 200
+        assert "HX-Push-Url" not in response
+
+    def test_a_switch_onto_an_object_of_another_scope_lands_on_the_list(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+        acme_row = StubModel.objects.create(name="acme-1")
+
+        response = fetch_scoped(
+            user,
+            "beta",
+            f"scoped-stubs/{acme_row.pk}",
+            htmx=True,
+            HTTP_X_SCOPE_SWITCH="true",
+        )
+
+        assert response.status_code == 200
+        assert response["HX-Push-Url"] == reverse(
+            SCOPED_URL_NAME,
+            kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            "Switched to Beta \u2014 that stub model isn't in this workspace"
+        ]
+        assert "Now viewing Beta" in response.content.decode()
+        assert (
+            _switcher(response)
+            .cssselect("[hx-get]")[0]
+            .get("hx-get")
+            .endswith("scoped-stubs")
+        )
+
+    def test_an_object_of_another_scope_without_the_header_is_a_404(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+        acme_row = StubModel.objects.create(name="acme-1")
+
+        response = fetch_scoped(user, "beta", f"scoped-stubs/{acme_row.pk}", htmx=True)
+
+        assert response.status_code == 404
+
+    def test_a_forged_switch_header_on_a_missing_section_is_a_404(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user, "beta", "nowhere/", htmx=True, HTTP_X_SCOPE_SWITCH="true"
+        )
+
+        assert response.status_code == 404
+
+    def test_a_forged_switch_header_on_a_missing_object_is_a_404(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user, "beta", "scoped-stubs/99999", htmx=True, HTTP_X_SCOPE_SWITCH="true"
+        )
+
+        assert response.status_code == 404
 
 
 class TestScopeConfig:

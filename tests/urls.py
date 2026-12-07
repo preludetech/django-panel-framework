@@ -13,7 +13,7 @@ from django.urls import path, re_path
 from panel_framework.reference import component_reference
 from panel_framework.scoping import ScopeConfig
 from panel_framework.views import panel_framework_view
-from tests.stub_panels import STUB_CONFIG
+from tests.stub_panels import STUB_CONFIG, scoped_stub_config
 
 app_name = "panel_framework_test"
 
@@ -61,7 +61,7 @@ def _scoped_framework_view(
     request: HttpRequest, workspace_slug: str, path_string: str = ""
 ) -> HttpResponse | StreamingHttpResponse:
     return panel_framework_view(
-        config=STUB_CONFIG,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
         request=request,
         path_string=path_string,
         url_name=SCOPED_URL_NAME,

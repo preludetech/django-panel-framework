@@ -62,6 +62,7 @@ from panel_framework.panels import DataTablePanel, Panel, TabSet
 from panel_framework.quick_view import QuickView
 from panel_framework.scoping import (
     ScopeConfig,
+    ScopeDenied,
     remember_scope,
     resolve_scope,
     scope_url,
@@ -1660,9 +1661,42 @@ def panel_framework_view(
     if not path_string.strip("/"):
         landing = _landing_section(config, request)
         return redirect(scope_url(scope_config, url_name, slug, landing.url_name))
-    if request.headers.get("X-Scope-Switch") == "true":
+    is_switch = request.headers.get("X-Scope-Switch") == "true"
+    sections = sections_by_url_name(config)
+    section_name = path_string.split("/", 1)[0]
+    landed_on: str | None = None
+    if is_switch:
         request.panel_announcement = f"Now viewing {request.panel_scope_name}"
-    return _panel_view(config, request, path_string, template_name, url_name)
+        # The switcher links to the section the visitor is on, which their
+        # roles in the new scope may not show. They land on one it does.
+        asked = sections.get(section_name)
+        if asked is not None and not asked.is_in_menu(request):
+            landed_on = _landing_section(config, request).url_name
+            request.path_string = landed_on
+    try:
+        response = _panel_view(
+            config, request, landed_on or path_string, template_name, url_name
+        )
+    except ScopeDenied:
+        # Only a switch gets the softened reply. Every other 404 from path
+        # resolution propagates, switch header or not.
+        if not is_switch:
+            raise
+        section_model = getattr(sections.get(section_name), "model", None)
+        if section_model is None:
+            raise Http404 from None
+        messages.info(
+            request,
+            f"Switched to {request.panel_scope_name} — that "
+            f"{section_model._meta.verbose_name} isn't in this "
+            f"{scope_config.resolved_noun}",
+        )
+        landed_on = section_name
+        request.path_string = landed_on
+        response = _panel_view(config, request, landed_on, template_name, url_name)
+    if landed_on is not None:
+        response["HX-Push-Url"] = scope_url(scope_config, url_name, slug, landed_on)
+    return response
 
 
 def _landing_section(config: list[NavGroup], request: HttpRequest) -> SectionConfig:
