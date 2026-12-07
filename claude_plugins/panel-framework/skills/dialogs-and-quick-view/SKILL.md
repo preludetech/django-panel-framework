@@ -55,9 +55,10 @@ and its behaviour is the `quickView` component. A host's shell includes both
 
 ## Confirm tone and verbs
 
-Tone follows the effect. A confirm that deletes a row (Delete, Remove) is `error`; one that flips
-a state (Deactivate, Reactivate, `is_active`) is `primary`, as the bulk actions are. It is the
-action's `confirm_variant`, and `DeleteAction` sets `error`.
+Tone follows the effect. A confirm that deletes a row (Delete, Remove), or makes a change that
+cannot be undone, is `error`; one that flips a reversible state (Deactivate, Reactivate,
+`is_active`) is `primary`, as the bulk actions are. It is the action's `confirm_variant`, and
+`DeleteAction` sets `error`.
 
 The verbs on a confirm and its trigger come from the skill named by the `Vocabulary skill` key in
 `.claude/panel-framework/config.md`. When the key is blank, report it as missing and apply only the

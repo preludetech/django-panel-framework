@@ -470,8 +470,8 @@ The header close control and Esc call `requestClose()`, which goes through the d
 a dirty form. A dialog's loading text ends in the ellipsis character, and its `hx-disabled-elt` is
 `find button[type='submit']`.
 
-A confirm that deletes is `error` and one that changes a state is `primary`, set by the action's
-`confirm_variant`. A notice anywhere on a framework page is `c-panel-callout` with a `tone`
+A confirm that deletes, or makes a change that cannot be undone, is `error`; one that flips a
+reversible state is `primary`. The action's `confirm_variant` sets it. A notice anywhere on a framework page is `c-panel-callout` with a `tone`
 (`info`, `warning`, `error` or `success`) and a `title`, and a message a script fills in goes in
 `partials/request_error.html`. A confirm that would change nothing is disabled, with its reason in
 a warning callout the confirm names with `aria-describedby`. Only a dialog's body scrolls. A
