@@ -10,6 +10,7 @@ once.
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -149,3 +150,30 @@ class StubEntryRestrictedChild(models.Model):
 
     def __str__(self) -> str:
         return f"StubEntryRestrictedChild({self.pk})"
+
+
+class Workspace(models.Model):
+    """A scope a user can work inside, for the scoped-interface tests."""
+
+    name = models.CharField(max_length=120, unique=True)
+    slug = models.SlugField(unique=True)
+
+    class Meta:
+        app_label = "panel_framework"
+        verbose_name = "workspace"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class WorkspaceMember(models.Model):
+    """Makes a workspace accessible to one user."""
+
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+
+    class Meta:
+        app_label = "panel_framework"
+
+    def __str__(self) -> str:
+        return f"WorkspaceMember({self.pk})"

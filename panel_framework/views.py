@@ -60,6 +60,12 @@ from panel_framework.events import BULK_RUN_STARTED_EVENT, build_hx_trigger
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
 from panel_framework.panels import DataTablePanel, Panel, TabSet
 from panel_framework.quick_view import QuickView
+from panel_framework.scoping import (
+    ScopeConfig,
+    remember_scope,
+    resolve_scope,
+    scope_url,
+)
 from panel_framework.sites import resolve_site
 from panel_framework.tables import DataTable
 
@@ -1627,6 +1633,7 @@ def panel_framework_view(
     template_name: str = DEFAULT_SHELL_TEMPLATE,
     *,
     url_name: str,
+    scope_config: ScopeConfig | None = None,
 ) -> HttpResponse | StreamingHttpResponse:
     """Generic dispatch view for panel-framework-based interfaces.
 
@@ -1636,10 +1643,41 @@ def panel_framework_view(
         path_string: the captured URL path (e.g. "cohorts/123/__tabs/details")
         template_name: the full-page template to render (e.g. "educator_interface/interface.html")
         url_name: the URL name used for reverse() in menu building (e.g. "educator_interface:interface")
+        scope_config: when set, the interface is scoped: the URL carries the scope's slug,
+            which is resolved and authorised before anything else, remembered in the
+            session and named in the sidebar. An empty path redirects to the first
+            section the scope shows the visitor.
 
     The full-page template renders the view with
     `{% include main_template_name with main=main request=request only %}`.
     """
+    if scope_config is None:
+        return _panel_view(config, request, path_string, template_name, url_name)
+    slug = request.resolver_match.kwargs[scope_config.url_kwarg]
+    resolve_scope(request, scope_config, slug, url_name=url_name)
+    request.path_string = path_string
+    remember_scope(request, scope_config, slug)
+    if not path_string.strip("/"):
+        landing = _landing_section(config, request)
+        return redirect(scope_url(scope_config, url_name, slug, landing.url_name))
+    return _panel_view(config, request, path_string, template_name, url_name)
+
+
+def _landing_section(config: list[NavGroup], request: HttpRequest) -> SectionConfig:
+    """The first section the visitor sees in this scope, or a 404 when none."""
+    section = first_visible_section(config, request)
+    if section is None:
+        raise Http404
+    return section
+
+
+def _panel_view(
+    config: list[NavGroup],
+    request: HttpRequest,
+    path_string: str,
+    template_name: str,
+    url_name: str,
+) -> HttpResponse | StreamingHttpResponse:
     sections = sections_by_url_name(config)
     parts = [p for p in path_string.split("/") if p]
     # Extra reverse() kwargs a hosting view needs on every panel_framework URL

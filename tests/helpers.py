@@ -13,8 +13,10 @@ from typing import cast
 import pytest
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.core.files.storage import FileSystemStorage
+from django.utils.text import slugify
 
 from tests.stub_models import (
     StubChild,
@@ -25,6 +27,8 @@ from tests.stub_models import (
     StubModel,
     StubProtectedChild,
     StubRestrictedChild,
+    Workspace,
+    WorkspaceMember,
 )
 
 _counter = itertools.count(1)
@@ -117,3 +121,15 @@ def use_temp_file_storage(
     storage = FileSystemStorage(location=str(location))
     monkeypatch.setattr(StubFileModel._meta.get_field("attachment"), "storage", storage)
     return storage
+
+
+def make_workspace(name: str) -> Workspace:
+    """Create a Workspace whose slug is the slugified ``name``."""
+    return cast(Workspace, Workspace.objects.create(name=name, slug=slugify(name)))
+
+
+def add_member(workspace: Workspace, user: AbstractBaseUser) -> WorkspaceMember:
+    """Make ``workspace`` accessible to ``user``."""
+    return cast(
+        WorkspaceMember, WorkspaceMember.objects.create(workspace=workspace, user=user)
+    )

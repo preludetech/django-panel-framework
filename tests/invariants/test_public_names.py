@@ -24,6 +24,7 @@ PUBLIC_MODULES = [
     "quick_view",
     "reference",
     "run_records",
+    "scoping",
     "tables",
     "testing",
     "testing.action_rules",

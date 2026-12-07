@@ -1,0 +1,16 @@
+{% load panel_tags %}
+{% comment %}
+Ambient scope indicator: always names the scope the request resolved, never a
+placeholder. Sourced from request.panel_scope_config and
+request.panel_scope_name, never re-derived from request.path.
+{% endcomment %}
+{% scope_switcher request as switcher %}
+<div id="scope-switcher"
+     class="mb-2"
+     {% if oob %}hx-swap-oob="true"{% endif %}>
+    <p class="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{{ switcher.heading }}</p>
+    <span class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface">
+        <span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ switcher.label|initials }}</span>
+        <span class="min-w-0 flex-1 truncate" title="{{ switcher.label }}">{{ switcher.label }}</span>
+    </span>
+</div>

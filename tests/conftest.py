@@ -29,6 +29,8 @@ from tests.stub_models import (
     StubModel,
     StubProtectedChild,
     StubRestrictedChild,
+    Workspace,
+    WorkspaceMember,
 )
 from tests.stub_panels import RecordingCapabilityConfig
 
@@ -57,6 +59,8 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
     app_models["stubentryprotectedchild"] = StubEntryProtectedChild
     app_models["stubrestrictedchild"] = StubRestrictedChild
     app_models["stubentryrestrictedchild"] = StubEntryRestrictedChild
+    app_models["workspace"] = Workspace
+    app_models["workspacemember"] = WorkspaceMember
 
     # With --nomigrations the test database is built from the registered models,
     # stubs included, so only the tables that are missing get created, and only
@@ -71,6 +75,8 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
         StubEntryProtectedChild,
         StubRestrictedChild,
         StubEntryRestrictedChild,
+        Workspace,
+        WorkspaceMember,
     ]
     with django_db_blocker.unblock():
         existing_tables = set(connection.introspection.table_names())
@@ -102,6 +108,8 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock(), connection.schema_editor() as editor:
         for model in reversed(created_models):
             editor.delete_model(model)
+    app_models.pop("workspacemember", None)
+    app_models.pop("workspace", None)
     app_models.pop("stubentryrestrictedchild", None)
     app_models.pop("stubrestrictedchild", None)
     app_models.pop("stubentryprotectedchild", None)

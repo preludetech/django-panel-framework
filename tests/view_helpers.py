@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.urls import reverse
 
 from panel_framework.views import NavGroup, panel_framework_view
 from tests.helpers import make_staff_user
@@ -61,3 +63,30 @@ def fetch(
 ) -> HttpResponse | StreamingHttpResponse:
     """Build a request for `path_string` and dispatch it through the stub config."""
     return call_view(make_request(path_string, **request_kwargs), path_string)
+
+
+def fetch_scoped(
+    user: AbstractBaseUser,
+    workspace_slug: str,
+    path_string: str = "",
+    *,
+    client: Client | None = None,
+    htmx: bool = False,
+    **headers: str,
+) -> HttpResponse:
+    """GET a path of the scoped test interface as ``user`` through the test client.
+
+    The scoped view reads ``request.resolver_match`` and the session, so it
+    needs the real URL resolution a client gives. Extra ``headers`` are sent
+    as given, in WSGI form (``HTTP_X_SCOPE_SWITCH``).
+    """
+    client = client or Client()
+    client.force_login(user)
+    if htmx:
+        headers["HTTP_HX_REQUEST"] = "true"
+        headers.setdefault("HTTP_HX_TARGET", "main-content")
+    url = reverse(
+        "panel_framework_test:scoped_framework",
+        kwargs={"workspace_slug": workspace_slug, "path_string": path_string},
+    )
+    return client.get(url, **headers)

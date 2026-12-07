@@ -5,6 +5,7 @@ import zlib
 from dataclasses import dataclass
 
 from django import template
+from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.safestring import SafeString
@@ -12,6 +13,7 @@ from django.utils.safestring import SafeString
 from panel_framework.actions import PanelAction
 from panel_framework.context import PanelContext
 from panel_framework.panels import Panel
+from panel_framework.scoping import ScopeSwitcher, scope_switcher
 
 register = template.Library()
 
@@ -195,3 +197,9 @@ def person_display(user: object) -> PersonDisplay:
         secondary=str(getattr(user, "email", "")) if has_name else "",
         id=str(getattr(user, "pk", "")),
     )
+
+
+@register.simple_tag(name="scope_switcher")
+def scope_switcher_tag(request: HttpRequest) -> ScopeSwitcher:
+    """What the scope switcher partial draws for `request`'s resolved scope."""
+    return scope_switcher(request)
