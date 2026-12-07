@@ -22,12 +22,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
 from django import forms
+from django.apps import apps
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Field, Model, QuerySet
 from django.http import HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404
 from django.utils.datastructures import MultiValueDict
+from django.utils.text import slugify
 
 from panel_framework.actions import (
     ConfirmAction,
@@ -969,3 +971,58 @@ def scoped_stub_config() -> list[NavGroup]:
             return _request_workspace(request).slug != GATED_HIDDEN_IN
 
     return [NavGroup("Scoped", [StubScopedListConfig, StubGatedConfig])]
+
+
+class ScopeCreationGate:
+    """What the stub scope's `may_create` answers, and who a created workspace
+    is made reachable to. A test sets both, then restores them."""
+
+    allowed: ClassVar[bool] = False
+    creator: ClassVar[AbstractBaseUser | None] = None
+
+
+def may_create_workspace(user: AbstractBaseUser) -> bool:
+    return ScopeCreationGate.allowed
+
+
+@functools.cache
+def workspace_create_form() -> type[forms.ModelForm]:
+    """A create form whose workspace the gate's creator can reach.
+
+    Built on first use because the form's model is the lazily fetched stub
+    model."""
+    workspace_model = apps.get_model("panel_framework", "Workspace")
+    member_model = apps.get_model("panel_framework", "WorkspaceMember")
+
+    class WorkspaceCreateForm(forms.ModelForm):
+        class Meta:
+            model = workspace_model
+            fields = ["name"]
+
+        def save(self, commit: bool = True) -> Model:
+            self.instance.slug = slugify(self.cleaned_data["name"])
+            workspace = super().save(commit=commit)
+            if commit and ScopeCreationGate.creator is not None:
+                member_model.objects.create(
+                    workspace=workspace, user=ScopeCreationGate.creator
+                )
+            return workspace
+
+    return WorkspaceCreateForm
+
+
+@functools.cache
+def unreachable_workspace_create_form() -> type[forms.ModelForm]:
+    """A create form that saves a workspace nobody can reach."""
+    workspace_model = apps.get_model("panel_framework", "Workspace")
+
+    class UnreachableWorkspaceCreateForm(forms.ModelForm):
+        class Meta:
+            model = workspace_model
+            fields = ["name"]
+
+        def save(self, commit: bool = True) -> Model:
+            self.instance.slug = slugify(self.cleaned_data["name"])
+            return super().save(commit=commit)
+
+    return UnreachableWorkspaceCreateForm

@@ -14,6 +14,7 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http import (
     Http404,
@@ -29,11 +30,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.text import slugify
+from django.views.decorators.http import require_http_methods
 
 from panel_framework.actions import (
     PanelAction,
     count_noun,
     denied_response,
+    form_fragment_context,
+    navigation_response,
 )
 from panel_framework.bulk_actions import (
     NO_SITE_ERROR,
@@ -1727,6 +1731,77 @@ def scope_root_view(
     landing = _landing_section(config, request)
     return redirect(
         scope_url(scope_config, url_name, scope_config.slug_of(scope), landing.url_name)
+    )
+
+
+@require_http_methods(["GET", "POST"])
+def scope_create_view(
+    request: HttpRequest,
+    *,
+    config: list[NavGroup],
+    scope_config: ScopeConfig,
+    url_name: str,
+) -> HttpResponse:
+    """The dialog that creates a scope, and the POST that saves it.
+
+    A valid save remembers the new scope and navigates into its first visible
+    section. A hidden menu item is not authorisation, so GET and POST both
+    check `scope_config.can_create`.
+    """
+    if not scope_config.can_create(request.user):
+        raise PermissionDenied
+    form_class = scope_config.create_form_class
+    create_url_name = scope_config.create_url_name
+    if form_class is None or create_url_name is None:
+        raise PermissionDenied
+    form = form_class(request.POST or None)
+    status = 200
+    if request.method == "POST":
+        if form.is_valid():
+            had_scope = scope_config.accessible_to(request.user).exists()
+            with transaction.atomic():
+                scope = form.save()
+                accessible = list(scope_config.accessible_to(request.user))
+                # The framework never grants access. A form that saves a scope
+                # the host's own accessible_to does not return is a broken
+                # config, and the row must not outlive the error.
+                if scope not in accessible:
+                    raise ImproperlyConfigured(
+                        f"{form_class.__name__} saved a "
+                        f"{scope_config.model.__name__} that accessible_to does "
+                        "not return for the user who created it. The form must "
+                        "grant that user access."
+                    )
+            slug = scope_config.slug_of(scope)
+            attach_scope(request, scope_config, scope, accessible, url_name=url_name)
+            remember_scope(request, scope_config, slug)
+            url = scope_url(
+                scope_config, url_name, slug, _landing_section(config, request).url_name
+            )
+            if had_scope:
+                return navigation_response(url)
+            # A user with no scope is on a page with no switcher to swap into,
+            # so the whole page loads.
+            response = HttpResponse(status=204)
+            response["HX-Redirect"] = url
+            return response
+        status = 422
+    return render(
+        request,
+        "panel_framework/modal/form.html",
+        form_fragment_context(
+            form,
+            form_title=f"Create {scope_config.resolved_noun}",
+            action_url=reverse(create_url_name),
+            submit_buttons=[
+                {
+                    "label": "Create",
+                    "variant": "primary",
+                    "loading_text": "Creating…",
+                }
+            ],
+        ),
+        status=status,
     )
 
 

@@ -8,6 +8,8 @@ from request.panel_scope_config, request.panel_scope_name,
 request.panel_accessible_scopes and request.path_string, never re-derived from
 request.path.
 
+The last item, when the user may create a scope, opens the create dialog.
+
 Every scope is shown with an initials tile beside its name, on the trigger and
 on each option. Below lg the option list opens in flow under the trigger,
 inside the navigation sheet; from lg it is a popover.
@@ -18,7 +20,7 @@ inside the navigation sheet; from lg it is a popover.
      class="mb-2"
      {% if oob %}hx-swap-oob="true"{% endif %}>
     <p class="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{{ switcher.heading }}</p>
-    {% if switcher.options|length > 1 %}
+    {% if switcher.options|length > 1 or switcher.create_url %}
         <c-panel-dropdown-menu class="w-full"
                                trigger_class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface transition-colors hover:border-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring cursor-pointer"
                                panel_class="mt-1 w-full lg:mt-0 lg:fixed lg:w-52"
@@ -52,6 +54,21 @@ inside the navigation sheet; from lg it is a popover.
                     </button>
                 {% endfor %}
             </div>
+            {% if switcher.create_url %}
+                <c-panel-dropdown-menu-separator />
+                <button type="button"
+                        role="menuitem"
+                        aria-haspopup="dialog"
+                        hx-get="{{ switcher.create_url }}"
+                        hx-target="#app-modal-body"
+                        hx-swap="innerHTML"
+                        class="flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm text-on-surface transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring cursor-pointer">
+                    <span class="flex size-6 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-primary" aria-hidden="true">
+                        <c-panel-icon name="add" class="size-4" />
+                    </span>
+                    <span class="min-w-0 flex-1 wrap-anywhere">Create {{ switcher.noun }}</span>
+                </button>
+            {% endif %}
         </c-panel-dropdown-menu>
     {% else %}
         <span class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface">

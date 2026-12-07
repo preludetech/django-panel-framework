@@ -16,6 +16,7 @@ from typing import cast
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
 from django.db.models import Model, QuerySet
+from django.forms import ModelForm
 from django.http import Http404, HttpRequest
 from django.urls import reverse
 from django.utils.text import capfirst
@@ -37,6 +38,13 @@ class ScopeConfig:
     switcher lists them. `request_attr` is the request attribute the resolved
     scope is set on, `url_kwarg` the URL keyword that carries its slug and
     `session_key` where the last scope visited is remembered.
+
+    A host that lets some users create a scope sets `may_create`,
+    `create_form_class` and `create_url_name` together: who may, the
+    `ModelForm` of `model` that makes one, and the URL name the host mounted
+    `scope_create_view` under. The framework never grants access to a scope it
+    creates; the form's `save` must leave the new scope in `accessible_to` for
+    the user who made it.
     """
 
     model: type[Model]
@@ -47,6 +55,9 @@ class ScopeConfig:
     slug_field: str = "slug"
     label_field: str = "name"
     noun: str | None = None
+    may_create: Callable[[AbstractBaseUser], bool] | None = None
+    create_form_class: type[ModelForm] | None = None
+    create_url_name: str | None = None
 
     def __post_init__(self) -> None:
         # A system check cannot find a dataclass handed to a view, so a bad
@@ -59,11 +70,37 @@ class ScopeConfig:
                     f"ScopeConfig names the field '{field_name}', which "
                     f"{self.model.__name__} does not have."
                 ) from None
+        create_settings = (
+            self.may_create,
+            self.create_form_class,
+            self.create_url_name,
+        )
+        if any(value is not None for value in create_settings) and not all(
+            value is not None for value in create_settings
+        ):
+            raise ImproperlyConfigured(
+                "ScopeConfig needs may_create, create_form_class and "
+                "create_url_name all set, or none of them."
+            )
+        form_class = self.create_form_class
+        if form_class is not None and not (
+            isinstance(form_class, type)
+            and issubclass(form_class, ModelForm)
+            and form_class._meta.model is self.model
+        ):
+            raise ImproperlyConfigured(
+                f"ScopeConfig.create_form_class must be a ModelForm of "
+                f"{self.model.__name__}."
+            )
 
     @property
     def resolved_noun(self) -> str:
         """What the interface calls a scope: `noun`, else the model's verbose name."""
         return str(self.noun) if self.noun else str(self.model._meta.verbose_name)
+
+    def can_create(self, user: AbstractBaseUser) -> bool:
+        """Whether `user` may create a scope: false when the host set no `may_create`."""
+        return self.may_create is not None and self.may_create(user)
 
     def slug_of(self, scope: Model) -> str:
         return str(getattr(scope, self.slug_field))
@@ -89,13 +126,16 @@ class ScopeOption:
 class ScopeSwitcher:
     """What `scope_switcher.html` draws.
 
-    `options` lists every accessible scope in `accessible_to`'s order; the
-    template shows a menu only when there are two or more.
+    `options` lists every accessible scope in `accessible_to`'s order.
+    `create_url` is set when the user may create a scope. The template shows a
+    menu when there are two or more options or a `create_url`.
     """
 
     heading: str
+    noun: str
     label: str
     options: list[ScopeOption]
+    create_url: str | None = None
 
 
 def scope_url(
@@ -181,6 +221,12 @@ def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
     ]
     return ScopeSwitcher(
         heading=capfirst(scope_config.resolved_noun),
+        noun=scope_config.resolved_noun,
         label=str(getattr(request, "panel_scope_name", "")),
         options=options,
+        create_url=(
+            reverse(scope_config.create_url_name)
+            if scope_config.create_url_name and scope_config.can_create(request.user)
+            else None
+        ),
     )

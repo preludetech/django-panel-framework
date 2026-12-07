@@ -196,14 +196,34 @@ function trackListener(handlers, target, type, handler, options) {
     handlers.push([target, type, handler, options]);
 }
 
+// The element focus goes back to for a dialog opened by `trigger`: the
+// trigger itself while it can take focus, else null. A menu item whose menu
+// has closed counts as hidden even while the menu's leave transition is still
+// running, so focus goes to the menu's own button instead: the item request
+// that opened the dialog closed the menu.
+function focusableReturnTarget(trigger) {
+    if (!trigger || !document.body.contains(trigger)) return null;
+    const isShown = (element) => element.getClientRects().length > 0;
+    const menu = trigger.closest('[x-data="panelDropdownMenu"]');
+    const menuButton = menu ? menu.querySelector('[aria-haspopup="menu"]') : null;
+    const inClosedMenu =
+        menuButton !== null &&
+        trigger !== menuButton &&
+        menuButton.getAttribute("aria-expanded") !== "true";
+    if (!inClosedMenu && isShown(trigger)) return trigger;
+    return menuButton && inClosedMenu && isShown(menuButton) ? menuButton : null;
+}
+
 // Returns focus to whichever element opened a dialog, or to #main-content
 // when that element is no longer in the DOM (an htmx navigation that
-// followed the same close can remove it). Focus never scrolls the page: a
-// close that precedes a navigation would otherwise leave the new page
-// scrolled by the focused element's offset. Shared by appModal and quickView.
+// followed the same close can remove it) or cannot take focus. Focus never
+// scrolls the page: a close that precedes a navigation would otherwise leave
+// the new page scrolled by the focused element's offset. Shared by appModal
+// and quickView.
 function focusTriggerOrMain(trigger) {
-    if (trigger && document.body.contains(trigger)) {
-        trigger.focus({ preventScroll: true });
+    const target = focusableReturnTarget(trigger);
+    if (target) {
+        target.focus({ preventScroll: true });
         return;
     }
     const main = document.getElementById("main-content");
@@ -362,9 +382,8 @@ document.addEventListener("alpine:init", () => {
             // new region.
             trackListener(this._handlers, document.body, "closeModal", () => {
                 this._dialog.close();
-                if (this._trigger && document.body.contains(this._trigger)) {
-                    this._trigger.focus({ preventScroll: true });
-                }
+                const target = focusableReturnTarget(this._trigger);
+                if (target) target.focus({ preventScroll: true });
             });
 
             trackListener(this._handlers, this._dialog, "close", () => {
@@ -385,7 +404,7 @@ document.addEventListener("alpine:init", () => {
                     active !== document.body &&
                     active.isConnected &&
                     !this._dialog.contains(active);
-                if (placed && !(this._trigger && document.body.contains(this._trigger))) return;
+                if (placed && !focusableReturnTarget(this._trigger)) return;
                 focusTriggerOrMain(this._trigger);
             });
 

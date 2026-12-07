@@ -3,11 +3,14 @@ scope is remembered in the session and the sidebar names it."""
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from typing import cast
 
 import lxml.html
 import pytest
 
+from django import forms
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.messages import get_messages
 from django.contrib.sessions.backends.db import SessionStore
@@ -20,7 +23,12 @@ from panel_framework.scoping import ScopeConfig, resolve_scope
 from panel_framework.views import NavGroup, panel_framework_view, scope_root_view
 from tests.helpers import add_member, make_staff_user, make_workspace
 from tests.stub_models import StubModel, Workspace
-from tests.stub_panels import STUB_CONFIG, StubMenulessConfig, scoped_stub_config
+from tests.stub_panels import (
+    STUB_CONFIG,
+    ScopeCreationGate,
+    StubMenulessConfig,
+    scoped_stub_config,
+)
 from tests.urls import SCOPED_URL_NAME, workspace_scope
 from tests.view_helpers import call_view, fetch, fetch_scoped, make_request
 
@@ -56,6 +64,22 @@ def _scoped_request(
     request.session = SessionStore()
     request.resolver_match = resolve(url)
     return request
+
+
+@pytest.fixture
+def creation_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ScopeCreationGate, "allowed", True)
+
+
+@pytest.fixture(autouse=True)
+def _no_creator(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ScopeCreationGate, "creator", None)
+
+
+def _create_client(user: AbstractBaseUser) -> Client:
+    client = Client()
+    client.force_login(user)
+    return client
 
 
 def _switcher(response: HttpResponse) -> lxml.html.HtmlElement:
@@ -548,3 +572,262 @@ class TestScopeConfig:
 
     def test_resolved_noun_falls_back_to_the_verbose_name(self) -> None:
         assert workspace_scope().resolved_noun == "workspace"
+
+
+class TestSwitcherCreateItem:
+    """The switcher's four states: how many scopes, and whether the user may create."""
+
+    def _items(self, switcher: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+        return switcher.cssselect("[role='menuitem']")
+
+    def test_one_scope_and_no_create_renders_static_text(self) -> None:
+        user, _ = _user_with("Acme")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        assert switcher.cssselect("button") == []
+        assert switcher.cssselect("[role='separator']") == []
+        assert self._items(switcher) == []
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_one_scope_and_create_renders_a_dropdown_with_the_create_item(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        assert switcher.cssselect("button[aria-haspopup='menu']")
+        options = switcher.cssselect("[role='menuitemradio']")
+        assert [o.get("aria-checked") for o in options] == ["true"]
+        assert len(switcher.cssselect("[role='separator']")) == 1
+        assert len(self._items(switcher)) == 1
+
+    def test_two_scopes_and_no_create_renders_a_dropdown_without_the_item(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        assert len(switcher.cssselect("[role='menuitemradio']")) == 2
+        assert switcher.cssselect("[role='separator']") == []
+        assert self._items(switcher) == []
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_two_scopes_and_create_renders_a_dropdown_with_the_create_item(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        assert len(switcher.cssselect("[role='menuitemradio']")) == 2
+        assert len(switcher.cssselect("[role='separator']")) == 1
+        assert len(self._items(switcher)) == 1
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_the_create_item_sits_outside_the_scrolling_group_and_opens_the_dialog(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        item = self._items(switcher)[0]
+        assert item.tag == "button"
+        assert item.get("type") == "button"
+        assert item.text_content().strip() == "Create workspace"
+        assert item.cssselect("svg[data-icon='add']")
+        assert item.get("hx-get") == reverse("panel_framework_test:scope_create")
+        assert item.get("hx-target") == "#app-modal-body"
+        assert item.get("hx-swap") == "innerHTML"
+        assert item.get("aria-haspopup") == "dialog"
+        group = switcher.cssselect("[role='group']")[0]
+        assert group not in item.iterancestors()
+        assert not group.cssselect("[role='menuitem']")
+        assert not group.cssselect("[role='separator']")
+
+
+class TestScopeCreate:
+    URL = "panel_framework_test:scope_create"
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_get_returns_the_dialog_with_one_submit_button(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _create_client(user).get(reverse(self.URL))
+
+        assert response.status_code == 200
+        document = lxml.html.fromstring(response.content.decode())
+        assert "Create workspace" in document.text_content()
+        assert document.cssselect("form input[name='name']")
+        # The first submit is a hidden Enter-key default; the rest are visible.
+        buttons = document.cssselect("button[type='submit']:not([hidden])")
+        assert [b.text_content().split()[0] for b in buttons] == ["Create"]
+        assert "Add another" not in response.content.decode()
+
+    @pytest.mark.parametrize("method", ["get", "post"])
+    def test_a_user_who_may_not_create_gets_a_403(self, method: str) -> None:
+        user, _ = _user_with("Acme")
+
+        response = getattr(_create_client(user), method)(reverse(self.URL))
+
+        assert response.status_code == 403
+
+    @pytest.mark.usefixtures("creation_allowed")
+    @pytest.mark.parametrize("method", ["get", "post"])
+    def test_a_config_with_no_create_gets_a_403(self, method: str) -> None:
+        user, _ = _user_with("Acme")
+
+        response = getattr(_create_client(user), method)(
+            reverse("panel_framework_test:scope_create_unconfigured")
+        )
+
+        assert response.status_code == 403
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_other_methods_are_a_405(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _create_client(user).put(reverse(self.URL))
+
+        assert response.status_code == 405
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_an_invalid_post_is_a_422_with_the_form_re_rendered(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _create_client(user).post(reverse(self.URL), {"name": "Acme"})
+
+        assert response.status_code == 422
+        document = lxml.html.fromstring(response.content.decode())
+        assert document.cssselect("input[name='name'][aria-invalid='true']")
+        assert Workspace.objects.count() == 1
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_valid_post_from_a_user_with_a_scope_saves_and_navigates(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        user, _ = _user_with("Acme")
+        monkeypatch.setattr(ScopeCreationGate, "creator", user)
+        client = _create_client(user)
+
+        response = client.post(reverse(self.URL), {"name": "Beta Co"})
+
+        assert response.status_code == 204
+        assert json.loads(response["HX-Location"]) == {
+            "path": reverse(
+                SCOPED_URL_NAME,
+                kwargs={"workspace_slug": "beta-co", "path_string": "stubs"},
+            ),
+            "target": "#main-content",
+            "swap": "outerHTML",
+        }
+        assert "closeModal" in json.loads(response["HX-Trigger"])
+        assert client.session[workspace_scope().session_key] == "beta-co"
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_valid_post_from_a_user_with_no_scope_redirects_the_whole_page(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        user = cast(AbstractBaseUser, make_staff_user())
+        monkeypatch.setattr(ScopeCreationGate, "creator", user)
+
+        response = _create_client(user).post(reverse(self.URL), {"name": "First"})
+
+        assert response.status_code == 204
+        assert response["HX-Redirect"] == reverse(
+            SCOPED_URL_NAME, kwargs={"workspace_slug": "first", "path_string": "stubs"}
+        )
+        assert "HX-Location" not in response
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_form_whose_scope_is_unreachable_is_improperly_configured_and_rolls_back(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme")
+        client = _create_client(user)
+        client.raise_request_exception = True
+
+        with pytest.raises(ImproperlyConfigured):
+            client.post(
+                reverse("panel_framework_test:scope_create_unreachable"),
+                {"name": "Ghost"},
+            )
+
+        assert not Workspace.objects.filter(name="Ghost").exists()
+
+    def test_the_template_rules_hold_with_the_switcher_in_the_tree(self) -> None:
+        # Covered by tests/invariants/test_templates.py, which walks every
+        # template; this pins that the switcher is one of them.
+        from tests.invariants.test_templates import TEMPLATES_DIR
+
+        assert (
+            TEMPLATES_DIR / "panel_framework" / "partials" / "scope_switcher.html"
+        ).exists()
+
+
+class TestScopeConfigCreateRules:
+    @staticmethod
+    def _config(
+        may_create: Callable[[AbstractBaseUser], bool] | None = None,
+        create_form_class: type[forms.ModelForm] | None = None,
+        create_url_name: str | None = None,
+    ) -> ScopeConfig:
+        return ScopeConfig(
+            model=Workspace,
+            accessible_to=lambda user: Workspace.objects.none(),
+            request_attr="workspace",
+            url_kwarg="workspace_slug",
+            session_key="k",
+            may_create=may_create,
+            create_form_class=create_form_class,
+            create_url_name=create_url_name,
+        )
+
+    def test_can_create_is_false_without_may_create(self) -> None:
+        user = cast(AbstractBaseUser, make_staff_user())
+
+        assert self._config().can_create(user) is False
+
+    def test_can_create_asks_may_create(self) -> None:
+        user = cast(AbstractBaseUser, make_staff_user())
+        form = forms.modelform_factory(Workspace, fields=["name"])
+
+        config = self._config(lambda u: True, form, "x:create")
+
+        assert config.can_create(user) is True
+
+    @pytest.mark.parametrize(
+        ("may_create", "form_kind", "url_name"),
+        [
+            (lambda u: True, None, None),
+            (None, "workspace", "x:create"),
+            (lambda u: True, "workspace", None),
+            (lambda u: True, "other_model", "x:create"),
+            (lambda u: True, "not_a_model_form", "x:create"),
+        ],
+        ids=[
+            "only may_create",
+            "no may_create",
+            "no url name",
+            "form of another model",
+            "form that is not a ModelForm",
+        ],
+    )
+    def test_a_partial_or_mismatched_create_config_is_improperly_configured(
+        self,
+        may_create: Callable[[AbstractBaseUser], bool] | None,
+        form_kind: str | None,
+        url_name: str | None,
+    ) -> None:
+        forms_by_kind: dict[str, type[forms.ModelForm]] = {
+            "workspace": forms.modelform_factory(Workspace, fields=["name"]),
+            "other_model": forms.modelform_factory(StubModel, fields=["name"]),
+            "not_a_model_form": cast(type[forms.ModelForm], forms.Form),
+        }
+        form = forms_by_kind[form_kind] if form_kind else None
+
+        with pytest.raises(ImproperlyConfigured):
+            self._config(may_create, form, url_name)
