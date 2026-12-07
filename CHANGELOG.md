@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.5.2] - 2026-12-07
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A confirm that closes the app modal and refreshes the panel holding its trigger (a `closeModal` and a refresh event in one `HX-Trigger`) no longer drops focus to `#main-content` when the refresh swaps in before the dialog's `close` event. `closeModal` now puts focus back on the trigger straight after closing, and the `close` handler leaves focus alone when the trigger is gone and focus already sits on a live element outside the dialog.
+
 ## [0.5.1] - 2026-12-06
 
 ```yaml
