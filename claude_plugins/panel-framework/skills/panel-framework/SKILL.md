@@ -67,7 +67,8 @@ Read the skill that matches the work. Each is `panel-framework:<name>`.
 ## The visual checklist
 
 `resources/visual_checklist.md` lists what to check in a screenshot of a panel-framework page at
-every viewport. Read it when reviewing a page's layout, or after changing a template or a component.
+every viewport that the framework's components do not already guarantee: the host's own templates,
+content and configuration. Read it when reviewing a page's layout, or after changing a template or a component.
 
 ## Config keys
 
