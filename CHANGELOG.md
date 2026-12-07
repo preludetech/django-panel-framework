@@ -7,6 +7,26 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.6.0] - 2026-12-07
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- A Claude Code plugin, `panel-framework`, under `claude_plugins/panel-framework/`, with a marketplace entry in `.claude-plugin/`. Its skills cover the host contract, defining a panel, tables and filters, actions and bulk actions, dialogs and quick views, testing panels, and components and templates. It also has a visual checklist, `/panel-framework:init` and `/panel-framework:update`.
+- `docs/reference.md`, the API reference, shipped in the sdist.
+- `scripts/run_consumer_suites.py` runs each consumer listed in `consumers.local.txt` against this working copy before a release.
+
+### Changed
+
+- The release check reads the plugin manifest's version, which must match the package version.
+
 ## [0.5.2] - 2026-12-07
 
 ```yaml
