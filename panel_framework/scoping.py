@@ -77,11 +77,25 @@ class ScopeDenied(Http404):
 
 
 @dataclass(frozen=True)
+class ScopeOption:
+    """One scope the switcher offers."""
+
+    label: str
+    url: str
+    is_current: bool
+
+
+@dataclass(frozen=True)
 class ScopeSwitcher:
-    """What `scope_switcher.html` draws."""
+    """What `scope_switcher.html` draws.
+
+    `options` lists every accessible scope in `accessible_to`'s order; the
+    template shows a menu only when there are two or more.
+    """
 
     heading: str
     label: str
+    options: list[ScopeOption]
 
 
 def scope_url(
@@ -144,9 +158,29 @@ def resolve_scope(
 
 
 def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
-    """The heading and current label the switcher names."""
+    """The heading, current label and options the switcher draws.
+
+    Each option's URL is built from `request.path_string`, never
+    `request.path`: a host may render a different path than the one requested,
+    and a standalone page sets its own.
+    """
     scope_config = cast(ScopeConfig, getattr(request, "panel_scope_config", None))
+    current_slug = request.panel_url_kwargs[scope_config.url_kwarg]
+    options = [
+        ScopeOption(
+            label=scope_config.label_of(scope),
+            url=scope_url(
+                scope_config,
+                request.panel_url_name,
+                scope_config.slug_of(scope),
+                request.path_string,
+            ),
+            is_current=scope_config.slug_of(scope) == current_slug,
+        )
+        for scope in request.panel_accessible_scopes
+    ]
     return ScopeSwitcher(
         heading=capfirst(scope_config.resolved_noun),
         label=str(getattr(request, "panel_scope_name", "")),
+        options=options,
     )

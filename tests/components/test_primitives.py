@@ -75,6 +75,12 @@ PRIMITIVE_DEFAULTS = [
         id="panel-dropdown-menu",
     ),
     pytest.param(
+        '<c-panel-dropdown-menu aria_label="Switch" trigger_class="flex w-full border">'
+        '<c-panel-button dropdown="true">Edit</c-panel-button></c-panel-dropdown-menu>',
+        ['class="group/menu flex w-full border"', 'aria-label="Switch"'],
+        id="panel-dropdown-menu-with-trigger-class",
+    ),
+    pytest.param(
         '<c-panel-pagination :page_obj="page_obj" base_url="/t/" table_id="tbl" '
         'sort_by="name" page_param_name="p" />',
         [

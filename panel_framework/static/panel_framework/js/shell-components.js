@@ -172,7 +172,7 @@ document.addEventListener("alpine:init", () => {
             });
 
             // A control inside the sheet that navigates over htmx rather than
-            // by link (the organisation switcher's option buttons) never
+            // by link (the scope switcher's option buttons) never
             // reaches the link branch above, so nothing else dismisses the
             // sheet and it is left covering the content it just loaded.
             // Closing as the request goes out also means the page htmx caches

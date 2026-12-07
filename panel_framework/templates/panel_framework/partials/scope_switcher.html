@@ -1,16 +1,62 @@
 {% load panel_tags %}
 {% comment %}
 Ambient scope indicator: always names the scope the request resolved, never a
-placeholder. Sourced from request.panel_scope_config and
-request.panel_scope_name, never re-derived from request.path.
+placeholder. A dropdown when two or more scopes are accessible; the same shell
+as static text, without the caret, otherwise, so a later-granted second scope
+makes the existing label clickable rather than adding a new element. Sourced
+from request.panel_scope_config, request.panel_scope_name,
+request.panel_accessible_scopes and request.path_string, never re-derived from
+request.path.
+
+Every scope is shown with an initials tile beside its name, on the trigger and
+on each option. Below lg the option list opens in flow under the trigger,
+inside the navigation sheet; from lg it is a popover.
 {% endcomment %}
 {% scope_switcher request as switcher %}
+{% partialdef scope_tile %}<span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ label|initials }}</span>{% endpartialdef %}
 <div id="scope-switcher"
      class="mb-2"
      {% if oob %}hx-swap-oob="true"{% endif %}>
     <p class="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{{ switcher.heading }}</p>
-    <span class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface">
-        <span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ switcher.label|initials }}</span>
-        <span class="min-w-0 flex-1 truncate" title="{{ switcher.label }}">{{ switcher.label }}</span>
-    </span>
+    {% if switcher.options|length > 1 %}
+        <c-panel-dropdown-menu class="w-full"
+                               trigger_class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface transition-colors hover:border-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring cursor-pointer"
+                               panel_class="mt-1 w-full lg:mt-0 lg:fixed lg:w-52"
+                               aria_label="Switch {{ switcher.heading|lower }}">
+            <c-slot name="trigger">
+                {% with label=switcher.label %}{% partial scope_tile %}{% endwith %}
+                <span class="min-w-0 flex-1 truncate text-left" title="{{ switcher.label }}">{{ switcher.label }}</span>
+                <c-panel-icon name="dropdown" class="size-4 shrink-0 text-muted transition-transform group-aria-expanded/menu:rotate-180" />
+            </c-slot>
+            <div role="group" aria-label="{{ switcher.heading }}" class="max-h-72 overflow-y-auto">
+                {% for option in switcher.options %}
+                    <button type="button"
+                            role="menuitemradio"
+                            aria-checked="{% if option.is_current %}true{% else %}false{% endif %}"
+                            hx-get="{{ option.url }}"
+                            hx-headers='{"X-Scope-Switch": "true"}'
+                            hx-target="#main-content"
+                            hx-push-url="true"
+                            hx-swap="outerHTML"
+                            class="flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm text-on-surface transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring cursor-pointer aria-checked:font-semibold">
+                        {% with label=option.label %}{% partial scope_tile %}{% endwith %}
+                        <span class="min-w-0 flex-1 wrap-anywhere">{{ option.label }}</span>
+                        {% comment %}
+                        The check sits in a fixed-width slot on every option so
+                        the names stay aligned, and is aria-hidden because
+                        aria-checked already carries the state.
+                        {% endcomment %}
+                        <span class="size-4 shrink-0 text-primary" aria-hidden="true">
+                            {% if option.is_current %}<c-panel-icon name="check" class="size-4" />{% endif %}
+                        </span>
+                    </button>
+                {% endfor %}
+            </div>
+        </c-panel-dropdown-menu>
+    {% else %}
+        <span class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface">
+            {% with label=switcher.label %}{% partial scope_tile %}{% endwith %}
+            <span class="min-w-0 flex-1 truncate" title="{{ switcher.label }}">{{ switcher.label }}</span>
+        </span>
+    {% endif %}
 </div>

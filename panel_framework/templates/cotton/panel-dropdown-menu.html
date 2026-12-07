@@ -5,6 +5,7 @@
         menu_label=""
         trigger_variant=""
         trigger_size=""
+        trigger_class=""
         panel_class="fixed w-40" />
 
 <div class="relative inline-block {{ class }}" x-data="panelDropdownMenu">
@@ -13,7 +14,7 @@
             x-on:click="toggle"
             x-on:keydown.arrow-down.prevent="openFromTrigger"
             x-on:keydown.arrow-up.prevent="openFromTrigger"
-            class="group/menu {% if trigger_variant %}panel-btn panel-btn-{{ trigger_variant }}{% if trigger_size == "small" %} panel-btn-sm{% endif %}{% else %}p-2 hover:bg-surface-2 rounded-md transition-colors{% endif %}"
+            class="group/menu {% if trigger_class %}{{ trigger_class }}{% elif trigger_variant %}panel-btn panel-btn-{{ trigger_variant }}{% if trigger_size == "small" %} panel-btn-sm{% endif %}{% else %}p-2 hover:bg-surface-2 rounded-md transition-colors{% endif %}"
             aria-label="{{ aria_label }}"
             aria-haspopup="menu"
             x-bind:aria-expanded="open"
@@ -66,9 +67,13 @@
 The trigger is a `group/menu`, so a chevron in a custom trigger turns up
 while the menu is open with `group-aria-expanded/menu:rotate-180`.
 
+`trigger_class`, when set, replaces the trigger's default classes (and
+`trigger_variant`); `group/menu` stays. A caller giving the trigger its own
+shape, such as a full-width bordered row, passes it here.
+
 `panel_class` sizes and positions the panel: the default is a fixed popover
 160px wide, placed by panelDropdownMenu's positionMenu(); a caller that wants the
-panel in flow below md (the organisation switcher inside the navigation
+panel in flow below md (the scope switcher inside the navigation
 sheet) passes a static width for small screens and `lg:fixed` for large.
 
 The panel is a `role="menu"`, so everything passed in the slot must be a menu

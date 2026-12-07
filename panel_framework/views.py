@@ -1660,6 +1660,8 @@ def panel_framework_view(
     if not path_string.strip("/"):
         landing = _landing_section(config, request)
         return redirect(scope_url(scope_config, url_name, slug, landing.url_name))
+    if request.headers.get("X-Scope-Switch") == "true":
+        request.panel_announcement = f"Now viewing {request.panel_scope_name}"
     return _panel_view(config, request, path_string, template_name, url_name)
 
 

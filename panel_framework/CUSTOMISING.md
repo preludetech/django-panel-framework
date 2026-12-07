@@ -236,7 +236,7 @@ framework's JavaScript and stylesheet select on them.
 | `panel-callout` (`panel-callout.html`) | `tone` `title` `class` | default | `role="alert"` on `error` and `role="status"` on `success`; extra attributes pass through `{{ attrs }}` | `<c-callout :tone="tone" :title="title" :class="class" :attrs="attrs">{{ slot }}</c-callout>` |
 | `panel-back-link` (`panel-back-link.html`) | `href` `class` | default | the anchor passes `hx-*` attributes through `{{ attrs }}`; `breadcrumbs.html` relies on it | `<c-back-link :href="href" :attrs="attrs">{{ slot }}</c-back-link>` |
 | `panel-pagination` (`panel-pagination.html`) | `page_obj` `base_url` `table_id` `sort_by` `sort_order` `search_query` `extra_params` `page_param_name` `push_url` `links` `page_url` `class` | none | the `hx-get`, `hx-target` and `hx-push-url` attributes on each page control; class `panel-pagination` | `<c-pagination :page_obj="page_obj" :base_url="base_url" :table_id="table_id" :links="links" />` |
-| `panel-dropdown-menu` (`panel-dropdown-menu.html`) | `trigger` `class` `aria_label` `menu_label` `trigger_variant` `trigger_size` `panel_class` | default; `trigger` as a named slot | an Alpine component on the wrapper (`panelDropdownMenu`, or the host's own) with `x-ref` `menuButton` and `menuPanel`; the `role="menu"` wrapper | `<c-dropdown-menu :aria_label="aria_label" :class="class">{{ slot }}</c-dropdown-menu>` |
+| `panel-dropdown-menu` (`panel-dropdown-menu.html`) | `trigger` `class` `aria_label` `menu_label` `trigger_variant` `trigger_size` `trigger_class` `panel_class` | default; `trigger` as a named slot | an Alpine component on the wrapper (`panelDropdownMenu`, or the host's own) with `x-ref` `menuButton` and `menuPanel`; the `role="menu"` wrapper | `<c-dropdown-menu :aria_label="aria_label" :class="class">{{ slot }}</c-dropdown-menu>` |
 | `panel-dropdown-menu-separator` (`panel-dropdown-menu-separator.html`) | none | none | `role="separator"`, which keeps it out of the arrow-key order | `<c-dropdown-menu-separator />` |
 | `panel-icon` (`panel-icon.html`) | `name` `class` `aria_label` | none | `aria-hidden="true"` without `aria_label`, `role="img"` and `aria-label` with one | `<c-icon :name="name" :class="class" :aria_label="aria_label" />` |
 | `panel-page` (`panel-page.html`) | `width` `flush` `class` | default | none | `<c-page :width="width" :flush="flush" :class="class">{{ slot }}</c-page>` |
@@ -260,7 +260,7 @@ Notes that do not fit a row:
   therefore serves all four. A template never passes `size`. It takes the wrapper for the place.
   `buttons_setting_their_own_size` in `panel_framework.testing.template_rules` lists the buttons in
   your templates that set one.
-- `panel-dropdown-menu`: `trigger_variant` and `trigger_size` are the trigger button's `variant` and
+- `panel-dropdown-menu`: `trigger_class`, when set, replaces the trigger's own classes; `group/menu` stays on it. `trigger_variant` and `trigger_size` are the trigger button's `variant` and
   `size`. A wrapper maps them to whatever its own button takes. The framework passes `size="small"` to
   get the small button.
 - `panel-callout` serves pages, panels and dialogs alike. `tone` is `info` (default), `success`,

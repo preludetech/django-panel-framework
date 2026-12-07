@@ -239,6 +239,100 @@ class TestSwitcherRendering:
         assert switcher.get("hx-swap-oob") == "true"
 
 
+class TestSwitcherOptions:
+    def test_two_scopes_render_a_menu_of_radio_options(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        trigger = switcher.cssselect("button[aria-haspopup='menu']")[0]
+        assert trigger.get("aria-label") == "Switch workspace"
+        assert trigger.cssselect("[data-scope-initials]")
+        assert trigger.cssselect("svg[data-icon='dropdown']")
+        options = switcher.cssselect("[role='menuitemradio']")
+        assert [o.text_content().split()[-1] for o in options] == ["Acme", "Beta"]
+        assert [o.get("aria-checked") for o in options] == ["true", "false"]
+        assert all(o.cssselect("[data-scope-initials]") for o in options)
+
+    def test_the_check_sits_in_the_current_option_only(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        options = _switcher(fetch_scoped(user, "acme", "stubs/")).cssselect(
+            "[role='menuitemradio']"
+        )
+
+        assert [bool(o.cssselect("svg[data-icon='check']")) for o in options] == [
+            True,
+            False,
+        ]
+
+    def test_one_scope_renders_static_text_with_no_caret(self) -> None:
+        user, _ = _user_with("Acme")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stubs/"))
+
+        assert switcher.cssselect("[role='menuitemradio']") == []
+        assert switcher.cssselect("button") == []
+        assert switcher.cssselect("svg[data-icon='dropdown']") == []
+
+    def test_each_option_swaps_main_content_and_marks_the_switch(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        option = _switcher(fetch_scoped(user, "acme", "stubs/")).cssselect(
+            "[role='menuitemradio']"
+        )[1]
+
+        assert option.get("hx-get") == reverse(
+            SCOPED_URL_NAME,
+            kwargs={"workspace_slug": "beta", "path_string": "stubs/"},
+        )
+        assert option.get("hx-headers") == '{"X-Scope-Switch": "true"}'
+        assert option.get("hx-target") == "#main-content"
+        assert option.get("hx-push-url") == "true"
+        assert option.get("hx-swap") == "outerHTML"
+
+    def test_options_follow_the_section_the_visitor_navigates_to(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        switcher = _switcher(fetch_scoped(user, "acme", "stub-base/", htmx=True))
+
+        hrefs = [o.get("hx-get") for o in switcher.cssselect("[role='menuitemradio']")]
+        assert hrefs == [
+            reverse(
+                SCOPED_URL_NAME,
+                kwargs={"workspace_slug": slug, "path_string": "stub-base/"},
+            )
+            for slug in ("acme", "beta")
+        ]
+
+
+class TestSwitching:
+    def test_a_switch_returns_the_list_in_the_new_scope_with_an_announcement(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user, "beta", "stubs/", htmx=True, HTTP_X_SCOPE_SWITCH="true"
+        )
+
+        assert response.status_code == 200
+        assert "Now viewing Beta" in response.content.decode()
+        switcher = _switcher(response)
+        assert (
+            switcher.cssselect("[aria-checked='true']")[0].text_content().split()[-1]
+            == "Beta"
+        )
+
+    def test_the_same_request_without_the_header_has_no_announcement(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(user, "beta", "stubs/", htmx=True)
+
+        assert response.status_code == 200
+        assert "Now viewing" not in response.content.decode()
+
+
 class TestScopeConfig:
     def test_a_missing_slug_field_is_improperly_configured(self) -> None:
         with pytest.raises(ImproperlyConfigured, match="nope"):
