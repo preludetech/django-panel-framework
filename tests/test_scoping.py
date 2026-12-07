@@ -29,7 +29,7 @@ from tests.stub_panels import (
     StubMenulessConfig,
     scoped_stub_config,
 )
-from tests.urls import SCOPED_URL_NAME, workspace_scope
+from tests.urls import SCOPED_URL_NAME, workspace_scope, workspace_scope_without_create
 from tests.view_helpers import call_view, fetch, fetch_scoped, make_request
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
@@ -514,11 +514,47 @@ class TestScopeRoot:
 
         assert response["Location"] == self._target("acme", "scoped-stubs")
 
-    def test_is_a_404_when_the_user_reaches_no_scope(self) -> None:
+    def test_is_a_404_when_the_user_reaches_no_scope_and_may_not_create(self) -> None:
         user = make_staff_user()
         make_workspace("Other")
 
         assert self._fetch_root(user).status_code == 404
+
+    def test_is_a_404_when_the_user_reaches_no_scope_and_the_config_has_no_create(
+        self,
+    ) -> None:
+        user = make_staff_user()
+        request = RequestFactory().get(reverse("panel_framework_test:scoped_root"))
+        request.user = user
+        request.session = SessionStore()
+
+        with pytest.raises(Http404):
+            scope_root_view(
+                request,
+                config=scoped_stub_config(),
+                scope_config=workspace_scope_without_create(),
+                url_name=SCOPED_URL_NAME,
+            )
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_user_with_no_scope_who_may_create_gets_the_create_only_landing(
+        self,
+    ) -> None:
+        user = make_staff_user()
+        make_workspace("Other")
+
+        response = self._fetch_root(user)
+
+        assert response.status_code == 200
+        document = lxml.html.fromstring(response.content.decode())
+        assert "No workspaces yet" in document.text_content()
+        assert "Create one to get started." in document.text_content()
+        trigger = document.cssselect("#main-content button[hx-get]")
+        assert len(trigger) == 1
+        assert trigger[0].text_content().strip() == "Create workspace"
+        assert trigger[0].get("aria-haspopup") == "dialog"
+        assert trigger[0].get("hx-get") == reverse("panel_framework_test:scope_create")
+        assert not document.cssselect("#scope-switcher")
 
     def test_is_a_404_when_the_scope_shows_no_section(self) -> None:
         user, _ = _user_with("Acme")

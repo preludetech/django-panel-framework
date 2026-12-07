@@ -19,6 +19,7 @@ from django.contrib.sites.models import Site
 from django.test import Client
 
 from tests.helpers import add_member, make_staff_user, make_workspace
+from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
@@ -136,3 +137,49 @@ def test_scope_switcher_create_flow(
     expect(page.get_by_role("menuitemradio", name="Beta Co")).to_be_focused()
     page.keyboard.press("ArrowDown")
     expect(page.get_by_role("menuitem", name="Create workspace")).to_be_focused()
+
+
+@pytest.mark.parametrize(
+    "viewport",
+    QA_VIEWPORTS,
+    ids=[f"{viewport['width']}px" for viewport in QA_VIEWPORTS],
+)
+def test_create_only_landing_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    viewport: ViewportSize,
+) -> None:
+    """A user with no workspace creates one from the interface root.
+
+    Proves the landing holds only boxes and does not overflow, that it draws
+    no switcher, and that a save loads the whole page inside the new
+    workspace with the switcher naming it.
+    """
+    user = cast(AbstractBaseUser, make_staff_user())
+    monkeypatch.setattr(ScopeCreationGate, "allowed", True)
+    monkeypatch.setattr(ScopeCreationGate, "creator", user)
+    _sign_in(page, live_server, user)
+    modal = page.locator("#app-modal")
+
+    page.goto(f"{live_server.url}/test-panel/workspaces/")
+    resize_viewport(page, viewport)
+    expect(page.get_by_role("heading", name="No workspaces yet")).to_be_visible()
+    expect(page.locator("#scope-switcher")).to_have_count(0)
+    assert_canvas_holds_only_boxes(page)
+    assert_no_horizontal_overflow(page)
+
+    page.get_by_role("button", name="Create workspace").click()
+    name_field = modal.get_by_label("Name")
+    expect(name_field).to_be_visible()
+    expect(page.locator("#app-modal-body")).not_to_have_class(
+        re.compile(r"htmx-settling")
+    )
+    name_field.fill("First Co")
+    modal.get_by_role("button", name="Create", exact=True).click()
+
+    expect(page).to_have_url(re.compile(r"/test-panel/workspaces/first-co/stubs$"))
+    expect(page.locator("#scope-switcher [title]")).to_have_text("First Co")
+    assert_no_horizontal_overflow(page)

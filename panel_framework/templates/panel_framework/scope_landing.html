@@ -1,0 +1,19 @@
+{% extends "panel_framework/views/_main_base.html" %}
+
+{% comment %}
+The interface root for a user who reaches no scope but may create one: the
+page header and one card offering to create the first. The create button
+opens the same dialog the switcher's create item does.
+{% endcomment %}
+
+{% block page_header %}
+    <c-panel-page-header title="{{ main.heading }}" panel_toggle="true" />
+{% endblock page_header %}
+
+{% block main %}
+    <c-panel-card>
+        <c-panel-empty-state message="Create one to get started.">
+            <c-modal-trigger url="{{ main.create_url }}" label="Create {{ main.noun }}" />
+        </c-panel-empty-state>
+    </c-panel-card>
+{% endblock main %}

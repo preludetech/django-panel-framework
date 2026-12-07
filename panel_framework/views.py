@@ -1715,8 +1715,10 @@ def scope_root_view(
     """Redirect an interface's bare root to a scope the user can reach.
 
     The remembered scope is used when the user can still reach it, otherwise
-    the first accessible one. Raises Http404 when the user reaches no scope,
-    or the chosen scope shows them no section.
+    the first accessible one. A user who reaches no scope but may create one
+    gets a landing that offers to create it. Raises Http404 when the user
+    reaches no scope and may not create one, or the chosen scope shows them no
+    section.
     """
     accessible = list(scope_config.accessible_to(request.user))
     remembered = request.session.get(scope_config.session_key)
@@ -1726,7 +1728,25 @@ def scope_root_view(
     if scope is None and accessible:
         scope = accessible[0]
     if scope is None:
-        raise Http404
+        if not scope_config.can_create(request.user):
+            raise Http404
+        # No scope is resolved, so the shell draws no switcher.
+        heading = f"No {scope_config.model._meta.verbose_name_plural} yet"
+        return render(
+            request,
+            template_name,
+            {
+                "menu_groups": [],
+                "breadcrumbs": [],
+                "heading": heading,
+                "main_template_name": "panel_framework/scope_landing.html",
+                "main": {
+                    "heading": heading,
+                    "noun": scope_config.resolved_noun,
+                    "create_url": reverse(scope_config.create_url_name),
+                },
+            },
+        )
     attach_scope(request, scope_config, scope, accessible, url_name=url_name)
     landing = _landing_section(config, request)
     return redirect(
