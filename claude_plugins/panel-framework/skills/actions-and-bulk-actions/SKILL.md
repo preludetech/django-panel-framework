@@ -85,6 +85,13 @@ as missing and apply only the rules above.
 parent instance. A subclass sets `derive_capability = False` to state its own `capability` (or
 `None`). The panel itself is in `panel-framework:defining-a-panel`.
 
+After an add, edit or remove, focus lands on a named element and a polite announcement is made in
+`#scope-announcer` (`pendingEntryAction` and `announceEntryChange` in `alpine-components.js`).
+Add focuses the cap line when the add filled the list, else the new entry's Edit trigger ("Added
+<title>."). Edit focuses that entry's Edit trigger ("Saved <title>."). Remove focuses the next
+entry's Edit trigger, else the previous one's, else the Add trigger ("Removed <title>."). A dialog
+closed without a change returns focus to its trigger.
+
 ## Bulk actions
 
 `bulk_actions.py` holds row selection and the action that runs once over the selected rows.

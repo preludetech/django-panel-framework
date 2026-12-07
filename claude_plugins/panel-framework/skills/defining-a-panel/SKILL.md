@@ -21,7 +21,11 @@ and the instance is what renders, so a definition holds no request state.
 - `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
   `panel-framework:tables-and-filters`.
 - `InstanceDetailsPanel`: the `fields` of the bound instance, read-only, or editable with
-  `editable = True` and a `form_class`.
+  `editable = True` and a `form_class`. `InstanceDetailsPanel.detail_row(label, value, kind)`
+  builds one row. `kind` is `"text"` (default, an already formatted value), `"boolean"`,
+  `"badge"` (a `StatusBadge`), `"date"` or `"datetime"`. Use `"datetime"` for a moment in time:
+  it shows the time of day as well as the date, where `"date"` shows the date alone. It takes a
+  datetime, never a string.
 - `EditableListPanel`: a short list of the entries that belong to the page's instance, each with
   Edit and Remove, and one Add trigger. A subclass sets:
   - `form_class` (or overrides `get_form_class()`) and `parent_field`, the foreign key from the

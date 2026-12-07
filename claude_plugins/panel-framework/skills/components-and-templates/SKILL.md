@@ -63,7 +63,13 @@ underline means "a link inside prose", which these templates never hold. A contr
 component for its job:
 
 - A person: `<c-panel-person-link>` (avatar and name), the one way a person is linked from a row,
-  a card, an attention list or a dialog.
+  a card, an attention list or a dialog. `<c-panel-avatar-chip>`, `<c-panel-person-link>` and
+  `<c-panel-attention-row>` (with `user_id`) take `picture_url`, a plain URL the caller resolves
+  and passes bound (`:picture_url="user.profile_picture_url"`; a quoted `{{ }}` turns `None` into
+  the text "None"). Empty shows the initials, which stay under the picture as the fallback when
+  the image fails to load. An avatar is drawn once per person per row group: a nested row naming
+  the same person as the row it expands keeps the name and drops the avatar with
+  `<c-panel-avatar-chip avatar_hidden=True>`. The avatar shows by default.
 - A way back: `<c-panel-back-link>`.
 - A text action ("Edit", "Change", "Clear all"): `<c-panel-button variant="link">`.
 - A clickable row, a sort header or a filter choice: the row-link style (`no-underline
