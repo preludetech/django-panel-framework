@@ -348,10 +348,17 @@ class TestSwitchThatCannotKeepItsPage:
         assert response["HX-Push-Url"] == reverse(
             SCOPED_URL_NAME, kwargs={"workspace_slug": "beta", "path_string": "stubs"}
         )
-        links = [
-            option.get("hx-get") for option in _switcher(response).cssselect("button")
+        options = _switcher(response).cssselect("[role='menuitemradio']")
+        assert [option.get("hx-get") for option in options] == [
+            reverse(
+                SCOPED_URL_NAME,
+                kwargs={"workspace_slug": "acme", "path_string": "stubs"},
+            ),
+            reverse(
+                SCOPED_URL_NAME,
+                kwargs={"workspace_slug": "beta", "path_string": "stubs"},
+            ),
         ]
-        assert all(link.endswith("/stubs") for link in links if link)
 
     def test_the_same_url_without_the_header_is_a_404(self) -> None:
         user, _ = _user_with("Acme", "Beta")
