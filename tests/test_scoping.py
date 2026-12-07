@@ -13,14 +13,14 @@ from django.contrib.messages import get_messages
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404, HttpRequest, HttpResponse
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.urls import resolve, reverse
 
 from panel_framework.scoping import ScopeConfig, resolve_scope
-from panel_framework.views import NavGroup, panel_framework_view
+from panel_framework.views import NavGroup, panel_framework_view, scope_root_view
 from tests.helpers import add_member, make_staff_user, make_workspace
 from tests.stub_models import StubModel, Workspace
-from tests.stub_panels import STUB_CONFIG, StubMenulessConfig
+from tests.stub_panels import STUB_CONFIG, StubMenulessConfig, scoped_stub_config
 from tests.urls import SCOPED_URL_NAME, workspace_scope
 from tests.view_helpers import call_view, fetch, fetch_scoped, make_request
 
@@ -430,6 +430,85 @@ class TestSwitchThatCannotKeepItsPage:
         )
 
         assert response.status_code == 404
+
+
+class TestScopeRoot:
+    def _fetch_root(
+        self, user: AbstractBaseUser, remembered: str | None = None
+    ) -> HttpResponse:
+        client = Client()
+        client.force_login(user)
+        if remembered is not None:
+            session = client.session
+            session[workspace_scope().session_key] = remembered
+            session.save()
+        return client.get(reverse("panel_framework_test:scoped_root"))
+
+    def _target(self, slug: str, section: str = "stubs") -> str:
+        return reverse(
+            SCOPED_URL_NAME,
+            kwargs={"workspace_slug": slug, "path_string": section},
+        )
+
+    def test_the_remembered_scope_wins(self) -> None:
+        user, _ = _user_with("Acme", "Zeta")
+
+        response = self._fetch_root(user, remembered="zeta")
+
+        assert response.status_code == 302
+        assert response["Location"] == self._target("zeta")
+
+    def test_a_remembered_slug_the_user_cannot_reach_is_ignored(self) -> None:
+        user, _ = _user_with("Acme", "Zeta")
+        make_workspace("Other")
+
+        response = self._fetch_root(user, remembered="other")
+
+        assert response["Location"] == self._target("acme")
+
+    def test_the_first_accessible_scope_is_used_when_nothing_is_remembered(
+        self,
+    ) -> None:
+        user, _ = _user_with("Zeta", "Acme")
+
+        response = self._fetch_root(user)
+
+        assert response["Location"] == self._target("acme")
+
+    def test_redirects_to_the_first_section_visible_in_the_scope(self) -> None:
+        user, _ = _user_with("Acme")
+        request = RequestFactory().get(reverse("panel_framework_test:scoped_root"))
+        request.user = user
+        request.session = SessionStore()
+
+        response = scope_root_view(
+            request,
+            config=[NavGroup("Hidden", [StubMenulessConfig]), *scoped_stub_config()],
+            scope_config=workspace_scope(),
+            url_name=SCOPED_URL_NAME,
+        )
+
+        assert response["Location"] == self._target("acme", "scoped-stubs")
+
+    def test_is_a_404_when_the_user_reaches_no_scope(self) -> None:
+        user = make_staff_user()
+        make_workspace("Other")
+
+        assert self._fetch_root(user).status_code == 404
+
+    def test_is_a_404_when_the_scope_shows_no_section(self) -> None:
+        user, _ = _user_with("Acme")
+        request = RequestFactory().get(reverse("panel_framework_test:scoped_root"))
+        request.user = user
+        request.session = SessionStore()
+
+        with pytest.raises(Http404):
+            scope_root_view(
+                request,
+                config=[NavGroup("Hidden", [StubMenulessConfig])],
+                scope_config=workspace_scope(),
+                url_name=SCOPED_URL_NAME,
+            )
 
 
 class TestScopeConfig:

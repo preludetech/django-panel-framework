@@ -63,6 +63,7 @@ from panel_framework.quick_view import QuickView
 from panel_framework.scoping import (
     ScopeConfig,
     ScopeDenied,
+    attach_scope,
     remember_scope,
     resolve_scope,
     scope_url,
@@ -1697,6 +1698,36 @@ def panel_framework_view(
     if landed_on is not None:
         response["HX-Push-Url"] = scope_url(scope_config, url_name, slug, landed_on)
     return response
+
+
+def scope_root_view(
+    request: HttpRequest,
+    *,
+    config: list[NavGroup],
+    scope_config: ScopeConfig,
+    url_name: str,
+    template_name: str = DEFAULT_SHELL_TEMPLATE,
+) -> HttpResponse:
+    """Redirect an interface's bare root to a scope the user can reach.
+
+    The remembered scope is used when the user can still reach it, otherwise
+    the first accessible one. Raises Http404 when the user reaches no scope,
+    or the chosen scope shows them no section.
+    """
+    accessible = list(scope_config.accessible_to(request.user))
+    remembered = request.session.get(scope_config.session_key)
+    # The session value only picks a default, and is matched against what the
+    # user can reach now, so a scope they lost access to is never trusted.
+    scope = next((s for s in accessible if scope_config.slug_of(s) == remembered), None)
+    if scope is None and accessible:
+        scope = accessible[0]
+    if scope is None:
+        raise Http404
+    attach_scope(request, scope_config, scope, accessible, url_name=url_name)
+    landing = _landing_section(config, request)
+    return redirect(
+        scope_url(scope_config, url_name, scope_config.slug_of(scope), landing.url_name)
+    )
 
 
 def _landing_section(config: list[NavGroup], request: HttpRequest) -> SectionConfig:

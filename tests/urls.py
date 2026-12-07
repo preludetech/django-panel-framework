@@ -12,7 +12,7 @@ from django.urls import path, re_path
 
 from panel_framework.reference import component_reference
 from panel_framework.scoping import ScopeConfig
-from panel_framework.views import panel_framework_view
+from panel_framework.views import panel_framework_view, scope_root_view
 from tests.stub_panels import STUB_CONFIG, scoped_stub_config
 
 app_name = "panel_framework_test"
@@ -69,7 +69,17 @@ def _scoped_framework_view(
     )
 
 
+def _scoped_root_view(request: HttpRequest) -> HttpResponse:
+    return scope_root_view(
+        request,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        scope_config=workspace_scope(),
+        url_name=SCOPED_URL_NAME,
+    )
+
+
 urlpatterns = [
+    path("workspaces/", _scoped_root_view, name="scoped_root"),
     re_path(r"^framework/(?P<path_string>.*)$", _framework_view, name="framework"),
     re_path(
         r"^workspaces/(?P<workspace_slug>[\w-]+)/(?P<path_string>.*)$",
