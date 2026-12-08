@@ -89,6 +89,27 @@ mounted through `panel_framework_view`.
 - `StatusBadge` and `HeaderStat`, from `get_status_badge()` and `get_stats()`, feed the header;
   `get_subtitle()` returns one muted line under the heading.
 
+### Scoped interfaces
+
+An interface that works inside one scope at a time (a tenant, team or project) passes a
+`ScopeConfig` (`panel_framework.scoping`) to `panel_framework_view(..., scope_config=...)`. The URL
+carries the scope's slug under `ScopeConfig.url_kwarg`, and `url_name` is the route that carries it.
+
+- The slug is matched inside `accessible_to(user)`, so an unknown slug and one the user cannot
+  reach give the same 404. The scope is set on `request.<request_attr>`; a view or panel reads it
+  from there.
+- A section's `get_queryset` filters by that scope. A panel raises `ScopeDenied` (an `Http404`)
+  for an object that exists but belongs to another scope; a scope switch then lands on the
+  section's list instead of a 404.
+- A scoped interface mounts two URLs: the `panel_framework_view` route with the slug, and a bare
+  root served by `scope_root_view(request, config=..., scope_config=..., url_name=...)`, which
+  redirects to the remembered scope or the first accessible one.
+- An empty path redirects to the first section `first_visible_section` finds, so a scope whose
+  sections are all hidden from the user is a 404.
+
+`ScopeConfig`'s fields, the create settings and the switcher are in `docs/reference.md` under
+"Scoped interfaces"; read it rather than copying it here.
+
 ### Menu and paths
 
 `in_menu = False` on a section keeps it out of the menu while its paths still resolve. Use it for

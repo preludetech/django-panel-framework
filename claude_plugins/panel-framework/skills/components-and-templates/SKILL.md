@@ -125,6 +125,22 @@ template tests. A host that builds its own Tailwind stylesheet instead runs
 own build command is the `Tailwind build command` key in `.claude/panel-framework/config.md`.
 When the key is blank, report it as missing.
 
+## The scope switcher
+
+`panel_framework/partials/scope_switcher.html` draws `#scope-switcher` above the sidebar menu when
+`request.panel_scope_config` is set. It reads `{% scope_switcher request as switcher %}`, a
+`ScopeSwitcher` of `heading`, `noun`, `label`, `options` and `create_url`.
+
+- With two or more options, or a `create_url`, it is a `<c-panel-dropdown-menu>` of
+  `menuitemradio` buttons that `hx-get` the same path under another scope with the
+  `X-Scope-Switch: true` header, plus a create item that opens the create dialog
+  (`panel-framework:dialogs-and-quick-view`). Otherwise it is static text in the same shell, so a
+  later-granted second scope makes the label clickable instead of adding an element.
+- Option URLs come from `request.path_string`, never `request.path`.
+- It rides `request.panel_extra_oob`, so a response refreshes it out of band. A host's own entries
+  in that list are kept.
+- An override keeps the `#scope-switcher` id and the `X-Scope-Switch` header.
+
 ## Alpine components
 
 The framework registers its components in `panel_framework/js/alpine-components.js` and

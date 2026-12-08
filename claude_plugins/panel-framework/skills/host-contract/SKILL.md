@@ -44,7 +44,7 @@ gives. Three things in it are not optional:
 
 The framework's scripts find elements by id, so a host does not reuse `#interface-main`,
 `#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`, `#page-title`, `#app-modal`,
-`#app-modal-body`, `#quick-view*`, `#scope-announcer`, `#toast-region-polite` or
+`#app-modal-body`, `#quick-view*`, `#scope-announcer`, `#scope-switcher`, `#toast-region-polite` or
 `#toast-region-assertive`.
 
 A host that builds its own Tailwind stylesheet runs `manage.py write_panel_framework_css` before

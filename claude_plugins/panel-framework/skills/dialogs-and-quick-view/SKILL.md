@@ -154,6 +154,25 @@ dialog never closes on 422. `appModal` takes a fresh dirty baseline for every fr
 else its first `[aria-invalid="true"]` field, once the swap has settled. Every other re-render
 focuses the fragment's `[autofocus]` element. A dialog's Cancel carries `autofocus`.
 
+## The create-scope dialog
+
+`scope_create_view(request, *, config, scope_config, url_name)` serves a `modal/form.html` dialog
+titled `Create <noun>`. The scope switcher's last item and the create-only landing's button open it
+into `#app-modal-body`. A host mounts it at the URL `ScopeConfig.create_url_name` names, with
+`create_form_class`, `may_create` and `create_url_name` set together (`ImproperlyConfigured`
+otherwise).
+
+- GET and POST both check `may_create`; a hidden menu item is not authorisation. A failed check is
+  `PermissionDenied`.
+- A valid form saves, remembers the new scope and navigates into its first visible section. A
+  user who had no scope gets a 204 with `HX-Redirect`, because the page has no switcher to swap.
+  Invalid input re-renders the form with 422 like any other dialog.
+- The framework never grants access. The form's `save` must leave the new scope in
+  `accessible_to` for its creator, or the view rolls the save back and raises
+  `ImproperlyConfigured`.
+- The create item is a `role="menuitem"` button in a dropdown menu, so closing the dialog returns
+  focus to the menu's button, found by `aria-haspopup="menu"` markup rather than by component.
+
 ## The quick view
 
 `quick_view.py` holds `QuickView`, the feed for the drawer opened from one row of a
