@@ -14,7 +14,7 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Model, QuerySet
 from django.http import (
     Http404,
@@ -1781,32 +1781,47 @@ def scope_create_view(
     if request.method == "POST":
         if form.is_valid():
             had_scope = scope_config.accessible_to(request.user).exists()
-            with transaction.atomic():
-                scope = form.save()
-                accessible = list(scope_config.accessible_to(request.user))
-                # The framework never grants access. A form that saves a scope
-                # the host's own accessible_to does not return is a broken
-                # config, and the row must not outlive the error.
-                if scope not in accessible:
-                    raise ImproperlyConfigured(
-                        f"{form_class.__name__} saved a "
-                        f"{scope_config.model.__name__} that accessible_to does "
-                        "not return for the user who created it. The form must "
-                        "grant that user access."
-                    )
-            slug = scope_config.slug_of(scope)
-            attach_scope(request, scope_config, scope, accessible, url_name=url_name)
-            remember_scope(request, scope_config, slug)
-            url = scope_url(
-                scope_config, url_name, slug, _landing_section(config, request).url_name
-            )
-            if had_scope:
-                return navigation_response(url)
-            # A user with no scope is on a page with no switcher to swap into,
-            # so the whole page loads.
-            response = HttpResponse(status=204)
-            response["HX-Redirect"] = url
-            return response
+            try:
+                with transaction.atomic():
+                    scope = form.save()
+                    accessible = list(scope_config.accessible_to(request.user))
+                    # The framework never grants access. A form that saves a
+                    # scope the host's own accessible_to does not return is a
+                    # broken config, and the row must not outlive the error.
+                    if scope not in accessible:
+                        raise ImproperlyConfigured(
+                            f"{form_class.__name__} saved a "
+                            f"{scope_config.model.__name__} that accessible_to "
+                            "does not return for the user who created it. The "
+                            "form must grant that user access."
+                        )
+            except IntegrityError:
+                # Another request saved a clashing scope between this form's
+                # checks and its save, as a double submit does.
+                form.add_error(
+                    None,
+                    f"That {scope_config.resolved_noun} was just created. "
+                    "Check the name and try again.",
+                )
+            else:
+                slug = scope_config.slug_of(scope)
+                attach_scope(
+                    request, scope_config, scope, accessible, url_name=url_name
+                )
+                remember_scope(request, scope_config, slug)
+                url = scope_url(
+                    scope_config,
+                    url_name,
+                    slug,
+                    _landing_section(config, request).url_name,
+                )
+                if had_scope:
+                    return navigation_response(url)
+                # A user with no scope is on a page with no switcher to swap into,
+                # so the whole page loads.
+                response = HttpResponse(status=204)
+                response["HX-Redirect"] = url
+                return response
         status = 422
     return render(
         request,

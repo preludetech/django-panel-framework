@@ -15,6 +15,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.messages import get_messages
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.exceptions import ImproperlyConfigured
+from django.db import IntegrityError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import resolve, reverse
@@ -777,6 +778,24 @@ class TestScopeCreate:
             SCOPED_URL_NAME, kwargs={"workspace_slug": "first", "path_string": "stubs"}
         )
         assert "HX-Location" not in response
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_save_that_loses_a_race_is_a_422_with_a_form_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        user, _ = _user_with("Acme")
+
+        def clashing_save(form: forms.ModelForm, commit: bool = True) -> Workspace:
+            raise IntegrityError("duplicate key value violates unique constraint")
+
+        form_class = cast(type[forms.ModelForm], workspace_scope().create_form_class)
+        monkeypatch.setattr(form_class, "save", clashing_save)
+
+        response = _create_client(user).post(reverse(self.URL), {"name": "Beta Co"})
+
+        assert response.status_code == 422
+        assert "was just created" in response.content.decode()
+        assert not Workspace.objects.filter(name="Beta Co").exists()
 
     @pytest.mark.usefixtures("creation_allowed")
     def test_a_form_whose_scope_is_unreachable_is_improperly_configured_and_rolls_back(
