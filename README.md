@@ -116,9 +116,47 @@ Outside contributions (pull requests, patches) are not accepted for now.
    `/manage/books` is now a working page: navigation, a searchable and sortable table, and the
    framework's stylesheet and scripts, all served from the package's static files.
 
+## Scoped interfaces
+
+An interface can work inside one scope at a time, such as a tenant, a team or a project. Describe
+the scope with a `ScopeConfig`, put its slug in the URL and pass the config to the view:
+
+```python
+from panel_framework.scoping import ScopeConfig
+from panel_framework.views import panel_framework_view, scope_root_view
+
+SCOPE = ScopeConfig(
+    model=Team,
+    accessible_to=lambda user: Team.objects.filter(members=user).order_by("name"),
+    request_attr="team",
+    url_kwarg="team_slug",
+    session_key="last_team_slug",
+)
+
+
+@login_required
+def interface(request: HttpRequest, team_slug: str, path_string: str = "") -> HttpResponse:
+    return panel_framework_view(
+        SECTIONS, request, path_string, url_name="my_app:interface", scope_config=SCOPE
+    )
+
+
+@login_required
+def root(request: HttpRequest) -> HttpResponse:
+    return scope_root_view(
+        request, config=SECTIONS, scope_config=SCOPE, url_name="my_app:interface"
+    )
+```
+
+The view matches the slug against `accessible_to(user)`, so a scope the user cannot reach is a 404.
+It remembers the scope in the session and sets it on `request.team`. The sidebar shows a switcher
+above the menu, and a switch keeps the visitor on the section they were viewing. `scope_root_view`
+redirects the bare root to the remembered scope. See `docs/reference.md` for letting users create a
+scope.
+
 ## Reference
 
-Settings, host requirements, system checks, panels and views, tables and filters, actions, dialogs,
+Settings, host requirements, system checks, panels and views, scoped interfaces, tables and filters, actions, dialogs,
 the quick view, testing, templates and Alpine components are in `docs/reference.md`. What you can change is in `panel_framework/CUSTOMISING.md`.
 
 ## Claude Code plugin

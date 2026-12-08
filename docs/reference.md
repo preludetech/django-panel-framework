@@ -147,6 +147,76 @@ panel), so a notice, a date line or a button goes inside the card it is about. E
 one job: a tab with several jobs is a `PanelStack` with one panel per job. A panel's title is the
 only heading for its job, and nothing inside a card is boxed again.
 
+## Scoped interfaces
+
+`panel_framework.scoping` holds what a host needs to make an interface work inside one scope. It
+imports nothing from `panel_framework.views`.
+
+### ScopeConfig
+
+A frozen dataclass handed to `panel_framework_view(..., scope_config=...)`, `scope_root_view` and
+`scope_create_view`.
+
+| Field | Meaning |
+|---|---|
+| `model` | the scope's model |
+| `accessible_to(user)` | the queryset of scopes the user may reach, in the order the switcher lists them |
+| `request_attr` | the request attribute the resolved scope is set on |
+| `url_kwarg` | the URL keyword that carries the scope's slug |
+| `session_key` | where the last scope visited is remembered |
+| `slug_field` | the model field holding the slug (`"slug"`) |
+| `label_field` | the model field holding the display name (`"name"`) |
+| `noun` | what the interface calls a scope; the model's verbose name when `None` |
+| `may_create(user)` | whether the user may create a scope |
+| `create_form_class` | the `ModelForm` of `model` that makes one |
+| `create_url_name` | the URL name the host mounted `scope_create_view` under |
+
+`may_create`, `create_form_class` and `create_url_name` are set together or not at all. A field name
+the model lacks, a partial set of the three, or a `create_form_class` that is not a `ModelForm` of
+`model` raises `ImproperlyConfigured` when the config is built.
+
+### Views
+
+- `panel_framework_view(..., scope_config=...)` resolves the slug in the URL before anything else.
+  A slug that matches no scope the user may reach is a 404, the same as an unknown one. It sets the
+  scope on `request.<request_attr>`, the scope's name on `request.panel_scope_name`, the slug on
+  `request.panel_url_kwargs`, and remembers the slug in the session. An empty path redirects to the
+  first section the scope shows the visitor.
+- `scope_root_view(request, *, config, scope_config, url_name, template_name=...)` redirects the
+  interface's bare root to the remembered scope when the user can still reach it, otherwise to the
+  first accessible one. A user who reaches no scope but may create one gets a landing that offers to
+  create it. It raises `Http404` when the user reaches no scope and may not create one.
+- `scope_create_view(request, *, config, scope_config, url_name)` serves the create dialog on GET and
+  saves on POST, and answers 422 for an invalid form. Both methods check `may_create` and raise
+  `PermissionDenied` when it fails. A valid save remembers the new scope and navigates into its first
+  visible section. The framework never grants access to the scope it creates: when the form's `save`
+  leaves a scope that `accessible_to` does not return for the creator, the view rolls back and raises
+  `ImproperlyConfigured`.
+
+### The switcher
+
+The sidebar draws `panel_framework/partials/scope_switcher.html` above the menu when
+`request.panel_scope_config` is set. It is a dropdown of radio options when the user reaches two or
+more scopes or may create one, and static text otherwise. The last item opens the create dialog.
+
+Choosing an option requests the same path under the new scope with the `X-Scope-Switch: true`
+header. On a switch:
+
+- the page announces `Now viewing <scope>` to screen readers;
+- a section the user's roles in the new scope do not show is replaced by one that is shown, and the
+  response sets `HX-Push-Url` to match;
+- a `ScopeDenied` from path resolution, meaning the object belongs to another scope, lands on the
+  section's list with an info message. Without the header the same error is a 404.
+
+`panel_framework.scoping.scope_switcher(request)` returns the `ScopeSwitcher` the template draws,
+and is available in templates as `{% scope_switcher request as switcher %}`. Each option's URL is
+built from `request.path_string`, not `request.path`.
+
+### ScopeDenied
+
+`ScopeDenied` subclasses `Http404`. A panel raises it for an object that exists but belongs to
+another scope.
+
 ## Form panels, buttons and rows
 
 ### Form panels

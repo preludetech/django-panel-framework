@@ -74,12 +74,12 @@ want to change:
 | `alpine.html` | Alpine's CSP build |
 | `toasts.html` | the two toast regions and Django's `messages` |
 | `navigation.html` | the navigation `<dialog>` |
-| `sidebar.html` | what the navigation holds: by default, the menu alone |
+| `sidebar.html` | what the navigation holds: by default, the menu alone, with the scope switcher above it in a scoped interface |
 | `overlays.html` | the quick view, the modal dialog and the screen-reader announcer |
 
 Two common changes:
 
-- A logo above the menu: override `panel_framework/shell/sidebar.html`.
+- A logo above the menu: override `panel_framework/shell/sidebar.html`. In a scoped interface, keep its `{% include "panel_framework/partials/scope_switcher.html" with request=request only %}` line, guarded by `{% if request.panel_scope_config %}`, or the switcher disappears.
 - An Alpine component of your own: extend `base.html` and load its script in the
   `alpine_components` block. Alpine's CSP build takes no inline expressions, so a component is
   registered from a script, and that script loads before Alpine.
@@ -89,7 +89,27 @@ Context the shell reads, all optional:
 - `site_name`, from a context processor of yours. The document title ends with it.
 - `request.panel_scope_name`. The document title names the scope.
 - `request.panel_url_kwargs`, a dict. The framework adds these kwargs whenever it reverses a panel
-  URL, for a host whose panel URLs carry one (an organisation slug, say).
+  URL, for a host whose panel URLs carry one (a scope slug, say). A scoped interface sets it for you.
+
+## Scoped interfaces
+
+A scoped interface puts the scope in the URL and shows a switcher above the menu. The switcher's
+template is `panel_framework/partials/scope_switcher.html`. Override it at that path to change how
+it looks. It reads `{% scope_switcher request as switcher %}`, which gives `heading`, `noun`,
+`label`, `options` (each with `label`, `url` and `is_current`) and `create_url`.
+
+What you set in `ScopeConfig`, from `panel_framework.scoping`:
+
+- `noun` is the word the switcher's heading, its menu label and the create dialog use. It defaults
+  to the model's verbose name.
+- `slug_field` and `label_field` name the fields that carry each scope's URL slug and display name.
+  They default to `slug` and `name`.
+- `may_create`, `create_form_class` and `create_url_name` turn on the switcher's create item. Set
+  all three or none.
+
+The shell reads `request.panel_scope_name` for the document title and `request.panel_scope_config`
+to decide whether to draw the switcher. A host that overrides `sidebar.html` keeps the include that
+draws it.
 
 ## Your own shell
 
