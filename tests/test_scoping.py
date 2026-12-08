@@ -9,6 +9,7 @@ from typing import cast
 
 import lxml.html
 import pytest
+from pytest_django import DjangoAssertNumQueries
 
 from django import forms
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -16,6 +17,7 @@ from django.contrib.messages import get_messages
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError
+from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import resolve, reverse
@@ -133,12 +135,25 @@ class TestResolution:
             "Zed",
         ]
 
-    def test_accessible_to_runs_once(self) -> None:
-        user, _ = _user_with("Acme")
+    def test_resolving_runs_one_query_matching_the_slug(
+        self, django_assert_num_queries: DjangoAssertNumQueries
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta", "Mid")
+        request = _scoped_request(user, "beta")
+
+        with django_assert_num_queries(1) as queries:
+            resolve_scope(request, workspace_scope(), "beta", url_name=SCOPED_URL_NAME)
+
+        # The slug is matched in the query, so only the one row is fetched.
+        assert "slug" in queries.captured_queries[0]["sql"].split("WHERE", 1)[1]
+        assert request.workspace.name == "Beta"
+
+    def test_the_accessible_list_loads_once_when_first_read(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
         calls: list[AbstractBaseUser] = []
         config = workspace_scope()
 
-        def counting(u: AbstractBaseUser):
+        def counting(u: AbstractBaseUser) -> QuerySet:
             calls.append(u)
             return config.accessible_to(u)
 
@@ -152,8 +167,11 @@ class TestResolution:
         request = _scoped_request(user, "acme")
 
         resolve_scope(request, counted, "acme", url_name=SCOPED_URL_NAME)
-
         assert len(calls) == 1
+
+        assert len(request.panel_accessible_scopes) == 2
+        assert [w.name for w in request.panel_accessible_scopes] == ["Acme", "Beta"]
+        assert len(calls) == 2
 
     def test_unknown_slug_is_a_404(self) -> None:
         user, _ = _user_with("Acme")

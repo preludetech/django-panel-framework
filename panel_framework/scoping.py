@@ -9,9 +9,10 @@ views can import it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import cast
+from functools import cached_property
+from typing import cast, overload
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
@@ -157,7 +158,7 @@ def attach_scope(
     request: HttpRequest,
     scope_config: ScopeConfig,
     scope: Model,
-    accessible: list[Model],
+    accessible: Sequence[Model],
     *,
     url_name: str,
 ) -> None:
@@ -180,6 +181,34 @@ def attach_scope(
         setattr(request, name, value)
 
 
+class _AccessibleScopes(Sequence[Model]):
+    """The scopes a user may reach, fetched the first time they are read.
+
+    Only the switcher reads them, so a page that draws none, such as a file
+    download, never runs the query.
+    """
+
+    def __init__(self, scope_config: ScopeConfig, user: AbstractBaseUser) -> None:
+        self._scope_config = scope_config
+        self._user = user
+
+    @cached_property
+    def _scopes(self) -> list[Model]:
+        return list(self._scope_config.accessible_to(self._user))
+
+    @overload
+    def __getitem__(self, index: int) -> Model: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> Sequence[Model]: ...
+
+    def __getitem__(self, index: int | slice) -> Model | Sequence[Model]:
+        return self._scopes[index]
+
+    def __len__(self) -> int:
+        return len(self._scopes)
+
+
 def resolve_scope(
     request: HttpRequest, scope_config: ScopeConfig, slug: str, *, url_name: str
 ) -> Model:
@@ -187,12 +216,16 @@ def resolve_scope(
 
     Raises Http404 for a slug that matches no scope the user can reach.
     """
-    accessible = list(scope_config.accessible_to(request.user))
-    # Matched inside the accessible list, so an unknown slug and one the user
-    # cannot reach give the same 404 and no slug can be probed.
-    scope = next((s for s in accessible if scope_config.slug_of(s) == slug), None)
+    # Looked up inside what accessible_to returns, so an unknown slug and one
+    # the user cannot reach give the same 404 and no slug can be probed.
+    scope: Model | None = (
+        scope_config.accessible_to(request.user)
+        .filter(**{scope_config.slug_field: slug})
+        .first()
+    )
     if scope is None:
         raise Http404
+    accessible = _AccessibleScopes(scope_config, request.user)
     attach_scope(request, scope_config, scope, accessible, url_name=url_name)
     return scope
 
