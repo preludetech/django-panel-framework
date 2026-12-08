@@ -4,11 +4,11 @@ list of crumbs: an instance page gets "← <section>" pointing at its list
 (HTMX nav into #main-content, like every other panel link), and a list,
 object or base view gets nothing, since its own heading already names it.
 It renders at the top of the page header band (views/_main_base.html), inside
-#main-content, so it swaps with the page. The empty div preserves the
-#breadcrumbs target when there is no link.
+#main-content, so it swaps with the page. The empty div keeps the reserved
+#breadcrumbs id on a page with no link.
 {% endcomment %}
 {% if breadcrumbs|length > 1 and breadcrumbs.0.url %}
-    <nav id="breadcrumbs" aria-label="Back" {% if oob %}hx-swap-oob="true"{% endif %}>
+    <nav id="breadcrumbs" aria-label="Back">
         <c-panel-back-link href="{{ breadcrumbs.0.url }}"
                      hx-get="{{ breadcrumbs.0.url }}"
                      hx-target="#main-content"
@@ -16,5 +16,5 @@ It renders at the top of the page header band (views/_main_base.html), inside
                      hx-swap="outerHTML">{{ breadcrumbs.0.label }}</c-panel-back-link>
     </nav>
 {% else %}
-    <div id="breadcrumbs" {% if oob %}hx-swap-oob="true"{% endif %}></div>
+    <div id="breadcrumbs"></div>
 {% endif %}

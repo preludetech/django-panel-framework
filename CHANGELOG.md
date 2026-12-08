@@ -7,6 +7,29 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/shell/base.html
+  - panel_framework/navigation_response.html
+  - panel_framework/views/_main_base.html
+  - panel_framework/partials/breadcrumbs.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Changed
+
+- An instance page's back link renders at the top of the page header band, in `views/_main_base.html`, so it starts at the heading's left edge and swaps with `#main-content`. Before, it sat in the shell above `#main-content`, outside the band's padding.
+- The full-page shell and the navigation response pass `breadcrumbs` to `main_template_name`. A host that overrides `shell/base.html` or `navigation_response.html` removes its `partials/breadcrumbs.html` include and adds `breadcrumbs=breadcrumbs` to its `main_template_name` include. A host main template that does not extend `views/_main_base.html` includes `partials/breadcrumbs.html` in its own header, or the back link no longer shows.
+
+### Removed
+
+- The out-of-band swap of `#breadcrumbs` on navigation, and the `oob` argument of `partials/breadcrumbs.html`.
+
 ## [0.8.1] - 2026-12-11
 
 ```yaml
