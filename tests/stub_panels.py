@@ -954,7 +954,7 @@ def scoped_stub_config() -> list[NavGroup]:
         menu_label = "Scoped stubs"
         model = _stub_model()
         list_view = StubScopedDataTable
-        table_key = "scoped-stubs"
+        table_key = "scoped_stubs"
         instance_view = StubInstanceView
 
         @classmethod
