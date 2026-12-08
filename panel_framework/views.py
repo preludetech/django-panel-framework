@@ -1666,7 +1666,7 @@ def panel_framework_view(
             section the scope shows the visitor.
 
     The full-page template renders the view with
-    `{% include main_template_name with main=main request=request only %}`.
+    `{% include main_template_name with main=main breadcrumbs=breadcrumbs request=request only %}`.
     """
     if scope_config is None:
         return _panel_view(config, request, path_string, template_name, url_name)
@@ -1941,9 +1941,6 @@ def _panel_view(
         resolved.instance if resolved else None,
         extra_url_kwargs=extra_url_kwargs,
     )
-    # The back link renders inside the page header band, so it travels with
-    # the main content the band belongs to.
-    main = {**main, "breadcrumbs": breadcrumbs}
 
     page_context: dict[str, object] = {
         "menu_groups": build_menu_items(

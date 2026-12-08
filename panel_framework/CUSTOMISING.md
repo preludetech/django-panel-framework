@@ -142,7 +142,7 @@ That template includes the pieces in this order:
             {% include "panel_framework/shell/navigation.html" %}
             <main id="interface-main">
                 {% include "panel_framework/partials/page_title.html" %}
-                {% include main_template_name with main=main request=request csrf_token=csrf_token only %}
+                {% include main_template_name with main=main breadcrumbs=breadcrumbs request=request csrf_token=csrf_token only %}
             </main>
         </div>
         {% include "panel_framework/shell/overlays.html" %}

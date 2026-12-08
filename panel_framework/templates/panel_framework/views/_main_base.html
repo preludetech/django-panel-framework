@@ -18,7 +18,7 @@ the toggle on its own, or a phone has no way into the navigation.
 {% endcomment %}
 <div id="main-content" class="flex flex-1 flex-col" tabindex="-1">
     <div class="panel-surface border-b border-border px-4 pt-4 sm:px-6 lg:px-8 {% block page_header_padding %}pb-5{% endblock page_header_padding %}">
-        {% include "panel_framework/partials/breadcrumbs.html" with breadcrumbs=main.breadcrumbs only %}
+        {% include "panel_framework/partials/breadcrumbs.html" with breadcrumbs=breadcrumbs only %}
         {% block page_header %}<div class="flex items-center gap-3">{% include "panel_framework/partials/panel_toggle.html" %}</div>{% endblock page_header %}
     </div>
     <div class="panel-canvas flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">

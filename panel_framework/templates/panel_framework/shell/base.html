@@ -54,7 +54,7 @@ from the pieces beside it, so a host changes it three ways:
                     {% endblock content_header %}
                     {% block content %}
                         {% if main_template_name %}
-                            {% include main_template_name with main=main request=request csrf_token=csrf_token only %}
+                            {% include main_template_name with main=main breadcrumbs=breadcrumbs request=request csrf_token=csrf_token only %}
                         {% endif %}
                     {% endblock content %}
                 </main>
