@@ -196,6 +196,21 @@ function trackListener(handlers, target, type, handler, options) {
     handlers.push([target, type, handler, options]);
 }
 
+// The button that opens the `role="menu"` holding `trigger`, or null when
+// `trigger` is not in a menu. The button is found by the markup every dropdown
+// menu shares, so a host's own dropdown works too: the nearest ancestor of the
+// menu that has an `aria-haspopup="menu"` button as a direct child.
+function menuButtonOf(trigger) {
+    const menu = trigger.closest('[role="menu"]');
+    for (let node = menu ? menu.parentElement : null; node; node = node.parentElement) {
+        const button = Array.from(node.children).find((child) =>
+            child.matches('[aria-haspopup="menu"]')
+        );
+        if (button) return button;
+    }
+    return null;
+}
+
 // The element focus goes back to for a dialog opened by `trigger`: the
 // trigger itself while it can take focus, else null. A menu item whose menu
 // has closed counts as hidden even while the menu's leave transition is still
@@ -204,8 +219,7 @@ function trackListener(handlers, target, type, handler, options) {
 function focusableReturnTarget(trigger) {
     if (!trigger || !document.body.contains(trigger)) return null;
     const isShown = (element) => element.getClientRects().length > 0;
-    const menu = trigger.closest('[x-data="panelDropdownMenu"]');
-    const menuButton = menu ? menu.querySelector('[aria-haspopup="menu"]') : null;
+    const menuButton = menuButtonOf(trigger);
     const inClosedMenu =
         menuButton !== null &&
         trigger !== menuButton &&
