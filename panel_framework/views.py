@@ -1933,6 +1933,18 @@ def _panel_view(
         else:
             main_template_name, main, heading = _main_for(request, resolved)
 
+    breadcrumbs = build_breadcrumbs(
+        parts,
+        sections,
+        url_name,
+        request,
+        resolved.instance if resolved else None,
+        extra_url_kwargs=extra_url_kwargs,
+    )
+    # The back link renders inside the page header band, so it travels with
+    # the main content the band belongs to.
+    main = {**main, "breadcrumbs": breadcrumbs}
+
     page_context: dict[str, object] = {
         "menu_groups": build_menu_items(
             config,
@@ -1943,14 +1955,7 @@ def _panel_view(
             extra_url_kwargs=extra_url_kwargs,
         ),
         "heading": heading,
-        "breadcrumbs": build_breadcrumbs(
-            parts,
-            sections,
-            url_name,
-            request,
-            resolved.instance if resolved else None,
-            extra_url_kwargs=extra_url_kwargs,
-        ),
+        "breadcrumbs": breadcrumbs,
         "main": main,
         "main_template_name": main_template_name,
     }

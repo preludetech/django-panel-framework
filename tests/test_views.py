@@ -100,6 +100,44 @@ class TestFullPage:
         assert status.get("aria-live") == "polite"
 
 
+class TestBackLinkPlacement:
+    def test_an_instance_pages_back_link_sits_inside_the_padded_header_band(
+        self, mock_site_context: Site
+    ) -> None:
+        """The back link used to render in the shell above #main-content, outside the
+        header band's horizontal padding, so it sat left of the heading and the card."""
+        stub = make_stub(name="Band Stub")
+
+        document = lxml.html.fromstring(fetch(f"stubs/{stub.pk}").content.decode())
+
+        (link,) = document.cssselect(
+            "#main-content .panel-surface #breadcrumbs a[hx-target='#main-content']"
+        )
+        assert link.get("href").endswith("/stubs")
+        assert not document.cssselect("#interface-main > #breadcrumbs")
+        assert len(document.cssselect("#breadcrumbs")) == 1
+
+    def test_a_list_page_keeps_an_empty_breadcrumbs_target_inside_the_band(
+        self, mock_site_context: Site
+    ) -> None:
+        document = lxml.html.fromstring(fetch("stubs").content.decode())
+
+        (target,) = document.cssselect("#main-content .panel-surface #breadcrumbs")
+        assert target.text_content().strip() == ""
+        assert not target.cssselect("a")
+
+    def test_an_htmx_navigation_to_an_instance_page_carries_the_back_link_in_the_main_content(
+        self, mock_site_context: Site
+    ) -> None:
+        stub = make_stub(name="Nav Stub")
+
+        response = fetch(f"stubs/{stub.pk}", htmx=True, hx_target="main-content")
+
+        document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+        assert len(document.cssselect("#breadcrumbs")) == 1
+        assert document.cssselect("#main-content #breadcrumbs a")
+
+
 class TestNavigationResponse:
     def test_htmx_navigation_returns_oob_fragments(
         self, mock_site_context: Site

@@ -141,7 +141,6 @@ That template includes the pieces in this order:
         <div class="side-panel-grid grid relative">
             {% include "panel_framework/shell/navigation.html" %}
             <main id="interface-main">
-                {% include "panel_framework/partials/breadcrumbs.html" %}
                 {% include "panel_framework/partials/page_title.html" %}
                 {% include main_template_name with main=main request=request csrf_token=csrf_token only %}
             </main>

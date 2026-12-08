@@ -3,8 +3,9 @@ The trail build_breadcrumbs builds, rendered as a back link rather than a
 list of crumbs: an instance page gets "← <section>" pointing at its list
 (HTMX nav into #main-content, like every other panel link), and a list,
 object or base view gets nothing, since its own heading already names it.
-The id/oob keep the element swappable out-of-band on every navigation, and
-the empty div preserves the #breadcrumbs target when there is no link.
+It renders at the top of the page header band (views/_main_base.html), inside
+#main-content, so it swaps with the page. The empty div preserves the
+#breadcrumbs target when there is no link.
 {% endcomment %}
 {% if breadcrumbs|length > 1 and breadcrumbs.0.url %}
     <nav id="breadcrumbs" aria-label="Back" {% if oob %}hx-swap-oob="true"{% endif %}>
