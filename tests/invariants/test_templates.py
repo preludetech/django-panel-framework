@@ -949,3 +949,30 @@ def test_only_the_form_panel_template_includes_the_inline_form() -> None:
         )
         == []
     )
+
+
+BARE_SURFACE_CLASS = re.compile(r"""class="[^"]*(?<![\w-])surface(?![\w-])""")
+
+
+def test_no_template_uses_the_undefined_surface_class() -> None:
+    """A popover was marked with a bare `surface` class no stylesheet defines.
+
+    It drew with no border, radius or shadow. A popover is boxed with
+    `bg-surface border border-border rounded-md shadow-lg`.
+    """
+    offenders = [
+        str(path.relative_to(TEMPLATES_DIR))
+        for path in sorted(TEMPLATES_DIR.rglob("*.html"))
+        if BARE_SURFACE_CLASS.search(path.read_text())
+    ]
+    assert offenders == []
+
+
+def test_filter_option_check_mark_is_block_level_in_its_slot() -> None:
+    """The check icon in a selected filter option sat below its 16px slot.
+
+    The inline svg was baseline-aligned inside the span, so the slot is a
+    flex box that centres the icon.
+    """
+    source = (PARTIALS_DIR / "table_toolbar.html").read_text()
+    assert '<span class="flex size-4 shrink-0 items-center justify-center">' in source

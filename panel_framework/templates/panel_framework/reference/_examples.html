@@ -332,7 +332,7 @@ somewhere on the page to land.
                 </c-slot>
                 <c-slot name="filters">
                     <c-panel-filter-toggle label="Status">
-                        <div class="surface bg-surface absolute z-10 mt-1 min-w-40 space-y-1 p-2">
+                        <div class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-1 p-2">
                             <a href="#toolbar-default" class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">Inactive</a>
                         </div>
                     </c-panel-filter-toggle>
@@ -354,7 +354,7 @@ somewhere on the page to land.
                         <c-slot name="summary">
                             <c-panel-applied-filter label="Status: Inactive" disclosure="true" remove_href="#toolbar-applied" />
                         </c-slot>
-                        <div class="surface bg-surface absolute z-10 mt-1 min-w-40 space-y-1 p-2">
+                        <div class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-1 p-2">
                             <a href="#toolbar-applied" class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">Inactive</a>
                         </div>
                     </c-panel-filter-toggle>
@@ -371,7 +371,7 @@ somewhere on the page to land.
                 <p class="text-sm text-muted">Use when the filter is applied: the summary slot names the value.</p>
                 <c-panel-filter-toggle>
                     <c-slot name="summary"><c-panel-applied-filter label="Status: Inactive" disclosure="true" /></c-slot>
-                    <div class="surface bg-surface absolute z-10 mt-1 min-w-40 space-y-1 p-2">
+                    <div class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-1 p-2">
                         <a href="#filter-toggle-applied" class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">Inactive</a>
                     </div>
                 </c-panel-filter-toggle>
@@ -379,7 +379,7 @@ somewhere on the page to land.
             <div id="filter-toggle-unapplied">
                 <p class="text-sm text-muted">Use when the filter is available but not applied.</p>
                 <c-panel-filter-toggle label="Status">
-                    <div class="surface bg-surface absolute z-10 mt-1 min-w-40 space-y-1 p-2">
+                    <div class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-1 p-2">
                         <a href="#filter-toggle-unapplied" class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">Inactive</a>
                     </div>
                 </c-panel-filter-toggle>

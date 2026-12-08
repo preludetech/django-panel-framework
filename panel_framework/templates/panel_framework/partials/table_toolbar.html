@@ -51,7 +51,7 @@ work with JavaScript off.
           hx-target="#{{ region_id }}"
           hx-swap="outerHTML"
           {% if entry.searchable %}x-data="filterSearch"{% endif %}
-          class="mt-1 max-h-96 w-72 space-y-3 overflow-y-auto {% if nested %}ps-2{% else %}surface bg-surface absolute z-10 p-3{% endif %}">
+          class="mt-1 max-h-96 w-72 space-y-3 overflow-y-auto {% if nested %}ps-2{% else %}bg-surface border border-border rounded-md shadow-lg absolute z-10 p-3{% endif %}">
         {% for name, value in entry.form_hidden_inputs %}
             <input type="hidden" name="{{ name }}" value="{{ value }}">
         {% endfor %}
@@ -80,7 +80,7 @@ work with JavaScript off.
     inside the popover, and a long one (entry.searchable) opens with a search
     field that narrows it.
     {% endcomment %}
-    <div {% if entry.searchable %}x-data="filterSearch"{% endif %} class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto {% if nested %}ps-2{% else %}surface bg-surface absolute z-10 p-2{% endif %}">
+    <div {% if entry.searchable %}x-data="filterSearch"{% endif %} class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto {% if nested %}ps-2{% else %}bg-surface border border-border rounded-md shadow-lg absolute z-10 p-2{% endif %}">
         {% if entry.searchable %}{% include "panel_framework/partials/filter_search.html" with label=entry.filter.label only %}{% endif %}
         {% for choice in choices %}
             {% querystring request.GET choice.changes as qs %}
@@ -90,7 +90,7 @@ work with JavaScript off.
                hx-swap="outerHTML"
                data-filter-option data-label="{{ choice.label|lower }}"
                class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">
-                <span class="size-4 shrink-0">
+                <span class="flex size-4 shrink-0 items-center justify-center">
                     {% if choice.selected %}<c-panel-icon name="check" class="size-4" />{% endif %}
                 </span>
                 {{ choice.label }}
@@ -176,7 +176,7 @@ reason, and is nothing below lg.
 
         {% if add_filter %}
             <c-panel-filter-toggle variant="add" label="Add filter">
-                <div class="surface bg-surface absolute z-10 mt-1 min-w-40 space-y-2 p-2">
+                <div class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-2 p-2">
                     {% comment %}
                     A filter opened from here sits inside this popover, so its
                     choices render in flow rather than as a second popover.
