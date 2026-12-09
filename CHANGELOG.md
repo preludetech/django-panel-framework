@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.8.0] - 2026-12-09
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `DataTable.prepare_export_rows(request, rows)`, a classmethod the CSV export calls once for each chunk of 500 rows, before it reads that chunk's cells. A table can use it to load related data for the whole chunk and set the per-row attributes its export columns read, instead of running a query per row. By default it does nothing. It runs while the CSV streams, after the request's middleware has finished, so a lookup that relies on request-scoped state must scope itself.
+
 ## [0.7.0] - 2026-12-08
 
 ```yaml
