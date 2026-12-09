@@ -27,6 +27,10 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   header reads as sorted and its first click flips the direction.
 - `get_filters()`, `get_export_columns()` and `get_row_label(row)`. An empty export list turns the
   export off. `get_row_label` is the accessible name of a row's selection checkbox.
+- `prepare_export_rows(cls, request, rows: list[Model]) -> None`: a classmethod called once per export
+  chunk, before that chunk's cells are read. Set per-row attributes there, batch-loading related data
+  for the chunk instead of querying per row. It runs while the CSV streams, after middleware has
+  finished, so a lookup that relies on request-scoped state must scope itself. Does nothing by default.
 - `empty_message`, `empty_no_results` and `empty_state_template_name`.
 
 `TableQuery` is one table's own slice of the query string: search, sort, page and filters, all

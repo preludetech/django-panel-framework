@@ -343,6 +343,7 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `noun`, `noun_singular` | the words the caption, footer, selection bar and bulk dialogs use; empty means the model's verbose names |
 | `get_filters()` | the table's filters |
 | `get_export_columns()` | the export's columns; an empty list turns the export off |
+| `prepare_export_rows(request, rows)` | classmethod called once per export chunk, before that chunk's cells are read; set per-row attributes your export columns read, loading related data for the whole chunk instead of one query per row. Does nothing by default |
 | `get_row_label(row)` | the accessible name of the row's selection checkbox |
 | `empty_message`, `empty_no_results`, `empty_state_template_name` | the empty states |
 | `page_size` | rows per page, else `PANEL_TABLE_PAGE_SIZE` |
