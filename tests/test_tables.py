@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import io
 from typing import Literal, cast
+from unittest import mock
 
 import lxml.html
 import pytest
@@ -13,7 +14,7 @@ import pytest
 from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import Page, Paginator
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
 from django.http import (
     Http404,
     HttpRequest,
@@ -1064,6 +1065,63 @@ def test_bom_and_headers(mock_site_context: Site) -> None:
     assert isinstance(response, StreamingHttpResponse)
     body = b"".join(response.streaming_content)
     assert body.startswith("\ufeff".encode())
+
+
+class _ChunkRecordingTable(StubDataTable):
+    """Records the names handed to each `prepare_export_rows` call."""
+
+    chunks: list[list[str]] = []
+
+    @classmethod
+    def prepare_export_rows(cls, request: HttpRequest, rows: list[Model]) -> None:
+        cls.chunks.append([vars(row)["name"] for row in rows])
+
+
+class _ChunkRecordingPanel(StubDataTablePanel):
+    data_table = _ChunkRecordingTable
+
+
+class _ChunkRecordingConfig(BaseViewConfig):
+    url_name = "export-chunks"
+    menu_label = "Export chunks"
+    panel = _ChunkRecordingPanel
+
+
+def test_prepare_export_rows_is_called_once_for_a_small_export(
+    mock_site_context: Site,
+) -> None:
+    for name in ("row-1", "row-2", "row-3"):
+        make_stub(name=name)
+    _ChunkRecordingTable.chunks = []
+
+    response = _fetch_from(
+        _ChunkRecordingConfig, "export-chunks", {"stub-export": "csv"}
+    )
+
+    _header, *body = _rows(response)
+    assert _ChunkRecordingTable.chunks == [["row-1", "row-2", "row-3"]]
+    assert [row[0] for row in body] == ["row-1", "row-2", "row-3"]
+
+
+def test_prepare_export_rows_is_called_once_per_chunk_in_export_order(
+    mock_site_context: Site,
+) -> None:
+    for number in range(1, 6):
+        make_stub(name=f"row-{number}")
+    _ChunkRecordingTable.chunks = []
+
+    with mock.patch("panel_framework.views.EXPORT_CHUNK_SIZE", 2):
+        response = _fetch_from(
+            _ChunkRecordingConfig, "export-chunks", {"stub-export": "csv"}
+        )
+        _header, *body = _rows(response)
+
+    assert _ChunkRecordingTable.chunks == [
+        ["row-1", "row-2"],
+        ["row-3", "row-4"],
+        ["row-5"],
+    ]
+    assert [row[0] for row in body] == [f"row-{number}" for number in range(1, 6)]
 
 
 def test_no_export_columns_is_404(mock_site_context: Site) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import itertools
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -841,6 +842,7 @@ class _BulkConfirmation:
 #: a proxy's header buffer; past this the events carry none, as a background
 #: run's do.
 REFRESH_IDS_LIMIT = 50
+EXPORT_CHUNK_SIZE = 500
 
 
 def _result_response(
@@ -1437,8 +1439,15 @@ def _export_response(
         writer = csv.writer(echo)
         yield UTF8_BOM
         yield writer.writerow([column.header for column in columns])
-        for row in queryset.iterator(chunk_size=500):
-            yield writer.writerow([column.cell(row) for column in columns])
+        for chunk in itertools.batched(
+            queryset.iterator(chunk_size=EXPORT_CHUNK_SIZE),
+            EXPORT_CHUNK_SIZE,
+            strict=False,
+        ):
+            rows_in_chunk = list(chunk)
+            panel.data_table.prepare_export_rows(request, rows_in_chunk)
+            for row in rows_in_chunk:
+                yield writer.writerow([column.cell(row) for column in columns])
 
     response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
     scope_slug = slugify(panel.get_export_scope_slug(request))

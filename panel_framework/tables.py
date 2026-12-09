@@ -391,6 +391,17 @@ class DataTable:
         return []
 
     @classmethod
+    def prepare_export_rows(cls, request: HttpRequest, rows: list[Model]) -> None:
+        """Prepare one chunk of export rows before their cells are read.
+
+        Lets a table load what its export columns need for a whole chunk
+        at once, instead of a query per row. Runs while the CSV streams,
+        after the request's middleware has finished, so a lookup that
+        relies on request-scoped state must scope itself. Does nothing by
+        default.
+        """
+
+    @classmethod
     def applied_filter_text(cls, request: HttpRequest, query: TableQuery) -> list[str]:
         """The chip text of every filter the query applies, in toolbar order:
         what a person sees narrowing the table, in the words the toolbar uses."""
