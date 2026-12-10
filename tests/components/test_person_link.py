@@ -132,3 +132,23 @@ def test_the_small_size_sets_the_link_text_small() -> None:
     link = lxml.html.fromstring(html).findall(".//a")[0]
 
     assert "text-sm" in link.get("class", "")
+
+
+@pytest.mark.parametrize("href", ["", ' href="/people/42"'])
+def test_initials_come_from_the_real_name_not_its_escaped_form(href: str) -> None:
+    """A name whose word starts with `<` gave the initial "&", the first
+    character of the `&lt;` entity, because the name reached the chip already
+    HTML-escaped."""
+    name = '=HYPERLINK("x") <b>bold</b>'
+    html = render_cotton(
+        f'<c-panel-person-link :name="name" user_id="42"{href} />', name=name
+    )
+
+    root = lxml.html.fromstring(html)
+    (circle,) = root.cssselect("[aria-hidden='true']")
+
+    assert circle.text_content().strip() == "=<"
+    assert "=&lt;" in html
+    assert "&amp;lt;" not in html
+    assert not root.cssselect("b")
+    assert name in root.text_content()

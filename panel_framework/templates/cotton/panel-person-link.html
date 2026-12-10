@@ -49,9 +49,9 @@ control, for a row whose trigger has to be a <button>.
                hx-target="#main-content"
                hx-push-url="true"
                hx-swap="outerHTML"
-           {% endif %}><c-panel-avatar-chip :user="user" name="{{ name }}" user_id="{{ user_id }}" secondary="{{ secondary }}" size="{{ size }}" badges="" :picture_url="picture_url" /></a>
+           {% endif %}><c-panel-avatar-chip :user="user" :name="name" :user_id="user_id" :secondary="secondary" :size="size" badges="" :picture_url="picture_url" /></a>
     {% else %}
-        <span class="min-w-0 {% if size == 'sm' %}text-sm font-semibold{% else %}font-bold{% endif %} text-on-surface"><c-panel-avatar-chip :user="user" name="{{ name }}" user_id="{{ user_id }}" secondary="{{ secondary }}" size="{{ size }}" badges="" :picture_url="picture_url" /></span>
+        <span class="min-w-0 {% if size == 'sm' %}text-sm font-semibold{% else %}font-bold{% endif %} text-on-surface"><c-panel-avatar-chip :user="user" :name="name" :user_id="user_id" :secondary="secondary" :size="size" badges="" :picture_url="picture_url" /></span>
     {% endif %}
     {% if badges %}<span class="mt-1 flex flex-wrap gap-1 {% if size == 'sm' %}pl-9{% else %}pl-11{% endif %}">{{ badges }}</span>{% endif %}
     </span>
