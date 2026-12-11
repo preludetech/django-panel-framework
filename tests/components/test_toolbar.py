@@ -265,6 +265,23 @@ def test_applied_filter_without_remove_href_has_no_remove_control() -> None:
     assert "<button" not in html
 
 
+def test_applied_filter_long_label_is_capped_and_truncated_with_a_tooltip() -> None:
+    """A chip naming many values used to run past the table card's edge. The
+    chip is capped in width, its label truncates and carries the full text as
+    a title, and the remove control sits outside the truncating label."""
+    label = "What: " + ", ".join(f"Value number {n}" for n in range(12))
+    html = render_cotton(
+        f'<c-panel-applied-filter label="{label}" remove_href="?" disclosure="true" />'
+    )
+
+    (chip,) = _parse(html).xpath("//span[contains(@class, 'panel-chip')]")
+    assert "max-w-full" in chip.get("class").split()
+    (text,) = chip.xpath("./span[contains(@class, 'truncate')]")
+    assert text.get("title") == label
+    assert text.text_content().strip() == label
+    assert chip.xpath("./a") and not text.xpath(".//a")
+
+
 def test_applied_filter_remove_is_a_link_that_works_without_javascript() -> None:
     html = render_cotton(
         '<c-panel-applied-filter label="Status: Inactive" remove_href="?q=1" />'

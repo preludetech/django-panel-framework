@@ -17,19 +17,22 @@ Attributes:
                 when the enclosing group is open. Read through the `flag`
                 filter.
 
+A long label is capped in width and truncated with an ellipsis, its full text
+in a title tooltip; the remove link and chevron never shrink.
+
 {{ attrs }} lands on the remove link, so a caller can add hx-get, hx-target
 and hx-swap to retract the filter without a full page load.
 {% endcomment %}
 
-<c-panel-chip variant="secondary" class="{% if disclosure|flag %}cursor-pointer{% endif %}">
-    {{ label }}
+<c-panel-chip variant="secondary" class="max-w-full sm:max-w-md {% if disclosure|flag %}cursor-pointer{% endif %}">
+    <span class="truncate" title="{{ label }}">{{ label }}</span>
     {% if remove_href %}
         <a href="{{ remove_href }}"
            aria-label="{% if remove_label %}{{ remove_label }}{% else %}Remove filter: {{ label }}{% endif %}"
-           class="inline-flex text-current no-underline hover:text-primary"
+           class="inline-flex shrink-0 text-current no-underline hover:text-primary"
            {{ attrs }}>
             <c-panel-icon name="close" class="size-3" />
         </a>
     {% endif %}
-    {% if disclosure|flag %}<c-panel-icon name="dropdown" class="size-3 transition-transform group-open:rotate-180" />{% endif %}
+    {% if disclosure|flag %}<c-panel-icon name="dropdown" class="size-3 shrink-0 transition-transform group-open:rotate-180" />{% endif %}
 </c-panel-chip>
