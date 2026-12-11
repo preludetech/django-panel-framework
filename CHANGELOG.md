@@ -7,7 +7,7 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-11
 
 ```yaml
 requires_migrations: false
@@ -17,8 +17,9 @@ changed_template_paths:
   - panel_framework/navigation_response.html
   - panel_framework/views/_main_base.html
   - panel_framework/partials/breadcrumbs.html
+  - panel_framework/partials/table_toolbar.html
 requires_settings_change: false
-requires_tailwind_rebuild: false
+requires_tailwind_rebuild: true
 ```
 
 ### Changed
@@ -29,6 +30,10 @@ requires_tailwind_rebuild: false
 ### Removed
 
 - The out-of-band swap of `#breadcrumbs` on navigation, and the `oob` argument of `partials/breadcrumbs.html`.
+
+### Fixed
+
+- A table toolbar's filter popover has a surface background, border, radius and shadow. It used the undefined `surface` class and rendered without a box. The option check mark is centred in its box.
 
 ## [0.8.1] - 2026-12-11
 
