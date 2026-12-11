@@ -7,6 +7,23 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.8.1] - 2026-12-11
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-applied-filter.html
+  - cotton/panel-person-link.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Fixed
+
+- An applied-filter chip naming many values no longer runs past the table card's edge or pushes the toolbar onto a second row. The chip is capped in width, its label is truncated with an ellipsis and carries the full text as a `title` tooltip, and the remove link and chevron never shrink.
+- `c-panel-person-link` passes `name`, `user_id`, `secondary` and `size` to the avatar chip as bound values. It used to pass the already HTML-escaped name, so a name word starting with `<` took the `&` of `&lt;` as its initial.
+
 ## [0.8.0] - 2026-12-09
 
 ```yaml

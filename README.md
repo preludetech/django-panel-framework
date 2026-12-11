@@ -22,7 +22,7 @@ Outside contributions (pull requests, patches) are not accepted for now.
 
    ```toml
    dependencies = [
-       "django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@v0.8.0",
+       "django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@v0.8.1",
    ]
    ```
 

@@ -1,7 +1,7 @@
 {
   "name": "panel-framework",
   "description": "Skills for building and reviewing pages with django-panel-framework: panels, tables, actions, filters, dialogs and the tests that enforce each rule.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "author": {
     "name": "Sheena O'Connell / Prelude Technologies"
   }
