@@ -976,3 +976,36 @@ def test_filter_option_check_mark_is_block_level_in_its_slot() -> None:
     """
     source = (PARTIALS_DIR / "table_toolbar.html").read_text()
     assert '<span class="flex size-4 shrink-0 items-center justify-center">' in source
+
+
+def _canonical_navigation_dialog(html: str) -> str:
+    (dialog,) = lxml.html.fromstring(html).cssselect("dialog[data-shell-navigation]")
+    (column,) = dialog.cssselect(".side-panel-body > div")
+    for child in list(column):
+        column.remove(child)
+    column.text = None
+    for element in dialog.iter():
+        if isinstance(element.tag, str):
+            element.text = (element.text or "").strip() or None
+            element.tail = (element.tail or "").strip() or None
+            if element.get("class") is not None:
+                element.set("class", " ".join(element.get("class").split()))
+    return lxml.html.tostring(dialog, encoding="unicode")
+
+
+@pytest.mark.django_db
+def test_the_standalone_navigation_template_matches_the_shell_dialog(
+    mock_site_context: Site,
+) -> None:
+    """shell/navigation.html is shipped for hosts that include the pieces
+    themselves, so its fixed markup follows the dialog in shell/base.html.
+    The navigation content differs by context, so only the wrappers around
+    it are compared."""
+    from tests.view_helpers import fetch
+
+    shell = fetch("stubs").content.decode()
+    standalone = render_to_string("panel_framework/shell/navigation.html")
+
+    assert _canonical_navigation_dialog(standalone) == _canonical_navigation_dialog(
+        shell
+    )
