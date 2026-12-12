@@ -48,13 +48,17 @@ The framework's scripts find elements by id, so a host does not reuse `#interfac
 `#toast-region-assertive`.
 
 A host with its own base document sets `PANEL_FRAMEWORK_SHELL_PARENT` to that template (for example
-`"myapp/base.html"`) and defines a `document_body` block in it. `panel_framework/shell/base.html` then
-fills the block instead of rendering `panel_framework/shell/document.html`, the package's own document.
-The setting reaches the template through the `panel_framework.context_processors.shell_parent` context
-processor, which the host lists in its template backend.
+`"myapp/base.html"`; the default is `panel_framework/shell/document.html`, the package's own
+document) and defines a `document_body` block in it. `panel_framework/shell/base.html` extends the
+parent the setting names and fills that block. The setting reaches the template through the
+`panel_framework.context_processors.shell_parent` context processor, which the host lists in
+`TEMPLATES[...]["OPTIONS"]["context_processors"]` whenever it sets the setting: without it the
+shell ignores the setting and renders the default document (`panel_framework.W004`). The block
+contract, `site_header` and `site_footer` are in `panel_framework/CUSTOMISING.md`, "Your own shell".
 
 A host that builds its own Tailwind stylesheet runs `manage.py write_panel_framework_css` before
-each build and imports the file it writes. Any change to the framework's own CSS sources or
+each build and imports the file it writes; that file also imports the shell's side-panel rules
+(`panel-framework:components-and-templates`). Any change to the framework's own CSS sources or
 template classes needs `npm run panel_framework_css` in the package, or its tests fail.
 
 ## Scripts

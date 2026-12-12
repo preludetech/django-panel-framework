@@ -19,7 +19,7 @@ directory, which is always current.
   pagination, dropdown menu, skeleton, stat tiles, definition lists).
 - `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
   selection bar, empty state, modal host, quick view host, discard prompt, error summary,
-  breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell: `base.html` fills `document_body` of the parent document, `document.html` unless `PANEL_FRAMEWORK_SHELL_PARENT` names another), `views/` and `panels/`.
+  breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell, see "The shell" below), `views/` and `panels/`.
 - `panel_framework/templatetags/panel_tags.py` and `data_table_tags.py`: the tags and filters
   the templates load. They are private: a host calls the components, not the tag modules.
 - `panel_framework/CUSTOMISING.md` lists every primitive, the shell pieces and the hooks an
@@ -47,6 +47,20 @@ through them (`panel-framework:host-contract` lists the ids).
 A host's own wrapper around a primitive (its button, its back link) is the host's. A framework
 template never includes a host component or template: it draws every control with its own
 `panel-*` primitive.
+
+## The shell
+
+- `shell/document.html` is the document: doctype, `<head>`, `<body>` and the blocks `head_title`,
+  `styles`, `scripts`, `alpine_components`, `head_extra`, `site_header`, `messages`,
+  `document_body` and `site_footer`.
+- `shell/base.html` extends it by default, or the template `PANEL_FRAMEWORK_SHELL_PARENT` names
+  (`panel-framework:host-contract`), and fills `document_body` with the page: the `sidePanel`
+  wrapper, the navigation `<dialog>`, `<main id="interface-main">` and the overlays.
+- Hooks in `shell/base.html` change one part of the page without an override of the whole shell:
+  `wrapper_class`, `wrapper_attrs`, `navigation_storage_key`, `grid_class`, `navigation_variant`,
+  `navigation_label`, `navigation_body_class`, `navigation_content` and `main_class`.
+  `panel_framework/CUSTOMISING.md`, "Hooks in `shell/base.html`", has each one's place and default.
+  Filling `navigation` replaces the whole `<dialog>`, hooks included.
 
 ## Controls are components
 
@@ -124,6 +138,11 @@ template tests. A host that builds its own Tailwind stylesheet instead runs
 `manage.py write_panel_framework_css` before each build (`panel-framework:host-contract`), and its
 own build command is the `Tailwind build command` key in `.claude/panel-framework/config.md`.
 When the key is blank, report it as missing.
+
+The side-panel layout rules are `css/side_panel.css` in the package, which `css/shell.css`
+imports. `write_panel_framework_css` writes an `@import` of `side_panel.css` after the one for
+`panel_framework.css`, so a host build lays out the navigation without the shell's element styling.
+A change to `side_panel.css` needs the same rebuild.
 
 ## The scope switcher
 
