@@ -13,6 +13,7 @@ class PanelFrameworkConfig(AppConfig):
         from panel_framework.checks import (
             check_icon_names,
             check_panels,
+            check_shell_parent_processor,
             check_site_resolver,
             check_task_backend,
         )
@@ -21,3 +22,4 @@ class PanelFrameworkConfig(AppConfig):
         register(check_panels)
         register(check_task_backend)
         register(check_site_resolver)
+        register(check_shell_parent_processor)

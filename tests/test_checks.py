@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import gc
 from pathlib import Path
 from typing import cast
@@ -18,7 +19,9 @@ from django.test import override_settings
 
 from panel_framework.checks import (
     REQUIRED_ICON_NAMES,
+    SHELL_PARENT_PROCESSOR,
     check_icon_names,
+    check_shell_parent_processor,
     check_site_resolver,
     check_task_backend,
     default_sort_errors,
@@ -800,3 +803,53 @@ def test_an_icon_component_that_raises_a_backend_error_raises_e010(
 
     assert {message.id for message in messages} == {"panel_framework.E010"}
     assert len(messages) == len(REQUIRED_ICON_NAMES)
+
+
+# ---------------------------------------------------------------------------
+# W004: a shell parent named without the context processor
+# ---------------------------------------------------------------------------
+
+
+def _templates_with_processors(
+    settings: SettingsWrapper, processors: list[str]
+) -> None:
+    templates = copy.deepcopy(settings.TEMPLATES)
+    templates[0]["OPTIONS"]["context_processors"] = processors
+    settings.TEMPLATES = templates
+
+
+def test_a_shell_parent_without_the_context_processor_warns_w004(
+    settings: SettingsWrapper,
+) -> None:
+    settings.PANEL_FRAMEWORK_SHELL_PARENT = "myapp/base.html"
+    _templates_with_processors(settings, [])
+
+    messages = check_shell_parent_processor(app_configs=None)
+
+    assert [message.id for message in messages] == ["panel_framework.W004"]
+
+
+def test_a_shell_parent_with_the_context_processor_raises_no_warning(
+    settings: SettingsWrapper,
+) -> None:
+    settings.PANEL_FRAMEWORK_SHELL_PARENT = "myapp/base.html"
+    _templates_with_processors(settings, [SHELL_PARENT_PROCESSOR])
+
+    assert check_shell_parent_processor(app_configs=None) == []
+
+
+def test_the_default_shell_parent_needs_no_context_processor(
+    settings: SettingsWrapper,
+) -> None:
+    _templates_with_processors(settings, [])
+
+    assert check_shell_parent_processor(app_configs=None) == []
+
+
+def test_the_shell_parent_warning_is_registered_with_run_checks(
+    settings: SettingsWrapper,
+) -> None:
+    settings.PANEL_FRAMEWORK_SHELL_PARENT = "myapp/base.html"
+    _templates_with_processors(settings, [])
+
+    assert "panel_framework.W004" in {message.id for message in run_checks()}

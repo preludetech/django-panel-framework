@@ -107,6 +107,7 @@ def test_wheel_leaves_out_node_modules(wheel_names: list[str]) -> None:
         "panel_framework/static/panel_framework/vendor/htmx.min.js",
         "panel_framework/static/panel_framework/vendor/alpine-csp.min.js",
         "panel_framework/templates/panel_framework/shell/base.html",
+        "panel_framework/templates/panel_framework/shell/document.html",
     ],
 )
 def test_wheel_holds_what_the_default_shell_serves(

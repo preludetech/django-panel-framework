@@ -207,6 +207,39 @@ def check_site_resolver(
     ]
 
 
+SHELL_PARENT_PROCESSOR = "panel_framework.context_processors.shell_parent"
+
+
+def check_shell_parent_processor(
+    *,
+    app_configs: Sequence[AppConfig] | None,
+    databases: Sequence[str] | None = None,
+    **kwargs: object,
+) -> list[CheckMessage]:
+    """Without the processor the setting is silently ignored: every page
+    renders inside the package document instead of the host's."""
+    default = PanelFrameworkConfig.declared_settings[
+        "PANEL_FRAMEWORK_SHELL_PARENT"
+    ].default
+    if config.PANEL_FRAMEWORK_SHELL_PARENT == default:
+        return []
+    for backend in settings.TEMPLATES:
+        processors = backend.get("OPTIONS", {}).get("context_processors", [])
+        if SHELL_PARENT_PROCESSOR in processors:
+            return []
+    return [
+        Warning(
+            "PANEL_FRAMEWORK_SHELL_PARENT is set but no template backend runs "
+            f"{SHELL_PARENT_PROCESSOR}.",
+            hint=(
+                f"Add {SHELL_PARENT_PROCESSOR!r} to "
+                "TEMPLATES[...]['OPTIONS']['context_processors']."
+            ),
+            id="panel_framework.W004",
+        )
+    ]
+
+
 def check_panels(
     *,
     app_configs: Sequence[AppConfig] | None,

@@ -1,0 +1,2200 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <title>
+            Stubs — TestSite
+        </title>
+        
+            
+
+<link rel="stylesheet"
+      type="text/css"
+      href="/static/panel_framework/css/panel_framework.css" />
+
+        
+        
+            
+
+<meta name="htmx-config"
+      content='{"historyCacheSize": 0, "historyRestoreAsHxRequest": false}' />
+<script src="/static/panel_framework/vendor/htmx.min.js"></script>
+<script defer src="/static/panel_framework/js/shell-components.js"></script>
+<script defer src="/static/panel_framework/js/alpine-components.js"></script>
+
+            
+            
+
+<script defer src="/static/panel_framework/vendor/alpine-csp.min.js"></script>
+
+        
+        
+    </head>
+
+    <body class="min-h-dvh" hx-headers='{"X-CSRFToken": "MASKED"}'>
+
+        
+            
+<div id="toast-region-polite" role="status" aria-live="polite"></div>
+<div id="toast-region-assertive" role="alert" aria-live="assertive"></div>
+
+
+        
+
+        
+        <div x-data="sidePanel"
+             class="px-4 sm:px-6 lg:px-8"
+             data-storage-key="panel-framework-sidebar"
+             data-desktop-lock="true">
+            <div class="side-panel-grid grid relative lg:gap-12">
+                
+                    
+<dialog x-ref="panelDialog"
+        data-shell-navigation
+        data-variant="bottom-sheet"
+        class="side-panel-dialog modal-backdrop-host border-0 p-0 m-0 bg-transparent text-inherit"
+        aria-label="Navigation">
+    <div class="side-panel-body bg-sidepanel lg:h-full max-lg:in-data-[variant=bottom-sheet]:bottom-sheet overflow-y-auto overscroll-contain">
+        <div class="flex flex-col lg:min-h-full px-4 pb-6 lg:px-6 pt-6">
+            
+
+
+<nav id="sidebar-nav" class="mt-2" aria-label="Sections"
+     >
+    
+        <h2 class="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">Stubs</h2>
+        <ul class="list-none ml-0 space-y-0.5">
+            
+                <li class="py-0">
+                    <a href="/test-panel/framework/stubs"
+                       hx-get="/test-panel/framework/stubs"
+                       hx-target="#main-content"
+                       hx-push-url="true"
+                       hx-swap="outerHTML"
+                       aria-current="page"
+                       class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-on-surface no-underline transition-colors hover:bg-surface-2 aria-[current]:bg-surface-2 aria-[current]:text-primary aria-[current]:font-semibold aria-[current]:shadow-[inset_2px_0_0_var(--color-primary)]">
+                        
+                        <span>Stubs</span>
+                        
+                    </a>
+                </li>
+            
+                <li class="py-0">
+                    <a href="/test-panel/framework/stub-base"
+                       hx-get="/test-panel/framework/stub-base"
+                       hx-target="#main-content"
+                       hx-push-url="true"
+                       hx-swap="outerHTML"
+                       
+                       class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-on-surface no-underline transition-colors hover:bg-surface-2 aria-[current]:bg-surface-2 aria-[current]:text-primary aria-[current]:font-semibold aria-[current]:shadow-[inset_2px_0_0_var(--color-primary)]">
+                        
+                        <span>Stub base</span>
+                        
+                    </a>
+                </li>
+            
+        </ul>
+    
+</nav>
+
+
+        </div>
+    </div>
+</dialog>
+
+                
+
+                <main id="interface-main" class="flex-1 min-w-0">
+                    
+                        
+<hgroup id="page-title">
+    
+</hgroup>
+
+                    
+                    
+                        
+                            
+<div id="main-content" class="flex flex-1 flex-col" tabindex="-1">
+    <div class="panel-surface border-b border-border px-4 pt-4 sm:px-6 lg:px-8 pb-5">
+        
+
+    <div id="breadcrumbs"></div>
+
+
+        
+    
+
+
+
+
+
+
+<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3" >
+    <div class="min-w-0 wrap-anywhere">
+        <div class="flex items-center gap-3">
+            
+<button type="button"
+        x-on:click="toggle"
+        x-bind:aria-expanded="open"
+        class="lg:hidden -mx-3 shrink-0 p-3 rounded-md text-muted hover:text-on-surface hover:bg-surface-2 transition-colors cursor-pointer"
+        aria-label="Open navigation panel">
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="menu"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+
+</button>
+
+            <div class="flex min-w-0 flex-wrap items-center gap-3">
+                <h1>Stubs</h1>
+                
+            </div>
+        </div>
+        
+        
+    </div>
+    
+    
+
+
+    <div class="flex justify-end gap-3 ms-auto max-w-full flex-wrap">
+        
+
+
+
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="primary"
+class="panel-btn panel-btn-primary panel-btn-sm "
+hx-get="/test-panel/framework/stubs/__actions/create_item" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" aria-haspopup="dialog"
+>
+
+Create Item
+
+</button>
+
+
+
+
+
+
+    </div>
+
+
+
+
+</div>
+
+
+
+    </div>
+    <div class="panel-canvas flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        
+    
+        
+<div x-data="eventRefresh"
+     class="hidden"
+     data-refresh-events="itemChanged"
+     data-url="/test-panel/framework/stubs"
+     data-target="#stubs-table"
+     data-swap="outerHTML"></div>
+
+    
+    
+
+<section data-panel=""
+         
+         >
+    
+
+
+
+
+
+
+
+
+    
+        <div data-panel-box class="panel-surface border border-border rounded-lg" >
+    
+    <div class="">
+        
+        
+        
+    
+
+
+<div id="stubs-table" data-table-region class="panel-data-table" x-data="tableSelection">
+    <div tabindex="-1" data-table-anchor></div>
+    
+
+
+
+
+
+
+
+
+
+<div class="md:flex md:flex-wrap md:items-center md:gap-2 md:border-b md:border-border md:px-6 md:py-3 lg:min-h-16.75" x-bind:class="toolbarClass" >
+    
+        
+            <form id="stubs-search"
+                  method="get"
+                  action="/test-panel/framework/stubs"
+                  hx-get="/test-panel/framework/stubs"
+                  hx-trigger="submit, input changed delay:300ms from:#stubs-q, search from:#stubs-q"
+                  hx-sync="this:replace"
+                  hx-target="#stubs-table"
+                  hx-swap="outerHTML"
+                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 md:max-w-72 md:flex-1 md:p-0 pb-0">
+                
+                
+
+
+
+
+
+
+<div>
+    <label for="stubs-q" class="sr-only">Search</label>
+    <div class="relative">
+        <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-muted">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4" aria-hidden="true" data-icon="search"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m21 21l-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607"/></svg>
+</span>
+        <input type="search" id="stubs-q" name="stubs-q" value="" placeholder="Search..." class="pl-9 max-md:min-h-11" hx-preserve>
+    </div>
+</div>
+
+            </form>
+        
+    
+    <div class="hidden md:contents">
+        
+        
+            
+                
+                    
+
+
+
+
+    <details class="group relative shrink-0">
+        <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">
+            
+                
+
+
+    <span class=" cursor-pointer panel-chip panel-chip-secondary"
+          >
+        
+        
+                    Kind
+                    
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-3 transition-transform group-open:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
+
+                
+    </span>
+
+
+
+
+            
+        </summary>
+        
+                        
+    
+    
+        
+            
+    
+    <div  class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto bg-surface border border-border rounded-md shadow-lg absolute z-10 p-2">
+        
+        
+            
+            <a href="/test-panel/framework/stubs?stubs-kind=a"
+               hx-get="/test-panel/framework/stubs?stubs-kind=a"
+               hx-target="#stubs-table"
+               hx-swap="outerHTML"
+               data-filter-option data-label="alpha"
+               class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">
+                <span class="flex size-4 shrink-0 items-center justify-center">
+                    
+                </span>
+                Alpha
+            </a>
+        
+            
+            <a href="/test-panel/framework/stubs?stubs-kind=b"
+               hx-get="/test-panel/framework/stubs?stubs-kind=b"
+               hx-target="#stubs-table"
+               hx-swap="outerHTML"
+               data-filter-option data-label="beta"
+               class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">
+                <span class="flex size-4 shrink-0 items-center justify-center">
+                    
+                </span>
+                Beta
+            </a>
+        
+    </div>
+
+        
+    
+
+                    
+    </details>
+
+
+                
+            
+        
+            
+        
+
+        
+            
+
+
+
+
+    <details class="group/add relative shrink-0">
+        <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">
+            
+
+
+    <span class=" cursor-pointer panel-chip panel-chip-secondary"
+          >
+        
+        
+                Add filter
+                
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-3 transition-transform group-open/add:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
+
+            
+    </span>
+
+
+
+
+        </summary>
+        
+                <div class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-2 p-2">
+                    
+                    
+                        
+
+
+
+
+    <details class="group">
+        <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-surface-2">
+            Active only
+            
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-3 text-muted transition-transform group-open:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
+
+        </summary>
+        
+                            
+                                
+    
+    
+        
+            
+    
+    <div  class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto ps-2">
+        
+        
+            
+            <a href="/test-panel/framework/stubs?stubs-active=1"
+               hx-get="/test-panel/framework/stubs?stubs-active=1"
+               hx-target="#stubs-table"
+               hx-swap="outerHTML"
+               data-filter-option data-label="active only"
+               class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface no-underline hover:bg-surface-2">
+                <span class="flex size-4 shrink-0 items-center justify-center">
+                    
+                </span>
+                Active only
+            </a>
+        
+    </div>
+
+        
+    
+
+                            
+                        
+    </details>
+
+
+                    
+                </div>
+            
+    </details>
+
+
+        
+
+        
+    
+        
+        
+        
+        
+            
+            
+
+
+<a href="/test-panel/framework/stubs?stubs-export=csv"
+
+
+
+
+
+
+
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary panel-btn-sm ml-auto shrink-0 whitespace-nowrap"
+
+>
+
+<span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="download"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+</span>Export CSV
+
+</a>
+
+
+
+
+        
+    
+    </div>
+    
+        <div class="flex flex-wrap items-center gap-2 px-4 py-3 md:hidden"
+             x-data="sidePanel" data-storage-key="stubs-sheet" data-mobile-only="true">
+            
+        
+            
+                
+            
+                
+            
+
+            
+            <div class="flex shrink-0 items-center gap-2">
+            
+                
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary panel-btn-sm "
+x-on:click="toggle"
+>
+
+<span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="filter"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3c2.755 0 5.455.232 8.083.678c.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.3 48.3 0 0 1 12 3"/></svg>
+</span>Filter
+
+</button>
+
+
+
+
+            
+            
+                
+    
+    
+
+
+<div class="relative inline-block " x-data="panelDropdownMenu">
+    
+    <button type="button"
+            x-on:click="toggle"
+            x-on:keydown.arrow-down.prevent="openFromTrigger"
+            x-on:keydown.arrow-up.prevent="openFromTrigger"
+            class="group/menu panel-btn panel-btn-secondary panel-btn-sm"
+            aria-label="Sort"
+            aria-haspopup="menu"
+            x-bind:aria-expanded="open"
+            x-ref="menuButton">
+        
+            
+            <span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="sort_neutral"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 4.5h14.25M3 9h9.75M3 13.5h9.75m4.5-4.5v12m0 0l-3.75-3.75M17.25 21L21 17.25"/></svg>
+</span>
+            Sort
+        
+        
+    </button>
+
+    
+    
+    <div x-show="open"
+         x-cloak
+         x-on:click.away="close"
+         x-on:scroll.window="closeOnScroll"
+         x-on:keydown.escape.window.capture="onEscape"
+         x-on:keydown.arrow-down.prevent="focusNextItem"
+         x-on:keydown.arrow-up.prevent="focusPreviousItem"
+         x-on:keydown.home.prevent="focusFirstItem"
+         x-on:keydown.end.prevent="focusLastItem"
+         x-transition:enter="transition ease-out duration-100"
+         x-transition:enter-start="transform opacity-0 scale-95"
+         x-transition:enter-end="transform opacity-100 scale-100"
+         x-transition:leave="transition ease-in duration-75"
+         x-transition:leave-start="transform opacity-100 scale-100"
+         x-transition:leave-end="transform opacity-0 scale-95"
+         x-ref="menuPanel"
+         class="dropdown-panel fixed w-56 bg-surface border border-border rounded-md shadow-lg z-[9999]"
+         style="display: none">
+        <div class="py-1 space-y-1"
+             role="menu"
+             aria-label="Sort by">
+            
+        
+        
+            
+                
+                
+
+
+
+<a href="/test-panel/framework/stubs?stubs-sort=-name"
+
+
+
+
+
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer flex min-h-11 items-center justify-between text-on-surface font-semibold text-muted"
+hx-get="/test-panel/framework/stubs?stubs-sort=-name" hx-target="#stubs-table" hx-swap="outerHTML" aria-current="true"
+>
+Name<span aria-hidden="true">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5 ml-2" aria-hidden="true" data-icon="sort_asc"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m4.5 15.75l7.5-7.5l7.5 7.5"/></svg>
+</span>
+</a>
+
+
+
+
+
+            
+        
+            
+        
+            
+        
+    
+        </div>
+    </div>
+
+</div>
+
+
+
+
+
+
+            
+            </div>
+
+            
+                
+                
+
+
+<a href="/test-panel/framework/stubs?stubs-export=csv"
+
+
+
+
+
+
+
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary panel-btn-sm "
+
+>
+
+<span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="download"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+</span>Export CSV
+
+</a>
+
+
+
+
+            
+
+            
+                
+<dialog id="stubs-sheet"
+        x-ref="panelDialog"
+        data-variant="bottom-sheet"
+        class="side-panel-dialog modal-backdrop-host bg-transparent md:hidden"
+        aria-label="Filter">
+    <div class="side-panel-body bg-surface bottom-sheet overflow-y-auto overscroll-contain">
+        <form method="get"
+              action="/test-panel/framework/stubs"
+              hx-get="/test-panel/framework/stubs"
+              hx-target="#stubs-table"
+              hx-swap="outerHTML"
+              class="flex flex-col gap-4 p-4">
+            
+
+            
+            <div class="flex items-center gap-1">
+                <h2 class="flex-1 min-w-0 text-lg font-semibold">Filter</h2>
+                
+                
+
+
+<a href="/test-panel/framework/stubs?"
+
+
+
+
+
+
+
+
+
+data-variant="link"
+class="panel-btn panel-btn-link panel-btn-sm min-w-11"
+hx-get="/test-panel/framework/stubs?" hx-target="#stubs-table" hx-swap="outerHTML"
+>
+
+Reset
+
+</a>
+
+
+
+
+                
+
+
+
+    <button type="button"
+            x-on:click="requestClose"
+            x-bind:disabled="running"
+            aria-label="Close"
+            class="-my-2 -me-3 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent">
+        
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="close"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"/></svg>
+
+    </button>
+
+
+            </div>
+
+            
+                
+                    <fieldset class="space-y-2 border-0 p-0">
+                        <legend class="px-0 text-xs font-semibold uppercase tracking-wide text-muted">Kind</legend>
+                        <div class="flex flex-wrap gap-2">
+                            
+                                <label class="relative inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-border px-3 py-1 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary">
+                                    <input type="checkbox"
+                                           name="stubs-kind"
+                                           value="a"
+                                           
+                                           class="sr-only">
+                                    Alpha
+                                </label>
+                            
+                                <label class="relative inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-border px-3 py-1 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary">
+                                    <input type="checkbox"
+                                           name="stubs-kind"
+                                           value="b"
+                                           
+                                           class="sr-only">
+                                    Beta
+                                </label>
+                            
+                        </div>
+                    </fieldset>
+                
+            
+                
+                    <fieldset class="space-y-2 border-0 p-0">
+                        <legend class="px-0 text-xs font-semibold uppercase tracking-wide text-muted">Active only</legend>
+                        <div class="flex flex-wrap gap-2">
+                            
+                                <label class="relative inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-border px-3 py-1 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary">
+                                    <input type="checkbox"
+                                           name="stubs-active"
+                                           value="1"
+                                           
+                                           class="sr-only">
+                                    Active only
+                                </label>
+                            
+                        </div>
+                    </fieldset>
+                
+            
+
+
+            
+
+
+<footer data-modal-footer class="panel-surface shrink-0 flex items-center justify-between gap-3 border-t border-border px-6 py-4 max-sm:flex-wrap sticky bottom-0 z-10 mt-auto -mx-4 -mb-4" >
+    <div class="shrink-0">
+        
+            
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary "
+x-on:click="close" x-bind:disabled="running"
+>
+
+Cancel
+
+</button>
+
+
+
+
+        
+    </div>
+    <div class="flex min-w-0 grow flex-wrap items-center justify-end gap-3">
+                
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+data-variant="primary"
+class="panel-btn panel-btn-primary "
+
+>
+
+Show results
+
+</button>
+
+
+
+
+            </div>
+</footer>
+
+        </form>
+    </div>
+</dialog>
+<style>
+    @media (scripting: none) {
+        #stubs-sheet {
+            display: block;
+            position: static;
+            opacity: 1;
+            transform: none;
+        }
+    }
+</style>
+
+            
+        
+    
+        </div>
+    
+</div>
+
+
+
+    
+    
+    <span role="status" class="sr-only" x-text="countSentence"></span>
+    
+    <form method="post" class="space-y-0"><input type="hidden" name="csrfmiddlewaretoken" value="MASKED"><input type="hidden" name="mode" value="keys" x-ref="modeInput">
+        
+<div class="panel-table-selection-bar sticky top-[var(--sidebar-top,0px)] z-10 flex min-h-16.75 items-start gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-md:max-h-[70dvh] max-md:overflow-y-auto md:px-6"
+     data-selection-bar-pending
+     x-bind:style="barStyle"
+     data-page-count="0"
+     data-total-count="0">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+        <input type="checkbox" aria-label="Select page" data-select-all x-cloak
+               x-on:change="toggleAll" x-bind:disabled="running">
+        <span class="inline-flex items-center gap-2 text-sm" x-cloak>
+            <span x-show="running">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4 animate-spin" aria-hidden="true" data-icon="loading"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+</span>
+            <span x-text="countSentence"></span>
+        </span>
+        
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="link"
+class="panel-btn panel-btn-link panel-btn-sm "
+x-cloak x-on:click="activateSelectAll" x-bind:disabled="running" x-text="selectAllLabel"
+>
+
+
+
+</button>
+
+
+
+
+        <span x-show="allMatchingMode" x-cloak class="text-sm text-muted">Changing page, sort or filters clears the selection.</span>
+        <span x-ref="excluded" hidden></span>
+        <fieldset x-show="actionsVisible" data-selection-actions class="m-0 flex min-w-0 rounded-none border-0 p-0 max-md:basis-full max-md:flex-col max-md:items-start max-md:gap-0 max-md:[&_button]:justify-start max-md:[&_button]:text-left md:flex-wrap md:items-center md:gap-2">
+            
+            
+                
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+data-variant="ghost"
+class="panel-btn panel-btn-ghost panel-btn-sm md:max-lg:hidden"
+formaction="/test-panel/framework/stubs/__actions/stub_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+
+                    Mark processed
+                
+
+</button>
+
+
+
+
+            
+                
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+data-variant="ghost"
+class="panel-btn panel-btn-ghost panel-btn-sm md:max-lg:hidden"
+formaction="/test-panel/framework/stubs/__actions/stub_archive_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_archive_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+
+                    Archive
+                
+
+</button>
+
+
+
+
+            
+                
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+data-variant="ghost"
+class="panel-btn panel-btn-ghost panel-btn-sm md:max-lg:hidden"
+formaction="/test-panel/framework/stubs/__actions/stub_export_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_export_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+
+                    Export
+                
+
+</button>
+
+
+
+
+            
+                
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+data-variant="ghost"
+class="panel-btn panel-btn-ghost panel-btn-sm md:max-lg:hidden"
+formaction="/test-panel/framework/stubs/__actions/stub_recorded?" hx-post="/test-panel/framework/stubs/__actions/stub_recorded?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+
+                    Deactivate
+                
+
+</button>
+
+
+
+
+            
+            
+                
+                
+                <span class="contents md:hidden" data-selection-overflow-inline>
+                    
+                        
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+data-variant="ghost"
+class="panel-btn panel-btn-ghost panel-btn-sm text-error "
+formaction="/test-panel/framework/stubs/__actions/stub_discard_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_discard_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+
+                            Discard
+                        
+
+</button>
+
+
+
+
+                    
+                </span>
+                
+                <span class="hidden md:contents" x-cloak>
+                
+
+
+<div class="relative inline-block " x-data="panelDropdownMenu">
+    
+    <button type="button"
+            x-on:click="toggle"
+            x-on:keydown.arrow-down.prevent="openFromTrigger"
+            x-on:keydown.arrow-up.prevent="openFromTrigger"
+            class="group/menu panel-btn panel-btn-ghost panel-btn-sm"
+            aria-label="More actions"
+            aria-haspopup="menu"
+            x-bind:aria-expanded="open"
+            x-ref="menuButton">
+        
+            
+                        More
+                        
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4 transition-transform group-aria-expanded/menu:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
+
+                    
+        
+    </button>
+
+    
+    
+    <div x-show="open"
+         x-cloak
+         x-on:click.away="close"
+         x-on:scroll.window="closeOnScroll"
+         x-on:keydown.escape.window.capture="onEscape"
+         x-on:keydown.arrow-down.prevent="focusNextItem"
+         x-on:keydown.arrow-up.prevent="focusPreviousItem"
+         x-on:keydown.home.prevent="focusFirstItem"
+         x-on:keydown.end.prevent="focusLastItem"
+         x-transition:enter="transition ease-out duration-100"
+         x-transition:enter-start="transform opacity-0 scale-95"
+         x-transition:enter-end="transform opacity-100 scale-100"
+         x-transition:leave="transition ease-in duration-75"
+         x-transition:leave-start="transform opacity-100 scale-100"
+         x-transition:leave-end="transform opacity-0 scale-95"
+         x-ref="menuPanel"
+         class="dropdown-panel fixed w-64 bg-surface border border-border rounded-md shadow-lg z-[9999]"
+         style="display: none">
+        <div class="py-1 space-y-1"
+             role="menu"
+             aria-label="More actions">
+            
+                    
+                    
+                        
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+                            Mark processed
+                        
+</button>
+
+
+
+
+
+                    
+                        
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_archive_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_archive_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+                            Archive
+                        
+</button>
+
+
+
+
+
+                    
+                        
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_export_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_export_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+                            Export
+                        
+</button>
+
+
+
+
+
+                    
+                        
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_recorded?" hx-post="/test-panel/framework/stubs/__actions/stub_recorded?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+                            Deactivate
+                        
+</button>
+
+
+
+
+
+                    
+                    
+                        
+                        
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer  text-error"
+formaction="/test-panel/framework/stubs/__actions/stub_discard_bulk?" hx-post="/test-panel/framework/stubs/__actions/stub_discard_bulk?" hx-target="#app-modal-body" hx-swap="innerHTML"
+>
+
+                            Discard
+                        
+</button>
+
+
+
+
+
+                    
+                
+        </div>
+    </div>
+
+</div>
+
+
+
+
+
+                </span>
+                
+                <noscript>
+                    <details class="group relative max-md:hidden">
+                        <summary class="panel-btn panel-btn-ghost panel-btn-sm list-none marker:hidden [&::-webkit-details-marker]:hidden">
+                            More
+                            
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4 transition-transform group-open:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
+
+                        </summary>
+                        <div class="dropdown-panel absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-border bg-surface shadow-lg">
+                            <div class="space-y-1 py-1" role="menu" aria-label="More actions">
+                                
+                                    
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_bulk?"
+>
+
+                                        Mark processed
+                                    
+</button>
+
+
+
+
+
+                                
+                                    
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_archive_bulk?"
+>
+
+                                        Archive
+                                    
+</button>
+
+
+
+
+
+                                
+                                    
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_export_bulk?"
+>
+
+                                        Export
+                                    
+</button>
+
+
+
+
+
+                                
+                                    
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer lg:hidden text-muted"
+formaction="/test-panel/framework/stubs/__actions/stub_recorded?"
+>
+
+                                        Deactivate
+                                    
+</button>
+
+
+
+
+
+                                
+                                
+                                    
+                                    
+
+
+
+<button
+
+
+
+
+ type="submit"
+
+
+
+
+role="menuitem"
+class="block w-full text-left px-4 py-2 text-sm hover:bg-surface-2 transition-colors no-underline cursor-pointer  text-error"
+formaction="/test-panel/framework/stubs/__actions/stub_discard_bulk?"
+>
+
+                                        Discard
+                                    
+</button>
+
+
+
+
+
+                                
+                            </div>
+                        </div>
+                    </details>
+                </noscript>
+            
+        </fieldset>
+    </div>
+    
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="ghost"
+class="panel-btn panel-btn-ghost panel-btn-sm shrink-0"
+x-cloak x-on:click="clearSelection" x-bind:disabled="running"
+>
+
+<span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="close"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"/></svg>
+</span>Clear
+
+</button>
+
+
+
+
+</div>
+
+    
+
+    
+    <div data-table-layout>
+    
+        
+        <div data-card-select-all x-bind:class="toolbarClass" class="border-b border-border px-4 pb-3 sm:px-6 pt-0 md:pt-3 md:hidden">
+            <label class="inline-flex items-center gap-2 text-sm">
+                <input type="checkbox"
+                       aria-label="Select all on this page"
+                       data-select-all
+                       x-on:change="toggleAll"
+                       x-bind:disabled="running">
+                Select all on this page
+            </label>
+        </div>
+    
+    <div role="region" aria-label="Stub models" tabindex="0" class="hidden overflow-x-auto md:block ">
+        
+        <table aria-labelledby="stubs-table-caption">
+                <caption id="stubs-table-caption" class="sr-only">Stub models</caption>
+                <thead class="border-b border-border bg-transparent">
+                    <tr>
+                        
+                            <th scope="col">
+                                <input type="checkbox"
+                                       aria-label="Select all on this page"
+                                       data-select-all
+                                       x-on:change="toggleAll"
+                       x-bind:disabled="running">
+                            </th>
+                        
+                        
+                        
+                            <th scope="col" aria-sort="ascending" class="font-mono text-xs font-bold uppercase tracking-wide">
+                                
+                                    
+                                    <a href="/test-panel/framework/stubs?stubs-sort=-name"
+                                       hx-get="/test-panel/framework/stubs?stubs-sort=-name"
+                                       hx-target="#stubs-table"
+                                       hx-swap="outerHTML"
+                                       class="cursor-pointer no-underline text-muted hover:text-primary inline-flex items-center gap-2">
+                                        Name
+                                        
+                                            <span aria-hidden="true">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4 shrink-0" aria-hidden="true" data-icon="sort_asc"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m4.5 15.75l7.5-7.5l7.5 7.5"/></svg>
+</span>
+                                        
+                                    </a>
+                                
+                            </th>
+                        
+                            <th scope="col" class="font-mono text-xs font-bold uppercase tracking-wide">
+                                
+                                    Kind
+                                
+                            </th>
+                        
+                            <th scope="col" class="font-mono text-xs font-bold uppercase tracking-wide">
+                                
+                                    SAT score
+                                
+                            </th>
+                        
+                    </tr>
+                </thead>
+                <tbody>
+                    
+                        
+                        <tr class="hover:bg-transparent">
+                            <td colspan="4" class="text-center text-muted ">
+                                
+
+
+    
+
+
+
+
+    <div class="flex flex-col items-center gap-3 px-4 py-6 text-center" >
+        
+        <p class="text-muted">Nothing to see</p>
+        
+        
+
+
+
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="primary"
+class="panel-btn panel-btn-primary panel-btn-sm "
+hx-get="/test-panel/framework/stubs/__actions/create_item" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" aria-haspopup="dialog"
+>
+
+Create Item
+
+</button>
+
+
+
+
+
+
+    
+    </div>
+
+
+
+
+                            </td>
+                        </tr>
+                    
+                </tbody>
+            </table>
+    </div>
+
+    <ul class="list-none ml-0 space-y-0 divide-y divide-border md:hidden">
+        
+            <li class="text-center text-muted ">
+
+
+    
+
+
+
+
+    <div class="flex flex-col items-center gap-3 px-4 py-6 text-center" >
+        
+        <p class="text-muted">Nothing to see</p>
+        
+        
+
+
+
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="primary"
+class="panel-btn panel-btn-primary panel-btn-sm "
+hx-get="/test-panel/framework/stubs/__actions/create_item" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" aria-haspopup="dialog"
+>
+
+Create Item
+
+</button>
+
+
+
+
+
+
+    
+    </div>
+
+
+
+</li>
+        
+    </ul>
+    </div>
+
+    </form>
+    
+</div>
+
+
+
+        
+    </div>
+    
+</div>
+    
+
+
+</section>
+
+
+    </div>
+</div>
+
+                        
+                    
+                </main>
+            </div>
+
+            
+                
+
+<style>
+@layer components {
+    /* Logical properties throughout, so RTL flips the layout without a
+     * separate rule set. Opened with show() at every width, never as a
+     * modal: the page stays usable beside it, so another row can be
+     * previewed straight away. Three layouts: a bottom sheet below 768px, a
+     * side drawer laid over the page from 768px, and a side drawer docked
+     * beside the page from 1280px, the first width with room for the page
+     * and the drawer side by side. */
+    #quick-view {
+        position: fixed;
+        inset-inline: 0;
+        inset-block-start: auto;
+        inset-block-end: 0;
+        /* The UA dialog stylesheet sets a definite `height: fit-content` and
+         * `width: fit-content`, which block the inset-based auto-stretch
+         * this rule and the 768px media query below rely on. */
+        inline-size: 100%;
+        max-inline-size: none;
+        block-size: auto;
+        max-block-size: 50dvh;
+        margin: 0;
+        border: none;
+        /* A non-modal dialog never reaches the top layer, so it must
+         * out-rank the sticky site header (.header's z-30) by hand. */
+        z-index: 40;
+        opacity: 0;
+        transform: translateY(100%);
+        transition:
+            transform 200ms ease,
+            opacity 200ms ease,
+            display 200ms ease allow-discrete;
+    }
+    /* Gated on [open] so the UA's dialog:not([open]) { display: none } still
+     * wins for a closed drawer. */
+    #quick-view[open] {
+        display: flex;
+        flex-direction: column;
+        opacity: 1;
+        transform: none;
+    }
+    /* The discard prompt sits in a wrapper that cancels the drawer's side
+     * padding, so its header and footer pad themselves. Its body takes the
+     * same 1.5rem here; inside #app-modal the dialog's own rule does it. */
+    #quick-view [data-discard-prompt] [data-modal-scroll] {
+        padding-inline: 1.5rem;
+    }
+    @starting-style {
+        #quick-view[open] {
+            opacity: 0;
+            transform: translateY(100%);
+        }
+    }
+    @media (max-width: 767.98px) {
+        /* Room to scroll the page's last rows up clear of the sheet. */
+        html:has(#quick-view[open]) #interface-main {
+            padding-block-end: 50dvh;
+        }
+    }
+    @media (min-width: 768px) {
+        /* It starts below the site header, which stays usable. --sidebar-top
+         * is the header's height, set by sidePanel on the shell wrapper this
+         * host sits inside. */
+        #quick-view {
+            inset-block: var(--sidebar-top, 0px) 0;
+            inset-inline-start: auto;
+            inline-size: 30rem;
+            max-inline-size: 100%;
+            max-block-size: none;
+            transform: translateX(100%);
+        }
+        @starting-style {
+            #quick-view[open] {
+                transform: translateX(100%);
+            }
+        }
+    }
+    @media (min-width: 1280px) {
+        /* Docked: the page content gives up the drawer's width so nothing is
+         * left underneath it. */
+        html:has(#quick-view[open]) #interface-main {
+            padding-inline-end: 30rem;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        #quick-view {
+            transition: none;
+        }
+    }
+    @media print {
+        /* Matched on [open] too: equal specificity to the #quick-view[open]
+         * rule above, so this later declaration wins the cascade tie
+         * instead of losing to it on specificity while printing. `display`
+         * is one of the transitioned properties (allow-discrete), and a
+         * media-driven style change transitions exactly like any other, so
+         * without killing the transition here the drawer keeps computing
+         * `flex` for the transition's duration after print starts. */
+        #quick-view[open] {
+            transition: none;
+            display: none;
+        }
+    }
+}
+</style>
+
+<dialog id="quick-view"
+        x-data="quickView"
+        aria-labelledby="quick-view-title"
+        class="panel-surface text-on-surface shadow-xl p-0 max-md:bottom-sheet-bare xl:border-s xl:border-border xl:shadow-none">
+    <header class="flex items-center gap-1 border-b border-border px-6 py-2">
+        <p class="flex-1 min-w-0 truncate font-sans text-xs font-semibold uppercase tracking-wide text-muted">Quick view</p>
+        <a id="quick-view-open"
+           href="#"
+           aria-label="Open full page"
+           class="flex size-9 shrink-0 items-center justify-center rounded-md text-muted no-underline transition-colors hover:bg-surface-2 hover:text-on-surface">
+            
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="open_page"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+
+        </a>
+        
+
+
+
+    <button type="button"
+            x-on:click="requestClose"
+            x-bind:disabled="running"
+            aria-label="Close"
+            class="-my-2 -me-3 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent">
+        
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="close"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"/></svg>
+
+    </button>
+
+
+    </header>
+    <div class="flex-1 overflow-y-auto px-6 py-5">
+        <h2 id="quick-view-title" tabindex="-1" class="focus:outline-none text-lg font-semibold wrap-anywhere">
+        </h2>
+        <p id="quick-view-subtitle" class="mt-0.5 text-sm text-muted wrap-anywhere empty:hidden">
+        </p>
+        
+<div data-discard-prompt hidden class="mt-5 -mx-6 -mb-5">
+    <header class="border-b border-border px-6 py-4">
+        <h2 id="quick-view-discard-title" data-discard-title class="text-lg font-semibold">Discard changes?</h2>
+    </header>
+    
+
+
+<div data-modal-scroll class="panel-surface space-y-4 py-5 text-sm " ><p data-discard-body>The changes you made haven't been saved.</p></div>
+
+    
+
+
+<footer data-modal-footer class="panel-surface shrink-0 flex items-center justify-between gap-3 border-t border-border px-6 py-4 max-sm:flex-wrap " >
+    <div class="shrink-0">
+        
+            
+
+
+<button
+
+
+
+
+ type="button"
+
+ autofocus
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary "
+x-on:click="keepEditing" x-bind:disabled="running"
+>
+
+Keep editing
+
+</button>
+
+
+
+
+        
+    </div>
+    <div class="flex min-w-0 grow flex-wrap items-center justify-end gap-3">
+        
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="error"
+class="panel-btn panel-btn-error "
+x-on:click="discard"
+>
+
+Discard
+
+</button>
+
+
+
+
+    </div>
+</footer>
+
+</div>
+
+        <div id="quick-view-body" class="mt-5" data-htmx-owns-errors>
+        </div>
+    </div>
+    <template data-quick-view-skeleton>
+        
+
+
+
+
+
+<div aria-hidden="true" class="animate-pulse motion-reduce:animate-none flex flex-col gap-2" >
+    
+        <div data-skeleton-line class="h-4 rounded bg-surface-2"></div><div data-skeleton-line class="h-4 rounded bg-surface-2"></div><div data-skeleton-line class="h-4 rounded bg-surface-2"></div>
+    
+</div>
+
+    </template>
+    <template data-quick-view-error>
+        
+
+
+
+
+
+
+
+    
+<div class="rounded-md border p-4 text-on-surface border-error/20 bg-error/10" role="alert" >
+    <div class="flex items-start gap-3">
+        
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5 shrink-0 text-error" aria-hidden="true" data-icon="error"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0"/></svg>
+
+        <div class="min-w-0 space-y-3 [&_:is(ul,ol)]:ml-0 [&_:is(ul,ol)]:list-inside [&_:is(ul,ol)]:space-y-1 [&_li]:py-0">
+            
+            
+            <p>Something went wrong loading this.</p>
+            
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary panel-btn-sm "
+x-on:click="retry"
+>
+
+<span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="retry"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+</span>Retry
+
+</button>
+
+
+
+
+        
+        </div>
+    </div>
+</div>
+
+
+
+    </template>
+</dialog>
+<div id="quick-view-status"
+     class="sr-only"
+     aria-live="polite"
+     aria-atomic="true">
+</div>
+
+
+<style>
+@layer components {
+    #app-modal {
+        /* Preflight's `* { margin: 0 }` wipes the UA dialog stylesheet's
+         * `margin: auto`, which is what centres a `position: fixed` dialog
+         * in the viewport, so both are restored explicitly here. `position`
+         * itself is left to the UA (`fixed` while shown with showModal()). */
+        margin: auto;
+        width: min(92vw, 32rem);
+        /* Never wider than the viewport, and nothing inside can push past
+         * the edge: a long email in a title wraps (modal-header) and
+         * anything that cannot wrap is clipped rather than scrolled. */
+        max-width: 100vw;
+        /* dvh so the cap follows the on-screen keyboard. */
+        max-height: min(90dvh, 100%);
+        /* Only the body scrolls (the [data-modal-scroll] element below), so
+         * the header and footer span the dialog's full width and the dialog
+         * itself never grows a scrollbar of its own. */
+        overflow: hidden;
+    }
+    /* Flex only while open: a closed dialog must keep the UA's display:none. */
+    #app-modal[open] {
+        display: flex;
+        flex-direction: column;
+    }
+    /* Every wrapper between the dialog and a body (the fragment host, a
+     * fragment's form, a preview's root) passes the dialog's height down, so
+     * the body is what gives way when the content is taller than the cap.
+     * The discard prompt is excluded while hidden. */
+    #app-modal :has([data-modal-scroll]):not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    /* `scroll`, not `auto`, so the track shows wherever the platform draws
+     * classic scrollbars, and the gutter stays put as content loads: the body
+     * says that it scrolls before anyone tries. appModal measures the track
+     * into --modal-track (0px for overlay scrollbars, and before it has run)
+     * and the right padding gives that much up, so the track sits inside the
+     * 1.5rem of space on the right and the content has the same visible
+     * space on both sides. */
+    #app-modal [data-modal-scroll] {
+        --modal-pad-x: 1.5rem;
+        --modal-pad-right: max(0px, calc(var(--modal-pad-x) - var(--modal-track, 0px)));
+        padding-left: var(--modal-pad-x);
+        padding-right: var(--modal-pad-right);
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: scroll;
+        scrollbar-gutter: stable;
+        overflow-x: hidden;
+    }
+    /* Opened by the server (a bulk confirmation with JavaScript off), the
+     * dialog is not modal, so it gets no ::backdrop and no fixed position
+     * from the UA: both are drawn here, the scrim as an outline, since the
+     * shadow-xl utility owns box-shadow. */
+    #app-modal[data-server-open] {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        outline: 100vmax solid color-mix(in srgb, black 50%, transparent);
+    }
+    /* A fade over the body's bottom edge while content lies below the
+     * fold, gone once the end is reached. The pseudo-element is the last
+     * flow child of the scroll container, so sticky pins it to the visible
+     * bottom; the negative side margins make it span the body's padding and
+     * the negative top margin keeps it from adding to the scroll height, so
+     * the body's bottom padding stays whole. appModal keeps data-more-below
+     * current. The fade is the body's own background, inherited and masked,
+     * so it matches whatever colour a theme gives .panel-surface. */
+    #app-modal [data-modal-scroll]::after {
+        content: "";
+        position: sticky;
+        bottom: 0;
+        display: block;
+        height: 3rem;
+        margin: -3rem calc(-1 * var(--modal-pad-right)) 0 calc(-1 * var(--modal-pad-x));
+        pointer-events: none;
+        background-color: inherit;
+        mask-image: linear-gradient(to bottom, transparent, #000);
+        opacity: 0;
+        transition: opacity 150ms ease;
+    }
+    #app-modal [data-modal-scroll][data-more-below="true"]::after {
+        opacity: 1;
+    }
+    /* A content preview needs reading width for tables, code and images.
+     * The fragment opts in with data-modal-size="wide" on its root; the
+     * rule reads the open dialog's body, so nothing else ever widens.
+     * Height and scrolling stay the shared rule's. */
+    @media (min-width: 640px) {
+        #app-modal:has([data-modal-size="wide"]) {
+            width: min(92vw, 64rem);
+        }
+    }
+    html:has(#app-modal:modal) {
+        /* No `scrollbar-gutter: stable` here (unlike #quick-view, which
+         * isn't centred): reserving gutter space on one side only would
+         * shift the initial containing block #app-modal centres itself
+         * within, undoing the centring below by the gutter's width. */
+        overflow: hidden;
+    }
+    /* Below sm the dialog is a bottom sheet that slides up, with the same
+     * motion as the navigation sheet. Gating the visible state on [open]
+     * keeps the UA's `dialog:not([open]) { display: none }` in force. */
+    @media (max-width: 639.98px) {
+        #app-modal {
+            margin: auto 0 0;
+            width: 100%;
+            /* Clears the UA's cap on a modal dialog, calc(100% - 6px - 2em). */
+            max-width: 100vw;
+            max-height: 85dvh;
+            opacity: 0;
+            transform: translateY(100%);
+            transition: transform 200ms ease, opacity 200ms ease,
+                        overlay 200ms ease allow-discrete,
+                        display 200ms ease allow-discrete;
+        }
+        #app-modal:has([data-modal-size="wide"]) {
+            max-height: 95dvh;
+        }
+        #app-modal[open] {
+            opacity: 1;
+            transform: none;
+        }
+        @starting-style {
+            #app-modal[open] {
+                opacity: 0;
+                transform: translateY(100%);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #app-modal {
+                transition: none;
+            }
+        }
+    }
+}
+</style>
+<dialog id="app-modal"
+        
+        x-data="appModal"
+        aria-labelledby="app-modal-title"
+        class="modal-backdrop-host panel-surface rounded-t-2xl border border-border text-on-surface shadow-xl max-sm:border-b-0 sm:rounded-lg">
+    
+<div data-discard-prompt hidden class="">
+    <header class="border-b border-border px-6 py-4">
+        <h2 id="app-modal-discard-title" data-discard-title class="text-lg font-semibold">Discard changes?</h2>
+    </header>
+    
+
+
+<div data-modal-scroll class="panel-surface space-y-4 py-5 text-sm " ><p data-discard-body>The changes you made haven't been saved.</p></div>
+
+    
+
+
+<footer data-modal-footer class="panel-surface shrink-0 flex items-center justify-between gap-3 border-t border-border px-6 py-4 max-sm:flex-wrap " >
+    <div class="shrink-0">
+        
+            
+
+
+<button
+
+
+
+
+ type="button"
+
+ autofocus
+
+
+data-variant="secondary"
+class="panel-btn panel-btn-secondary "
+x-on:click="keepEditing" x-bind:disabled="running"
+>
+
+Keep editing
+
+</button>
+
+
+
+
+        
+    </div>
+    <div class="flex min-w-0 grow flex-wrap items-center justify-end gap-3">
+        
+
+
+<button
+
+
+
+
+ type="button"
+
+
+
+
+data-variant="error"
+class="panel-btn panel-btn-error "
+x-on:click="discard"
+>
+
+Discard
+
+</button>
+
+
+
+
+    </div>
+</footer>
+
+</div>
+
+    
+    <div id="app-modal-status" role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+    <div id="app-modal-body"></div>
+</dialog>
+
+
+<div id="scope-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+
+            
+        </div>
+    </body>
+</html>

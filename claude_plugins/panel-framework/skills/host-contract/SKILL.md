@@ -1,6 +1,6 @@
 ---
 name: host-contract
-description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E010, W001 to W003) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
+description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E010, W001 to W004) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -46,6 +46,12 @@ The framework's scripts find elements by id, so a host does not reuse `#interfac
 `#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`, `#page-title`, `#app-modal`,
 `#app-modal-body`, `#quick-view*`, `#scope-announcer`, `#scope-switcher`, `#toast-region-polite` or
 `#toast-region-assertive`.
+
+A host with its own base document sets `PANEL_FRAMEWORK_SHELL_PARENT` to that template (for example
+`"myapp/base.html"`) and defines a `document_body` block in it. `panel_framework/shell/base.html` then
+fills the block instead of rendering `panel_framework/shell/document.html`, the package's own document.
+The setting reaches the template through the `panel_framework.context_processors.shell_parent` context
+processor, which the host lists in its template backend.
 
 A host that builds its own Tailwind stylesheet runs `manage.py write_panel_framework_css` before
 each build and imports the file it writes. Any change to the framework's own CSS sources or
@@ -133,6 +139,7 @@ outside it as internal.
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
+| `panel_framework.W004` | warning | `PANEL_FRAMEWORK_SHELL_PARENT` is not the default and no template backend lists `panel_framework.context_processors.shell_parent` |
 
 The panel checks (E001 to E009) walk every `Panel` and `ListViewConfig` subclass reachable from the
 root URLconf, which they import first, since the framework keeps no registry. `panel_framework.W002`
