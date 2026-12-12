@@ -7,6 +7,23 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.13.0] - 2026-12-12
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - panel_framework/panels/_data_table_region_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `DataTable.align_top` puts every cell, the row-detail toggle's included, at the top of its row, for rows whose cells wrap to different heights. Off, cells sit in the middle as before.
+- A table served by `get_row_sequence` may declare filters. The toolbar, chips and filter sheet render as for any table. A filter's `apply` is never called for it: the panel reads the validated selection from the new `DataTablePanel.table_query` and returns only the rows it keeps. Search, sorting, export and bulk actions stay refused.
+
 ## [0.12.0] - 2026-12-12
 
 ```yaml
