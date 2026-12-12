@@ -3,6 +3,7 @@ scope is remembered in the session and the sidebar names it."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Callable
 from typing import cast
@@ -19,10 +20,11 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
+from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import resolve, reverse
 
-from panel_framework.scoping import ScopeConfig, resolve_scope
+from panel_framework.scoping import ScopeConfig, resolve_scope, scope_switcher
 from panel_framework.views import NavGroup, panel_framework_view, scope_root_view
 from tests.helpers import add_member, make_staff_user, make_workspace
 from tests.stub_models import StubModel, Workspace
@@ -348,6 +350,67 @@ class TestSwitcherOptions:
             )
             for slug in ("acme", "beta")
         ]
+
+
+class TestSwitcherImages:
+    """A scope config's `image_url_of` puts each scope's image in place of
+    its initials tile."""
+
+    @staticmethod
+    def _image_scope() -> ScopeConfig:
+        return dataclasses.replace(
+            workspace_scope(),
+            image_url_of=lambda w: f"/media/{w.slug}.png" if w.slug == "acme" else None,
+        )
+
+    def _resolved(self, *names: str) -> HttpRequest:
+        user, _ = _user_with(*names)
+        request = _scoped_request(user, "acme")
+        resolve_scope(request, self._image_scope(), "acme", url_name=SCOPED_URL_NAME)
+        request.path_string = "stubs/"
+        return request
+
+    def test_switcher_carries_each_scopes_image_url(self) -> None:
+        switcher = scope_switcher(self._resolved("Acme", "Beta"))
+
+        assert switcher.image_url == "/media/acme.png"
+        assert [o.image_url for o in switcher.options] == ["/media/acme.png", None]
+
+    def test_a_scope_with_an_image_shows_it_in_place_of_its_initials(self) -> None:
+        html = render_to_string(
+            "panel_framework/partials/scope_switcher.html",
+            {"request": self._resolved("Acme", "Beta")},
+        )
+        switcher = lxml.html.fromstring(html)
+
+        trigger = switcher.cssselect("button[aria-haspopup='menu']")[0]
+        image = trigger.cssselect("img[data-scope-image]")[0]
+        assert image.get("src") == "/media/acme.png"
+        assert image.get("alt") == ""
+        assert trigger.cssselect("[data-scope-initials]") == []
+        acme, beta = switcher.cssselect("[role='menuitemradio']")
+        assert acme.cssselect("img[data-scope-image]")
+        assert beta.cssselect("img[data-scope-image]") == []
+        assert beta.cssselect("[data-scope-initials]")
+
+    def test_a_single_scope_with_an_image_shows_it(self) -> None:
+        html = render_to_string(
+            "panel_framework/partials/scope_switcher.html",
+            {"request": self._resolved("Acme")},
+        )
+
+        assert lxml.html.fromstring(html).cssselect("img[data-scope-image]")
+
+    def test_without_image_url_of_no_scope_has_an_image(self) -> None:
+        user, _ = _user_with("Acme", "Beta")
+        request = _scoped_request(user, "acme")
+        resolve_scope(request, workspace_scope(), "acme", url_name=SCOPED_URL_NAME)
+        request.path_string = "stubs/"
+
+        switcher = scope_switcher(request)
+
+        assert switcher.image_url is None
+        assert [o.image_url for o in switcher.options] == [None, None]
 
 
 class TestSwitching:

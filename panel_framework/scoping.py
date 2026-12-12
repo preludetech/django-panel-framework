@@ -59,6 +59,7 @@ class ScopeConfig:
     may_create: Callable[[AbstractBaseUser], bool] | None = None
     create_form_class: type[ModelForm] | None = None
     create_url_name: str | None = None
+    image_url_of: Callable[[Model], str | None] | None = None
 
     def __post_init__(self) -> None:
         # A system check cannot find a dataclass handed to a view, so a bad
@@ -109,6 +110,11 @@ class ScopeConfig:
     def label_of(self, scope: Model) -> str:
         return str(getattr(scope, self.label_field))
 
+    def image_url_of_scope(self, scope: Model) -> str | None:
+        """The image the switcher draws for `scope` in place of its initials,
+        or None when the host set no `image_url_of` or it has none for `scope`."""
+        return self.image_url_of(scope) if self.image_url_of else None
+
 
 class ScopeDenied(Http404):
     """The object exists but belongs to another scope."""
@@ -121,6 +127,7 @@ class ScopeOption:
     label: str
     url: str
     is_current: bool
+    image_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -137,6 +144,7 @@ class ScopeSwitcher:
     label: str
     options: list[ScopeOption]
     create_url: str | None = None
+    image_url: str | None = None
 
 
 def scope_url(
@@ -249,6 +257,7 @@ def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
                 request.path_string,
             ),
             is_current=scope_config.slug_of(scope) == current_slug,
+            image_url=scope_config.image_url_of_scope(scope),
         )
         for scope in request.panel_accessible_scopes
     ]
@@ -257,6 +266,9 @@ def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
         noun=scope_config.resolved_noun,
         label=str(getattr(request, "panel_scope_name", "")),
         options=options,
+        image_url=scope_config.image_url_of_scope(
+            getattr(request, scope_config.request_attr)
+        ),
         create_url=(
             reverse(scope_config.create_url_name)
             if scope_config.create_url_name and scope_config.can_create(request.user)
