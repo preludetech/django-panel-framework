@@ -505,6 +505,10 @@ selected rows.
   default, so an unscoped action returns `None` itself.
 - Each skip reason is worded twice: `confirmation_skip_line` for the preview and `result_line`
   for the result.
+- `failure_exceptions` names the exception types `apply` turns into a failed row; any other
+  exception propagates. The row's reason is "could not be changed" unless the
+  action overrides `failure_reason(exc, cleaned_data)`, which returns a phrase that follows a
+  count ("{count} {reason}.") and is shown to the person, so it must not echo raw exception text.
 - `register_bulk_action` files an action class under its table and name, and
   `bulk_actions_for_table` returns them in registration order.
 - `destructive` is true when `variant` is `"error"`.

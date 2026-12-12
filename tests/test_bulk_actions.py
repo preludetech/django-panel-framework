@@ -753,6 +753,35 @@ def test_declared_failure_exception_becomes_failed_entry(
     assert "secret detail" not in str(result.to_json())
 
 
+def test_failure_reason_hook_gives_a_failed_row_its_own_reason(
+    mock_site_context: Site,
+) -> None:
+    """A failed row used to carry the fixed default reason whatever the action
+    wanted to say; an action overriding `failure_reason` now supplies it."""
+    custom = "could not be changed because it is locked"
+
+    class _Action(_PartlyFailingBulkAction):
+        failure_exceptions = (ValueError,)
+
+        def failure_reason(
+            self, exc: Exception, cleaned_data: dict[str, object]
+        ) -> str:
+            return custom
+
+    stubs = [make_stub(name="ok"), make_stub(name="boom")]
+
+    result = _run_partly_failing(_Action(), stubs)
+
+    assert [(e.row_label, e.status, e.reason) for e in result.entries] == [
+        ("boom", "failed", custom)
+    ]
+    assert [
+        (c.status, c.reason, c.count) for c in result.counts if c.status == "failed"
+    ] == [("failed", custom, 1)]
+    assert _Action().result_line(BulkCount("failed", custom, 2)) == f"2 {custom}."
+    assert "secret detail" not in str(result.to_json())
+
+
 def test_result_names_the_rows_that_failed(mock_site_context: Site) -> None:
     class _Action(_PartlyFailingBulkAction):
         failure_exceptions = (ValueError,)

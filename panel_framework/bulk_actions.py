@@ -200,6 +200,7 @@ class BulkAction:
     result_template_name: str = "panel_framework/partials/bulk_result.html"
     #: Exception types `apply` may turn into a failed outcome. Any other
     #: exception propagates: a failure the action did not name is a bug.
+    #: `failure_reason` words the failed row.
     failure_exceptions: tuple[type[Exception], ...] = ()
     #: A form the educator fills in before the action can run, such as a
     #: target picker. Its cleaned data becomes `cleaned_data` everywhere else.
@@ -296,6 +297,18 @@ class BulkAction:
         if item.status == "failed":
             return f"{item.count} {item.reason}."
         return f"{count_phrase(item.count, 'was', 'were')} {item.reason}."
+
+    def failure_reason(self, exc: Exception, cleaned_data: dict[str, object]) -> str:
+        """The reason a row whose `apply` raised one of `failure_exceptions`
+        is recorded as failed. The default is `FAILED_REASON`, so exception
+        text never reaches the page.
+
+        The reason is a phrase that follows a count ("{count} {reason}.") and
+        is shown to the person, on the count line and beside each named row.
+        An override words it itself ("could not be changed because the tag no
+        longer exists") and must not echo raw exception text it does not
+        control."""
+        return FAILED_REASON
 
     def row_label(self, obj: Model) -> str:
         return str(obj)
@@ -581,10 +594,10 @@ def run_apply(
             try:
                 with transaction.atomic():
                     outcome = action.apply(user, obj, cleaned_data)
-            except action.failure_exceptions:
-                # A fixed reason: exception text is for developers and never
-                # reaches the page.
-                outcome = BulkOutcome("failed", FAILED_REASON)
+            except action.failure_exceptions as exc:
+                outcome = BulkOutcome(
+                    "failed", action.failure_reason(exc, cleaned_data)
+                )
             pair = (outcome.status, outcome.reason)
             tallies[pair] = tallies.get(pair, 0) + 1
             if outcome.status == "failed":
