@@ -129,8 +129,19 @@ class InstanceView:
     #: re-fetch itself.
     header_refresh_events: tuple[str, ...] = ()
 
+    #: The section this view is mounted in, set when a request resolves to it.
+    section: type[SectionConfigBase] | None = None
+
     def __init__(self, instance: Model):
         self.instance = instance
+
+    def get_document_heading(self) -> str:
+        """The first segment of the browser tab title. The instance label by
+        default; a page whose instance is also the current scope overrides it to
+        name the page instead of repeating the scope."""
+        if self.section is None:
+            return str(self.instance)
+        return self.section.get_instance_label(self.instance)
 
     def get_actions(self) -> list[PanelAction]:
         return []
@@ -627,6 +638,7 @@ def _bind_root(
             table.config = section
             return table, None, 1
         instance_view = section.get_instance_view(request, parts[1])
+        instance_view.section = section
         instance_base_url = f"{section_url}/{parts[1]}"
         return (
             instance_view.panel(
@@ -645,6 +657,7 @@ def _bind_root(
         )
     if issubclass(section, ObjectViewConfig):
         instance_view = section.get_instance_view(request)
+        instance_view.section = section
         return (
             instance_view.panel(
                 PanelContext(
@@ -1336,7 +1349,7 @@ def _main_for(
                 "subtitle": resolved.instance_view.get_subtitle(),
                 "ctx": root.ctx,
             },
-            section.get_instance_label(resolved.instance),
+            resolved.instance_view.get_document_heading(),
         )
     if issubclass(section, ListViewConfig):
         # The same instances the list panel renders, checked once for both.

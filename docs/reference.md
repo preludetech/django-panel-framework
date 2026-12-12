@@ -133,7 +133,10 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   `get_header_actions()` picks which of them the page header draws, all by default.
   `header_refresh_events` names the events that make the header fetch itself again.
   `get_status_badge()` returns a `StatusBadge`, `get_stats()` returns `HeaderStat`s and
-  `get_subtitle()` returns one line under the heading.
+  `get_subtitle()` returns one line under the heading. `get_document_heading()` returns the first
+  segment of the browser tab title: the section's instance label by default. A page whose
+  instance is also the current scope overrides it to name the page, so the tab does not repeat the
+  scope's name.
 - `in_menu = False` keeps a section out of the menu while its paths still resolve.
   `section.is_in_menu(request)` also applies `is_visible` and `is_available`.
 - A section with `list_view = None` has no list page: its bare list path is a 404 when

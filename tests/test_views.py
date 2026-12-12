@@ -45,6 +45,7 @@ from tests.stub_panels import (
     StubDataTable,
     StubDataTablePanel,
     StubDetailsPanel,
+    StubInstanceView,
     StubListConfig,
     StubMenulessConfig,
 )
@@ -361,6 +362,40 @@ def test_navigation_title_names_the_scope_the_request_carries(
     assert (
         _title_text(content) == f"Stubs — Northside Academy — {mock_site_context.name}"
     )
+
+
+@pytest.mark.django_db
+def test_an_instance_pages_tab_title_leads_with_the_instance_label_by_default(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Labelled Stub")
+
+    content = fetch(f"stubs/{stub.pk}", htmx=True, hx_target="main-content").content
+    title = _title_text(content.decode())
+
+    assert title == f"{stub} — {mock_site_context.name}"
+
+
+@pytest.mark.django_db
+def test_an_instance_view_names_its_own_page_in_the_tab_title(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The tab title's first segment comes from get_document_heading, so a page
+    whose record is the scope need not repeat the scope's name there. The h1
+    still comes from the instance label."""
+    stub = make_stub(name="Scoped Stub")
+    monkeypatch.setattr(
+        StubInstanceView,
+        "get_document_heading",
+        lambda self: "Settings",
+        raising=False,
+    )
+
+    response = fetch(f"stubs/{stub.pk}", htmx=True, hx_target="main-content")
+    content = response.content.decode()
+
+    assert _title_text(content) == f"Settings — {mock_site_context.name}"
+    assert str(stub) in content
 
 
 # ListViewConfig.refresh_events refreshes the list's table region.

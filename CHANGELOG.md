@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `InstanceView.get_document_heading()` returns the first segment of an instance page's browser tab title. It returns the section's instance label by default, so no tab title changes. A page whose instance is also the current scope overrides it to name the page, so the tab does not repeat the scope's name.
+
 ## [0.9.0] - 2026-12-11
 
 ```yaml
