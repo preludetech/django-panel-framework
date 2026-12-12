@@ -7,6 +7,36 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.11.0] - 2026-12-12
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/shell/base.html
+  - panel_framework/shell/document.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `PANEL_FRAMEWORK_SHELL_PARENT` names the document `shell/base.html` extends, so the default shell can render inside a host's own base template. The host's template defines a `document_body` block, and the host adds `panel_framework.context_processors.shell_parent` to its template backend. The default, `panel_framework/shell/document.html`, renders the same page as before.
+- `panel_framework.W004`: `PANEL_FRAMEWORK_SHELL_PARENT` is set but no template backend runs the `shell_parent` context processor.
+- `shell/document.html` holds the doctype, `<head>` and `<body>`, with the `head_title`, `styles`, `scripts`, `alpine_components`, `head_extra` and `messages` blocks that were in `shell/base.html`, and two empty blocks around the page, `site_header` and `site_footer`.
+- Hooks in `shell/base.html`: `wrapper_class`, `wrapper_attrs`, `navigation_storage_key`, `grid_class`, `navigation_variant`, `navigation_label`, `navigation_body_class`, `navigation_content` and `main_class`. Each defaults to the markup the shell rendered before.
+- `data-htmx-no-reload` on an element keeps a page inside it from reloading when a user's own request gets an unmarked 403 or 404. A form that includes `partials/request_error.html` shows its error callout instead.
+- The side-panel layout rules live in `css/side_panel.css`. `write_panel_framework_css` now imports it into the host's Tailwind build, so a host that builds its own stylesheet gets the navigation layout.
+
+### Changed
+
+- `shell/base.html` extends the parent document and fills `document_body`. A host that overrides `shell/base.html` moves anything it put in `<head>` or around the page into the document's blocks, or into its own parent document.
+
+### Fixed
+
+- The docked navigation's height is capped at its grid row, so on a short page the host's footer sits at the bottom of the viewport.
+- Moving focus after an htmx swap no longer throws on a page with no `#main-content`.
+
 ## [0.10.0] - 2026-12-12
 
 ```yaml
