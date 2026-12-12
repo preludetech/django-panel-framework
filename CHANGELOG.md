@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/scope_switcher.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `ScopeConfig.image_url_of` takes a scope and returns the URL of an image, such as its logo. The scope switcher draws that image beside the scope's name, on the trigger and on each option, in place of the initials tile. `ScopeSwitcher.image_url` and `ScopeOption.image_url` carry it to the template. Unset, every scope keeps its initials tile.
+
 ## [0.10.0] - 2026-12-12
 
 ```yaml

@@ -10,12 +10,12 @@ request.path.
 
 The last item, when the user may create a scope, opens the create dialog.
 
-Every scope is shown with an initials tile beside its name, on the trigger and
-on each option. Below lg the option list opens in flow under the trigger,
+Every scope is shown with a tile beside its name, on the trigger and on each
+option: the image the scope config's `image_url_of` gives, else its initials. Below lg the option list opens in flow under the trigger,
 inside the navigation sheet; from lg it is a popover.
 {% endcomment %}
 {% scope_switcher request as switcher %}
-{% partialdef scope_tile %}<span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ label|initials }}</span>{% endpartialdef %}
+{% partialdef scope_tile %}{% if image_url %}<img data-scope-image src="{{ image_url }}" alt="" class="size-6 shrink-0 rounded-md border border-border bg-surface object-contain p-px">{% else %}<span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ label|initials }}</span>{% endif %}{% endpartialdef %}
 <div id="scope-switcher"
      class="mb-2"
      {% if oob %}hx-swap-oob="true"{% endif %}>
@@ -26,7 +26,7 @@ inside the navigation sheet; from lg it is a popover.
                                panel_class="mt-1 w-full lg:mt-0 lg:fixed lg:w-52"
                                aria_label="Switch {{ switcher.heading|lower }}">
             <c-slot name="trigger">
-                {% with label=switcher.label %}{% partial scope_tile %}{% endwith %}
+                {% with label=switcher.label image_url=switcher.image_url %}{% partial scope_tile %}{% endwith %}
                 <span class="min-w-0 flex-1 truncate text-left" title="{{ switcher.label }}">{{ switcher.label }}</span>
                 <c-panel-icon name="dropdown" class="size-4 shrink-0 text-muted transition-transform group-aria-expanded/menu:rotate-180" />
             </c-slot>
@@ -41,7 +41,7 @@ inside the navigation sheet; from lg it is a popover.
                             hx-push-url="true"
                             hx-swap="outerHTML"
                             class="flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm text-on-surface transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring cursor-pointer aria-checked:font-semibold">
-                        {% with label=option.label %}{% partial scope_tile %}{% endwith %}
+                        {% with label=option.label image_url=option.image_url %}{% partial scope_tile %}{% endwith %}
                         <span class="min-w-0 flex-1 wrap-anywhere">{{ option.label }}</span>
                         {% comment %}
                         The check sits in a fixed-width slot on every option so
@@ -72,7 +72,7 @@ inside the navigation sheet; from lg it is a popover.
         </c-panel-dropdown-menu>
     {% else %}
         <span class="flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2 text-sm font-semibold text-on-surface">
-            {% with label=switcher.label %}{% partial scope_tile %}{% endwith %}
+            {% with label=switcher.label image_url=switcher.image_url %}{% partial scope_tile %}{% endwith %}
             <span class="min-w-0 flex-1 truncate" title="{{ switcher.label }}">{{ switcher.label }}</span>
         </span>
     {% endif %}

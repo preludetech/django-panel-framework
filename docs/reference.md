@@ -173,6 +173,7 @@ A frozen dataclass handed to `panel_framework_view(..., scope_config=...)`, `sco
 | `may_create(user)` | whether the user may create a scope |
 | `create_form_class` | the `ModelForm` of `model` that makes one |
 | `create_url_name` | the URL name the host mounted `scope_create_view` under |
+| `image_url_of(scope)` | the URL of an image the switcher draws for the scope in place of its initials tile, or `None` for the tile; `None` (the default) gives every scope the tile |
 
 `may_create`, `create_form_class` and `create_url_name` are set together or not at all. A field name
 the model lacks, a partial set of the three, or a `create_form_class` that is not a `ModelForm` of
@@ -201,6 +202,7 @@ the model lacks, a partial set of the three, or a `create_form_class` that is no
 The sidebar draws `panel_framework/partials/scope_switcher.html` above the menu when
 `request.panel_scope_config` is set. It is a dropdown of radio options when the user reaches two or
 more scopes or may create one, and static text otherwise. The last item opens the create dialog.
+Each scope shows beside its name the image `image_url_of` gives, else an initials tile.
 
 Choosing an option requests the same path under the new scope with the `X-Scope-Switch: true`
 header. On a switch:

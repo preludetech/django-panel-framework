@@ -129,7 +129,10 @@ When the key is blank, report it as missing.
 
 `panel_framework/partials/scope_switcher.html` draws `#scope-switcher` above the sidebar menu when
 `request.panel_scope_config` is set. It reads `{% scope_switcher request as switcher %}`, a
-`ScopeSwitcher` of `heading`, `noun`, `label`, `options` and `create_url`.
+`ScopeSwitcher` of `heading`, `noun`, `label`, `image_url`, `options` and `create_url`.
+
+- Each scope's tile is the image `ScopeConfig.image_url_of` returns for it (`img[data-scope-image]`,
+  decorative, `alt=""`), else its initials (`[data-scope-initials]`).
 
 - With two or more options, or a `create_url`, it is a `<c-panel-dropdown-menu>` of
   `menuitemradio` buttons that `hx-get` the same path under another scope with the

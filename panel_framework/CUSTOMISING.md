@@ -96,7 +96,8 @@ Context the shell reads, all optional:
 A scoped interface puts the scope in the URL and shows a switcher above the menu. The switcher's
 template is `panel_framework/partials/scope_switcher.html`. Override it at that path to change how
 it looks. It reads `{% scope_switcher request as switcher %}`, which gives `heading`, `noun`,
-`label`, `options` (each with `label`, `url` and `is_current`) and `create_url`.
+`label`, `image_url`, `options` (each with `label`, `url`, `is_current` and `image_url`) and
+`create_url`.
 
 What you set in `ScopeConfig`, from `panel_framework.scoping`:
 
@@ -104,6 +105,8 @@ What you set in `ScopeConfig`, from `panel_framework.scoping`:
   to the model's verbose name.
 - `slug_field` and `label_field` name the fields that carry each scope's URL slug and display name.
   They default to `slug` and `name`.
+- `image_url_of` takes a scope and returns the URL of the image the switcher draws beside its
+  name, such as its logo, or `None` for the initials tile. Leave it unset for initials everywhere.
 - `may_create`, `create_form_class` and `create_url_name` turn on the switcher's create item. Set
   all three or none.
 
