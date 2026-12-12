@@ -17,7 +17,9 @@ from django.test import RequestFactory
 
 from panel_framework.checks import SHELL_PARENT_PROCESSOR
 from panel_framework.context_processors import shell_parent
-from tests.view_helpers import fetch
+from panel_framework.views import panel_framework_view
+from tests.stub_panels import STUB_CONFIG
+from tests.view_helpers import URL_NAME, fetch, make_request
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CSRF_VALUE = re.compile(
@@ -123,3 +125,57 @@ def test_the_context_processor_offers_the_setting(settings: SettingsWrapper) -> 
     context = shell_parent(RequestFactory().get("/"))
 
     assert context == {"panel_framework_shell_parent": "myapp/base.html"}
+
+
+def hooks_page(template_name: str) -> lxml.html.HtmlElement:
+    response = panel_framework_view(
+        config=STUB_CONFIG,
+        request=make_request("stubs"),
+        path_string="stubs",
+        template_name=template_name,
+        url_name=URL_NAME,
+    )
+    return lxml.html.fromstring(response.content.decode())
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("selector", "attribute", "marker"),
+    [
+        ('[x-data="sidePanel"][data-desktop-lock]', "class", "marker-wrapper-class"),
+        ('[x-data="sidePanel"][data-desktop-lock]', "data-marker-wrapper-attr", "marker-wrapper-attr"),
+        ('[x-data="sidePanel"][data-desktop-lock]', "data-storage-key", "marker-storage-key"),
+        (".side-panel-grid", "class", "marker-grid-class"),
+        ("dialog[data-shell-navigation]", "data-variant", "marker-variant"),
+        ("dialog[data-shell-navigation]", "aria-label", "marker-label"),
+        ("dialog[data-shell-navigation] .side-panel-body", "class", "marker-body-class"),
+        ("#interface-main", "class", "marker-main-class"),
+    ],
+)
+def test_a_host_fill_lands_on_its_element(
+    mock_site_context: Site, selector: str, attribute: str, marker: str
+) -> None:
+    page = hooks_page("panel_framework/test_shell_hooks.html")
+
+    (element,) = page.cssselect(selector)
+    assert marker in (element.get(attribute) or "").split()
+
+
+@pytest.mark.django_db
+def test_a_host_fill_of_the_navigation_content_renders_inside_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    page = hooks_page("panel_framework/test_shell_hooks.html")
+
+    assert len(page.cssselect("dialog[data-shell-navigation] #marker-navigation-content")) == 1
+    assert page.cssselect("dialog[data-shell-navigation] #sidebar-nav") == []
+
+
+@pytest.mark.django_db
+def test_a_host_that_fills_the_whole_navigation_renders_only_its_fill(
+    mock_site_context: Site,
+) -> None:
+    page = hooks_page("panel_framework/test_shell_whole_navigation.html")
+
+    assert len(page.cssselect(".side-panel-grid > #marker-whole-navigation")) == 1
+    assert page.cssselect("dialog[data-shell-navigation]") == []

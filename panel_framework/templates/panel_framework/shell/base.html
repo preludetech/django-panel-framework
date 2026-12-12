@@ -15,17 +15,47 @@ so a host changes it four ways:
     The sidePanel controller owns the navigation dialog and the toggle in
     each page header, so it wraps both. The desktop lock keeps the panel
     open at lg and up, so the panel has no close control of its own.
+    wrapper_attrs sits on this element because the controller reads
+    data-mobile-only from its own element.
+
+    The wrapper owns the outer horizontal padding because the page sits
+    inside the right-hand content column rather than wrapping the whole
+    shell. A host that wants the navigation flush against the viewport edge
+    empties wrapper_class and grid_class and lets its content column carry
+    its own padding. The block values that land in an attribute stay on one
+    line so no whitespace leaks into the value.
     {% endcomment %}
     <div x-data="sidePanel"
-         class="px-4 sm:px-6 lg:px-8"
-         data-storage-key="panel-framework-sidebar"
-         data-desktop-lock="true">
-        <div class="side-panel-grid grid relative lg:gap-12">
+         class="{% block wrapper_class %}px-4 sm:px-6 lg:px-8{% endblock wrapper_class %}"
+         data-storage-key="{% block navigation_storage_key %}panel-framework-sidebar{% endblock navigation_storage_key %}"
+         data-desktop-lock="true"
+         {% block wrapper_attrs %}{% endblock wrapper_attrs %}>
+        <div class="side-panel-grid grid relative {% block grid_class %}lg:gap-12{% endblock grid_class %}">
             {% block navigation %}
-                {% include "panel_framework/shell/navigation.html" %}
+                {% comment %}
+                One <dialog>: docked in-flow on desktop and a modal sheet below
+                lg. The controller finds it by the side-panel-dialog class. The
+                panel has no title row or close control of its own, so the body
+                owns the top inset at every breakpoint and navigation_content
+                carries any heading. shell/navigation.html holds the same fixed
+                markup for a host that includes the pieces itself.
+                {% endcomment %}
+                <dialog x-ref="panelDialog"
+                        data-shell-navigation
+                        data-variant="{% block navigation_variant %}bottom-sheet{% endblock navigation_variant %}"
+                        class="side-panel-dialog modal-backdrop-host border-0 p-0 m-0 bg-transparent text-inherit"
+                        aria-label="{% block navigation_label %}Navigation{% endblock navigation_label %}">
+                    <div class="side-panel-body bg-sidepanel lg:h-full max-lg:in-data-[variant=bottom-sheet]:bottom-sheet overflow-y-auto overscroll-contain {% block navigation_body_class %}{% endblock navigation_body_class %}">
+                        <div class="flex flex-col lg:min-h-full px-4 pb-6 lg:px-6 pt-6">
+                            {% block navigation_content %}
+                                {% include "panel_framework/shell/sidebar.html" %}
+                            {% endblock navigation_content %}
+                        </div>
+                    </div>
+                </dialog>
             {% endblock navigation %}
 
-            <main id="interface-main" class="flex-1 min-w-0">
+            <main id="interface-main" class="flex-1 min-w-0 {% block main_class %}{% endblock main_class %}">
                 {% block content_header %}
                     {% include "panel_framework/partials/page_title.html" %}
                 {% endblock content_header %}
