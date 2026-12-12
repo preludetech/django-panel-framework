@@ -87,7 +87,8 @@ mounted through `panel_framework_view`.
   `header_refresh_events` names the domain events that make the header (stats and tab counts)
   fetch itself again.
 - `StatusBadge` and `HeaderStat`, from `get_status_badge()` and `get_stats()`, feed the header;
-  `get_subtitle()` returns one muted line under the heading.
+  `get_subtitle()` returns one muted line under the heading. `get_document_heading()` returns the
+  first segment of the browser tab title: the instance label by default.
 
 ### Scoped interfaces
 
@@ -134,6 +135,9 @@ record is reached from another page's row, so going back returns the reader to t
   header holds only the instance-wide actions `get_header_actions()` picks.
 - A list page opens with its heading and its toolbar, so the list starts at the top. Help lives
   in a dialog the page opens, or in the docs.
+- The browser tab title reads "<heading> — <scope> — <site>" and names each thing once. A record
+  page whose record is the current scope names the page in its first segment, through
+  `get_document_heading()`, instead of repeating the scope's name.
 
 The mobile navigation toggle (`partials/panel_toggle.html`) is the first item in the heading's
 row, at the left of the `<h1>` and centred on it. It comes from

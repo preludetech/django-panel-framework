@@ -55,3 +55,5 @@ what the host's own templates, content and configuration decide.
   in its place. An action deliberately kept for show is a disabled button with a short label and no
   text beside it.
 - No cell or card footer that holds a button also holds a sentence; no text wraps beside a button.
+- The browser tab title names each thing once: no segment repeats, and a page whose record is the
+  current scope names the page rather than the scope twice.
