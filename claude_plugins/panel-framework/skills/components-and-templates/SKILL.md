@@ -19,7 +19,7 @@ directory, which is always current.
   pagination, dropdown menu, skeleton, stat tiles, definition lists).
 - `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
   selection bar, empty state, modal host, quick view host, discard prompt, error summary,
-  breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell), `views/` and `panels/`.
+  breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell: `base.html` fills `document_body` of the parent document, `document.html` unless `PANEL_FRAMEWORK_SHELL_PARENT` names another), `views/` and `panels/`.
 - `panel_framework/templatetags/panel_tags.py` and `data_table_tags.py`: the tags and filters
   the templates load. They are private: a host calls the components, not the tag modules.
 - `panel_framework/CUSTOMISING.md` lists every primitive, the shell pieces and the hooks an

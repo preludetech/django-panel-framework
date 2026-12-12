@@ -26,6 +26,7 @@ class PanelFrameworkConfig(AppSettings):
     BULK_BACKGROUND_THRESHOLD: int
     PANEL_TABLE_PAGE_SIZE: int
     PANEL_FRAMEWORK_SITE_RESOLVER: str
+    PANEL_FRAMEWORK_SHELL_PARENT: str
 
     declared_settings = {
         # A bulk action over more objects than this runs in a background task
@@ -40,6 +41,11 @@ class PanelFrameworkConfig(AppSettings):
         # set its own resolver, or every request shares one site's runs (W002).
         "PANEL_FRAMEWORK_SITE_RESOLVER": Setting(
             default="panel_framework.sites.current_site_or_none"
+        ),
+        # The template shell/base.html extends. A host with its own base document
+        # names it here and defines `document_body` in it; the shell fills that block.
+        "PANEL_FRAMEWORK_SHELL_PARENT": Setting(
+            default="panel_framework/shell/document.html"
         ),
     }
 

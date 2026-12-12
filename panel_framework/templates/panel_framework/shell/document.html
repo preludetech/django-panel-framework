@@ -1,0 +1,36 @@
+{% comment %}
+The document a page is rendered into: doctype, head, assets and body. It is
+the parent shell/base.html extends when the host names none. A host with its
+own base document names that instead (PANEL_FRAMEWORK_SHELL_PARENT) and
+defines `document_body` in it; the shell fills that block.
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <title>
+            {% block head_title %}{% include "panel_framework/partials/document_title.html#document-title" %}{% endblock head_title %}
+        </title>
+        {% block styles %}
+            {% include "panel_framework/shell/styles.html" %}
+        {% endblock styles %}
+        {% block scripts %}
+            {% include "panel_framework/shell/scripts.html" %}
+            {% block alpine_components %}{% endblock alpine_components %}
+            {% include "panel_framework/shell/alpine.html" %}
+        {% endblock scripts %}
+        {% block head_extra %}{% endblock head_extra %}
+    </head>
+
+    <body class="min-h-dvh" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+        {% block site_header %}{% endblock site_header %}
+        {% block messages %}
+            {% include "panel_framework/shell/toasts.html" %}
+        {% endblock messages %}
+        {% block document_body %}{% endblock document_body %}
+        {% block site_footer %}{% endblock site_footer %}
+    </body>
+</html>
