@@ -254,7 +254,8 @@ form. The framework does the rest:
 - A request that fails with nothing to swap in (a 413 or 5xx, a network error, a timeout) shows an
   error callout, the form's `partials/request_error.html`, and Save works again. A 413 says the file
   may be too large; anything else says the changes could not be saved. A 403 or 404 from a user's
-  own submit reloads the page instead, except inside `[data-htmx-owns-errors]`; any other 403 or 404
+  own submit reloads the page instead, except inside `[data-htmx-owns-errors]` or
+  `[data-htmx-no-reload]` (a page whose forms must keep what was typed); any other 403 or 404
   gets the message. Every form a dialog submits includes the partial, a template that renders its
   own form and the bulk confirm form included.
 - A form whose failure the generic message misdescribes passes its own to the partial as `message`.

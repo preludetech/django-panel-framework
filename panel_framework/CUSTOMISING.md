@@ -229,6 +229,11 @@ default is the markup the shell renders when nothing is filled.
 
 `wrapper_attrs` sits on the wrapper because the `sidePanel` controller reads `data-mobile-only`
 from its own element. Keep each hook's value on one line, since it lands inside an attribute.
+
+A page whose forms must keep what the user typed puts `data-htmx-no-reload` in `wrapper_attrs`.
+Without it, a user's own request that gets a 403 or 404 with no `data-htmx-swap-error` fragment
+reloads the page. Inside it the page stays as it is, and a form that includes
+`partials/request_error.html` shows its error callout instead.
 Filling `navigation` replaces the whole `<dialog>`, hooks included, and still works. `navigation.html`
 holds the same dialog for a page that includes the pieces itself.
 

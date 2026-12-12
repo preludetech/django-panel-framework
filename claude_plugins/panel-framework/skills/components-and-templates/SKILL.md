@@ -61,6 +61,8 @@ template never includes a host component or template: it draws every control wit
   `navigation_label`, `navigation_body_class`, `navigation_content` and `main_class`.
   `panel_framework/CUSTOMISING.md`, "Hooks in `shell/base.html`", has each one's place and default.
   Filling `navigation` replaces the whole `<dialog>`, hooks included.
+- A page whose forms must keep what the user typed puts `data-htmx-no-reload` in `wrapper_attrs`:
+  inside it an unmarked 403 or 404 does not reload the page.
 
 ## Controls are components
 

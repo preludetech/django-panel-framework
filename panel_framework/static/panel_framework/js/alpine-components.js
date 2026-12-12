@@ -118,12 +118,12 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 
 // An unmarked 403 or 404 on an htmx request is a full page: the user has lost
 // access to what they are looking at, so the page reloads onto the page a
-// fresh visit shows instead of a click that does nothing. This belongs to the
-// panel framework's pages alone: a learner page with a half-filled form must
-// keep what was typed, so the base script never reloads. Only a real user
+// fresh visit shows instead of a click that does nothing. Only a real user
 // action reloads, so polling and scripted refreshes can never loop.
 // #interface-main has its own fallback, and a container that draws its own
-// error state (data-htmx-owns-errors) keeps doing so.
+// error state (data-htmx-owns-errors) keeps doing so. A page whose forms must
+// keep what the user typed carries data-htmx-no-reload, and inside it the
+// page stays as it is and the form's request-error callout says what failed.
 //
 // A 404 marked data-htmx-swap-error is the action-unavailable dialog. Inside
 // #app-modal it swaps in place (a run poll stops polling once it lands).
@@ -151,7 +151,7 @@ document.addEventListener("htmx:beforeSwap", (event) => {
         userAction &&
         target &&
         target.id !== "interface-main" &&
-        !target.closest("[data-htmx-owns-errors]")
+        !target.closest("[data-htmx-owns-errors], [data-htmx-no-reload]")
     ) {
         event.detail.shouldSwap = false;
         if (config) config.panelErrorShown = true;
