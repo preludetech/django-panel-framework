@@ -354,6 +354,7 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `empty_message`, `empty_no_results`, `empty_state_template_name` | the empty states |
 | `page_size` | rows per page, else `PANEL_TABLE_PAGE_SIZE` |
 | `compact` | shorter rows from `md` up |
+| `align_top` | every cell, the row-detail toggle's included, sits at the top of its row, for rows whose cells wrap to different heights |
 | `card_template_name`, `cards_when_narrow` | the card body used below `md`, and whether the cards show whenever the table's own container is too narrow |
 
 A column sorts only when `sortable = True`. Its `sort_field` defaults to `text_attr` or `attr`,

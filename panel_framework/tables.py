@@ -310,6 +310,11 @@ class DataTable:
     #: their own padding.
     compact: bool = False
 
+    #: Every cell, the row-detail toggle's included, sits at the top of its
+    #: row, for rows whose cells wrap to different heights. Off, cells sit
+    #: in the middle.
+    align_top: bool = False
+
     #: Rows may have child rows: full table rows nested under a group row,
     #: which carries a chevron that hides and shows them. Not for a table
     #: with a row detail or bulk actions.
@@ -633,6 +638,7 @@ class DataTable:
             "has_child_rows": cls.has_child_rows,
             "child_rows_collapsed": cls.child_rows_collapsed,
             "compact": cls.compact,
+            "align_top": cls.align_top,
             "leading_columns": leading_columns,
             "row_template_colspan": len(columns) - len(leading_columns),
             "empty_state_template_name": cls.empty_state_template_name,

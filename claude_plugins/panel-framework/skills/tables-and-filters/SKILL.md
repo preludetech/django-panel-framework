@@ -43,6 +43,10 @@ A table's rows per page are its `page_size`, else the project setting `PANEL_TAB
 `panel-framework:host-contract`.
 
 `compact = True` shortens rows from `md` up, for a dense table. Cards keep their padding.
+`align_top = True` sets every cell of a row at its top, the row-detail toggle's cell included, for
+rows whose cells wrap to different heights. Never set `align-top` on each column's `cell_class`
+instead: the framework's own cells would not follow.
+
 `card_template_name` replaces the default card body below `md`, and `cards_when_narrow` shows the
 cards wherever the table's own container is too narrow for its columns, including beside an open
 quick view.

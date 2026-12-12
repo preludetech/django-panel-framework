@@ -575,6 +575,21 @@ class StubCompactTablePanel(DataTablePanel):
         return STUB_SEQUENCE_ROWS
 
 
+class StubTopAlignedDataTable(StubSequenceDataTable):
+    """A sequence table whose cells sit at the top of their rows."""
+
+    align_top = True
+
+
+class StubTopAlignedTablePanel(DataTablePanel):
+    title = "Top aligned"
+    data_table = StubTopAlignedDataTable
+    table_key = "top_aligned"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return STUB_SEQUENCE_ROWS
+
+
 class StubChildRowsDataTable(StubSequenceDataTable):
     """A sequence table whose rows nest three levels deep."""
 

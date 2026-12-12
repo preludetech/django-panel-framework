@@ -37,6 +37,7 @@
         has_child_rows=""
         child_rows_collapsed=""
         compact=""
+        align_top=""
         leading_columns=""
         row_template_colspan="" />
 
@@ -139,7 +140,7 @@
                         {% endfor %}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody{% if align_top %} class="align-top"{% endif %}>
                     {% if rows %}
                         {% for row in rows %}
                             <tr{% if row.row_template_name %} class="hover:bg-transparent"{% endif %}{% if has_child_rows %} id="{{ row.row_id }}"{% if row.parent_ids %} x-show="shown" data-parents="{{ row.parent_ids|join:' ' }}"{% endif %}{% endif %}>

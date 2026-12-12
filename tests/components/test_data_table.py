@@ -25,6 +25,7 @@ from tests.stub_panels import (
     StubClassifyingBulkAction,
     StubCollapsedChildRowsTablePanel,
     StubCompactTablePanel,
+    StubTopAlignedTablePanel,
     StubDataTablePanel,
     StubDetailDataTable,
     StubDetailTablePanel,
@@ -854,3 +855,19 @@ def test_a_default_table_root_does_not_carry_the_compact_class(
     document = _render(StubSequenceTablePanel)
 
     assert "panel-data-table-compact" not in document.get("class").split()
+
+
+def test_a_top_aligned_table_body_aligns_its_cells_to_the_top(
+    mock_site_context: Site,
+) -> None:
+    document = _render(StubTopAlignedTablePanel)
+
+    assert "align-top" in document.cssselect("tbody")[0].get("class").split()
+
+
+def test_a_default_table_body_carries_no_alignment_class(
+    mock_site_context: Site,
+) -> None:
+    document = _render(StubSequenceTablePanel)
+
+    assert document.cssselect("tbody")[0].get("class") is None
