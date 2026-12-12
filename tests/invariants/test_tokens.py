@@ -16,6 +16,7 @@ TEMPLATES_DIR = PANEL_FRAMEWORK_DIR / "templates"
 STYLESHEETS = (
     PANEL_FRAMEWORK_DIR / "css" / "panel_framework.css",
     PANEL_FRAMEWORK_DIR / "css" / "shell.css",
+    PANEL_FRAMEWORK_DIR / "css" / "side_panel.css",
 )
 
 # A literal list, so a size or style utility such as `text-sm` or `border-2` is

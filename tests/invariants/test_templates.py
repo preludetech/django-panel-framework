@@ -30,7 +30,7 @@ OVERRIDES_DIR = TESTS_DIR / "template_overrides"
 COMPONENTS_DIR = TEMPLATES_DIR / "cotton"
 FRAMEWORK_CSS = FRAMEWORK_ROOT / "css" / "panel_framework.css"
 MODAL_HOST = TEMPLATES_DIR / "panel_framework" / "partials" / "modal_host.html"
-SIDE_PANEL_HOST = FRAMEWORK_ROOT / "css" / "shell.css"
+SIDE_PANEL_HOST = FRAMEWORK_ROOT / "css" / "side_panel.css"
 PARTIALS_DIR = TEMPLATES_DIR / "panel_framework" / "partials"
 FRAMEWORK_SCRIPT = (
     FRAMEWORK_ROOT / "static" / "panel_framework" / "js" / "alpine-components.js"
