@@ -298,6 +298,42 @@ def test_file_upload_dialog_flow(
     _release_requests(page, "upload")
 
 
+
+def test_no_reload_marker_keeps_the_page_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """Inside data-htmx-no-reload, a user's submit that gets a plain 403 or 404
+    leaves the page as it is: no reload, the typed title kept and the generic
+    error shown."""
+    stub = make_stub()
+
+    for status in (403, 404):
+        _open_upload_tab(page, live_server, stub.pk)
+        page.evaluate(
+            "() => {"
+            " document.querySelector('[x-data=sidePanel]')"
+            ".setAttribute('data-htmx-no-reload', '');"
+            " window.__noReloadSentinel = true;"
+            "}"
+        )
+        held = _hold_requests(page, "upload")
+        dialog = _open_dialog(page)
+        _submit_without_file(dialog, _submit_button(dialog))
+        _held_request(page, held, 0).fulfill(status=status, body="Gone")
+        expect(
+            dialog.get_by_role("alert"), f"generic error for a {status}"
+        ).to_have_text(_GENERIC_MESSAGE)
+        expect(
+            dialog.get_by_label("Title"), f"title lost after a {status}"
+        ).to_have_value("Notes")
+        assert page.evaluate("() => window.__noReloadSentinel === true"), (
+            f"page reloaded after a {status}"
+        )
+        _release_requests(page, "upload")
+
 def test_file_upload_inline_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
