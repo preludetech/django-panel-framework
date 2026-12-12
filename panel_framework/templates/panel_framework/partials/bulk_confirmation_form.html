@@ -8,9 +8,15 @@
           hx-disabled-elt="find button[type='submit']">
         {% csrf_token %}
         {% include "panel_framework/partials/bulk_selection_inputs.html" %}
-        {% if form.is_bound and not form.errors %}
+        {% if form.is_bound %}
             {% for field in form %}
-                <input type="hidden" name="{{ field.html_name }}" value="{{ field.value }}">
+                {% if field.field.widget.allow_multiple_selected %}
+                    {% for value in field.value %}
+                        <input type="hidden" name="{{ field.html_name }}" value="{{ value }}">
+                    {% endfor %}
+                {% else %}
+                    <input type="hidden" name="{{ field.html_name }}" value="{{ field.value|default_if_none:'' }}">
+                {% endif %}
             {% endfor %}
         {% endif %}
         <input type="hidden" name="expected_count" value="{{ expected_count }}">

@@ -11,8 +11,9 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 
 ```yaml
 requires_migrations: false
-requires_template_review: false
-changed_template_paths: []
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/bulk_confirmation_form.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
@@ -20,6 +21,10 @@ requires_tailwind_rebuild: false
 ### Added
 
 - `BulkAction.failure_reason(exc, cleaned_data)` words the reason a row is recorded as failed when its `apply` raises one of `failure_exceptions`. It returns a phrase that follows a count ("2 could not be changed because the tag no longer exists."), shown on the count line and beside each named row, so it must not echo raw exception text. The default returns `FAILED_REASON`, so an action that does not override it behaves as before.
+
+### Fixed
+
+- A bulk action's picker no longer loses a value that fails validation. A refresh with a non-empty invalid value re-renders the picker bound, with the typed value and its field error shown; an empty picker still renders with no error. The confirm form now carries the picker's values whenever the picker is bound, so confirming after an invalid refresh answers 422 with the field's real error instead of "This field is required.". A multi-value field is carried as one hidden input per value.
 
 ## [0.13.0] - 2026-12-12
 

@@ -1000,6 +1000,11 @@ def _background_wording(queryset: QuerySet, count: int) -> ConfirmationWording:
     )
 
 
+def _picker_holds_a_value(picker: forms.Form) -> bool:
+    """True when any field of the bound picker was submitted non-empty."""
+    return any(field.value() not in field.field.empty_values for field in picker)
+
+
 def _handle_bulk_action(
     request: HttpRequest, action: BulkAction, ctx: PanelContext, panel: DataTablePanel
 ) -> HttpResponse | _BulkConfirmation:
@@ -1076,8 +1081,10 @@ def _handle_bulk_action(
         and not picker.is_valid()
     ):
         # A refresh previews the choice made so far. A choice that is still
-        # empty is the dialog's first state, not an error.
-        picker = action.get_form(request, None)
+        # empty is the dialog's first state, not an error; one that holds a
+        # value keeps the bound picker, so the value and its error stay shown.
+        if not _picker_holds_a_value(picker):
+            picker = action.get_form(request, None)
     cleaned_data: dict[str, object] = {}
     if picker is not None:
         if picker.is_bound and picker.is_valid():

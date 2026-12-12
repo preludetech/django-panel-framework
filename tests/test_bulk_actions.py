@@ -2095,6 +2095,119 @@ def test_a_picker_with_a_choice_previews_it_under_the_actions_own_title(
     assert _confirm_button(document).get("disabled") is None
 
 
+class _ShortTargetForm(forms.Form):
+    target = forms.CharField()
+    labels = forms.MultipleChoiceField(
+        choices=[("a", "A"), ("b", "B")], required=False
+    )
+
+    def clean_target(self) -> str:
+        target: str = self.cleaned_data["target"]
+        if len(target) > 5:
+            raise forms.ValidationError("A target can be at most 5 characters.")
+        return target
+
+
+class _ShortTargetBulkAction(_PickerBulkAction):
+    """A picker whose clean refuses a value that is not empty."""
+
+    action_name = "stub_short_picker"
+    form_class = _ShortTargetForm
+
+
+def _post_short_picker(**data: object) -> tuple[lxml.html.HtmlElement, int]:
+    request = RequestFactory().post(
+        "/stubs/__actions/stub_short_picker",
+        {"mode": "all_matching", **data},
+        HTTP_HX_REQUEST="true",
+    )
+    request.user = make_staff_user()
+    panel = _stub_panel(request)
+    response = _handle_action(
+        request, _ResolvedAction(_ShortTargetBulkAction(), panel.ctx), panel
+    )
+    assert isinstance(response, HttpResponse)
+    return lxml.html.fromstring(response.content.decode()), response.status_code
+
+
+def test_a_refresh_with_an_invalid_picker_value_keeps_the_value_and_shows_its_error(
+    mock_site_context: Site,
+) -> None:
+    """The refresh used to swap in an empty picker, so the typed text vanished
+    and no error showed."""
+    make_stub(name="row-0")
+
+    document, status = _post_short_picker(refresh="1", target="too long a target")
+
+    assert status == 422
+    (field,) = document.cssselect("form[hx-vals] input[name='target']")
+    assert field.get("value") == "too long a target"
+    (error,) = document.cssselect("[role='alert']:not([data-request-error])")
+    assert error.text_content() == "A target can be at most 5 characters."
+
+
+def test_a_refresh_with_an_empty_picker_shows_no_error(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, status = _post_short_picker(refresh="1", target="")
+
+    assert status == 200
+    assert document.cssselect("[role='alert']:not([data-request-error])") == []
+    (field,) = document.cssselect("form[hx-vals] input[name='target']")
+    assert field.get("value") is None
+
+
+def test_the_confirm_form_carries_an_invalid_pickers_values_escaped(
+    mock_site_context: Site,
+) -> None:
+    """The confirm form used to drop every picker value when the picker had an
+    error, so confirming answered "This field is required."."""
+    make_stub(name="row-0")
+
+    document, _status = _post_short_picker(
+        refresh="1", target='<b>"long"</b>', labels=["a", "b"]
+    )
+
+    hidden = document.cssselect("footer form input[type='hidden']")
+    carried = [(i.get("name"), i.get("value")) for i in hidden]
+    assert ("target", '<b>"long"</b>') in carried
+    assert [v for n, v in carried if n == "labels"] == ["a", "b"]
+
+
+def test_confirming_an_invalid_picker_value_answers_422_with_the_real_error_and_runs_nothing(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, status = _post_short_picker(
+        confirmed="1", expected_count="1", target="too long a target"
+    )
+
+    assert status == 422
+    (error,) = document.cssselect("[role='alert']:not([data-request-error])")
+    assert error.text_content() == "A target can be at most 5 characters."
+    (field,) = document.cssselect("form[hx-vals] input[name='target']")
+    assert field.get("value") == "too long a target"
+    assert BulkActionRun.objects.count() == 0
+
+
+def test_a_valid_picker_refresh_still_previews_and_carries_its_value(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, status = _post_short_picker(refresh="1", target="ok")
+
+    assert status == 200
+    carried = {
+        i.get("name"): i.get("value")
+        for i in document.cssselect("footer form input[type='hidden']")
+    }
+    assert carried["target"] == "ok"
+
+
 def _confirmation(
     action: BulkAction,
     *,

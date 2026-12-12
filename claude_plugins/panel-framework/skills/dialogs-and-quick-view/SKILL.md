@@ -81,7 +81,9 @@ rule that no two buttons in a row share a bare verb.
   …") is a plain `<p>` in the panel body, not a callout.
 - A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its
   confirm enabled. Submitting without a value returns the dialog with the field's own error under
-  the field, as any form does.
+  the field, as any form does. A picker value that fails validation is kept: the refresh returns
+  422 with the typed value and its error, and the confirm form carries the value so a confirm
+  answers with that real error. Only a picker whose fields are all empty renders unbound.
 - A confirm that would change nothing is disabled, and its reason is a
   `<c-panel-callout tone="warning">` in the body, which the confirm names with `aria-describedby`.
   A disabled confirm's reason is never in the footer.
