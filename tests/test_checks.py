@@ -805,11 +805,6 @@ def test_an_icon_component_that_raises_a_backend_error_raises_e010(
     assert len(messages) == len(REQUIRED_ICON_NAMES)
 
 
-# ---------------------------------------------------------------------------
-# W004: a shell parent named without the context processor
-# ---------------------------------------------------------------------------
-
-
 def _templates_with_processors(
     settings: SettingsWrapper, processors: list[str]
 ) -> None:
