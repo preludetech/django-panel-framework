@@ -90,6 +90,24 @@ def _check_message_and_confirm_dialogs_and_live_heading(
     )
     assert page.title() == "Renamed again — Scope — Site"
 
+    # A header whose tab title names the page, not the instance, keeps the tab
+    # title through a rename.
+    page.evaluate(
+        "document.getElementById('instance-header')"
+        ".setAttribute('data-keeps-document-title', '')"
+    )
+    page.evaluate("document.title = 'Settings — Scope — Site'")
+    page.evaluate(
+        "document.dispatchEvent(new CustomEvent('instanceTitleChanged', "
+        "{ detail: { title: 'Renamed once more' } }))"
+    )
+    expect(heading).to_have_text("Renamed once more")
+    assert page.title() == "Settings — Scope — Site"
+    page.evaluate(
+        "document.getElementById('instance-header')"
+        ".removeAttribute('data-keeps-document-title')"
+    )
+
     # The header re-requests itself when a header refresh event reaches the
     # body, so a change made elsewhere shows without a reload.
     subtitle = page.locator("#instance-header").get_by_text("Subtitle of Original Name")

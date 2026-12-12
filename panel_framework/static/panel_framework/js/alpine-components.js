@@ -1569,7 +1569,9 @@ document.addEventListener("htmx:afterSwap", (event) => {
 // heading is outside every panel, so it is updated here. The browser tab's
 // title opens with the same name (the rest of it names the scope and the
 // site), so only that leading segment is swapped: the heading's text when the
-// title starts with it, otherwise whatever precedes the first " — ".
+// title starts with it, otherwise whatever precedes the first " — ". A header
+// marked data-keeps-document-title has a tab title that names the page, not
+// the instance, so a rename leaves it alone.
 document.addEventListener("instanceTitleChanged", (event) => {
     const title = event.detail && event.detail.title;
     if (!title) return;
@@ -1577,6 +1579,7 @@ document.addEventListener("instanceTitleChanged", (event) => {
     if (!heading) return;
     const previous = heading.textContent;
     heading.textContent = title;
+    if (heading.closest("[data-keeps-document-title]")) return;
     if (previous && document.title.startsWith(previous)) {
         document.title = title + document.title.slice(previous.length);
         return;

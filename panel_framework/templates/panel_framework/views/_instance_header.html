@@ -3,8 +3,11 @@
 The instance page's header band: heading, badge, stats, actions and tab row.
 Rendered inside the full page, and alone for an htmx request whose target is
 #instance-header, which is how eventRefresh brings the stats up to date.
+
+data-keeps-document-title marks a page whose tab title names the page rather
+than the instance, so the instanceTitleChanged listener leaves the tab alone.
 {% endcomment %}
-<div id="instance-header">
+<div id="instance-header"{% if main.keeps_document_title %} data-keeps-document-title{% endif %}>
 {% if main.header_refresh_events %}
     <div x-data="eventRefresh"
          data-refresh-events="{{ main.header_refresh_events }}"

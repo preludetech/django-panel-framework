@@ -398,6 +398,39 @@ def test_an_instance_view_names_its_own_page_in_the_tab_title(
     assert str(stub) in content
 
 
+@pytest.mark.django_db
+def test_a_header_whose_tab_title_names_the_page_keeps_it_on_rename(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The instanceTitleChanged listener renames the tab title's first segment.
+    When that segment names the page rather than the instance, the header says
+    so, and the listener leaves the tab title alone."""
+    stub = make_stub(name="Scoped Stub")
+    monkeypatch.setattr(
+        StubInstanceView,
+        "get_document_heading",
+        lambda self: "Settings",
+        raising=False,
+    )
+
+    html = fetch(f"stubs/{stub.pk}").content.decode()
+    header = lxml.html.fromstring(html).get_element_by_id("instance-header")
+
+    assert header.get("data-keeps-document-title") is not None
+
+
+@pytest.mark.django_db
+def test_a_header_whose_tab_title_names_the_instance_lets_a_rename_change_it(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Labelled Stub")
+
+    html = fetch(f"stubs/{stub.pk}").content.decode()
+    header = lxml.html.fromstring(html).get_element_by_id("instance-header")
+
+    assert header.get("data-keeps-document-title") is None
+
+
 # ListViewConfig.refresh_events refreshes the list's table region.
 
 

@@ -14,6 +14,7 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - panel_framework/partials/scope_switcher.html
+  - panel_framework/views/_instance_header.html
 requires_settings_change: false
 requires_tailwind_rebuild: true
 ```
@@ -21,6 +22,10 @@ requires_tailwind_rebuild: true
 ### Added
 
 - `ScopeConfig.image_url_of` takes a scope and returns the URL of an image, such as its logo. The scope switcher draws that image beside the scope's name, on the trigger and on each option, in place of the initials tile. `ScopeSwitcher.image_url` and `ScopeOption.image_url` carry it to the template. Unset, every scope keeps its initials tile.
+
+### Fixed
+
+- A saved edit on a page whose `get_document_heading()` names the page no longer writes the instance label over the tab title's first segment. `#instance-header` carries `data-keeps-document-title` on such a page, and the `instanceTitleChanged` listener then changes only the heading.
 
 ## [0.11.0] - 2026-12-12
 

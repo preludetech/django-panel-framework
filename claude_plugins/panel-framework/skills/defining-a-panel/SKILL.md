@@ -88,7 +88,9 @@ mounted through `panel_framework_view`.
   fetch itself again.
 - `StatusBadge` and `HeaderStat`, from `get_status_badge()` and `get_stats()`, feed the header;
   `get_subtitle()` returns one muted line under the heading. `get_document_heading()` returns the
-  first segment of the browser tab title: the instance label by default.
+  first segment of the browser tab title: the instance label by default. When it differs from the
+  label, `#instance-header` carries `data-keeps-document-title` and a rename leaves the tab title
+  alone.
 
 ### Scoped interfaces
 

@@ -136,7 +136,8 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   `get_subtitle()` returns one line under the heading. `get_document_heading()` returns the first
   segment of the browser tab title: the section's instance label by default. A page whose
   instance is also the current scope overrides it to name the page, so the tab does not repeat the
-  scope's name.
+  scope's name. When it differs from the instance label, a saved rename changes the heading and
+  leaves the tab title alone.
 - `in_menu = False` keeps a section out of the menu while its paths still resolve.
   `section.is_in_menu(request)` also applies `is_visible` and `is_available`.
 - A section with `list_view = None` has no list page: its bare list path is a 404 when

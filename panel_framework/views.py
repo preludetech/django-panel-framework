@@ -1347,6 +1347,10 @@ def _main_for(
                     resolved.instance_view.header_refresh_events
                 ),
                 "subtitle": resolved.instance_view.get_subtitle(),
+                "keeps_document_title": (
+                    resolved.instance_view.get_document_heading()
+                    != section.get_instance_label(resolved.instance)
+                ),
                 "ctx": root.ctx,
             },
             resolved.instance_view.get_document_heading(),
