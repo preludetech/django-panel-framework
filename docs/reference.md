@@ -374,9 +374,11 @@ never read each other's parameters. Build a link to another state of a table fro
   with `row_detail_template_name`, and a table with child rows cannot have bulk actions. Both raise
   `ImproperlyConfigured` on render.
 - A table whose rows are computed overrides `get_row_sequence(request)` to return a list of row
-  objects. It pages and shows its empty state and nothing more: no `search_fields`, filters,
-  sortable columns, export columns or bulk actions, and `noun` and `noun_singular` must be set.
-  The panel class checks this when it is defined.
+  objects. It pages, shows its empty state and may declare filters, and nothing more: no
+  `search_fields`, sortable columns, export columns or bulk actions, and `noun` and
+  `noun_singular` must be set. The panel class checks this when it is defined. A filter's `apply`
+  is never called for it: `get_row_sequence` reads `self.table_query.filters` and returns only
+  the rows the selection keeps.
 
 ### Filters
 

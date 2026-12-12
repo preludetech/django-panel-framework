@@ -88,11 +88,18 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
 
 A table whose rows are computed, not stored, has its panel override `get_row_sequence(request)` to
 return a list of row objects. `get_queryset` stays a `QuerySet` for every other table. Such a
-table pages and shows its empty state, nothing more: no `search_fields`, no filters, no sortable
-column and no export columns, and `noun` and `noun_singular` must be set because there is no model
-to name them. The panel class checks this when it is defined. A sequence table has no bulk
-actions either; that, like child rows with bulk actions, raises on render whether or not the user
-may run them.
+table pages, shows its empty state and may declare filters, nothing more: no `search_fields`, no
+sortable column and no export columns, and `noun` and `noun_singular` must be set because there is
+no model to name them. The panel class checks this when it is defined. A sequence table has no
+bulk actions either; that, like child rows with bulk actions, raises on render whether or not the
+user may run them.
+
+Filters on a sequence table show in the toolbar like any other, but the framework has no queryset
+to narrow, so a filter's `apply` is never called. `get_row_sequence` reads the validated selection
+from `self.table_query.filters` (a filter's key to its values, absent when nothing is selected)
+and returns only the rows it keeps. Use `ChoiceFilter` with no `lookup`, and `ToggleFilter` for an
+on/off switch. Set `empty_no_results` for the message shown when the filters leave no rows. The
+worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
 
 ## Layout rules
 

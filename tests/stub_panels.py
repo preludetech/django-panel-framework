@@ -52,6 +52,7 @@ from panel_framework.filters import (
     ChoiceFilter,
     RelatedChoiceFilter,
     TableFilter,
+    ToggleFilter,
 )
 from panel_framework.models import BulkActionRun
 from panel_framework.panels import (
@@ -499,6 +500,43 @@ class StubSequenceTablePanel(DataTablePanel):
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         return STUB_SEQUENCE_ROWS
+
+
+STUB_FILTERED_SEQUENCE_ROWS: list[StubSequenceRow] = [
+    *(StubSequenceRow(name=f"a-{index}", kind="a") for index in range(6)),
+    StubSequenceRow(name="b-0", kind="b"),
+    StubSequenceRow(name="hidden", kind="b"),
+]
+
+
+class StubFilteredSequenceDataTable(StubSequenceDataTable):
+    """A sequence table with filters, which its panel applies itself."""
+
+    empty_message = "Nothing yet."
+    empty_no_results = "No stub items match."
+
+    @classmethod
+    def get_filters(cls) -> list[TableFilter]:
+        return [
+            ChoiceFilter("kind", "Kind", choices=[("a", "Kind A"), ("b", "Kind B")]),
+            ToggleFilter("visible", "Hide hidden items"),
+        ]
+
+
+class StubFilteredSequenceTablePanel(DataTablePanel):
+    title = "Filtered sequence"
+    data_table = StubFilteredSequenceDataTable
+    table_key = "filtered"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        filters = self.table_query.filters
+        kinds = filters.get("kind")
+        return [
+            row
+            for row in STUB_FILTERED_SEQUENCE_ROWS
+            if (not kinds or row.kind in kinds)
+            and not ("visible" in filters and row.name == "hidden")
+        ]
 
 
 STUB_CHILD_ROWS: list[StubSequenceRow] = [

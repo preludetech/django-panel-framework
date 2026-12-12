@@ -54,6 +54,7 @@ from tests.stub_panels import (
     StubDataTable,
     StubDataTablePanel,
     StubDetailDataTable,
+    StubFilteredSequenceTablePanel,
     StubLeadingColumnChildRowsTablePanel,
     StubPlainDataTable,
     StubSequenceDataTable,
@@ -1994,6 +1995,71 @@ def test_gathering_a_sequence_tables_context_runs_no_queries(
     mock_site_context: Site, django_assert_max_num_queries
 ) -> None:
     panel = _bind_sequence_panel(StubSequenceTablePanel)
+
+    with django_assert_max_num_queries(0):
+        panel.get_context_data()
+
+
+def _names(document: lxml.html.HtmlElement) -> list[str]:
+    return [cell.text_content().strip() for cell in document.cssselect("tbody td")]
+
+
+def test_a_sequence_panel_narrows_its_rows_from_its_filters(
+    mock_site_context: Site,
+) -> None:
+    document = _render_sequence_panel(
+        StubFilteredSequenceTablePanel, "filtered-kind=b&filtered-visible=1"
+    )
+
+    assert _names(document) == ["b-0"]
+
+
+def test_a_sequence_table_drops_a_filter_value_that_is_not_a_choice(
+    mock_site_context: Site,
+) -> None:
+    panel = _bind_sequence_panel(StubFilteredSequenceTablePanel, "filtered-kind=zzz")
+
+    assert panel.table_query.filters == {}
+
+
+def test_a_sequence_table_shows_its_filters_in_the_toolbar(
+    mock_site_context: Site,
+) -> None:
+    document = _render_sequence_panel(StubFilteredSequenceTablePanel, "filtered-kind=b")
+
+    toolbar_text = " ".join(document.text_content().split())
+    assert "Kind B" in toolbar_text
+    assert "Clear all" in toolbar_text
+
+
+def test_a_sequence_tables_filter_links_return_to_page_one(
+    mock_site_context: Site,
+) -> None:
+    document = _render_sequence_panel(StubFilteredSequenceTablePanel, "filtered-page=2")
+
+    filter_links = [
+        link.get("href") for link in document.cssselect("a[href*='filtered-kind=']")
+    ]
+    assert filter_links
+    assert not [href for href in filter_links if "filtered-page" in href]
+
+
+def test_a_sequence_emptied_by_its_filters_offers_to_clear_them(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("tests.stub_panels.STUB_FILTERED_SEQUENCE_ROWS", [])
+
+    document = _render_sequence_panel(StubFilteredSequenceTablePanel, "filtered-kind=b")
+
+    text = document.text_content()
+    assert "No stub items match." in text
+    assert "Clear filters" in text
+
+
+def test_a_filtered_sequence_tables_context_runs_no_queries(
+    mock_site_context: Site, django_assert_max_num_queries
+) -> None:
+    panel = _bind_sequence_panel(StubFilteredSequenceTablePanel, "filtered-kind=b")
 
     with django_assert_max_num_queries(0):
         panel.get_context_data()

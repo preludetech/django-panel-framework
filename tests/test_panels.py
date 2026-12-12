@@ -1070,7 +1070,6 @@ def _an_export_column() -> list[ExportColumn]:
     ("attributes", "offence"),
     [
         ({"search_fields": ["name"]}, "search_fields"),
-        ({"get_filters": staticmethod(_a_filter)}, "filters"),
         ({"get_columns": staticmethod(_a_sortable_column)}, "sortable"),
         ({"get_export_columns": staticmethod(_an_export_column)}, "export"),
         ({"noun": ""}, "noun"),
@@ -1085,6 +1084,11 @@ def test_a_sequence_table_using_a_query_only_feature_fails_when_defined(
 
         class _Panel(StubSequenceTablePanel):
             data_table = table
+
+
+def test_a_sequence_table_may_declare_filters() -> None:
+    class _Panel(StubSequenceTablePanel):
+        data_table = _sequence_table(get_filters=staticmethod(_a_filter))
 
 
 def test_a_queryset_table_may_use_the_query_only_features() -> None:

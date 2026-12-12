@@ -400,16 +400,12 @@ class TabSet(Panel):
 
 def _check_sequence_table(table: type[DataTable]) -> None:
     """Raise unless `table` is one a sequence of rows can serve: a sequence
-    cannot be searched, filtered, sorted or exported, and has no model to
-    take its noun from."""
+    cannot be searched, sorted or exported, and has no model to take its
+    noun from. It may declare filters, which its panel applies itself."""
     name = table.__name__
     if table.search_fields:
         raise ImproperlyConfigured(
             f"{name} returns a sequence of rows, so it cannot set `search_fields`."
-        )
-    if table.get_filters():
-        raise ImproperlyConfigured(
-            f"{name} returns a sequence of rows, so it cannot declare filters."
         )
     if any(column.sortable for column in table.get_columns()):
         raise ImproperlyConfigured(
@@ -459,11 +455,21 @@ class DataTablePanel(Panel):
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object] | None:
         """Rows that are computed rather than stored, or None for a table
-        over `get_queryset`. A sequence pages and has an empty state, and
-        nothing else: no search, filters, sorting, export or bulk actions,
-        and the table must set `noun` and `noun_singular`. The table is
-        checked when a panel overriding this is defined."""
+        over `get_queryset`. A sequence pages, has an empty state and may
+        declare filters, and nothing else: no search, sorting, export or
+        bulk actions, and the table must set `noun` and `noun_singular`. The
+        table is checked when a panel overriding this is defined.
+
+        A filter's `apply` is never called for a sequence, which has no
+        queryset to narrow: the override reads the validated selection from
+        `self.table_query.filters` and returns only the rows it keeps."""
         return None
+
+    @cached_property
+    def table_query(self) -> TableQuery:
+        """This table's own state from the request: page, search, sort and
+        each filter's validated values."""
+        return self.data_table.parse_query(self.request, self.table_key)
 
     def get_export_scope_slug(self, request: HttpRequest) -> str:
         """A URL-safe fragment naming this panel's scope in its export
@@ -516,7 +522,11 @@ class DataTablePanel(Panel):
         replaces the panel's own rows as the starting point (the export
         passes `get_export_queryset`)."""
         rows = self.get_queryset(request) if queryset is None else queryset
-        query = self.data_table.parse_query(request, self.table_key)
+        query = (
+            self.table_query
+            if request is self.request
+            else self.data_table.parse_query(request, self.table_key)
+        )
         return query, self.data_table.filter_queryset(request, rows, query)
 
     def get_context_data(self) -> dict[str, object]:
@@ -526,7 +536,7 @@ class DataTablePanel(Panel):
         if sequence is None:
             query, rows = self.narrow(self.request)
         else:
-            query = self.data_table.parse_query(self.request, self.table_key)
+            query = self.table_query
             rows = sequence
         context.update(
             self.data_table.get_context(
@@ -573,8 +583,10 @@ class DataTablePanel(Panel):
         # An empty page with every filter at its default is "nothing yet"
         # only when the scope itself is empty; otherwise the defaults are
         # hiding rows, and the empty state must say so and offer them.
+        # A sequence has no unfiltered rows to ask, so it never claims this.
         context["hidden_by_defaults"] = (
-            cast(Page, context["page_obj"]).paginator.count == 0
+            sequence is None
+            and cast(Page, context["page_obj"]).paginator.count == 0
             and bool(context["has_defaulted_filters"])
             and not context["any_filter_set"]
             and not query.search
