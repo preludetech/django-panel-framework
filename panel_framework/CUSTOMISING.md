@@ -68,7 +68,8 @@ want to change:
 
 | Template | Holds |
 | --- | --- |
-| `base.html` | the whole document, with blocks `head_title`, `styles`, `scripts`, `alpine_components`, `head_extra`, `messages`, `navigation`, `content_header`, `content` and `overlays` |
+| `document.html` | the document: doctype, `<head>` and `<body>`, with blocks `head_title`, `styles`, `scripts`, `alpine_components`, `head_extra`, `site_header`, `messages`, `document_body` and `site_footer` |
+| `base.html` | the page, filling `document_body` of the parent document, with blocks `navigation`, `content_header`, `content`, `overlays` and the hooks in [Your own shell](#your-own-shell) |
 | `styles.html` | the link to the compiled stylesheet |
 | `scripts.html` | htmx, its configuration and the framework's Alpine components |
 | `alpine.html` | Alpine's CSP build |
@@ -167,6 +168,74 @@ The framework's scripts and fragments find these elements by id. Don't reuse one
 `#page-title`, `#app-modal`, `#app-modal-body`, `#quick-view*`, `#scope-announcer`,
 `#toast-region-polite`, `#toast-region-assertive`.
 
+### Use your own base document
+
+If your project already has a base template with its own head, header and footer, the default
+shell can render inside it. In the base template, define a `document_body` block where the page
+goes. Then name the template in settings and add the context processor:
+
+```python
+PANEL_FRAMEWORK_SHELL_PARENT = "base.html"  # default: "panel_framework/shell/document.html"
+
+TEMPLATES = [
+    {
+        # ...
+        "OPTIONS": {
+            "context_processors": [
+                # ...
+                "panel_framework.context_processors.shell_parent",
+            ],
+        },
+    },
+]
+```
+
+`shell/base.html` extends `PANEL_FRAMEWORK_SHELL_PARENT` and fills `document_body` with the
+`sidePanel` wrapper, the navigation, `<main id="interface-main">` and the overlays. Your template
+keeps its own `<head>`, assets, toasts, header and footer. The package's `styles`, `scripts` and
+`messages` blocks live in `shell/document.html` and don't render, so load htmx, Alpine's CSP
+build, the stylesheet and `panel_framework/js/shell-components.js` yourself.
+
+`{% extends %}` can't read a Django setting, so the processor puts the path in the context as
+`panel_framework_shell_parent`. A render without a request, or a backend without the processor,
+falls back to the package document. If the setting is changed and no backend lists the processor,
+`manage.py check` reports `panel_framework.W004`.
+
+`document_body` is the only block the shell needs from your template. It sits outside any `<main>`,
+because the shell brings `<main id="interface-main">` itself. Don't wrap the block in a second
+`<main>`.
+
+The package's own document is a ready parent to copy from. It also offers two empty blocks directly
+inside `<body>`, outside `<main>`: `site_header` before the toasts and `site_footer` after
+`document_body`. They suit a project that extends `shell/document.html` instead of writing its own
+document.
+
+### Hooks in `shell/base.html`
+
+Extend `panel_framework/shell/base.html` and fill a block to change one part of the page. Each
+default is the markup the shell renders when nothing is filled.
+
+| Block | Where | Default |
+| --- | --- | --- |
+| `wrapper_class` | `class` of the `x-data="sidePanel"` wrapper | `px-4 sm:px-6 lg:px-8` |
+| `wrapper_attrs` | extra attributes on that wrapper | empty |
+| `navigation_storage_key` | the wrapper's `data-storage-key` | `panel-framework-sidebar` |
+| `grid_class` | the `.side-panel-grid` element, after `side-panel-grid grid relative` | `lg:gap-12` |
+| `navigation_variant` | the dialog's `data-variant` | `bottom-sheet` |
+| `navigation_label` | the dialog's `aria-label` | `Navigation` |
+| `navigation_body_class` | `.side-panel-body`, after its fixed classes | empty |
+| `navigation_content` | the dialog's inner column | `shell/sidebar.html` |
+| `main_class` | `<main id="interface-main">`, after `flex-1 min-w-0` | empty |
+
+`wrapper_attrs` sits on the wrapper because the `sidePanel` controller reads `data-mobile-only`
+from its own element. Keep each hook's value on one line, since it lands inside an attribute.
+Filling `navigation` replaces the whole `<dialog>`, hooks included, and still works. `navigation.html`
+holds the same dialog for a page that includes the pieces itself.
+
+The side-panel layout rules live in `css/side_panel.css`. `css/shell.css` imports it, and
+`write_panel_framework_css` imports it into your own build (see below), so the navigation lays out
+the same either way.
+
 ## Your own Tailwind build
 
 A project that builds its own Tailwind stylesheet can compile the framework into it, in place of
@@ -175,7 +244,7 @@ Tailwind 4.1.16 or later.
 
 1. Run `python manage.py write_panel_framework_css` before every Tailwind build. It writes
    `tailwind.panel_framework.css` into `BASE_DIR`, holding a `@source` of the framework's templates
-   and an `@import` of `css/panel_framework.css`. The paths are machine-specific, so don't commit the
+   and an `@import` of `css/panel_framework.css` and of `css/side_panel.css`. The paths are machine-specific, so don't commit the
    file, and rerun the command after installing or upgrading the framework.
 2. In the input CSS, add `@import "./tailwind.panel_framework.css";` after `@import "tailwindcss"`
    and the theme tokens, and before any rule that reopens a framework class such as
@@ -183,7 +252,8 @@ Tailwind 4.1.16 or later.
 3. Define every role in [Colours](#colours) in the theme, under the same `--color-<role>` names.
 4. Supply base element styles for `table`, `th`, `td`, `h1` and `h2`. Framework templates leave
    cell padding and colour, and heading size and weight, to the page. The default shell's rules are
-   in `css/shell.css`, under `@layer base`, with its navigation layout above them.
+   in `css/shell.css`, under `@layer base`. Its navigation layout is in `css/side_panel.css`, which
+   the Tailwind build imports for you (step 1).
 
 ## Icons
 
