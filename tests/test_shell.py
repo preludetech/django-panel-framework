@@ -143,12 +143,24 @@ def hooks_page(template_name: str) -> lxml.html.HtmlElement:
     ("selector", "attribute", "marker"),
     [
         ('[x-data="sidePanel"][data-desktop-lock]', "class", "marker-wrapper-class"),
-        ('[x-data="sidePanel"][data-desktop-lock]', "data-marker-wrapper-attr", "marker-wrapper-attr"),
-        ('[x-data="sidePanel"][data-desktop-lock]', "data-storage-key", "marker-storage-key"),
+        (
+            '[x-data="sidePanel"][data-desktop-lock]',
+            "data-marker-wrapper-attr",
+            "marker-wrapper-attr",
+        ),
+        (
+            '[x-data="sidePanel"][data-desktop-lock]',
+            "data-storage-key",
+            "marker-storage-key",
+        ),
         (".side-panel-grid", "class", "marker-grid-class"),
         ("dialog[data-shell-navigation]", "data-variant", "marker-variant"),
         ("dialog[data-shell-navigation]", "aria-label", "marker-label"),
-        ("dialog[data-shell-navigation] .side-panel-body", "class", "marker-body-class"),
+        (
+            "dialog[data-shell-navigation] .side-panel-body",
+            "class",
+            "marker-body-class",
+        ),
         ("#interface-main", "class", "marker-main-class"),
     ],
 )
@@ -167,7 +179,10 @@ def test_a_host_fill_of_the_navigation_content_renders_inside_the_dialog(
 ) -> None:
     page = hooks_page("panel_framework/test_shell_hooks.html")
 
-    assert len(page.cssselect("dialog[data-shell-navigation] #marker-navigation-content")) == 1
+    assert (
+        len(page.cssselect("dialog[data-shell-navigation] #marker-navigation-content"))
+        == 1
+    )
     assert page.cssselect("dialog[data-shell-navigation] #sidebar-nav") == []
 
 

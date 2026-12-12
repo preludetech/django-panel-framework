@@ -47,6 +47,7 @@ def test_writes_base_dir_relative_paths_for_an_app_inside_base_dir(
     assert (base_dir / FILE_NAME).read_text().splitlines()[2:] == [
         '@source "./vendor/pf/templates";',
         '@import "./vendor/pf/css/panel_framework.css";',
+        '@import "./vendor/pf/css/side_panel.css";',
     ]
 
 
@@ -63,6 +64,7 @@ def test_writes_absolute_paths_for_an_app_outside_base_dir(
     assert (base_dir / FILE_NAME).read_text().splitlines()[2:] == [
         f'@source "{outside.as_posix()}/templates";',
         f'@import "{outside.as_posix()}/css/panel_framework.css";',
+        f'@import "{outside.as_posix()}/css/side_panel.css";',
     ]
 
 

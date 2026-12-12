@@ -3,7 +3,9 @@
 The file points the host's Tailwind build at the installed panel framework: an
 ``@source`` for its templates, so the utility classes they use are emitted, and
 an ``@import`` of its stylesheet, so its rules pass through the host's own
-Tailwind run and resolve against the host's theme tokens. Run it before each
+Tailwind run and resolve against the host's theme tokens. The generated file
+also brings in the shell's side-panel layout rules, without the shell's
+element styling for headings, tables and form controls. Run it before each
 Tailwind build and after installing or upgrading the framework, because the
 paths it writes are machine-specific.
 """
@@ -42,6 +44,7 @@ class Command(BaseCommand):
         content = HEADER + (
             f'@source "{_css_path(app_dir / "templates", base_dir)}";\n'
             f'@import "{_css_path(app_dir / "css" / "panel_framework.css", base_dir)}";\n'
+            f'@import "{_css_path(app_dir / "css" / "side_panel.css", base_dir)}";\n'
         )
         target = base_dir / GENERATED_FILE_NAME
         # Tailwind's watcher rebuilds on any write, so an unchanged file is left alone.

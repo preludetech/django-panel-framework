@@ -8,6 +8,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TAILWIND = REPO_ROOT / "node_modules" / ".bin" / "tailwindcss"
 SOURCE = REPO_ROOT / "panel_framework" / "css" / "standalone.css"
+TAILWIND_PACKAGE = REPO_ROOT / "node_modules" / "tailwindcss"
+CSS_DIR = REPO_ROOT / "panel_framework" / "css"
 COMPILED = (
     REPO_ROOT
     / "panel_framework"
@@ -37,3 +39,51 @@ def test_the_committed_stylesheet_is_what_the_sources_build(tmp_path: Path) -> N
     assert built.read_text() == COMPILED.read_text(), (
         "Run `npm run panel_framework_css` and commit the result"
     )
+
+
+def _brace_depth_at(css: str, index: int) -> int:
+    return css[:index].count("{") - css[:index].count("}")
+
+
+def test_the_standalone_build_keeps_side_panel_rules_in_their_layers() -> None:
+    """Layout rules sit in `components`; the scripting-off rules sit outside any layer.
+
+    The scripting-off rules have to beat the components layer and the
+    utilities on the elements, which only unlayered rules do.
+    """
+    css = COMPILED.read_text()
+
+    components = css.index("@layer components{")
+    grid_rule = css.index(".side-panel-grid{", components)
+    scripting = css.index("@media (scripting:none){.side-panel-grid")
+    assert _brace_depth_at(css, grid_rule) == _brace_depth_at(css, components) + 1
+    assert _brace_depth_at(css, scripting) == 0
+
+
+def test_a_build_from_the_generated_imports_carries_the_layout_without_element_rules(
+    tmp_path: Path,
+) -> None:
+    """A host's own build gets the side-panel layout but not the shell's element styling."""
+    assert TAILWIND.exists(), "Tailwind is not installed: run `npm ci`"
+    entry = tmp_path / "entry.css"
+    entry.write_text(
+        f'@import "{(TAILWIND_PACKAGE / "index.css").as_posix()}" source(none);\n'
+        f'@import "{(CSS_DIR / "default_theme.css").as_posix()}";\n'
+        f'@import "{(CSS_DIR / "side_panel.css").as_posix()}";\n'
+    )
+    built = tmp_path / "built.css"
+
+    subprocess.run(  # noqa: S603
+        [str(TAILWIND), "-i", str(entry), "-o", str(built)],
+        check=True,
+        cwd=REPO_ROOT,
+        capture_output=True,
+    )
+
+    output = built.read_text()
+    assert ".side-panel-grid" in output
+    assert "on-surface" not in output
+
+
+def test_side_panel_stylesheet_has_no_base_layer() -> None:
+    assert "@layer base" not in (CSS_DIR / "side_panel.css").read_text()
