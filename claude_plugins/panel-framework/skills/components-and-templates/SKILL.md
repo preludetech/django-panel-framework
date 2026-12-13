@@ -178,6 +178,11 @@ mounts each:
 - `panelDropdownMenu`: opens, closes and positions a dropdown menu, moves focus into it on a
   keyboard open and closes on Esc, outside click and window scroll. Mounted by
   `cotton/panel-dropdown-menu.html`.
+- `searchChoice`: the keyboard combobox of `SearchChoiceField`: Up and Down move
+  `aria-activedescendant` through the options htmx swaps into the listbox, Enter or a click picks
+  (pk to the hidden input, label to the text box), Esc and an outside click close, and typing clears
+  the pk. Reads `data-min-term-length` from its root. Mounted by
+  `panel_framework/widgets/search_choice_input.html`.
 - `sidePanel`: owns the navigation dialog, its toggle and the mobile sheet's open state, and
   declares `running` (always false) for the shared close control. Mounted by the shell wrapper in
   `panel_framework/shell/base.html`, and by `cotton/panel-toolbar.html` when `sheet_key` is set.

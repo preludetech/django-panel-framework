@@ -112,6 +112,7 @@ class SearchChoiceField(forms.ModelChoiceField):
         self.search = search
         self.max_results = max_results
         self.min_term_length = min_term_length
+        self.widget.min_term_length = min_term_length
         self.no_results_message = no_results_message
 
     def search_results(self, term: str) -> SearchResults:

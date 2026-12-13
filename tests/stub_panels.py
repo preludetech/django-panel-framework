@@ -47,6 +47,7 @@ from panel_framework.bulk_actions import (
     RecordedBulkAction,
 )
 from panel_framework.context import PanelContext
+from panel_framework.forms import SearchChoiceField
 from panel_framework.filters import (
     BooleanFilter,
     ChoiceFilter,
@@ -816,6 +817,44 @@ class StubUploadPanel(Panel):
         return context
 
 
+def _search_stub_names(queryset: QuerySet, term: str) -> QuerySet:
+    return queryset.filter(name__icontains=term).order_by("name")
+
+
+class _StubPickForm(forms.Form):
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        # The model resolves lazily, so the field cannot be declared on the class.
+        self.fields["parent"] = SearchChoiceField(
+            _stub_model().objects.all(), search=_search_stub_names, max_results=5
+        )
+
+
+class StubPickAction(FormPanelAction):
+    """A dialog form that picks a stub by searching its name, answering 204
+    once a stub is chosen."""
+
+    label = "Pick"
+    action_name = "pick"
+    form_class = _StubPickForm
+    form_title = "Pick a stub"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return changed_response({})
+
+
+class StubPickPanel(Panel):
+    """A panel holding the search-to-pick dialog action."""
+
+    title = "Pick"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubPickAction()]
+
+
 class StubHiddenPanel(Panel):
     title = "Hidden"
 
@@ -885,6 +924,7 @@ class StubTabSet(TabSet):
         "childrows": StubChildRowsTablePanel,
         "compact": StubCompactTablePanel,
         "upload": StubUploadPanel,
+        "pick": StubPickPanel,
         "entries": StubEditableListPanel,
         "entries_capped": StubCappedEditableListPanel,
         "entries_add_another": StubAddAnotherEditableListPanel,

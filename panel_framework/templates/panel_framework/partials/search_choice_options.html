@@ -1,14 +1,13 @@
 {% comment %}
-The options a SearchChoiceField's search found, swapped in for the widget's
-listbox. Context: listbox_id, results (a SearchResults), no_results_message.
+The options a SearchChoiceField's search found, swapped into the widget's
+listbox. Context: listbox_id (the option ids extend it),
+results (a SearchResults), no_results_message.
 {% endcomment %}
-<div id="{{ listbox_id }}">
-    {% for value, label in results.options %}
-        <button type="button" data-value="{{ value }}" data-label="{{ label }}">{{ label }}</button>
-    {% endfor %}
-    {% if results.searched and not results.options %}
-        <p class="text-sm text-muted">{{ no_results_message }}</p>
-    {% elif results.more %}
-        <p class="text-sm text-muted">Keep typing to narrow the results.</p>
-    {% endif %}
-</div>
+{% for value, label in results.options %}
+    <button type="button" role="option" tabindex="-1" id="{{ listbox_id }}_option_{{ forloop.counter }}" aria-selected="false" data-value="{{ value }}" data-label="{{ label }}" class="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-2 aria-selected:bg-surface-2">{{ label }}</button>
+{% endfor %}
+{% if results.searched and not results.options %}
+    <p class="px-3 py-2 text-sm text-muted">{{ no_results_message }}</p>
+{% elif results.more %}
+    <p class="px-3 py-2 text-sm text-muted">More matches, keep typing</p>
+{% endif %}

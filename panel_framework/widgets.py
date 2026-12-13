@@ -64,6 +64,9 @@ class SearchChoiceInput(forms.Widget):
     search_include = ""
     #: The chosen row's label, set by the field when it builds its bound field.
     selected_label = ""
+    #: The shortest term the search answers, set by the field; the text box
+    #: skips a request for anything shorter.
+    min_term_length = 2
 
     @classmethod
     def listbox_id(cls, name: str) -> str:
@@ -78,4 +81,5 @@ class SearchChoiceInput(forms.Widget):
         context["widget"]["label"] = self.selected_label
         context["widget"]["search_url"] = self.search_url
         context["widget"]["search_include"] = self.search_include
+        context["widget"]["min_term_length"] = self.min_term_length
         return context

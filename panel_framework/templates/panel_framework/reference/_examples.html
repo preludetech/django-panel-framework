@@ -552,6 +552,19 @@ somewhere on the page to land.
     </section>
 
     <section class="space-y-6">
+        <h2>Search choice field</h2>
+
+        <div id="search-choice">
+            <p class="text-sm text-muted">Use to pick one row from a large list by typing. The options appear in a list under the box as the person types, and the arrow keys, Enter and Esc work it. Shown at rest: with no search address the box does not ask for options.</p>
+            <c-panel-card>
+                <form class="space-y-4">
+                    {% include "panel_framework/partials/form.html" with form=search_choice_form %}
+                </form>
+            </c-panel-card>
+        </div>
+    </section>
+
+    <section class="space-y-6">
         <h2>Reason dialog</h2>
 
         <div id="reason-dialog-required">

@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `panel_framework.forms.SearchChoiceField` picks one row by typing. A `FormPanelAction` answers its search at the action's own URL, and `SearchChoiceInput` is a combobox with list autocomplete: Up and Down move through the options, Enter picks, Esc closes the list and a click picks. `max_results`, `min_term_length` and `no_results_message` shape the answer. The component reference page shows it.
+
 ## [0.14.0] - 2026-12-13
 
 ```yaml

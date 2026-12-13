@@ -40,7 +40,7 @@ from panel_framework.panels import (
     table_region_context,
 )
 from panel_framework.tables import Column, DataTable
-from panel_framework.widgets import PanelClearableFileInput
+from panel_framework.widgets import PanelClearableFileInput, SearchChoiceInput
 
 __all__ = [
     "component_reference",
@@ -65,6 +65,16 @@ class _RequiredFileForm(forms.Form):
 
 def _file_field_initial() -> dict[str, object]:
     return {"title": "First aid", "attachment": _ExampleFile()}
+
+
+class _SearchChoiceForm(forms.Form):
+    # A plain field with the search widget: the page holds no queryset, so the
+    # box has no search URL and shows the field at rest.
+    person = forms.Field(widget=SearchChoiceInput, label="Person")
+
+
+def search_choice_form() -> forms.Form:
+    return _SearchChoiceForm(prefix="search-choice")
 
 
 # The page shows the same form more than once, so each takes its own prefix
@@ -125,6 +135,7 @@ EXAMPLE_CONTEXT: dict[str, object] = {
     "file_field_error_form": _FILE_FIELD_ERROR_FORM,
     "file_field_error_count": field_error_count(_FILE_FIELD_ERROR_FORM),
     "file_field_inline_form": file_field_inline_form(),
+    "search_choice_form": search_choice_form(),
 }
 
 

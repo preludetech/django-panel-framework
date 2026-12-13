@@ -1373,6 +1373,98 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Search choice field (widgets/search_choice_input.html). The text box
+    // follows the combobox pattern with list autocomplete: focus stays in the
+    // text box and aria-activedescendant names the highlighted option. The
+    // options are swapped into the listbox by htmx.
+    Alpine.data("searchChoice", () => ({
+        open: false,
+        activeIndex: -1,
+        announcement: "",
+        get expanded() {
+            return this.open;
+        },
+        get options() {
+            return Array.from(this.$refs.listbox.querySelectorAll('[role="option"]'));
+        },
+        get activeId() {
+            const option = this.options[this.activeIndex];
+            return option ? option.id : null;
+        },
+        close() {
+            this.open = false;
+            this.setActive(-1);
+        },
+        // The request is cancelled in the browser for a term the server
+        // would refuse anyway, and a term that is too short empties the list.
+        onBeforeRequest(event) {
+            const minimum = Number(this.$el.dataset.minTermLength || 0);
+            if (this.$refs.text.value.length >= minimum) return;
+            event.preventDefault();
+            this.$refs.listbox.replaceChildren();
+            this.announcement = "";
+            this.close();
+        },
+        onResults() {
+            const listbox = this.$refs.listbox;
+            const count = this.options.length;
+            this.open = count > 0 || listbox.textContent.trim() !== "";
+            this.setActive(-1);
+            if (count === 0) {
+                this.announcement = listbox.textContent.trim();
+            } else {
+                this.announcement = count === 1 ? "1 result" : `${count} results`;
+            }
+        },
+        // A changed term no longer names the row that was picked.
+        onInput() {
+            this.$refs.value.value = "";
+        },
+        onArrowDown(event) {
+            if (!this.open) return;
+            event.preventDefault();
+            this.setActive((this.activeIndex + 1) % this.options.length);
+        },
+        onArrowUp(event) {
+            if (!this.open) return;
+            event.preventDefault();
+            const count = this.options.length;
+            this.setActive(this.activeIndex <= 0 ? count - 1 : this.activeIndex - 1);
+        },
+        // Enter picks the highlighted option; with none highlighted it is
+        // left alone so it submits the form as usual.
+        onEnter(event) {
+            const option = this.options[this.activeIndex];
+            if (!this.open || !option) return;
+            event.preventDefault();
+            this.pick(option);
+        },
+        // preventDefault() marks this Escape as consumed so a dialog around
+        // the field does not treat the same key as its own dismissal.
+        onEscape(event) {
+            if (!this.open) return;
+            event.preventDefault();
+            this.close();
+        },
+        onListClick(event) {
+            const option = event.target.closest('[role="option"]');
+            if (option) this.pick(option);
+        },
+        setActive(index) {
+            this.options.forEach((option, position) => {
+                option.setAttribute("aria-selected", position === index ? "true" : "false");
+            });
+            this.activeIndex = index;
+            const option = this.options[index];
+            if (option) option.scrollIntoView({ block: "nearest" });
+        },
+        pick(option) {
+            this.$refs.value.value = option.dataset.value;
+            this.$refs.text.value = option.dataset.label;
+            this.close();
+        },
+    }));
+
     // Dropdown menu component (cotton/panel-dropdown-menu.html)
     Alpine.data("panelDropdownMenu", () => ({
         open: false,

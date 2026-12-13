@@ -52,6 +52,7 @@ COMPONENT_NAMES = [
     "list",
     "heading",
     "file-field",
+    "search-choice",
     "callout",
     "reason-dialog",
     "lazy-panel",

@@ -134,7 +134,7 @@ def test_a_search_option_carries_the_pk_it_picks(mock_site_context: Site) -> Non
 
 
 @pytest.mark.django_db
-def test_a_search_with_more_matches_than_the_cap_answers_the_cap_and_a_keep_typing_line(
+def test_a_search_with_more_matches_than_the_cap_answers_the_cap_and_a_more_matches_line(
     mock_site_context: Site,
 ) -> None:
     for number in range(4):
@@ -143,11 +143,11 @@ def test_a_search_with_more_matches_than_the_cap_answers_the_cap_and_a_keep_typi
     response = _get(_PickAction(), {"parent__search": "match"})
 
     assert len(_option_labels(response)) == 3
-    assert _hint_lines(response) == ["Keep typing to narrow the results."]
+    assert _hint_lines(response) == ["More matches, keep typing"]
 
 
 @pytest.mark.django_db
-def test_a_search_with_exactly_the_cap_of_matches_has_no_keep_typing_line(
+def test_a_search_with_exactly_the_cap_of_matches_has_no_more_matches_line(
     mock_site_context: Site,
 ) -> None:
     for number in range(3):
@@ -200,8 +200,50 @@ def test_a_search_answers_into_the_listbox_the_widget_renders(
     dialog = _root(_get(_PickAction(), {}))
     search = _root(_get(_PickAction(), {"parent__search": "ada"}))
 
-    (listbox_id,) = dialog.xpath("//input[@name='parent__search']/@hx-target")
-    assert listbox_id == f"#{search.xpath('//div[@id]/@id')[0]}"
+    (target,) = dialog.xpath("//input[@name='parent__search']/@hx-target")
+    (listbox_id,) = dialog.xpath("//div[@role='listbox']/@id")
+    assert target == f"#{listbox_id}"
+    assert not search.xpath("//div[@id]")
+
+
+@pytest.mark.django_db
+def test_the_search_text_box_carries_the_combobox_attributes(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+    dialog = _root(_get(_PickAction(), {}))
+
+    (text_box,) = dialog.xpath("//input[@name='parent__search']")
+    (listbox,) = dialog.xpath("//div[@role='listbox']")
+    assert text_box.get("role") == "combobox"
+    assert text_box.get("aria-autocomplete") == "list"
+    assert text_box.get("aria-expanded") == "false"
+    assert text_box.get("aria-controls") == listbox.get("id")
+    assert dialog.xpath("//*[@role='status']")
+
+
+@pytest.mark.django_db
+def test_each_search_option_is_a_listbox_option_with_its_own_id(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+    make_stub("Ada King")
+
+    options = _root(_get(_PickAction(), {"parent__search": "ada"})).xpath(
+        "//button[@role='option']"
+    )
+
+    assert len(options) == 2
+    assert len({option.get("id") for option in options}) == 2
+
+
+@pytest.mark.django_db
+def test_the_widget_carries_the_fields_minimum_term_length(
+    mock_site_context: Site,
+) -> None:
+    dialog = _root(_get(_PickAction(), {}))
+
+    assert dialog.xpath("//*[@data-min-term-length]/@data-min-term-length") == ["2"]
 
 
 @pytest.mark.django_db
@@ -354,4 +396,4 @@ def test_an_action_points_the_text_box_at_its_own_url_with_the_row(
     assert text_box.get("hx-get") == "/test/__actions/pick"
     assert text_box.get("hx-trigger") == "input changed delay:300ms"
     assert text_box.get("hx-include") == "#app-modal-body [name='item']"
-    assert text_box.get("hx-swap") == "outerHTML"
+    assert text_box.get("hx-swap") == "innerHTML"

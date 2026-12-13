@@ -499,7 +499,7 @@ message. A host that shows a failed response some other way sets
 `panel_framework.forms.SearchChoiceField(queryset, search=...)` is a `ModelChoiceField` that picks one
 row by typing. `search(queryset, term)` narrows the field's own queryset, so an option is always a
 row the field accepts on submit, which stays `ModelChoiceField`'s own "Select a valid choice" check.
-`max_results` (20) caps the options and a "Keep typing to narrow the results." line follows when more
+`max_results` (20) caps the options and a "More matches, keep typing" line follows when more
 matched; a term shorter than `min_term_length` (2) answers no options; `no_results_message` words the
 empty answer.
 
@@ -509,6 +509,14 @@ A row-scoped action resolves its row first, so a search for a missing or out-of-
 The widget is `panel_framework.widgets.SearchChoiceInput`: a hidden input with the pk and a text box
 showing the chosen label. The label is read from the form's own copy of the field, so a queryset the
 form scopes in `__init__` labels the value.
+
+The text box follows the WAI-ARIA combobox pattern with list autocomplete (`role="combobox"`,
+`aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`). The options
+fill a `role="listbox"` and each is a `role="option"`; a visually hidden `role="status"` line
+announces the count or the empty message. `Alpine.data("searchChoice")` drives it: Up and Down move
+the highlight, Enter picks it (with none highlighted, Enter submits the form), Esc closes the list,
+a click picks and a click outside closes. Typing clears the hidden pk, so a half-edited label never
+submits the old row. A term shorter than `min_term_length` sends no request.
 
 ### Bulk actions
 
