@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 
 from django import forms
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.db.models import Model, QuerySet
 
-__all__ = ["REASON_LENGTH", "ReasonForm"]
+from panel_framework.widgets import SearchChoiceInput
+
+__all__ = [
+    "REASON_LENGTH",
+    "ReasonForm",
+    "SearchCallable",
+    "SearchChoiceField",
+    "SearchResults",
+]
 
 #: The longest reason a dialog accepts unless its form says otherwise.
 REASON_LENGTH = 500
@@ -65,3 +76,74 @@ class ReasonForm(forms.Form):
                 else self.reason_detail_label
             )
         return self.reason_required_label if required else self.reason_label
+
+
+type SearchCallable[M: Model] = Callable[[QuerySet[M], str], QuerySet[M]]
+
+
+@dataclass(frozen=True)
+class SearchResults:
+    """What a search for a term found: the options to show, whether more rows
+    matched than are shown, and whether the term was long enough to search."""
+
+    options: list[tuple[str, str]]
+    more: bool
+    searched: bool
+
+
+class SearchChoiceField(forms.ModelChoiceField):
+    """Picks one row of `queryset` by typing. The search callable narrows the
+    field's own queryset, so a result can never be a row the field would
+    refuse on submit."""
+
+    widget = SearchChoiceInput
+
+    def __init__(
+        self,
+        queryset: QuerySet,
+        *,
+        search: SearchCallable,
+        max_results: int = 20,
+        min_term_length: int = 2,
+        no_results_message: str = "No matches.",
+        **kwargs: object,
+    ) -> None:
+        super().__init__(queryset, **kwargs)
+        self.search = search
+        self.max_results = max_results
+        self.min_term_length = min_term_length
+        self.no_results_message = no_results_message
+
+    def search_results(self, term: str) -> SearchResults:
+        """At most `max_results` options, and whether more matched."""
+        if len(term) < self.min_term_length:
+            return SearchResults(options=[], more=False, searched=False)
+        rows = list(self.search(self.queryset, term)[: self.max_results + 1])
+        return SearchResults(
+            options=[
+                (str(self.prepare_value(row)), self.label_from_instance(row))
+                for row in rows[: self.max_results]
+            ],
+            more=len(rows) > self.max_results,
+            searched=True,
+        )
+
+    def get_bound_field(self, form: forms.BaseForm, field_name: str) -> forms.BoundField:
+        """Hand the widget the chosen row's label. A form deep-copies its
+        fields, so the field here is the one whose queryset the form may have
+        scoped; the widget never holds a field of its own."""
+        bound_field = super().get_bound_field(form, field_name)
+        self.widget.selected_label = self._label_of(bound_field.value())
+        return bound_field
+
+    def _label_of(self, value: object) -> str:
+        """The label of the row `value` names, or empty for a value that names
+        no row of the queryset."""
+        if value in self.empty_values:
+            return ""
+        key = self.to_field_name or "pk"
+        try:
+            row = self.queryset.get(**{key: value})
+        except (ObjectDoesNotExist, ValueError, TypeError, ValidationError):
+            return ""
+        return self.label_from_instance(row)

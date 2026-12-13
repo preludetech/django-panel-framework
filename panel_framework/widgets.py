@@ -6,7 +6,11 @@ import os
 
 from django import forms
 
-__all__ = ["PanelClearableFileInput"]
+__all__ = ["SEARCH_SUFFIX", "PanelClearableFileInput", "SearchChoiceInput"]
+
+#: Appended to a search field's name to name its text box and the query
+#: parameter that carries the term.
+SEARCH_SUFFIX = "__search"
 
 
 class PanelClearableFileInput(forms.ClearableFileInput):
@@ -41,4 +45,37 @@ class PanelClearableFileInput(forms.ClearableFileInput):
         input_id = context["widget"]["attrs"].get("id")
         if input_id:
             context["widget"]["checkbox_id"] = f"{input_id}_clear"
+        return context
+
+
+class SearchChoiceInput(forms.Widget):
+    """A text box that searches for a row and a hidden input that holds the
+    chosen pk. The text box asks `search_url` for options as the user types;
+    without a `search_url` it is a plain text box beside the pk."""
+
+    template_name = "panel_framework/widgets/search_choice_input.html"
+    use_fieldset = False
+
+    #: The action URL the options come from, set by the action that renders
+    #: the field.
+    search_url = ""
+    #: A selector for the inputs the search request must carry besides the
+    #: text, such as the row a row-scoped action acts on.
+    search_include = ""
+    #: The chosen row's label, set by the field when it builds its bound field.
+    selected_label = ""
+
+    @classmethod
+    def listbox_id(cls, name: str) -> str:
+        return f"{name}_search_listbox"
+
+    def get_context(
+        self, name: str, value: object, attrs: dict[str, object] | None
+    ) -> dict[str, object]:
+        context = super().get_context(name, value, attrs)
+        context["widget"]["search_name"] = f"{name}{SEARCH_SUFFIX}"
+        context["widget"]["listbox_id"] = self.listbox_id(name)
+        context["widget"]["label"] = self.selected_label
+        context["widget"]["search_url"] = self.search_url
+        context["widget"]["search_include"] = self.search_include
         return context

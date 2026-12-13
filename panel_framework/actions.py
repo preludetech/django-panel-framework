@@ -29,8 +29,12 @@ from django.template.loader import render_to_string
 
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
-from panel_framework.forms import ReasonForm
-from panel_framework.widgets import PanelClearableFileInput
+from panel_framework.forms import ReasonForm, SearchChoiceField
+from panel_framework.widgets import (
+    SEARCH_SUFFIX,
+    PanelClearableFileInput,
+    SearchChoiceInput,
+)
 
 if TYPE_CHECKING:
     from panel_framework.panels import EditableListPanel
@@ -406,6 +410,7 @@ class FormPanelAction(ModalPanelAction):
             if not queried.errors:
                 form = queried
         self._mark_refresh_fields(ctx, form)
+        self._mark_search_fields(ctx, form)
         self._use_framework_file_widgets(form)
         return form
 
@@ -415,6 +420,7 @@ class FormPanelAction(ModalPanelAction):
             **{**self.get_form_kwargs(ctx), "data": None, "files": None}
         )
         self._mark_refresh_fields(ctx, form)
+        self._mark_search_fields(ctx, form)
         self._use_framework_file_widgets(form)
         return form
 
@@ -445,6 +451,53 @@ class FormPanelAction(ModalPanelAction):
                     "hx-swap": "innerHTML",
                 }
             )
+
+    def _mark_search_fields(self, ctx: PanelContext, form: forms.BaseForm) -> None:
+        """Point each search field's text box at this action's URL, with the
+        row a row-scoped action acts on, so a search is answered by the action
+        that holds the dialog."""
+        url = self.get_action_url(ctx)
+        include = f"#app-modal-body [name='{self.row_param}']" if self.row_param else ""
+        for field in form.fields.values():
+            if isinstance(field, SearchChoiceField):
+                widget = cast(SearchChoiceInput, field.widget)
+                widget.search_url = url
+                widget.search_include = include
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        """The dialog, or the options of a search field when the GET carries
+        its `__search` term. A row-scoped action resolves its row first, so a
+        search for a missing or out-of-scope row is a 404 like its dialog."""
+        if not any(key.endswith(SEARCH_SUFFIX) for key in ctx.request.GET):
+            return super().render_fragment(ctx)
+        if self.row_param:
+            self.get_row_object(ctx)
+        form = self.get_unbound_form(ctx)
+        for name, field in form.fields.items():
+            key = f"{form.add_prefix(name)}{SEARCH_SUFFIX}"
+            if isinstance(field, SearchChoiceField) and key in ctx.request.GET:
+                return self._search_response(
+                    ctx, form, name, field, ctx.request.GET[key]
+                )
+        return super().render_fragment(ctx)
+
+    def _search_response(
+        self,
+        ctx: PanelContext,
+        form: forms.BaseForm,
+        name: str,
+        field: SearchChoiceField,
+        term: str,
+    ) -> HttpResponse:
+        return render(
+            ctx.request,
+            "panel_framework/partials/search_choice_options.html",
+            {
+                "listbox_id": SearchChoiceInput.listbox_id(form.add_prefix(name)),
+                "results": field.search_results(term),
+                "no_results_message": field.no_results_message,
+            },
+        )
 
     def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
         return self.form_title

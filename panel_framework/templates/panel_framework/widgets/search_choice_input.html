@@ -1,0 +1,3 @@
+<input type="hidden" name="{{ widget.name }}"{% if widget.value != None %} value="{{ widget.value }}"{% endif %}>
+<input type="text" name="{{ widget.search_name }}" value="{{ widget.label }}" autocomplete="off"{% include "django/forms/widgets/attrs.html" %}{% if widget.search_url %} hx-get="{{ widget.search_url }}" hx-trigger="input changed delay:300ms" hx-target="#{{ widget.listbox_id }}" hx-swap="outerHTML"{% if widget.search_include %} hx-include="{{ widget.search_include }}"{% endif %}{% endif %}>
+<div id="{{ widget.listbox_id }}"></div>

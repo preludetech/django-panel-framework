@@ -494,6 +494,22 @@ callout and Save works again. A response that carries a toast of its own gets no
 message. A host that shows a failed response some other way sets
 `event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler.
 
+### Picking a row by searching
+
+`panel_framework.forms.SearchChoiceField(queryset, search=...)` is a `ModelChoiceField` that picks one
+row by typing. `search(queryset, term)` narrows the field's own queryset, so an option is always a
+row the field accepts on submit, which stays `ModelChoiceField`'s own "Select a valid choice" check.
+`max_results` (20) caps the options and a "Keep typing to narrow the results." line follows when more
+matched; a term shorter than `min_term_length` (2) answers no options; `no_results_message` words the
+empty answer.
+
+On a `FormPanelAction` the text box asks the action's own URL for options with `<field>__search=<term>`.
+A GET without that parameter, or naming a field that is not a `SearchChoiceField`, renders the dialog.
+A row-scoped action resolves its row first, so a search for a missing or out-of-scope row is a 404.
+The widget is `panel_framework.widgets.SearchChoiceInput`: a hidden input with the pk and a text box
+showing the chosen label. The label is read from the form's own copy of the field, so a queryset the
+form scopes in `__init__` labels the value.
+
 ### Bulk actions
 
 `panel_framework.bulk_actions` holds row selection and the action that runs once over the

@@ -1,0 +1,357 @@
+"""Tests for SearchChoiceField: the options a search answers, the dialog's
+validation of a picked value and how a chosen value survives a re-render."""
+
+from __future__ import annotations
+
+from typing import cast
+
+import lxml.html
+import pytest
+
+from django import forms
+from django.contrib.sites.models import Site
+from django.core.exceptions import PermissionDenied
+from django.db.models import Model, QuerySet
+from django.http import Http404, HttpRequest, HttpResponse
+from django.test import RequestFactory
+
+from panel_framework.actions import FormPanelAction
+from panel_framework.context import PanelContext
+from panel_framework.forms import SearchChoiceField
+from panel_framework.views import _handle_action, _ResolvedAction
+from tests.helpers import make_staff_user, make_stub
+from tests.stub_models import StubModel
+from tests.stub_panels import RecordingCapabilityConfig
+
+
+def _search_by_name(queryset: QuerySet[StubModel], term: str) -> QuerySet[StubModel]:
+    return queryset.filter(name__icontains=term).order_by("name")
+
+
+class _PickForm(forms.Form):
+    parent = SearchChoiceField(
+        StubModel.objects.all(),
+        search=_search_by_name,
+        max_results=3,
+        no_results_message="Nothing here.",
+    )
+
+
+class _ScopedPickForm(forms.Form):
+    parent = SearchChoiceField(StubModel.objects.all(), search=_search_by_name)
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["parent"].queryset = StubModel.objects.filter(is_active=True)
+
+
+class _NameAndPickForm(_PickForm):
+    name = forms.CharField()
+
+
+class _PickAction(FormPanelAction):
+    label = "Pick"
+    action_name = "pick"
+    form_class = _PickForm
+    form_title = "Pick one"
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return HttpResponse("saved")
+
+
+class _ScopedPickAction(_PickAction):
+    form_class = _ScopedPickForm
+
+
+class _NonSearchAction(_PickAction):
+    form_class = _NameAndPickForm
+
+
+class _GuardedPickAction(_PickAction):
+    capability = "stub.pick"
+
+
+class _RowPickAction(_PickAction):
+    row_param = "item"
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[Model]:
+        return cast(QuerySet[Model], StubModel.objects.filter(is_active=True))
+
+
+def _ctx(request: HttpRequest) -> PanelContext:
+    return PanelContext(
+        request=request,
+        instance=None,
+        base_url="/test",
+        name="",
+        config=RecordingCapabilityConfig,
+    )
+
+
+def _get(action: FormPanelAction, query: dict[str, str]) -> HttpResponse:
+    request = RequestFactory().get("/", query)
+    request.user = make_staff_user()
+    return action.render_fragment(_ctx(request))
+
+
+def _post(action: FormPanelAction, data: dict[str, str]) -> HttpResponse:
+    request = RequestFactory().post("/", data)
+    request.user = make_staff_user()
+    return action.handle_submit(_ctx(request))
+
+
+def _root(response: HttpResponse) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+
+
+def _option_labels(response: HttpResponse) -> list[str]:
+    return _root(response).xpath("//button[@data-value]/@data-label")
+
+
+def _hint_lines(response: HttpResponse) -> list[str]:
+    return [p.text_content() for p in _root(response).xpath("//p")]
+
+
+@pytest.mark.django_db
+def test_a_search_answers_the_options_whose_names_match(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+    make_stub("Grace Hopper")
+
+    response = _get(_PickAction(), {"parent__search": "ada"})
+
+    assert _option_labels(response) == ["Ada Lovelace"]
+
+
+@pytest.mark.django_db
+def test_a_search_option_carries_the_pk_it_picks(mock_site_context: Site) -> None:
+    row = make_stub("Ada Lovelace")
+
+    response = _get(_PickAction(), {"parent__search": "ada"})
+
+    assert _root(response).xpath("//button/@data-value") == [str(row.pk)]
+
+
+@pytest.mark.django_db
+def test_a_search_with_more_matches_than_the_cap_answers_the_cap_and_a_keep_typing_line(
+    mock_site_context: Site,
+) -> None:
+    for number in range(4):
+        make_stub(f"match-{number}")
+
+    response = _get(_PickAction(), {"parent__search": "match"})
+
+    assert len(_option_labels(response)) == 3
+    assert _hint_lines(response) == ["Keep typing to narrow the results."]
+
+
+@pytest.mark.django_db
+def test_a_search_with_exactly_the_cap_of_matches_has_no_keep_typing_line(
+    mock_site_context: Site,
+) -> None:
+    for number in range(3):
+        make_stub(f"match-{number}")
+
+    response = _get(_PickAction(), {"parent__search": "match"})
+
+    assert len(_option_labels(response)) == 3
+    assert _hint_lines(response) == []
+
+
+@pytest.mark.django_db
+def test_a_term_shorter_than_the_minimum_answers_no_options(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+
+    response = _get(_PickAction(), {"parent__search": "a"})
+
+    assert _option_labels(response) == []
+    assert _hint_lines(response) == []
+
+
+@pytest.mark.django_db
+def test_a_search_with_no_match_answers_the_no_results_message(
+    mock_site_context: Site,
+) -> None:
+    response = _get(_PickAction(), {"parent__search": "zzz"})
+
+    assert _option_labels(response) == []
+    assert _hint_lines(response) == ["Nothing here."]
+
+
+@pytest.mark.django_db
+def test_a_search_never_offers_a_row_outside_the_forms_scoped_queryset(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Active one")
+    make_stub("Active two", is_active=False)
+
+    response = _get(_ScopedPickAction(), {"parent__search": "active"})
+
+    assert _option_labels(response) == ["Active one"]
+
+
+@pytest.mark.django_db
+def test_a_search_answers_into_the_listbox_the_widget_renders(
+    mock_site_context: Site,
+) -> None:
+    dialog = _root(_get(_PickAction(), {}))
+    search = _root(_get(_PickAction(), {"parent__search": "ada"}))
+
+    (listbox_id,) = dialog.xpath("//input[@name='parent__search']/@hx-target")
+    assert listbox_id == f"#{search.xpath('//div[@id]/@id')[0]}"
+
+
+@pytest.mark.django_db
+def test_a_search_get_to_an_action_the_user_may_not_use_is_refused_like_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    RecordingCapabilityConfig.reset(answer=False, scope=make_stub())
+    request = RequestFactory().get("/", {"parent__search": "ada"})
+    request.user = make_staff_user()
+
+    with pytest.raises(PermissionDenied):
+        _handle_action(request, _ResolvedAction(_GuardedPickAction(), _ctx(request)))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("item", ["", "999999", "not-a-number"])
+def test_a_search_get_to_a_row_action_with_a_missing_row_is_a_404(
+    mock_site_context: Site, item: str
+) -> None:
+    with pytest.raises(Http404):
+        _get(_RowPickAction(), {"parent__search": "ada", "item": item})
+
+
+@pytest.mark.django_db
+def test_a_search_get_to_a_row_action_with_an_out_of_scope_row_is_a_404(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub(is_active=False)
+
+    with pytest.raises(Http404):
+        _get(_RowPickAction(), {"parent__search": "ada", "item": str(row.pk)})
+
+
+@pytest.mark.django_db
+def test_a_search_get_to_a_row_action_with_an_in_scope_row_answers_options(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub("Ada Lovelace")
+
+    response = _get(_RowPickAction(), {"parent__search": "ada", "item": str(row.pk)})
+
+    assert _option_labels(response) == ["Ada Lovelace"]
+
+
+@pytest.mark.django_db
+def test_a_get_without_a_search_term_renders_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    response = _get(_PickAction(), {})
+
+    assert "Pick one" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_get_whose_search_names_a_plain_field_renders_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    response = _get(_NonSearchAction(), {"name__search": "ada"})
+
+    assert "Pick one" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_post_of_a_pk_outside_the_queryset_is_a_field_error(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub(is_active=False)
+
+    response = _post(_ScopedPickAction(), {"parent": str(row.pk)})
+
+    assert response.status_code == 422
+    assert "Select a valid choice" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_post_of_a_pk_inside_the_queryset_is_accepted(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub()
+
+    response = _post(_PickAction(), {"parent": str(row.pk)})
+
+    assert response.content == b"saved"
+
+
+@pytest.mark.django_db
+def test_a_chosen_value_survives_a_422_rerender_with_its_label(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub("Ada Lovelace")
+
+    response = _post(_NonSearchAction(), {"parent": str(row.pk), "name": ""})
+
+    assert response.status_code == 422
+    root = _root(response)
+    assert root.xpath("//input[@type='hidden'][@name='parent']/@value") == [
+        str(row.pk)
+    ]
+    assert root.xpath("//input[@name='parent__search']/@value") == ["Ada Lovelace"]
+
+
+@pytest.mark.django_db
+def test_a_scoped_queryset_set_in_init_labels_the_chosen_value(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub("Ada Lovelace")
+    form = _ScopedPickForm({"parent": str(row.pk)})
+
+    html = str(form["parent"])
+
+    assert 'value="Ada Lovelace"' in html
+
+
+@pytest.mark.django_db
+def test_a_value_outside_the_scoped_queryset_shows_no_label(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub("Ada Lovelace", is_active=False)
+    form = _ScopedPickForm({"parent": str(row.pk)})
+
+    root = _root(HttpResponse(str(form["parent"])))
+
+    assert root.xpath("//input[@name='parent__search']/@value") == [""]
+    assert root.xpath("//input[@type='hidden']/@value") == [str(row.pk)]
+
+
+@pytest.mark.django_db
+def test_a_field_outside_an_action_is_a_text_box_and_a_pk_field(
+    mock_site_context: Site,
+) -> None:
+    root = _root(HttpResponse(str(_PickForm()["parent"])))
+
+    assert root.xpath("//input[@type='hidden'][@name='parent']")
+    assert root.xpath("//input[@name='parent__search']")
+    assert root.xpath("//input/@hx-get") == []
+
+
+@pytest.mark.django_db
+def test_an_action_points_the_text_box_at_its_own_url_with_the_row(
+    mock_site_context: Site,
+) -> None:
+    request = RequestFactory().get("/", {"item": str(make_stub().pk)})
+    request.user = make_staff_user()
+
+    form = _RowPickAction().get_form(_ctx(request))
+    (text_box,) = _root(HttpResponse(str(form["parent"]))).xpath(
+        "//input[@name='parent__search']"
+    )
+
+    assert text_box.get("hx-get") == "/test/__actions/pick"
+    assert text_box.get("hx-trigger") == "input changed delay:300ms"
+    assert text_box.get("hx-include") == "#app-modal-body [name='item']"
+    assert text_box.get("hx-swap") == "outerHTML"
