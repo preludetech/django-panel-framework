@@ -348,6 +348,8 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `default_sort` | the `sort_field` the queryset's own ordering already applies |
 | `noun`, `noun_singular` | the words the caption, footer, selection bar and bulk dialogs use; empty means the model's verbose names |
 | `get_filters()` | the table's filters |
+| `get_request_columns(request)` | classmethod: the columns for this request. Override it when the columns depend on who is asking; it returns `get_columns()` by default. Sorting, the header, the card layout and the column span read it, while the startup checks read `get_columns()` |
+| `get_request_filters(request)` | classmethod: the filters for this request, `get_filters()` by default. Parsing, filtering, the chips and the toolbar read it, the startup checks read `get_filters()`. A key that is not lowercase letters, digits and underscores, or is `q`, `sort`, `page` or `export`, raises `ImproperlyConfigured` when the request reads it |
 | `get_export_columns()` | the export's columns; an empty list turns the export off |
 | `prepare_export_rows(request, rows)` | classmethod called once per export chunk, before that chunk's cells are read; set per-row attributes your export columns read, loading related data for the whole chunk instead of one query per row. Does nothing by default |
 | `get_row_label(row)` | the accessible name of the row's selection checkbox |

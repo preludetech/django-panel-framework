@@ -18,6 +18,14 @@ requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
 
+### Added
+
+- `DataTable.get_request_columns(request)` and `DataTable.get_request_filters(request)` let a table vary its columns and filters per request. Both return `get_columns()` / `get_filters()` by default. Every request-time read uses them; the system checks still read the static sets. A request filter key that breaks the filter-key rules raises `ImproperlyConfigured`.
+
+### Changed
+
+- `table_region_context` takes the `request` as a required keyword argument, so a host that calls it directly passes it.
+
 ### Fixed
 
 - A searchable data table that declares no filters labels its no-results reset link "Clear search" instead of "Clear filters". A table with filters keeps "Clear filters", and the link clears the same things as before. The table context gains `has_filters`; a custom `empty_state_template_name` can read it.

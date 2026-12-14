@@ -113,6 +113,7 @@ def promote_bulk_actions(
 def table_region_context(
     table: type[DataTable],
     *,
+    request: HttpRequest,
     noun: str,
     entry_count: str,
     bulk_entries: list[BulkActionEntry],
@@ -122,7 +123,7 @@ def table_region_context(
     full-width cell must cover. Shared by a table panel and by any page that
     renders a table region without a panel."""
     promoted, overflow = promote_bulk_actions(bulk_entries)
-    columns = table.get_columns()
+    columns = table.get_request_columns(request)
     return {
         "noun": noun,
         "entry_count": entry_count,
@@ -573,6 +574,7 @@ class DataTablePanel(Panel):
         context.update(
             table_region_context(
                 self.data_table,
+                request=self.request,
                 noun=self.noun(self.request),
                 entry_count=self.entry_count(
                     self.request, cast(Page, context["page_obj"])

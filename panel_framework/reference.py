@@ -262,6 +262,7 @@ def _render_table(
     context.update(
         table_region_context(
             table,
+            request=request,
             noun=table.noun,
             entry_count=entry_count_text(
                 cast(Page, context["page_obj"]), table.noun_singular, table.noun

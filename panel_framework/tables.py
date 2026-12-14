@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
@@ -32,6 +33,25 @@ if TYPE_CHECKING:
 #: A filter with more options than this opens with a search field that narrows
 #: them by label.
 FILTER_SEARCH_THRESHOLD = 8
+
+_TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
+_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export"}
+
+
+def is_valid_filter_key(key: str) -> bool:
+    """Whether `key` can name a filter's query parameter without clashing with
+    the table's own parameters."""
+    return bool(_TABLE_KEY_PATTERN.fullmatch(key)) and key not in _RESERVED_FILTER_KEYS
+
+
+def filter_key_message(owner: str, key: str) -> str:
+    """The error text for a filter key `is_valid_filter_key` rejects, naming
+    `owner`, the table that declares it."""
+    return (
+        f"{owner} declares a filter key '{key}', which must match "
+        f"'{_TABLE_KEY_PATTERN.pattern}' and must not be one of "
+        f"{', '.join(sorted(_RESERVED_FILTER_KEYS))}."
+    )
 
 
 @dataclass(frozen=True)
@@ -379,6 +399,31 @@ class DataTable:
         """Filters this table's rows may be narrowed by, in toolbar order."""
         return []
 
+    @classmethod
+    def get_request_columns(cls, request: HttpRequest) -> list[Column]:
+        """The columns for this request. A table whose columns depend on who is
+        asking overrides this; the request-free set stays what the checks read."""
+        return cls.get_columns()
+
+    @classmethod
+    def get_request_filters(cls, request: HttpRequest) -> list[TableFilter]:
+        """The filters for this request. A table whose filters depend on who is
+        asking overrides this; the request-free set stays what the checks read."""
+        return cls.get_filters()
+
+    @classmethod
+    def _request_filters(cls, request: HttpRequest) -> list[TableFilter]:
+        """`get_request_filters`, with each filter held to the rules the startup
+        check holds the static filters to: a filter chosen per request is never
+        seen by that check."""
+        filters = cls.get_request_filters(request)
+        for table_filter in filters:
+            if not is_valid_filter_key(table_filter.key):
+                raise ImproperlyConfigured(
+                    filter_key_message(cls.__name__, table_filter.key)
+                )
+        return filters
+
     @staticmethod
     def get_row_label(row: object) -> str:
         """One row's accessible name, for its selection checkbox's aria-label."""
@@ -412,7 +457,7 @@ class DataTable:
         what a person sees narrowing the table, in the words the toolbar uses."""
         entries = (
             _toolbar_entry(request, query, table_filter)
-            for table_filter in cls.get_filters()
+            for table_filter in cls._request_filters(request)
         )
         return [str(entry["chip_text"]) for entry in entries if entry["values"]]
 
@@ -429,14 +474,16 @@ class DataTable:
         search = request.GET.get(f"{key}-q", "").strip()
         sort = request.GET.get(f"{key}-sort", "")
         sortable_fields = {
-            column.sort_field for column in cls.get_columns() if column.sortable
+            column.sort_field
+            for column in cls.get_request_columns(request)
+            if column.sortable
         }
         sort_field = sort[1:] if sort.startswith("-") else sort
         if sort_field not in sortable_fields:
             sort = ""
         filters: dict[str, list[str]] = {}
         choices: dict[str, list[tuple[str, str]]] = {}
-        for table_filter in cls.get_filters():
+        for table_filter in cls._request_filters(request):
             values = [
                 value
                 for value in request.GET.getlist(f"{key}-{table_filter.key}")
@@ -475,7 +522,7 @@ class DataTable:
                 search_filter |= Q(**{f"{search_field}__icontains": query.search})
             queryset = queryset.filter(search_filter)
 
-        for table_filter in cls.get_filters():
+        for table_filter in cls._request_filters(request):
             values = query.filters.get(table_filter.key)
             if values:
                 queryset = table_filter.apply(request, queryset, values)
@@ -522,7 +569,7 @@ class DataTable:
         region_id: str,
     ) -> dict[str, object]:
         """Everything the table's region template needs to render one page."""
-        columns = cls.get_columns()
+        columns = cls.get_request_columns(request)
         page_obj = cls.get_rows(request, queryset, query)
 
         def _sort_state(column: Column) -> Literal["asc", "desc", ""]:
@@ -558,7 +605,7 @@ class DataTable:
             if sorted_by:
                 announcement += f", sorted by {sorted_by}"
 
-        filters = cls.get_filters()
+        filters = cls._request_filters(request)
         # A filter with no choices for this request has nothing to offer, so
         # it is left off the toolbar, "Add filter" and the phone sheet alike.
         toolbar = [

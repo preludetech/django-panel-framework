@@ -21,14 +21,13 @@ from django.utils.module_loading import import_string
 from panel_framework.config import PanelFrameworkConfig, config
 from panel_framework.field_display import label_for_field
 from panel_framework.panels import DataTablePanel, EditableListPanel, Panel
-from panel_framework.tables import DataTable
+from panel_framework.tables import DataTable, filter_key_message, is_valid_filter_key
 
 # Deferred: views.py imports panels.py and tables.py, not this module, so
 # importing it here carries no cycle.
 from panel_framework.views import ListViewConfig, ListViewPanel
 
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
-_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export"}
 
 EDITABLE_LIST_PANEL_ERROR_ID = "panel_framework.E009"
 
@@ -437,17 +436,13 @@ def filter_key_errors(cls: type) -> list[CheckMessage]:
         return []
     errors: list[CheckMessage] = []
     for table_filter in data_table.get_filters():
-        if (
-            _TABLE_KEY_PATTERN.fullmatch(table_filter.key)
-            and table_filter.key not in _RESERVED_FILTER_KEYS
-        ):
+        if is_valid_filter_key(table_filter.key):
             continue
         errors.append(
             Error(
-                f"{cls.__name__}'s {data_table.__name__} declares a filter "
-                f"key '{table_filter.key}', which must match "
-                f"'{_TABLE_KEY_PATTERN.pattern}' and must not be one of "
-                f"{', '.join(sorted(_RESERVED_FILTER_KEYS))}.",
+                filter_key_message(
+                    f"{cls.__name__}'s {data_table.__name__}", table_filter.key
+                ),
                 hint="Use a filter key of lowercase letters, digits and "
                 "underscores, other than q, sort, page or export.",
                 id="panel_framework.E007",

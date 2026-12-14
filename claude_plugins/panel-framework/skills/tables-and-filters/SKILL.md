@@ -25,6 +25,12 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   name.
 - `default_sort`: the `sort_field` the queryset's own ordering already applies, so that column's
   header reads as sorted and its first click flips the direction.
+- `get_request_columns(request)` and `get_request_filters(request)`: classmethods that return
+  `get_columns()` / `get_filters()` by default. Override them when the columns or filters depend on
+  who is asking. Every request-time read (sort, filter parsing, the toolbar, chips, the column
+  span) uses them; the system checks keep reading the static `get_columns()` / `get_filters()`, so
+  keep the static sets valid. A request filter key that breaks the filter-key rules raises
+  `ImproperlyConfigured`.
 - `get_filters()`, `get_export_columns()` and `get_row_label(row)`. An empty export list turns the
   export off. `get_row_label` is the accessible name of a row's selection checkbox.
 - `prepare_export_rows(cls, request, rows: list[Model]) -> None`: a classmethod called once per export
