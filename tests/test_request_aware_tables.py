@@ -74,28 +74,34 @@ def _context(request: HttpRequest) -> dict[str, object]:
     )
 
 
-def test_a_sort_is_accepted_only_for_a_column_the_request_adds() -> None:
-    with_extras = _RequestAwareTable.parse_query(
+def test_a_sort_is_accepted_for_a_column_the_request_adds() -> None:
+    query = _RequestAwareTable.parse_query(
         _request(extras="1", **{"stub-sort": "sat_score"}), "stub"
     )
-    without_extras = _RequestAwareTable.parse_query(
+
+    assert query.sort == "sat_score"
+
+
+def test_a_sort_is_dropped_for_a_column_the_request_does_not_add() -> None:
+    query = _RequestAwareTable.parse_query(
         _request(**{"stub-sort": "sat_score"}), "stub"
     )
 
-    assert with_extras.sort == "sat_score"
-    assert without_extras.sort == ""
+    assert query.sort == ""
 
 
-def test_a_filter_value_is_kept_only_for_a_filter_the_request_adds() -> None:
-    with_extras = _RequestAwareTable.parse_query(
+def test_a_filter_value_is_kept_for_a_filter_the_request_adds() -> None:
+    query = _RequestAwareTable.parse_query(
         _request(extras="1", **{"stub-score": "10"}), "stub"
     )
-    without_extras = _RequestAwareTable.parse_query(
-        _request(**{"stub-score": "10"}), "stub"
-    )
 
-    assert with_extras.filters == {"score": ["10"]}
-    assert without_extras.filters == {}
+    assert query.filters == {"score": ["10"]}
+
+
+def test_a_filter_value_is_dropped_for_a_filter_the_request_does_not_add() -> None:
+    query = _RequestAwareTable.parse_query(_request(**{"stub-score": "10"}), "stub")
+
+    assert query.filters == {}
 
 
 @pytest.mark.django_db
@@ -120,43 +126,54 @@ def test_a_request_added_filter_is_listed_in_the_applied_filter_text() -> None:
 
 
 @pytest.mark.django_db
-def test_the_context_carries_the_request_columns_and_filters() -> None:
-    plain = _context(_request())
-    extras = _context(_request(extras="1"))
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({}, ["Name", "Kind", "SAT score"]),
+        ({"extras": "1"}, ["Name", "Kind", "SAT score", "Score"]),
+    ],
+)
+def test_the_context_carries_the_request_columns(
+    params: dict[str, str], expected: list[str]
+) -> None:
+    context = _context(_request(**params))
 
-    assert [c.header for c in plain["columns"]] == ["Name", "Kind", "SAT score"]  # type: ignore[attr-defined]
-    assert [c.header for c in extras["columns"]] == [  # type: ignore[attr-defined]
-        "Name",
-        "Kind",
-        "SAT score",
-        "Score",
-    ]
-    assert [entry["filter"].key for entry in plain["toolbar"]] == ["kind", "active"]  # type: ignore[attr-defined]
-    assert [entry["filter"].key for entry in extras["toolbar"]] == [  # type: ignore[attr-defined]
-        "kind",
-        "active",
-        "score",
-    ]
+    assert [c.header for c in context["columns"]] == expected  # type: ignore[attr-defined]
 
 
 @pytest.mark.django_db
-def test_the_table_colspan_counts_the_request_columns() -> None:
-    plain = table_region_context(
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({}, ["kind", "active"]),
+        ({"extras": "1"}, ["kind", "active", "score"]),
+    ],
+)
+def test_the_context_carries_the_request_filters(
+    params: dict[str, str], expected: list[str]
+) -> None:
+    context = _context(_request(**params))
+
+    assert [entry["filter"].key for entry in context["toolbar"]] == expected  # type: ignore[attr-defined]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [({}, 3), ({"extras": "1"}, 4)],
+)
+def test_the_table_colspan_counts_the_request_columns(
+    params: dict[str, str], expected: int
+) -> None:
+    context = table_region_context(
         _RequestAwareTable,
-        request=_request(),
-        noun="stubs",
-        entry_count="0 stubs",
-        bulk_entries=[],
-    )
-    extras = table_region_context(
-        _RequestAwareTable,
-        request=_request(extras="1"),
+        request=_request(**params),
         noun="stubs",
         entry_count="0 stubs",
         bulk_entries=[],
     )
 
-    assert extras["table_colspan"] == plain["table_colspan"] + 1  # type: ignore[operator]
+    assert context["table_colspan"] == expected
 
 
 def test_the_startup_check_reads_only_the_static_filters() -> None:
@@ -172,16 +189,28 @@ def test_the_startup_check_reads_only_the_static_filters() -> None:
     assert filter_key_errors(_BadOnRequestPanel) == []
 
 
-@pytest.mark.parametrize("bad_key", ["page", "Bad Key!"])
-def test_a_request_filter_with_an_invalid_key_raises(bad_key: str) -> None:
+def _bad_key_table(bad_key: str) -> type[_RequestAwareTable]:
     class _BadKeyTable(_RequestAwareTable):
         @classmethod
         def get_request_filters(cls, request: HttpRequest) -> list[TableFilter]:
             return [ChoiceFilter(bad_key, "Bad", lookup="kind", choices=[("a", "A")])]
 
-    request = _request()
+    return _BadKeyTable
 
+
+@pytest.mark.parametrize("bad_key", ["page", "Bad Key!"])
+def test_parsing_a_query_with_an_invalid_request_filter_key_raises(
+    bad_key: str,
+) -> None:
     with pytest.raises(ImproperlyConfigured, match="declares a filter key"):
-        _BadKeyTable.parse_query(request, "stub")
+        _bad_key_table(bad_key).parse_query(_request(), "stub")
+
+
+@pytest.mark.parametrize("bad_key", ["page", "Bad Key!"])
+def test_listing_applied_filters_with_an_invalid_request_filter_key_raises(
+    bad_key: str,
+) -> None:
     with pytest.raises(ImproperlyConfigured, match="declares a filter key"):
-        _BadKeyTable.applied_filter_text(request, TableQuery(key="stub"))
+        _bad_key_table(bad_key).applied_filter_text(
+            _request(), TableQuery(key="stub")
+        )
