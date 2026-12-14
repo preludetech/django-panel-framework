@@ -98,12 +98,34 @@ work with JavaScript off.
         {% endfor %}
     </div>
 {% endpartialdef %}
+{% partialdef free-input %}
+    {% comment %}
+    A free-input filter: its field or fields and an Apply button, in a GET
+    form of its own that carries the table's other state as hidden inputs.
+    {% endcomment %}
+    <form method="get"
+          action="{{ page_url }}"
+          hx-get="{{ base_url }}"
+          hx-target="#{{ region_id }}"
+          hx-swap="outerHTML"
+          class="mt-1 w-64 space-y-3 {% if nested %}ps-2{% else %}bg-surface border border-border rounded-md shadow-lg absolute z-10 p-3{% endif %}">
+        {% for name, value in entry.form_hidden_inputs %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        {% include "panel_framework/partials/filter_free_input.html" %}
+        <div class="flex justify-end border-t border-border pt-2">
+            <c-panel-button type="submit" variant="primary" size="small">Apply</c-panel-button>
+        </div>
+    </form>
+{% endpartialdef %}
 {% partialdef filter-popover %}
     {% comment %}
-    The body of one filter's popover: a checklist for a grouped filter,
-    otherwise a link per choice.
+    The body of one filter's popover: a field form for a free-input filter, a
+    checklist for a grouped filter, otherwise a link per choice.
     {% endcomment %}
-    {% if entry.filter.widget == "grouped_checklist" %}
+    {% if entry.filter.widget == "text" or entry.filter.widget == "range" %}
+        {% partial free-input %}
+    {% elif entry.filter.widget == "grouped_checklist" %}
         {% partial grouped-checklist %}
     {% else %}
         {% with choices=entry.choices %}

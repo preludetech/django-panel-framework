@@ -395,9 +395,14 @@ never read each other's parameters. Build a link to another state of a table fro
 | `BooleanFilter` | a field, when its value is `"1"` |
 | `ToggleFilter` | nothing itself: the table reads the switch from its query |
 | `PeriodFilter` | a date field within the last N calendar days, today included, from midnight in the project's time zone |
+| `TextFilter` | a field containing the typed text, case ignored |
+| `NumberRangeFilter` | a numeric field between two typed numbers, either end optional; the ORM gets an `int` or `float`, never a `Decimal` |
+| `DateRangeFilter` | a date field between two typed dates, either end optional; the ORM gets a `YYYY-MM-DD` string |
 
-`widget` is `"chips"`, `"select"` or `"grouped_checklist"` (with `get_groups` returning the
-headings). `multiple = False` makes a filter single-select. `always_shown` draws a filter with no
+`widget` is `"chips"`, `"select"`, `"grouped_checklist"` (with `get_groups` returning the
+headings), `"text"` or `"range"`. The last two are free input: the filter has no choices and
+always renders. A range filter's ends travel as `from:<value>` and `to:<value>` values of one
+parameter. `TableFilter.chip_text(values, labels)` words the applied chip. `multiple = False` makes a filter single-select. `always_shown` draws a filter with no
 value set. A filter with a `default` always has a selection, so its chip has no remove control. A
 value that fails `validate` is dropped, never an error. Filtering and sorting both return to page
 1. A filter with more than `panel_framework.tables.FILTER_SEARCH_THRESHOLD` options opens with a

@@ -606,14 +606,14 @@ class DataTable:
                 announcement += f", sorted by {sorted_by}"
 
         filters = cls._request_filters(request)
-        # A filter with no choices for this request has nothing to offer, so
-        # it is left off the toolbar, "Add filter" and the phone sheet alike.
+        # A choice filter with no choices for this request has nothing to
+        # offer, so it is left off the toolbar, "Add filter" and the phone
+        # sheet alike. A free-input filter offers a field, not choices.
         toolbar = [
             entry
-            for entry in (
-                _toolbar_entry(request, query, table_filter) for table_filter in filters
-            )
-            if entry["choices"]
+            for table_filter in filters
+            if (entry := _toolbar_entry(request, query, table_filter))["choices"]
+            or table_filter.widget in ("text", "range")
         ]
         filter_keys = [table_filter.key for table_filter in filters]
 
@@ -771,12 +771,7 @@ def _toolbar_entry(
     if choices is None:
         choices = table_filter.get_choices(request)
     labels = [label for value, label in choices if value in values]
-    joined_labels = ", ".join(labels)
-    chip_text = (
-        table_filter.label
-        if joined_labels == table_filter.label
-        else f"{table_filter.label}: {joined_labels}"
-    )
+    chip_text = table_filter.chip_text(values, labels) if values else ""
 
     def _choice(value: str, label: str) -> dict[str, object]:
         return {
@@ -801,9 +796,13 @@ def _toolbar_entry(
         # A long list of options opens with a search field above it.
         "searchable": len(choices) > FILTER_SEARCH_THRESHOLD,
     }
+    if table_filter.widget == "text":
+        entry["text_value"] = values[0] if values else ""
+    elif table_filter.widget == "range":
+        ends = dict(value.split(":", 1) for value in values)
+        entry["from_value"] = ends.get("from", "")
+        entry["to_value"] = ends.get("to", "")
     if table_filter.widget == "grouped_checklist":
-        # The checklist is a form of its own, so it carries the rest of the
-        # table's state and leaves out this filter's own values.
         entry["groups"] = [
             {
                 "label": group,
@@ -811,6 +810,9 @@ def _toolbar_entry(
             }
             for group, members in table_filter.get_groups(request)
         ]
+    if table_filter.widget in ("grouped_checklist", "text", "range"):
+        # These controls are forms of their own, so each carries the rest of
+        # the table's state and leaves out this filter's own values.
         entry["form_hidden_inputs"] = hidden_inputs(
             request, query, exclude=("page", table_filter.key)
         )

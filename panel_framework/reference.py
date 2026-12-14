@@ -29,6 +29,12 @@ from panel_framework.actions import (
     count_phrase,
     field_error_count,
 )
+from panel_framework.filters import (
+    DateRangeFilter,
+    NumberRangeFilter,
+    TableFilter,
+    TextFilter,
+)
 from panel_framework.forms import ReasonForm
 from panel_framework.panels import (
     BulkActionEntry,
@@ -240,6 +246,19 @@ class CompactExampleTable(_ExampleTable):
     compact = True
 
 
+class FreeInputFiltersExampleTable(_ExampleTable):
+    """A table offering the three free-input filters. The rows are static, so
+    the filters change the toolbar and the URL but not the rows."""
+
+    @staticmethod
+    def get_filters() -> list[TableFilter]:
+        return [
+            TextFilter("name", "Name", lookup="name"),
+            NumberRangeFilter("pages", "Pages", lookup="pages"),
+            DateRangeFilter("published", "Published", lookup="published"),
+        ]
+
+
 def _render_table(
     request: HttpRequest,
     table: type[DataTable],
@@ -273,6 +292,16 @@ def _render_table(
     return render_to_string(
         "panel_framework/panels/data_table_region.html",
         {**context, "request": request},
+    )
+
+
+def _render_free_input_filters_table(request: HttpRequest) -> SafeString:
+    return _render_table(
+        request,
+        FreeInputFiltersExampleTable,
+        EXAMPLE_ITEMS,
+        "freeinput",
+        "data-table-free-input-filters-region",
     )
 
 
@@ -400,6 +429,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             "compact",
             "data-table-compact-region",
         ),
+        "free_input_filters": _render_free_input_filters_table(request),
     }
     contacts = [
         ("Nomsa Dlamini", "Mother, 082 555 0101"),
@@ -441,4 +471,8 @@ def component_reference(
     request: HttpRequest,
     template_name: str = "panel_framework/reference/component_reference.html",
 ) -> HttpResponse:
+    if request.headers.get("HX-Request"):
+        # A filter in the free-input example swaps its own region, so the
+        # answer is that region and not the whole page.
+        return HttpResponse(_render_free_input_filters_table(request))
     return render(request, template_name, example_context(request))

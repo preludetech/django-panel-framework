@@ -1278,6 +1278,19 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // A range filter's From and To inputs have no name. Each end travels as a
+    // prefixed value ("from:5", "to:9") of one URL parameter, written into the
+    // named hidden input beside it, left empty while its end is blank.
+    Alpine.data("rangeFilter", () => ({
+        sync() {
+            ["from", "to"].forEach((side) => {
+                const input = this.$root.querySelector(`[data-range-input="${side}"]`);
+                const hidden = this.$root.querySelector(`[data-range-value="${side}"]`);
+                hidden.value = input.value === "" ? "" : `${side}:${input.value}`;
+            });
+        },
+    }));
+
     Alpine.data("eventRefresh", () => ({
         _handlers: [],
         init() {

@@ -45,6 +45,8 @@ when htmx swaps this fragment in.
                             {% endfor %}
                         </select>
                     </label>
+                {% elif entry.filter.widget == "text" or entry.filter.widget == "range" %}
+                    {% include "panel_framework/partials/filter_free_input.html" with sheet=True %}
                 {% elif entry.filter.widget == "grouped_checklist" %}
                     <fieldset class="space-y-2 border-0 p-0" {% if entry.searchable %}x-data="filterSearch"{% endif %}>
                         <legend class="px-0 text-xs font-semibold uppercase tracking-wide text-muted">{{ entry.filter.label }}</legend>

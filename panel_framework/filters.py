@@ -8,7 +8,8 @@ that never varies per declaration, `__init__` holds what does.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from django.db.models import QuerySet
@@ -18,9 +19,12 @@ from django.utils import timezone
 __all__ = [
     "BooleanFilter",
     "ChoiceFilter",
+    "DateRangeFilter",
+    "NumberRangeFilter",
     "PeriodFilter",
     "RelatedChoiceFilter",
     "TableFilter",
+    "TextFilter",
     "ToggleFilter",
 ]
 
@@ -42,8 +46,10 @@ class TableFilter:
     #: "chips" for a toggle group, "select" for a <select>,
     #: "grouped_checklist" for a checkbox per choice under the headings
     #: `get_groups` returns, for a filter with many values. Only the
-    #: control; `multiple` decides how many values the filter holds.
-    widget: Literal["chips", "select", "grouped_checklist"] = "chips"
+    #: control; `multiple` decides how many values the filter holds. "text"
+    #: and "range" are free input: the person types a value, so the filter has
+    #: no choices and always renders.
+    widget: Literal["chips", "select", "grouped_checklist", "text", "range"] = "chips"
     #: Whether several values may be selected at once. A single-select filter
     #: replaces its selection on toggle and keeps only the first valid value
     #: from the query string.
@@ -96,6 +102,16 @@ class TableFilter:
         kept = [value for value in values if value in allowed]
         return kept if self.multiple else kept[:1]
 
+    def chip_text(self, values: list[str], labels: list[str]) -> str:
+        """The text of this filter's applied chip: the label alone when the
+        selected choices' labels read the same, else the label and them.
+        `values` is the validated selection and `labels` the labels of the
+        choices it selects, empty for a free-input filter."""
+        joined_labels = ", ".join(labels)
+        if joined_labels == self.label:
+            return self.label
+        return f"{self.label}: {joined_labels}"
+
     def toggled(self, values: list[str], value: str) -> list[str]:
         """The selection a choice link for `value` leads to: `value` removed
         if selected, appended if not; for a single-select filter, `value`
@@ -144,7 +160,7 @@ class RelatedChoiceFilter(TableFilter):
     `validate` drops it.
     """
 
-    widget: Literal["chips", "select", "grouped_checklist"] = "select"
+    widget: Literal["chips", "select", "grouped_checklist", "text", "range"] = "select"
 
     def __init__(
         self,
@@ -239,3 +255,144 @@ class PeriodFilter(ChoiceFilter):
         )
         start = midnight - timedelta(days=days[0] - 1)
         return queryset.filter(**{f"{self.field}__gte": start})
+
+
+class TextFilter(TableFilter):
+    """Rows whose `lookup` field contains the typed text, case ignored."""
+
+    widget = "text"
+    multiple = False
+
+    def get_choices(self, request: HttpRequest) -> list[tuple[str, str]]:
+        return []
+
+    def validate(
+        self,
+        values: list[str],
+        request: HttpRequest,
+        choices: list[tuple[str, str]] | None = None,
+    ) -> list[str]:
+        # PostgreSQL rejects a NUL in a string, so one typed or sent by hand
+        # would otherwise raise when the query runs.
+        stripped = (value.strip() for value in values)
+        return [value for value in stripped if value and "\x00" not in value][:1]
+
+    def apply(
+        self, request: HttpRequest, queryset: QuerySet, values: list[str]
+    ) -> QuerySet:
+        return queryset.filter(**{f"{self.lookup}__icontains": values[0]})
+
+    def chip_text(self, values: list[str], labels: list[str]) -> str:
+        return f'{self.label} contains "{values[0]}"'
+
+
+class _RangeFilter[Bound: (Decimal, date)](TableFilter):
+    """Rows whose `lookup` field lies between a "from" and a "to" end, either
+    of which may be left open. Subclasses say how an end is parsed, written
+    and handed to the ORM."""
+
+    widget = "range"
+    #: The `type` of the From and To inputs.
+    input_type: str = "text"
+
+    def get_choices(self, request: HttpRequest) -> list[tuple[str, str]]:
+        return []
+
+    def parse_bound(self, raw: str) -> Bound | None:
+        """The end `raw` writes, or `None` when it writes no valid end."""
+        raise NotImplementedError
+
+    def format_bound(self, bound: Bound) -> str:
+        """The text of `bound` that travels in the URL and shows in the chip."""
+        raise NotImplementedError
+
+    def lookup_value(self, bound: Bound) -> int | float | str:
+        """`bound` as the value the ORM lookup compares against."""
+        raise NotImplementedError
+
+    def validate(
+        self,
+        values: list[str],
+        request: HttpRequest,
+        choices: list[tuple[str, str]] | None = None,
+    ) -> list[str]:
+        # Each end travels as its own value under the one URL parameter,
+        # prefixed, because blank values are dropped before validate and a lone
+        # "to" would otherwise read as a "from".
+        ends: dict[str, Bound] = {}
+        for value in values:
+            side, _, raw = value.partition(":")
+            if side in ("from", "to") and (parsed := self.parse_bound(raw)) is not None:
+                ends[side] = parsed
+        if "from" in ends and "to" in ends and ends["from"] > ends["to"]:
+            return []
+        return [
+            f"{side}:{self.format_bound(ends[side])}"
+            for side in ("from", "to")
+            if side in ends
+        ]
+
+    def lookup_bound(self, values: list[str], side: str) -> int | float | str | None:
+        """The ORM value of the `side` end among validated `values`, or `None`
+        when that end is open."""
+        for value in values:
+            prefix, _, raw = value.partition(":")
+            if prefix == side and (bound := self.parse_bound(raw)) is not None:
+                return self.lookup_value(bound)
+        return None
+
+    def apply(
+        self, request: HttpRequest, queryset: QuerySet, values: list[str]
+    ) -> QuerySet:
+        for side, lookup in (("from", "gte"), ("to", "lte")):
+            if (bound := self.lookup_bound(values, side)) is not None:
+                queryset = queryset.filter(**{f"{self.lookup}__{lookup}": bound})
+        return queryset
+
+    def chip_text(self, values: list[str], labels: list[str]) -> str:
+        ends = dict(value.split(":", 1) for value in values)
+        if "from" in ends and "to" in ends:
+            return f"{self.label}: {ends['from']} to {ends['to']}"
+        if "from" in ends:
+            return f"{self.label}: from {ends['from']}"
+        return f"{self.label}: up to {ends['to']}"
+
+
+class NumberRangeFilter(_RangeFilter[Decimal]):
+    """A numeric field between two typed numbers. The ORM gets an `int` or a
+    `float`, never a `Decimal`, so a lookup into a JSON value compares numbers
+    with numbers."""
+
+    input_type = "number"
+
+    def parse_bound(self, raw: str) -> Decimal | None:
+        try:
+            bound = Decimal(raw.strip())
+        except InvalidOperation:
+            return None
+        return bound if bound.is_finite() else None
+
+    def format_bound(self, bound: Decimal) -> str:
+        return format(bound.normalize(), "f")
+
+    def lookup_value(self, bound: Decimal) -> int | float:
+        return int(bound) if bound == bound.to_integral_value() else float(bound)
+
+
+class DateRangeFilter(_RangeFilter[date]):
+    """A date field between two typed dates. The ORM gets a `YYYY-MM-DD`
+    string, which a date column and a JSON text value both compare."""
+
+    input_type = "date"
+
+    def parse_bound(self, raw: str) -> date | None:
+        try:
+            return date.fromisoformat(raw.strip())
+        except ValueError:
+            return None
+
+    def format_bound(self, bound: date) -> str:
+        return bound.isoformat()
+
+    def lookup_value(self, bound: date) -> str:
+        return bound.isoformat()

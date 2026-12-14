@@ -160,9 +160,20 @@ worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
 - `ToggleFilter`: an on/off switch that narrows nothing itself; the table reads it from its query.
 - `PeriodFilter`: rows whose date field falls in the last N calendar days, today included, counted
   from midnight in the project's time zone.
+- `TextFilter`: rows whose field contains the typed text, case ignored; one value, blank or NUL
+  dropped.
+- `NumberRangeFilter` and `DateRangeFilter`: rows whose field lies between a typed From and To,
+  either end optional. The ends travel as `from:<v>` and `to:<v>` values of one parameter, because
+  blank values are dropped before `validate` and a lone To would otherwise read as a From. A From
+  after the To drops the filter. The ORM gets an `int` or `float` (never a `Decimal`) or a
+  `YYYY-MM-DD` string.
 
 `widget` picks the control: `"chips"`, `"select"` or `"grouped_checklist"` (checkboxes under the
-headings `get_groups` returns, for a filter with many values). `multiple = False` makes a filter
+headings `get_groups` returns, for a filter with many values), or `"text"` and `"range"` for free
+input. A free-input filter has no choices and always renders in the toolbar, "Add filter" and the
+phone sheet; the `rangeFilter` Alpine component copies each visible From/To input into its named
+hidden input. `chip_text(values, labels)` words an applied chip: override it for a filter whose
+chip is not `Label: value`. `multiple = False` makes a filter
 single-select. `always_shown` draws the filter with no value set; otherwise it appears once
 applied or opened from "Add filter". A filter with a `default` always has a selection, so its chip
 has no remove control and "Clear all" returns it to the default. A value that fails `validate`
