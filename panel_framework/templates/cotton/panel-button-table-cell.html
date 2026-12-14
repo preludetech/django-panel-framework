@@ -10,7 +10,8 @@ Attributes:
            (a <c-modal-trigger>), labelled by `label`.
   post     With `url`: the button posts to `url` on click (hx-post, nothing
            swapped) instead of opening a dialog, labelled by `label`. The
-           row parameter the action reads goes in `hx-vals`.
+           row parameter the action reads is in `url`'s query string, which
+           the action accepts on a POST.
   label    The trigger's text, with `url`. Without `url` the default slot is
            the button's content.
   variant  "secondary" (default); "link" for a text action.

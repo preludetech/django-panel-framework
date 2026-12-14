@@ -245,6 +245,20 @@ def test_get_row_object_returns_the_row_the_parameter_names(
 
 
 @pytest.mark.django_db
+def test_get_row_object_reads_the_row_from_the_query_string_of_a_post(
+    mock_site_context: Site,
+) -> None:
+    """A post-on-click button posts to the row URL with an empty body: the
+    row parameter is only in the query string. It used to answer 404."""
+    item = make_stub()
+    request = RequestFactory().post(f"/?item={item.pk}")
+
+    row = StubScopedRowAction().get_row_object(_ctx(request))
+
+    assert row == item
+
+
+@pytest.mark.django_db
 def test_get_row_object_reads_the_row_once_per_request(
     mock_site_context: Site, django_assert_max_num_queries
 ) -> None:

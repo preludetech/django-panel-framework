@@ -189,11 +189,16 @@ class PanelAction:
 
     def get_row_object(self, ctx: PanelContext) -> Model:
         """The row `row_param` names, from `get_row_queryset`, read once per
-        request. A missing, malformed or out-of-scope value is a 404."""
+        request, from the body of a POST or else the query string. A missing, malformed or out-of-scope value is a 404."""
         if self.row_param is None:
             raise ImproperlyConfigured(f"{type(self).__name__} sets no row_param.")
-        params = ctx.request.POST if ctx.request.method == "POST" else ctx.request.GET
-        value = params.get(self.row_param, "")
+        # A post-on-click button posts to the row URL with an empty body, so
+        # the row parameter is in the query string; a form posts it as a
+        # hidden input in the body, which wins.
+        value = ""
+        if ctx.request.method == "POST":
+            value = ctx.request.POST.get(self.row_param, "")
+        value = value or ctx.request.GET.get(self.row_param, "")
 
         def load() -> Model:
             # A value the pk field cannot parse is the same miss as an
@@ -336,7 +341,8 @@ class PostOnClickAction(PanelAction):
 
     `perform` does the work and returns the changed row, so `success_events`
     fire for it. The trigger renders as `<c-panel-button-table-cell post>`,
-    which posts the row's `row_param` and swaps nothing. There is no template,
+    which posts to the row URL (its query string names the row through
+    `row_param`) and swaps nothing. There is no template,
     so a GET answers 405.
     """
 

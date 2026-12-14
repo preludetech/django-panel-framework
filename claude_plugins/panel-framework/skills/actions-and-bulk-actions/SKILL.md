@@ -33,8 +33,10 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
 (a GET answers 405). Override `perform(ctx) -> Model | None`; `handle_submit` calls it and answers
 with `success_events` for the row it returns. The permission seam applies as for any action, so a
 denied POST answers 403 and `perform` never runs. Its trigger is
-`<c-panel-button-table-cell url="{{ action_url }}" post="true" label="..." hx-vals=... />`: small,
-`secondary`, `hx-post` to `url` with `hx-swap="none"`, and no modal trigger.
+`<c-panel-button-table-cell url="{{ action_url }}" post="true" label="..." />`: small,
+`secondary`, `hx-post` to `url` with `hx-swap="none"`, and no modal trigger. Pass the row's
+action URL: its query string carries the row parameter, which `get_row_object` reads on a POST
+when the body has none.
 
 ### The confirm dialog
 

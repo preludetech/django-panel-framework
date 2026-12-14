@@ -444,8 +444,9 @@ fragment.
 
 `PostOnClickAction` is a row action with no dialog. Set `row_param`, `get_row_queryset` and
 `success_events`, and override `perform(ctx)`, which returns the changed row; the action answers with `success_events` and has no template, so a GET is 405. Its
-trigger is `<c-panel-button-table-cell url="..." post="true" label="..." hx-vals='{"row": "1"}' />`,
-which posts on click and swaps nothing.
+trigger is `<c-panel-button-table-cell url="..." post="true" label="..." />`, with the row's
+`row_action_url`: it posts on click and swaps nothing, and the row parameter travels in the
+URL's query string, which `get_row_object` reads on a POST.
 
 `ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the
 hooks `get_title` and `get_confirm_context`. `refusal_response(ctx, *, title, message,
