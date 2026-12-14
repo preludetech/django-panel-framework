@@ -1780,8 +1780,9 @@ def _no_scope_response(
 ) -> HttpResponse:
     """The reply for a user who reaches no scope.
 
-    A user who may create one gets the landing that offers to. Otherwise they
-    go to `no_scope_url_name`, or get a 404 when the host names none.
+    A user who may create one gets the landing that offers to. Otherwise the
+    host's `refuse` may raise PermissionDenied; if it returns, they go to
+    `no_scope_url_name`, or get a 404 when the host names none.
     """
     create_url_name = scope_config.create_url_name
     if create_url_name is not None and scope_config.can_create(request.user):
@@ -1802,6 +1803,7 @@ def _no_scope_response(
                 },
             },
         )
+    scope_config.refuse_access(request, None)
     if scope_config.no_scope_url_name is None:
         raise Http404
     url = reverse(scope_config.no_scope_url_name)
@@ -1826,9 +1828,10 @@ def scope_root_view(
     The remembered scope is used when the user can still reach it, otherwise
     the first accessible one. A user who reaches no scope but may create one
     gets a landing that offers to create it. A user who reaches no scope and
-    may not create one is redirected to `scope_config.no_scope_url_name` when
-    that is set, otherwise Http404 is raised, as it is when the chosen scope
-    shows them no section.
+    may not create one is first passed to the host's `refuse` with a slug of
+    None, which may raise PermissionDenied. Otherwise they are redirected to
+    `scope_config.no_scope_url_name` when that is set, or Http404 is raised,
+    as it is when the chosen scope shows them no section.
     """
     scope, accessible = _chosen_scope(request, scope_config)
     if scope is None:

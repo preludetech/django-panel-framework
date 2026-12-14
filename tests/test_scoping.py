@@ -16,7 +16,7 @@ from django import forms
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.messages import get_messages
 from django.contrib.sessions.backends.db import SessionStore
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import IntegrityError
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
@@ -35,8 +35,8 @@ from panel_framework.views import (
 from tests.helpers import add_member, make_staff_user, make_workspace
 from tests.stub_models import StubModel, Workspace
 from tests.stub_panels import (
-    CreateFormCalls,
     STUB_CONFIG,
+    CreateFormCalls,
     ScopeCreationGate,
     StubMenulessConfig,
     scoped_stub_config,
@@ -1264,3 +1264,122 @@ class TestScopeActivation:
         )
 
         assert activation_log == []
+
+
+class TestRefuse:
+    """A host's `refuse` can turn the framework's 404 into a reason."""
+
+    def _config_refusing(self, calls: list[str | None]) -> ScopeConfig:
+        def refuse(request: HttpRequest, slug: str | None) -> None:
+            calls.append(slug)
+            raise PermissionDenied
+
+        return dataclasses.replace(workspace_scope_without_create(), refuse=refuse)
+
+    def _root_request(self, user: AbstractBaseUser) -> HttpRequest:
+        request = RequestFactory().get(reverse("panel_framework_test:scoped_root"))
+        request.user = user
+        request.session = SessionStore()
+        return request
+
+    def test_resolve_scope_raises_permission_denied_with_the_slug(self) -> None:
+        user = make_staff_user()
+        calls: list[str | None] = []
+        request = _scoped_request(user, "other")
+
+        with pytest.raises(PermissionDenied):
+            resolve_scope(
+                request,
+                self._config_refusing(calls),
+                "other",
+                url_name=SCOPED_URL_NAME,
+            )
+
+        assert calls == ["other"]
+
+    def test_resolve_scope_without_refuse_is_a_404(self) -> None:
+        user = make_staff_user()
+        request = _scoped_request(user, "other")
+
+        with pytest.raises(Http404):
+            resolve_scope(
+                request,
+                workspace_scope_without_create(),
+                "other",
+                url_name=SCOPED_URL_NAME,
+            )
+
+    def test_resolve_scope_that_returns_lets_the_404_stand(self) -> None:
+        user = make_staff_user()
+        calls: list[str | None] = []
+        config = dataclasses.replace(
+            workspace_scope_without_create(),
+            refuse=lambda request, slug: calls.append(slug),
+        )
+
+        with pytest.raises(Http404):
+            resolve_scope(
+                _scoped_request(user, "other"),
+                config,
+                "other",
+                url_name=SCOPED_URL_NAME,
+            )
+
+        assert calls == ["other"]
+
+    def test_resolve_scope_for_a_reachable_scope_never_calls_it(self) -> None:
+        user, _ = _user_with("Acme")
+        calls: list[str | None] = []
+
+        resolve_scope(
+            _scoped_request(user, "acme"),
+            dataclasses.replace(
+                workspace_scope_without_create(),
+                refuse=lambda request, slug: calls.append(slug),
+            ),
+            "acme",
+            url_name=SCOPED_URL_NAME,
+        )
+
+        assert calls == []
+
+    def test_scope_root_calls_it_with_none_for_a_user_who_reaches_nothing(
+        self,
+    ) -> None:
+        calls: list[str | None] = []
+
+        with pytest.raises(PermissionDenied):
+            scope_root_view(
+                self._root_request(make_staff_user()),
+                config=scoped_stub_config(),
+                scope_config=self._config_refusing(calls),
+                url_name=SCOPED_URL_NAME,
+            )
+
+        assert calls == [None]
+
+    def test_scope_root_for_a_user_who_reaches_a_scope_never_calls_it(self) -> None:
+        user, _ = _user_with("Acme")
+        calls: list[str | None] = []
+
+        response = scope_root_view(
+            self._root_request(user),
+            config=scoped_stub_config(),
+            scope_config=dataclasses.replace(
+                workspace_scope_without_create(),
+                refuse=lambda request, slug: calls.append(slug),
+            ),
+            url_name=SCOPED_URL_NAME,
+        )
+
+        assert response.status_code == 302
+        assert calls == []
+
+    def test_scope_root_without_refuse_is_a_404(self) -> None:
+        with pytest.raises(Http404):
+            scope_root_view(
+                self._root_request(make_staff_user()),
+                config=scoped_stub_config(),
+                scope_config=workspace_scope_without_create(),
+                url_name=SCOPED_URL_NAME,
+            )

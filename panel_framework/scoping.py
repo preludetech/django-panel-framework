@@ -52,6 +52,13 @@ class ScopeConfig:
     create one. `activate` returns a context manager that
     `panel_framework_view` holds open around everything it does once the scope
     is resolved. The root, create and redirect views do not call it.
+
+    A host that can say why a user is refused sets `refuse`. It is called with
+    the request and the slug just before the framework answers 404 for a scope
+    the user cannot reach, and with `None` where the user reaches no scope at
+    all and may not create one. It may raise `PermissionDenied` to give a
+    reason; returning lets the 404 stand. The framework knows nothing of why a
+    host refuses.
     """
 
     model: type[Model]
@@ -75,6 +82,7 @@ class ScopeConfig:
     # Wraps the rest of a scoped request once the scope is resolved, for
     # example to activate the scope's timezone.
     activate: Callable[[Model], AbstractContextManager[None]] | None = None
+    refuse: Callable[[HttpRequest, str | None], None] | None = None
 
     def __post_init__(self) -> None:
         # A system check cannot find a dataclass handed to a view, so a bad
@@ -122,6 +130,11 @@ class ScopeConfig:
     def can_create(self, user: AbstractBaseUser) -> bool:
         """Whether `user` may create a scope: false when the host set no `may_create`."""
         return self.may_create is not None and self.may_create(user)
+
+    def refuse_access(self, request: HttpRequest, slug: str | None) -> None:
+        """Give the host's `refuse` the chance to turn a 404 into a reason."""
+        if self.refuse is not None:
+            self.refuse(request, slug)
 
     def slug_of(self, scope: Model) -> str:
         return str(getattr(scope, self.slug_field))
@@ -241,16 +254,19 @@ def resolve_scope(
 ) -> Model:
     """Authorise the scope named by `slug` for `request.user` and attach it.
 
-    Raises Http404 for a slug that matches no scope the user can reach.
+    Raises Http404 for a slug that matches no scope the user can reach, unless
+    the host's `refuse` raises PermissionDenied for it first.
     """
     # Looked up inside what accessible_to returns, so an unknown slug and one
-    # the user cannot reach give the same 404 and no slug can be probed.
+    # the user cannot reach give the same 404 and no slug can be probed, unless
+    # the host's `refuse` chooses to say more.
     scope: Model | None = (
         scope_config.accessible_to(request.user)
         .filter(**{scope_config.slug_field: slug})
         .first()
     )
     if scope is None:
+        scope_config.refuse_access(request, slug)
         raise Http404
     accessible = _AccessibleScopes(scope_config, request.user)
     attach_scope(request, scope_config, scope, accessible, url_name=url_name)
