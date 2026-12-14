@@ -69,9 +69,6 @@ def _render(data: dict[str, str]) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(html)
 
 
-# Text filter
-
-
 @pytest.mark.parametrize(
     ("values", "expected"),
     [
@@ -97,9 +94,6 @@ def test_text_filter_matches_rows_containing_the_text_ignoring_case() -> None:
 
 def test_text_filter_chip_quotes_the_text() -> None:
     assert _TEXT.chip_text(["ada"], []) == 'Name contains "ada"'
-
-
-# Range filters
 
 
 @pytest.mark.parametrize(
