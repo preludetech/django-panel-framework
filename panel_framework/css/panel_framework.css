@@ -259,3 +259,21 @@
     border: 1px solid var(--color-border);
     border-block-end-width: 0;
 }
+
+@layer components {
+    /* An edge with tabs past it fades out. A mask takes no pointer events and hides
+       nothing from the keyboard: every tab stays focusable and in order. */
+    .panel-tab-strip {
+        --panel-tab-fade-start: 0px;
+        --panel-tab-fade-end: 0px;
+        mask-image: linear-gradient(
+            to right,
+            transparent 0,
+            #000 var(--panel-tab-fade-start),
+            #000 calc(100% - var(--panel-tab-fade-end)),
+            transparent 100%
+        );
+    }
+    .panel-tab-strip[data-overflow-start] { --panel-tab-fade-start: 2rem; }
+    .panel-tab-strip[data-overflow-end] { --panel-tab-fade-end: 2rem; }
+}

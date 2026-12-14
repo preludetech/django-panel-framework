@@ -1643,10 +1643,31 @@ document.addEventListener("alpine:init", () => {
 
     // Tab strip (panel_framework/panels/_tab_nav.html). The strip scrolls
     // sideways on a narrow screen and opens at its left end, so a page that
-    // loads on one of the last tabs would hide the tab it is on.
+    // loads on one of the last tabs would hide the tab it is on. An edge with
+    // tabs past it fades, so a reader can tell there are more tabs to swipe to.
     Alpine.data("tabStrip", () => ({
+        _resizeObserver: null,
         init() {
-            this.$nextTick(() => showActiveTab(this.$el));
+            this.$nextTick(() => {
+                showActiveTab(this.$el);
+                this.updateOverflow();
+            });
+            this._resizeObserver = new ResizeObserver(() => this.updateOverflow());
+            this._resizeObserver.observe(this.$el);
+        },
+        destroy() {
+            this._resizeObserver?.disconnect();
+        },
+        // One pixel of slack: scroll positions are fractional on zoomed or
+        // high-density screens.
+        updateOverflow() {
+            const strip = this.$el;
+            const scrolled = Math.abs(strip.scrollLeft);
+            strip.toggleAttribute("data-overflow-start", scrolled > 1);
+            strip.toggleAttribute(
+                "data-overflow-end",
+                scrolled + strip.clientWidth < strip.scrollWidth - 1,
+            );
         },
     }));
 
