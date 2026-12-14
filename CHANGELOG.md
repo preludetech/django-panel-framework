@@ -20,7 +20,7 @@ requires_tailwind_rebuild: true
 
 ### Fixed
 
-- A person link in a data-table cell keeps a minimum width (`min-w-78`, 19.5rem), enough for an ordinary two-word name and a 30-character email each whole on its line, beside the quick-view trigger. The name and email truncate, so without a floor an auto-layout table gave the row's spare width to wider sibling cells and cut them short. A longer name or email still truncates, a card is unaffected, and a host needs no classes. A host that shadows `cotton/panel-person-link.html` adds `[td_&]:min-w-78` to its root span and rebuilds its Tailwind output.
+- A person link with a second line (an email) in a data-table cell keeps a minimum width (`min-w-78`, 19.5rem), enough for an ordinary two-word name and a 30-character email each whole on its line, beside the quick-view trigger. The name and email truncate, so without a floor an auto-layout table gave the row's spare width to wider sibling cells and cut them short. A longer name or email still truncates, a name with no second line takes no floor, a card is unaffected, and a host needs no classes. A host that shadows `cotton/panel-person-link.html` adds `[td_&]:min-w-78` to its root span and rebuilds its Tailwind output.
 
 ## [0.18.0] - 2026-12-16
 

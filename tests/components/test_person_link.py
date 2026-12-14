@@ -152,3 +152,22 @@ def test_initials_come_from_the_real_name_not_its_escaped_form(href: str) -> Non
     assert "&amp;lt;" not in html
     assert not root.cssselect("b")
     assert name in root.text_content()
+
+
+def test_a_person_with_a_second_line_has_a_width_floor_in_a_table_cell() -> None:
+    html = render_cotton(
+        '<c-panel-person-link name="Thandi Mokoena" user_id="42" '
+        'secondary="thandi.mokoena@mylearners.co.za" />'
+    )
+
+    root = lxml.html.fromstring(html)
+
+    assert "[td_&]:min-w-78" in root.get("class", "").split()
+
+
+def test_a_name_alone_has_no_width_floor() -> None:
+    html = render_cotton('<c-panel-person-link name="Thandi Mokoena" user_id="42" />')
+
+    root = lxml.html.fromstring(html)
+
+    assert not any("min-w-78" in name for name in root.get("class", "").split())

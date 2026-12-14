@@ -34,8 +34,9 @@ sit on a line under the name and email, outside the link so they stay out of
 its accessible name, indented to the name's left edge (the avatar's width
 plus its gap).
 
-In a table cell the link keeps a minimum width, enough for an ordinary
-two-word name and a ~30-character email each whole on its line. The name and
+In a table cell a link with an email or other second line keeps a minimum
+width, enough for an ordinary two-word name and a ~30-character email each
+whole on its line. A name alone takes no floor. The name and
 email truncate, so without a floor their min-content width is near zero and an
 auto-layout table hands the row's spare width to its wider sibling cells. A
 longer name or email still truncates. A card is not a cell, so it is unaffected.
@@ -45,7 +46,7 @@ control, for a row whose trigger has to be a <button>.
 {% endcomment %}
 {% person_display user as person %}
 {% with person_name=person.name|default:name %}
-<span class="flex items-center justify-between gap-2 [td_&]:min-w-78 {{ class }}" {{ attrs }}>
+<span class="flex items-center justify-between gap-2 {% if person.secondary or secondary %}[td_&]:min-w-78 {% endif %}{{ class }}" {{ attrs }}>
     <span class="min-w-0">
     {% if href %}
         <a href="{{ href }}"
