@@ -1,0 +1,5 @@
+{% comment %}
+Test-only person cell: a person link with a quick-view trigger, as a host's
+learner or staff column renders it.
+{% endcomment %}
+<c-panel-person-link :name="object.name" :user_id="object.pk" :secondary="object.email" href="/test-panel/framework/people" quick_view_url="/test-panel/framework/people/__quick-view" />

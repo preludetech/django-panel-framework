@@ -507,6 +507,77 @@ class StubSequenceTablePanel(DataTablePanel):
         return STUB_SEQUENCE_ROWS
 
 
+@dataclass(frozen=True)
+class StubPersonRow:
+    """One row of a table whose first column is a person."""
+
+    pk: int
+    name: str
+    email: str
+    courses: str
+
+
+STUB_PERSON_ROWS: list[StubPersonRow] = [
+    StubPersonRow(
+        pk=1,
+        name="Thabo Mokoena",
+        email="thabo.mokoena@mylearners.co.za",
+        courses="Introduction to Workplace Safety and Compliance Practice, "
+        "Advanced Logistics Operations and Supply Chain Management",
+    ),
+    StubPersonRow(
+        pk=2,
+        name="Naledi Khumalo",
+        email="naledi.khumalo@mylearners.co.za",
+        courses="Introduction to Workplace Safety and Compliance Practice, "
+        "Advanced Logistics Operations and Supply Chain Management",
+    ),
+    StubPersonRow(
+        pk=3,
+        name="Margaret Wanjiru",
+        email="a.very.long.email.address.that.exceeds.any.sensible.floor@mylearners.co.za",
+        courses="Introduction to Workplace Safety and Compliance Practice, "
+        "Advanced Logistics Operations and Supply Chain Management",
+    ),
+]
+
+
+class StubPersonDataTable(DataTable):
+    """A person column beside two wide columns, over a list of `StubPersonRow`."""
+
+    noun = "people"
+    noun_singular = "person"
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Person",
+                template_name="cotton/data-table-cells/stub_person.html",
+                card="primary",
+            ),
+            Column(
+                header="Cohorts",
+                template_name="cotton/data-table-cells/stub_wide_text.html",
+                attr="courses",
+            ),
+            Column(
+                header="Courses",
+                template_name="cotton/data-table-cells/stub_wide_text.html",
+                attr="courses",
+            ),
+        ]
+
+
+class StubPersonTablePanel(DataTablePanel):
+    title = "People"
+    data_table = StubPersonDataTable
+    table_key = "people"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return STUB_PERSON_ROWS
+
+
 STUB_FILTERED_SEQUENCE_ROWS: list[StubSequenceRow] = [
     *(StubSequenceRow(name=f"a-{index}", kind="a") for index in range(6)),
     StubSequenceRow(name="b-0", kind="b"),
@@ -1072,6 +1143,7 @@ class StubTabSet(TabSet):
         "detail": StubDetailTablePanel,
         "childrows": StubChildRowsTablePanel,
         "compact": StubCompactTablePanel,
+        "people": StubPersonTablePanel,
         "upload": StubUploadPanel,
         "pick": StubPickPanel,
         "entries": StubEditableListPanel,
