@@ -19,7 +19,7 @@ requires_tailwind_rebuild: true
 
 ### Added
 
-- `panel_framework.forms.SearchChoiceField` picks one row by typing. A `FormPanelAction` answers its search at the action's own URL, and `SearchChoiceInput` is a combobox with list autocomplete: Up and Down move through the options, Enter picks, Esc closes the list and a click picks. `max_results`, `min_term_length` and `no_results_message` shape the answer. The component reference page shows it.
+- `panel_framework.forms.SearchChoiceField` picks one row by typing. A `FormPanelAction` answers its search at the action's own URL, and `SearchChoiceInput` is a combobox with list autocomplete: Up and Down move through the options, Enter picks, Esc closes the list and a click picks. `max_results`, `min_term_length` and `no_results_message` shape the answer. The search term is stripped of surrounding spaces before the length check and the search, as the table search strips its term. The component reference page shows it.
 
 ## [0.14.0] - 2026-12-13
 

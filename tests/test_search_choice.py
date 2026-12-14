@@ -172,6 +172,27 @@ def test_a_term_shorter_than_the_minimum_answers_no_options(
 
 
 @pytest.mark.django_db
+def test_a_search_ignores_spaces_around_the_term(mock_site_context: Site) -> None:
+    make_stub("Ada Lovelace")
+
+    response = _get(_PickAction(), {"parent__search": " Lovelace "})
+
+    assert _option_labels(response) == ["Ada Lovelace"]
+
+
+@pytest.mark.django_db
+def test_spaces_do_not_count_toward_the_minimum_term_length(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+
+    response = _get(_PickAction(), {"parent__search": " a "})
+
+    assert _option_labels(response) == []
+    assert _hint_lines(response) == []
+
+
+@pytest.mark.django_db
 def test_a_search_with_no_match_answers_the_no_results_message(
     mock_site_context: Site,
 ) -> None:

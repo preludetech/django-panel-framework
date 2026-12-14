@@ -243,7 +243,8 @@ A form field that picks one row from a large queryset is `panel_framework.forms.
 search=callable)`; `search(queryset, term)` narrows the field's own queryset. On a `FormPanelAction`
 the text box asks the action's own URL with `<field>__search=<term>` and the action answers the
 options (`partials/search_choice_options.html`); a row-scoped action resolves its row first.
-`max_results` (20), `min_term_length` (2) and `no_results_message` shape the answer, and a "More
+`max_results` (20), `min_term_length` (2, counted after the term is stripped of surrounding spaces)
+and `no_results_message` shape the answer, and a "More
 matches, keep typing" line follows a capped list. The widget is a keyboard combobox (APG list
 autocomplete): `searchChoice` in `alpine-components.js` moves `aria-activedescendant` with Up and
 Down, Enter picks, Esc closes. Typing clears the hidden pk. `StubPickAction` in

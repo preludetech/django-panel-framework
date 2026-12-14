@@ -500,8 +500,8 @@ message. A host that shows a failed response some other way sets
 row by typing. `search(queryset, term)` narrows the field's own queryset, so an option is always a
 row the field accepts on submit, which stays `ModelChoiceField`'s own "Select a valid choice" check.
 `max_results` (20) caps the options and a "More matches, keep typing" line follows when more
-matched; a term shorter than `min_term_length` (2) answers no options; `no_results_message` words the
-empty answer.
+matched; the term is stripped of spaces at both ends, and a term shorter than `min_term_length` (2)
+after that answers no options; `no_results_message` words the empty answer.
 
 On a `FormPanelAction` the text box asks the action's own URL for options with `<field>__search=<term>`.
 A GET without that parameter, or naming a field that is not a `SearchChoiceField`, renders the dialog.

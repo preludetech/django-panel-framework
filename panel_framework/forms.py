@@ -116,7 +116,9 @@ class SearchChoiceField(forms.ModelChoiceField):
         self.no_results_message = no_results_message
 
     def search_results(self, term: str) -> SearchResults:
-        """At most `max_results` options, and whether more matched."""
+        """At most `max_results` options, and whether more matched. Spaces around the
+        term are dropped, as the table search drops them."""
+        term = term.strip()
         if len(term) < self.min_term_length:
             return SearchResults(options=[], more=False, searched=False)
         rows = list(self.search(self.queryset, term)[: self.max_results + 1])
