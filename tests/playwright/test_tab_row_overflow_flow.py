@@ -56,8 +56,55 @@ def test_a_tab_past_the_edge_is_reachable_by_keyboard(
     page.goto(f"{live_server.url}/test-panel/framework/stubs/{stub.pk}")
     resize_viewport(page, _PHONE)
     tabs = page.locator("ul.panel-tab-strip a")
-    tabs.first.focus()
-    for _ in range(tabs.count() - 1):
-        page.keyboard.press("Tab")
+    # Leave only a 6px sliver of the last tab showing, then Tab onto it.
+    page.evaluate(
+        """() => {
+            const strip = document.querySelector("ul.panel-tab-strip");
+            const last = strip.querySelector("li:last-child a");
+            const edge = strip.getBoundingClientRect().right - 6;
+            strip.scrollLeft += last.getBoundingClientRect().left - edge;
+        }"""
+    )
+    tabs.nth(tabs.count() - 2).focus()
+    page.keyboard.press("Tab")
     expect(tabs.last).to_be_focused()
     expect(tabs.last).to_be_in_viewport()
+
+
+def test_tabbing_onto_a_clipped_tab_scrolls_it_fully_into_the_strip(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    """A tab focused by keyboard used to stay half under the strip's edge fade.
+
+    The browser treats a tab with a sliver showing as already visible, so the
+    strip did not scroll and the focus ring was mostly clipped.
+    """
+    stub = make_stub()
+    page.goto(f"{live_server.url}/test-panel/framework/stubs/{stub.pk}")
+    resize_viewport(page, _PHONE)
+    tabs = page.locator("ul.panel-tab-strip a")
+    # Leave only a 6px sliver of the last tab showing, then Tab onto it.
+    page.evaluate(
+        """() => {
+            const strip = document.querySelector("ul.panel-tab-strip");
+            const last = strip.querySelector("li:last-child a");
+            const edge = strip.getBoundingClientRect().right - 6;
+            strip.scrollLeft += last.getBoundingClientRect().left - edge;
+        }"""
+    )
+    tabs.nth(tabs.count() - 2).focus()
+    page.keyboard.press("Tab")
+    expect(tabs.last).to_be_focused()
+    inside = page.evaluate(
+        """() => {
+            const strip = document.querySelector("ul.panel-tab-strip");
+            const tab = document.activeElement.getBoundingClientRect();
+            const box = strip.getBoundingClientRect();
+            // One pixel of slack: scroll offsets are rounded to whole pixels.
+            return tab.left >= box.left - 1 && tab.right <= box.right + 1;
+        }"""
+    )
+    assert inside

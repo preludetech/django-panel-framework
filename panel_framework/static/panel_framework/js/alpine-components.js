@@ -1658,6 +1658,12 @@ document.addEventListener("alpine:init", () => {
         destroy() {
             this._resizeObserver?.disconnect();
         },
+        // A keyboard-focused tab can sit under the edge fade with only a
+        // sliver showing, which the browser counts as visible and so does
+        // not scroll to.
+        showFocusedTab(event) {
+            showTab(this.$el, event.target.closest("a"));
+        },
         // One pixel of slack: scroll positions are fractional on zoomed or
         // high-density screens.
         updateOverflow() {
@@ -1983,10 +1989,14 @@ document.addEventListener("alpine:init", () => {
 // Scroll a tab strip sideways just far enough to show its active tab whole.
 // The strip's own scroll offset is set, so the page itself never moves.
 function showActiveTab(strip) {
-    const active = strip.querySelector('a[aria-current="page"]');
-    if (!active) return;
+    showTab(strip, strip.querySelector('a[aria-current="page"]'));
+}
+
+// Scroll a tab strip sideways just far enough to show one tab whole.
+function showTab(strip, tab) {
+    if (!tab) return;
     const stripBox = strip.getBoundingClientRect();
-    const tabBox = active.getBoundingClientRect();
+    const tabBox = tab.getBoundingClientRect();
     if (tabBox.left < stripBox.left) {
         strip.scrollLeft -= stripBox.left - tabBox.left;
     } else if (tabBox.right > stripBox.right) {
