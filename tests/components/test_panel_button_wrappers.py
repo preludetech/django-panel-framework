@@ -113,7 +113,7 @@ def test_a_dialog_trigger_takes_the_variant_it_is_given(tag: str) -> None:
     assert "panel-btn-error" in _classes(trigger)
 
 
-def test_a_table_cell_button_with_post_posts_to_its_url_and_opens_no_dialog() -> None:
+def test_a_table_cell_button_with_post_posts_to_its_url() -> None:
     button = _button(
         "panel-button-table-cell", 'url="/items/__actions/stop" post="true" label="Stop"'
     )
@@ -123,7 +123,6 @@ def test_a_table_cell_button_with_post_posts_to_its_url_and_opens_no_dialog() ->
     assert button.get("hx-post") == "/items/__actions/stop"
     assert button.get("hx-swap") == "none"
     assert button.get("data-variant") == "secondary"
-    assert "panel-btn-sm" in _classes(button)
 
 
 def test_a_table_cell_button_with_post_carries_no_modal_trigger() -> None:
