@@ -29,6 +29,13 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
   action with no `template_name` answers 405. `CreateInstanceAction`'s form never takes the page's
   instance.
 
+`PostOnClickAction` is a row action with no dialog: `renders_in_footer = False`, no `template_name`
+(a GET answers 405). Override `perform(ctx) -> Model | None`; `handle_submit` calls it and answers
+with `success_events` for the row it returns. The permission seam applies as for any action, so a
+denied POST answers 403 and `perform` never runs. Its trigger is
+`<c-panel-button-table-cell url="{{ action_url }}" post="true" label="..." hx-vals=... />`: small,
+`secondary`, `hx-post` to `url` with `hx-swap="none"`, and no modal trigger.
+
 ### The confirm dialog
 
 `ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the

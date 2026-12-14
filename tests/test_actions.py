@@ -34,6 +34,7 @@ from panel_framework.actions import (
     EditAction,
     FormPanelAction,
     PanelAction,
+    PostOnClickAction,
     ReasonMixin,
     changed_response,
     count_noun,
@@ -3226,3 +3227,114 @@ def test_a_plain_post_to_a_dialog_form_action_still_answers_with_the_fragment() 
     response = StubUploadFormAction().handle_submit(_page_ctx(request))
 
     assert response.content == b"saved"
+
+
+class _StubPostOnClickAction(PostOnClickAction):
+    label = "Stop"
+    action_name = "stop"
+    capability = "panel_framework.change_stubmodel"
+    success_events = ("itemChanged",)
+    performed: list[int] = []
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        assert ctx.instance is not None
+        self.performed.append(ctx.instance.pk)
+        return ctx.instance
+
+
+@pytest.fixture
+def _performed() -> list[int]:
+    _StubPostOnClickAction.performed = []
+    return _StubPostOnClickAction.performed
+
+
+@pytest.mark.django_db
+def test_a_post_on_click_action_runs_perform_on_post(
+    mock_site_context: Site, _performed: list[int]
+) -> None:
+    item = make_stub(name="post-on-click-run")
+    request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
+    request.user = make_staff_user()
+    resolved = _ResolvedAction(_StubPostOnClickAction(), _ctx(request, item, "/items"))
+
+    _handle_action(request, resolved)
+
+    assert _performed == [item.pk]
+
+
+@pytest.mark.django_db
+def test_a_post_on_click_action_fires_its_events_on_post(
+    mock_site_context: Site, _performed: list[int]
+) -> None:
+    item = make_stub(name="post-on-click-events")
+    request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
+    request.user = make_staff_user()
+    resolved = _ResolvedAction(_StubPostOnClickAction(), _ctx(request, item, "/items"))
+
+    response = _handle_action(request, resolved)
+
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == 204
+    assert json.loads(response["HX-Trigger"])["itemChanged"] == {"ids": [str(item.pk)]}
+
+
+@pytest.mark.django_db
+def test_a_post_on_click_action_answers_405_to_a_get(
+    mock_site_context: Site, _performed: list[int]
+) -> None:
+    item = make_stub(name="post-on-click-get")
+    request = RequestFactory().get("/", HTTP_HX_REQUEST="true")
+    request.user = make_staff_user()
+    resolved = _ResolvedAction(_StubPostOnClickAction(), _ctx(request, item, "/items"))
+
+    response = _handle_action(request, resolved)
+
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == 405
+
+
+@pytest.mark.django_db
+def test_a_post_on_click_action_without_the_capability_answers_403(
+    mock_site_context: Site, _performed: list[int]
+) -> None:
+    item = make_stub(name="post-on-click-denied")
+    RecordingCapabilityConfig.reset(answer=False, scope=item)
+    request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
+    request.user = make_staff_user()
+    resolved = _ResolvedAction(_StubPostOnClickAction(), _ctx(request, item, "/items"))
+
+    response = _handle_action(request, resolved)
+
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_a_denied_post_on_click_action_never_runs_perform(
+    mock_site_context: Site, _performed: list[int]
+) -> None:
+    item = make_stub(name="post-on-click-denied-perform")
+    RecordingCapabilityConfig.reset(answer=False, scope=item)
+    request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
+    request.user = make_staff_user()
+    resolved = _ResolvedAction(_StubPostOnClickAction(), _ctx(request, item, "/items"))
+
+    _handle_action(request, resolved)
+
+    assert _performed == []
+
+
+@pytest.mark.django_db
+def test_a_denied_post_on_click_action_sets_no_event_header(
+    mock_site_context: Site, _performed: list[int]
+) -> None:
+    item = make_stub(name="post-on-click-denied-header")
+    RecordingCapabilityConfig.reset(answer=False, scope=item)
+    request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
+    request.user = make_staff_user()
+    resolved = _ResolvedAction(_StubPostOnClickAction(), _ctx(request, item, "/items"))
+
+    response = _handle_action(request, resolved)
+
+    assert isinstance(response, HttpResponse)
+    assert "HX-Trigger" not in response

@@ -53,6 +53,7 @@ __all__ = [
     "FormPanelAction",
     "ModalPanelAction",
     "PanelAction",
+    "PostOnClickAction",
     "ReasonMixin",
     "changed_response",
     "count_noun",
@@ -328,6 +329,27 @@ def denied_response(ctx: PanelContext, action: PanelAction) -> HttpResponse:
     return render(
         ctx.request, "panel_framework/partials/action_denied.html", context, status=403
     )
+
+
+class PostOnClickAction(PanelAction):
+    """A row action with no dialog: its row button posts straight to the action.
+
+    `perform` does the work and returns the changed row, so `success_events`
+    fire for it. The trigger renders as `<c-panel-button-table-cell post>`,
+    which posts the row's `row_param` and swaps nothing. There is no template,
+    so a GET answers 405.
+    """
+
+    renders_in_footer = False
+    template_name = None
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        """Do the action's work and return the row it changed, if any."""
+        raise NotImplementedError
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        instance = self.perform(ctx)
+        return changed_response(self.get_success_events(instance))
 
 
 class ModalPanelAction(PanelAction):

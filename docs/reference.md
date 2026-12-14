@@ -428,7 +428,7 @@ store keeps a background run's progress across region swaps.
 An action is the operation and a trigger is the button that starts it. A panel lists its actions in
 `get_actions()` and a table lists the actions over selected rows in `get_bulk_actions()`. The
 classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `ConfirmAction`,
-`DeleteAction`, `CreateInstanceAction`, `EditAction` and `ReasonMixin`.
+`DeleteAction`, `CreateInstanceAction`, `EditAction`, `PostOnClickAction` and `ReasonMixin`.
 
 | Member | Meaning |
 | --- | --- |
@@ -441,6 +441,11 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 
 A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every
 fragment.
+
+`PostOnClickAction` is a row action with no dialog. Set `row_param`, `get_row_queryset` and
+`success_events`, and override `perform(ctx)`, which returns the changed row; the action answers with `success_events` and has no template, so a GET is 405. Its
+trigger is `<c-panel-button-table-cell url="..." post="true" label="..." hx-vals='{"row": "1"}' />`,
+which posts on click and swaps nothing.
 
 `ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the
 hooks `get_title` and `get_confirm_context`. `refusal_response(ctx, *, title, message,

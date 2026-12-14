@@ -624,6 +624,11 @@ somewhere on the page to land.
             {{ data_tables.compact }}
         </div>
 
+        <div id="data-table-post-button">
+            <p class="text-sm text-muted">Use <code>post</code> on <code>c-panel-button-table-cell</code> when a row action needs no dialog: the click posts to the action and the page refreshes from its events.</p>
+            <c-data-table-actions><c-panel-button-table-cell url="#" post="true" label="Deactivate" /></c-data-table-actions>
+        </div>
+
         <div id="data-table-free-input-filters">
             <p class="text-sm text-muted">Use <code>TextFilter</code>, <code>NumberRangeFilter</code> and <code>DateRangeFilter</code> when a person types the value to filter by. Each opens from "Add filter" and shows as a chip once applied.</p>
             {{ data_tables.free_input_filters }}
