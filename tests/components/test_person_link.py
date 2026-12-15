@@ -162,7 +162,7 @@ def test_a_person_with_a_second_line_has_a_width_floor_in_a_table_cell() -> None
 
     root = lxml.html.fromstring(html)
 
-    assert "[td_&]:min-w-78" in root.get("class", "").split()
+    assert "[td_&]:min-w-84" in root.get("class", "").split()
 
 
 def test_a_name_alone_has_no_width_floor() -> None:
@@ -170,4 +170,4 @@ def test_a_name_alone_has_no_width_floor() -> None:
 
     root = lxml.html.fromstring(html)
 
-    assert not any("min-w-78" in name for name in root.get("class", "").split())
+    assert not any("min-w-84" in name for name in root.get("class", "").split())

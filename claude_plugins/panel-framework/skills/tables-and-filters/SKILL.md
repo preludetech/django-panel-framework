@@ -134,8 +134,8 @@ worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
 - A table that scrolls sideways in its own region pins its row-header column (`sticky left-0`)
   from `sm` up only. Below `sm` the whole table scrolls, the row header with it. Every table in
   that region scrolls or wraps; none clips its last column.
-- A person column renders `<c-panel-person-link>`. In a table cell a link with an email line keeps a 19.5rem floor
-  (`[td_&]:min-w-78`), so an ordinary two-word name and a 30-character email stay whole beside
+- A person column renders `<c-panel-person-link>`. In a table cell a link with an email line keeps a 21rem floor
+  (`[td_&]:min-w-84`), so an ordinary two-word name and a 30-character email stay whole beside
   wide sibling columns; a longer one still truncates. A host adds no width classes to its person
   cell. A card is not a cell, so the floor does not reach it.
 - A record a list cannot show a figure for is a row like the rest, in its place in the list's

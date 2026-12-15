@@ -46,7 +46,7 @@ control, for a row whose trigger has to be a <button>.
 {% endcomment %}
 {% person_display user as person %}
 {% with person_name=person.name|default:name %}
-<span class="flex items-center justify-between gap-2 {% if person.secondary or secondary %}[td_&]:min-w-78 {% endif %}{{ class }}" {{ attrs }}>
+<span class="flex items-center justify-between gap-2 {% if person.secondary or secondary %}[td_&]:min-w-84 {% endif %}{{ class }}" {{ attrs }}>
     <span class="min-w-0">
     {% if href %}
         <a href="{{ href }}"
