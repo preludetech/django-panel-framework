@@ -20,6 +20,8 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
+- A searchable data table that declares no filters labels its no-results reset link "Clear search" instead of "Clear filters". A table with filters keeps "Clear filters", and the link clears the same things as before. The table context gains `has_filters`; a custom `empty_state_template_name` can read it.
+
 - A data table's "nothing yet" empty state shows only its `empty_message`. It used to repeat the page header's add action beneath the message. The "Clear filters" and "Show all" states are unchanged. The table's context no longer carries `header_actions`, so a custom `empty_state_template_name` that rendered it must drop that loop.
 
 - A dialog no longer takes focus back from a control the user has already moved to. `appModal` applies a fragment's initial focus once, as it lands, and then removes the fragment's `autofocus` attributes, so htmx's own `[autofocus]` focus when the swap settles finds nothing. Text typed at once into a second field of a form dialog used to land in the autofocused first field.

@@ -115,6 +115,9 @@ worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
   `hover:bg-transparent` so the empty state takes no row hover.
   The "nothing yet" state shows only `empty_message`: the page header holds the add action, so the
   empty state repeats no button.
+  When a search or filter leaves no rows, the reset link reads "Clear filters" on a table that
+  declares filters and "Clear search" on one that has only `search_fields`. The table's context
+  carries `has_filters` for this, so a custom empty-state template reads it, never the request.
 - Every empty message is `<c-panel-empty-state>`: full size where it stands in for a whole panel
   body or table, `size="compact"` for a line inside a panel that holds other content. No template
   writes its own muted "No … yet" paragraph. The component owns its padding, and the row or card

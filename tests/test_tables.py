@@ -1646,6 +1646,59 @@ def test_a_table_with_no_empty_state_template_pads_its_fixed_text(
     assert {"py-8", "px-4"} <= set(card.get("class").split())
 
 
+class _SearchOnlyDataTable(StubDataTable):
+    """A searchable table that declares no filters."""
+
+    @staticmethod
+    def get_filters() -> list[TableFilter]:
+        return []
+
+
+class _SearchOnlyTablePanel(DataTablePanel):
+    title = "Search only"
+    data_table = _SearchOnlyDataTable
+    table_key = "searchonly"
+
+
+def _render_no_results_reset(
+    panel_class: type[DataTablePanel], query_string: str
+) -> lxml.html.HtmlElement:
+    panel = panel_class(
+        PanelContext(
+            request=RequestFactory().get(f"/p?{query_string}"),
+            instance=None,
+            base_url="/p",
+            name="",
+            config=SectionConfigBase,
+            page_url="/p",
+        )
+    )
+    html = render_to_string(
+        panel.region_template_name, panel.get_context_data(), request=panel.request
+    )
+    return lxml.html.fromstring(html)
+
+
+def test_a_search_with_no_results_on_a_table_without_filters_offers_clear_search(
+    mock_site_context: Site,
+) -> None:
+    """The reset link used to read "Clear filters" on a table that declares
+    no filters."""
+    document = _render_no_results_reset(_SearchOnlyTablePanel, "searchonly-q=zzz")
+
+    (reset,) = document.cssselect("tbody a[hx-get]")
+    assert reset.text_content().strip() == "Clear search"
+
+
+def test_a_search_with_no_results_on_a_table_with_filters_offers_clear_filters(
+    mock_site_context: Site,
+) -> None:
+    document = _render_no_results_reset(StubDataTablePanel, "stub-q=zzz")
+
+    (reset,) = document.cssselect("tbody a[hx-get]")
+    assert reset.text_content().strip() == "Clear filters"
+
+
 def test_an_empty_state_template_is_not_rendered_on_a_page_with_rows(
     mock_site_context: Site,
 ) -> None:

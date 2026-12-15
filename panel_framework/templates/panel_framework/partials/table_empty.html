@@ -1,6 +1,7 @@
 {% comment %}
 The empty cell of a data table. A search or filter in play means nothing
-matched, so the way back is offered. A page emptied by the filters' own
+matched, so the way back is offered, named for what the table declares: "Clear
+filters" when it has filters, "Clear search" when search is all it has. A page emptied by the filters' own
 defaults offers every choice instead, since clearing would return to those
 defaults. Otherwise there is nothing yet, and only the message shows: the page
 header already holds the add action.
@@ -8,7 +9,7 @@ header already holds the add action.
 {% if any_filter_set or query.search %}
     {% querystring request.GET clear_changes clear_search_changes as qs %}
     <c-panel-empty-state message="{{ empty_no_results }}">
-        <c-panel-button variant="link" size="small" href="{{ page_url }}{{ qs }}" hx-get="{{ base_url }}{{ qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML">Clear filters</c-panel-button>
+        <c-panel-button variant="link" size="small" href="{{ page_url }}{{ qs }}" hx-get="{{ base_url }}{{ qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML">{% if has_filters %}Clear filters{% else %}Clear search{% endif %}</c-panel-button>
     </c-panel-empty-state>
 {% elif hidden_by_defaults %}
     {% querystring request.GET show_all_changes as qs %}

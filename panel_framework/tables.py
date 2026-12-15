@@ -338,7 +338,7 @@ class DataTable:
         return None
 
     #: The template drawn when the page has no rows. It renders with the
-    #: table's own context (query, any_filter_set, clear_changes,
+    #: table's own context (query, any_filter_set, has_filters, clear_changes,
     #: clear_search_changes, page_url, base_url, region_id, empty_message,
     #: empty_no_results), so it can tell "nothing yet" from
     #: "nothing matches" and offer the way back.
@@ -624,6 +624,7 @@ class DataTable:
             "clear_changes": query.clear_filters_changes(filter_keys),
             "show_all_changes": query.show_all_changes(filters),
             "has_defaulted_filters": any(f.default for f in filters),
+            "has_filters": bool(filters),
             "any_filter_set": any(entry["changed"] for entry in toolbar),
             "exports": bool(cls.get_export_columns()),
             "export_changes": {query.param("export"): "csv"},
