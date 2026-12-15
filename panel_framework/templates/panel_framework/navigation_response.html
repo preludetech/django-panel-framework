@@ -13,4 +13,5 @@ panel-page-header, swapped along with it above. This fragment only keeps
 {% include "panel_framework/partials/page_title.html" with oob=True only %}
 {% include "panel_framework/partials/document_title.html" with heading=heading site_name=site_name|default:"" request=request only %}
 {% if announcement %}{% include "panel_framework/partials/announcer.html" with message=announcement oob=True only %}{% endif %}
+{% if toast %}{% include "panel_framework/partials/toast.html" with message=toast only %}{% endif %}
 {% for extra_template_name in extra_oob %}{% include extra_template_name with oob=True request=request only %}{% endfor %}

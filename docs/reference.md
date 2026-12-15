@@ -238,7 +238,9 @@ header. On a switch:
 - a section the user's roles in the new scope do not show is replaced by one that is shown, and the
   response sets `HX-Push-Url` to match;
 - a `ScopeDenied` from path resolution, meaning the object belongs to another scope, lands on the
-  section's list with an info message. Without the header the same error is a 404.
+  section's list, and the response appends an out-of-band toast to `#toast-region-polite` through
+  `panel_framework/partials/toast.html`. No Django message is queued. Without the header the same
+  error is a 404.
 
 `panel_framework.scoping.scope_switcher(request)` returns the `ScopeSwitcher` the template draws,
 and is available in templates as `{% scope_switcher request as switcher %}`. Each option's URL is

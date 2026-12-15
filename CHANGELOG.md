@@ -12,10 +12,16 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 ```yaml
 requires_migrations: false
 requires_template_review: false
-changed_template_paths: []
+changed_template_paths:
+  - panel_framework/navigation_response.html
+  - panel_framework/partials/toast.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
+
+### Fixed
+
+- The notice a scope switch shows when the object belongs to another scope (`Switched to <scope> — that <model> isn't in this <noun>`) reached nobody: the reply was an htmx fragment with no place for Django's messages, and the queued message appeared as a toast on the next full page load. The response now carries it as an out-of-band toast appended to `#toast-region-polite`, drawn by the new `panel_framework/partials/toast.html`, which a host can override to draw its own toast card. No message is queued.
 
 ### Added
 

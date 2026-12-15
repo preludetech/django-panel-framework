@@ -1,0 +1,4 @@
+{% comment %}A toast an htmx response carries: appended out of band to the polite
+toast region (shell/toasts.html). A host overrides this template to draw its own
+toast card.{% endcomment %}
+<div hx-swap-oob="beforeend:#toast-region-polite"><p>{{ message }}</p></div>

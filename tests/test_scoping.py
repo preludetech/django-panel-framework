@@ -513,9 +513,11 @@ class TestSwitchThatCannotKeepItsPage:
             SCOPED_URL_NAME,
             kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
         )
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        assert (
             "Switched to Beta \u2014 that stub model isn't in this workspace"
-        ]
+            in _toasts(response, "polite")
+        )
+        assert list(get_messages(response.wsgi_request)) == []
         assert "Now viewing Beta" in response.content.decode()
         assert (
             _switcher(response)
@@ -549,6 +551,13 @@ class TestSwitchThatCannotKeepItsPage:
         )
 
         assert response.status_code == 404
+
+
+def _toasts(response: HttpResponse, region: str) -> list[str]:
+    """The text of each out-of-band toast the response appends to a region."""
+    fragment = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    carriers = fragment.cssselect(f'[hx-swap-oob="beforeend:#toast-region-{region}"]')
+    return [carrier.text_content().strip() for carrier in carriers]
 
 
 class TestScopeRoot:

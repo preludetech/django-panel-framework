@@ -1509,6 +1509,7 @@ def _respond(
     navigation_context = {
         **page_context,
         "announcement": getattr(request, "panel_announcement", None),
+        "toast": getattr(request, "panel_toast", None),
         "extra_oob": getattr(request, "panel_extra_oob", []),
     }
     if resolved is None or hx_target == "main-content":
@@ -1740,11 +1741,12 @@ def _scoped_panel_view(
         section_model = getattr(sections.get(section_name), "model", None)
         if section_model is None:
             raise Http404 from None
-        messages.info(
-            request,
+        # The reply is an htmx fragment, so the notice rides in it as a toast
+        # rather than queueing for whichever full page loads next.
+        request.panel_toast = (
             f"Switched to {request.panel_scope_name} — that "
             f"{section_model._meta.verbose_name} isn't in this "
-            f"{scope_config.resolved_noun}",
+            f"{scope_config.resolved_noun}"
         )
         landed_on = section_name
         request.path_string = landed_on
