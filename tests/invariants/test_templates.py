@@ -243,13 +243,22 @@ def test_a_panels_heading_is_inside_the_card_not_a_sibling_of_it(
 
 
 @pytest.mark.django_db
-def test_a_refreshing_panel_replaces_its_older_refresh_and_keeps_the_sync_off_its_descendants(
+def test_a_refreshing_panel_replaces_its_older_refresh(
     mock_site_context: Site,
 ) -> None:
     html = _render(_bind(_PanelWithTwoRefreshEvents))
 
     (section,) = lxml.html.fromstring(html).cssselect("section[data-panel]")
     assert section.get("hx-sync") == "this:replace"
+
+
+@pytest.mark.django_db
+def test_a_refreshing_panel_keeps_its_sync_off_its_descendants(
+    mock_site_context: Site,
+) -> None:
+    html = _render(_bind(_PanelWithTwoRefreshEvents))
+
+    (section,) = lxml.html.fromstring(html).cssselect("section[data-panel]")
     assert section.get("hx-disinherit") == "hx-sync"
 
 

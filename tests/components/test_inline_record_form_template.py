@@ -123,35 +123,60 @@ def test_the_footer_submit_takes_its_own_label() -> None:
     assert "Save picture" in button.text_content()
 
 
-def test_a_form_that_is_not_live_disables_and_refocuses_around_its_submit() -> None:
+def test_a_form_that_is_not_live_disables_its_submit_while_it_saves() -> None:
     root = lxml.html.fromstring(_render(_TextFieldsForm()))
 
     assert root.get("hx-disabled-elt") == "#stub-form-submit"
     assert root.get("hx-indicator") == "#stub-form-submit"
+
+
+def test_a_form_that_is_not_live_refocuses_after_its_request() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm()))
+
     assert root.get("x-data") == "refocusAfterRequest"
+
+
+def test_a_form_that_is_not_live_carries_no_live_save_wiring() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm()))
+
     assert root.get("hx-trigger") is None
     assert root.get("hx-sync") is None
     assert root.get("data-live-form") is None
     assert root.cssselect("input[name='live']") == []
 
 
-def test_a_live_form_posts_on_its_save_event_and_queues_its_saves() -> None:
+def test_a_live_form_posts_on_its_save_event() -> None:
     root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
 
     assert root.get("data-live-form") is not None
     assert root.get("hx-trigger") == "liveSave"
-    assert root.get("hx-sync") == "this:queue last"
-    assert root.get("hx-request") == '{"timeout": 10000}'
     assert root.get("hx-post") == "/x"
     assert root.get("hx-target") == "#stub-form"
     assert root.get("hx-swap") == "outerHTML"
 
 
-def test_a_live_form_disables_and_refocuses_nothing() -> None:
+def test_a_live_form_queues_its_saves() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
+    assert root.get("hx-sync") == "this:queue last"
+
+
+def test_a_live_form_times_out_after_ten_seconds() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
+    assert root.get("hx-request") == '{"timeout": 10000}'
+
+
+def test_a_live_form_disables_nothing() -> None:
     root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
 
     assert root.get("hx-disabled-elt") is None
     assert root.get("hx-indicator") is None
+
+
+def test_a_live_form_refocuses_nothing() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
     assert root.get("x-data") is None
     assert root.get("data-refocus-id") is None
     assert root.get("x-on:htmx:after-request") is None

@@ -241,20 +241,32 @@ def test_a_live_form_posts_on_the_save_event_with_a_hidden_live_field() -> None:
     assert form.cssselect("input[type='hidden'][name='live'][value='1']")
 
 
-def test_a_live_form_queues_its_saves_and_times_out_after_ten_seconds() -> None:
+def test_a_live_form_queues_its_saves() -> None:
     document = _render(_LiveNamePanel)
 
     (form,) = document.cssselect("form")
     assert form.get("hx-sync") == "this:queue last"
+
+
+def test_a_live_form_times_out_after_ten_seconds() -> None:
+    document = _render(_LiveNamePanel)
+
+    (form,) = document.cssselect("form")
     assert form.get("hx-request") == '{"timeout": 10000}'
 
 
-def test_a_live_form_disables_nothing_and_does_not_refocus() -> None:
+def test_a_live_form_disables_nothing() -> None:
     document = _render(_LiveNamePanel)
 
     (form,) = document.cssselect("form")
     assert form.get("hx-disabled-elt") is None
     assert form.get("hx-indicator") is None
+
+
+def test_a_live_form_does_not_refocus() -> None:
+    document = _render(_LiveNamePanel)
+
+    (form,) = document.cssselect("form")
     assert form.get("x-data") is None
     assert form.get("data-refocus-id") is None
 
@@ -273,10 +285,15 @@ def test_a_live_panels_save_button_is_inside_noscript() -> None:
     assert noscript
 
 
-def test_a_live_panel_has_a_status_line_and_a_status_region() -> None:
+def test_a_live_panel_has_a_status_line() -> None:
     document = _render(_LiveNamePanel)
 
     assert document.cssselect("[data-live-status]")
+
+
+def test_a_live_panel_has_a_status_region() -> None:
+    document = _render(_LiveNamePanel)
+
     assert document.cssselect("[role='status'][data-live-status-region]")
 
 
