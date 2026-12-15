@@ -17,7 +17,7 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
 `FormPanelAction`, `CreateInstanceAction`, `EditAction` and `DeleteAction` build on it.
 
 - `renders_in_header` places the action in the panel header, beside the heading
-  (`header_actions` in the panel's context). `renders_in_footer` places it in the panel footer, or
+  (`panel_header_actions` in the panel's context). `renders_in_footer` places it in the panel footer, or
   inline (per row) when `False`.
 - `submit_buttons` names a form's buttons.
 - `row_param` names the parameter a row-scoped action reads. `get_row_object(ctx)` looks that row

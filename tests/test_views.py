@@ -1240,8 +1240,8 @@ class TestIntro:
         assert "stub-intro" not in response.content.decode()
 
 
-# A list root's actions: footer ones render in the page header and the empty
-# state, row-scoped ones only through row_action_urls.
+# A list root's actions: footer ones render in the page header, row-scoped ones
+# only through row_action_urls.
 
 
 class _FooterThingAction(PanelAction):
@@ -1262,7 +1262,6 @@ class _RowThingAction(_FooterThingAction):
 
 class RowActionsTable(StubDataTable):
     default_sort = ""  # the stub's sortable Name column is not among these
-    empty_state_template_name = "panel_framework/test_header_actions_empty.html"
 
     @staticmethod
     def get_columns() -> list[Column]:
@@ -1306,12 +1305,13 @@ def _row_actions_page(*, empty: bool = False, **request_kwargs: object) -> str:
 
 
 class TestListRootActions:
-    def test_the_page_header_holds_only_the_footer_action(
+    def test_an_empty_table_offers_the_footer_action_only_in_the_page_header(
         self, mock_site_context: Site
     ) -> None:
-        html = _row_actions_page(empty=True).split('class="stub-empty-actions"')[0]
+        """The nothing-yet empty state used to repeat the header's add action."""
+        html = _row_actions_page(empty=True)
 
-        assert FOOTER_URL in html
+        assert html.count(f'data-url="{FOOTER_URL}"') == 1
         assert ROW_URL not in html
 
     def test_the_card_repeats_neither_action(self, mock_site_context: Site) -> None:
@@ -1348,15 +1348,6 @@ class TestListRootActions:
         _row_actions_page()
 
         assert sorted(checked) == ["footer_thing", "row_thing"]
-
-    def test_the_empty_state_renders_the_footer_action_from_header_actions(
-        self, mock_site_context: Site
-    ) -> None:
-        html = _row_actions_page(empty=True)
-
-        empty = html.split('class="stub-empty-actions"')[1]
-        assert FOOTER_URL in empty
-        assert ROW_URL not in empty
 
     @pytest.mark.parametrize("name", ["footer_thing", "row_thing"])
     def test_both_actions_resolve_and_submit_on_the_list_root(

@@ -340,7 +340,7 @@ class DataTable:
     #: The template drawn when the page has no rows. It renders with the
     #: table's own context (query, any_filter_set, clear_changes,
     #: clear_search_changes, page_url, base_url, region_id, empty_message,
-    #: empty_no_results, header_actions), so it can tell "nothing yet" from
+    #: empty_no_results), so it can tell "nothing yet" from
     #: "nothing matches" and offer the way back.
     empty_state_template_name: str | None = "panel_framework/partials/table_empty.html"
     #: What the empty state says when the table has no rows and no search or

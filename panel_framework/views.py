@@ -486,11 +486,7 @@ class ListViewPanel(DataTablePanel):
         context = super().get_context_data()
         context.update(self.cell_context)
         # The page header renders the panel-level actions, so the card must
-        # not repeat them in its own header or footer; an empty-state template
-        # renders them from header_actions.
-        context["header_actions"] = [
-            action for action in self.available_actions if action.renders_in_footer
-        ]
+        # not repeat them in its own header or footer.
         context["panel_header_actions"] = []
         context["actions"] = []
         return context

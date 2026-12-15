@@ -113,6 +113,8 @@ worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
   that holds more records than it shows is paged with it, never stopped at "Showing N of M".
 - An empty table shows `<c-panel-empty-state>` inside the data table's empty row, which carries
   `hover:bg-transparent` so the empty state takes no row hover.
+  The "nothing yet" state shows only `empty_message`: the page header holds the add action, so the
+  empty state repeats no button.
 - Every empty message is `<c-panel-empty-state>`: full size where it stands in for a whole panel
   body or table, `size="compact"` for a line inside a panel that holds other content. No template
   writes its own muted "No … yet" paragraph. The component owns its padding, and the row or card

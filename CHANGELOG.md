@@ -11,13 +11,16 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 
 ```yaml
 requires_migrations: false
-requires_template_review: false
-changed_template_paths: []
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/table_empty.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
 
 ### Fixed
+
+- A data table's "nothing yet" empty state shows only its `empty_message`. It used to repeat the page header's add action beneath the message. The "Clear filters" and "Show all" states are unchanged. The table's context no longer carries `header_actions`, so a custom `empty_state_template_name` that rendered it must drop that loop.
 
 - A dialog no longer takes focus back from a control the user has already moved to. `appModal` applies a fragment's initial focus once, as it lands, and then removes the fragment's `autofocus` attributes, so htmx's own `[autofocus]` focus when the swap settles finds nothing. Text typed at once into a second field of a form dialog used to land in the autofocused first field.
 
@@ -258,13 +261,16 @@ requires_tailwind_rebuild: false
 
 ```yaml
 requires_migrations: false
-requires_template_review: false
-changed_template_paths: []
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/table_empty.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
 
 ### Fixed
+
+- A data table's "nothing yet" empty state shows only its `empty_message`. It used to repeat the page header's add action beneath the message. The "Clear filters" and "Show all" states are unchanged. The table's context no longer carries `header_actions`, so a custom `empty_state_template_name` that rendered it must drop that loop.
 
 - A confirm that closes the app modal and refreshes the panel holding its trigger (a `closeModal` and a refresh event in one `HX-Trigger`) no longer drops focus to `#main-content` when the refresh swaps in before the dialog's `close` event. `closeModal` now puts focus back on the trigger straight after closing, and the `close` handler leaves focus alone when the trigger is gone and focus already sits on a live element outside the dialog.
 
