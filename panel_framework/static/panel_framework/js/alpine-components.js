@@ -557,12 +557,12 @@ document.addEventListener("alpine:init", () => {
                 // The fragment is already in the DOM, so native autofocus
                 // picks the initial focus.
                 this._dialog.showModal();
+                this._retireAutofocus();
                 return;
             }
             if (event.detail.xhr.status === 422) {
-                // htmx focuses the fragment's [autofocus] element (a dialog's
-                // Cancel) in its settle phase, after this handler, so the
-                // error target is focused once the swap has settled.
+                // The error target is focused once the swap has settled.
+                this._retireAutofocus();
                 const focusError = () => {
                     const target =
                         this._body.querySelector("[data-error-summary]") ||
@@ -576,6 +576,17 @@ document.addEventListener("alpine:init", () => {
             }
             const field = this._body.querySelector("[autofocus]");
             if (field) field.focus();
+            this._retireAutofocus();
+        },
+        // The dialog applies a fragment's initial focus itself, once, as it
+        // lands. htmx would focus the fragment's [autofocus] element again
+        // when the swap settles, a beat later, taking focus back from a
+        // control the user has already moved to. With the attribute gone
+        // there is nothing left for it to find.
+        _retireAutofocus() {
+            this._body
+                .querySelectorAll("[autofocus]")
+                .forEach((el) => el.removeAttribute("autofocus"));
         },
         _afterMainContentSwap() {
             // htmx handles HX-Trigger before HX-Location: closeModal already

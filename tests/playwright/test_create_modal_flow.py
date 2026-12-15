@@ -27,12 +27,7 @@ _PHONE_MAX_WIDTH = 640
 
 
 def _open_create_modal(page: Page) -> Locator:
-    """Open the create modal and wait for htmx to finish settling it.
-
-    htmx focuses the fragment's [autofocus] field again when the swap settles,
-    just after it lands. Typing or pressing Esc inside that window would lose
-    focus from the discard confirmation to that late refocus.
-    """
+    """Open the create modal and wait for htmx to finish settling it."""
     page.get_by_role("button", name="Create Item").first.click()
     name_field = page.locator("#app-modal").get_by_label("Name")
     expect(name_field).to_be_visible()
@@ -40,6 +35,31 @@ def _open_create_modal(page: Page) -> Locator:
         re.compile(r"htmx-settling")
     )
     return name_field
+
+
+def _check_settling_does_not_take_focus_back(page: Page) -> None:
+    """Focus the user moves within a freshly opened dialog stays where it is.
+
+    htmx used to focus the fragment's [autofocus] field again when the swap
+    settled, taking focus back from a control the user had already moved to
+    (text typed at once could land in the first field). The settle delay is
+    stretched so the window is wide enough to move focus inside it.
+    """
+    page.evaluate("htmx.config.defaultSettleDelay = 600")
+    try:
+        page.get_by_role("button", name="Create Item").first.click()
+        modal = page.locator("#app-modal")
+        expect(modal.get_by_label("Name")).to_be_focused()
+        cancel = modal.get_by_role("button", name="Cancel")
+        cancel.focus()
+        expect(page.locator("#app-modal-body")).not_to_have_class(
+            re.compile(r"htmx-settling")
+        )
+        expect(cancel).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(modal).to_be_hidden()
+    finally:
+        page.evaluate("htmx.config.defaultSettleDelay = 20")
 
 
 def _name_cells(page: Page) -> Locator:
@@ -77,6 +97,8 @@ def test_create_modal_flow(
     page.goto(list_url)
     expect(page.locator("[data-panel=''] #stubs-table")).to_have_count(1)
     expect(create_button).to_have_count(1)
+
+    _check_settling_does_not_take_focus_back(page)
 
     # Opening focuses the name field.
     name_field = _open_create_modal(page)

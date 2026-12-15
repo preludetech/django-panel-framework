@@ -154,7 +154,11 @@ A validation error returns HTTP 422 with the form re-rendered, and htmx swaps it
 dialog never closes on 422. `appModal` takes a fresh dirty baseline for every fragment that lands
 (first open, "Add and add another", a 422), then focuses the fragment's `[data-error-summary]`, or
 else its first `[aria-invalid="true"]` field, once the swap has settled. Every other re-render
-focuses the fragment's `[autofocus]` element. A dialog's Cancel carries `autofocus`.
+focuses the fragment's `[autofocus]` element. A confirm or message dialog's Cancel carries `autofocus`
+(`focus_cancel`); a form dialog's first field does, and its Cancel does not. `appModal` owns initial
+focus: it applies it once as the fragment lands and then removes the fragment's `autofocus`
+attributes, so htmx's `[autofocus]` focus at settle finds nothing and never takes focus back from a
+control the user has already moved to.
 
 ## The create-scope dialog
 

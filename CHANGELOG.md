@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A dialog no longer takes focus back from a control the user has already moved to. `appModal` applies a fragment's initial focus once, as it lands, and then removes the fragment's `autofocus` attributes, so htmx's own `[autofocus]` focus when the swap settles finds nothing. Text typed at once into a second field of a form dialog used to land in the autofocused first field.
+
 ## [0.15.1] - 2026-12-15
 
 ```yaml
