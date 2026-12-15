@@ -226,6 +226,10 @@ rule that no two buttons in a row share a bare verb.
   error under it. Two fields never share a row and no field stretches to the panel's width. A panel
   adds content around the fields through the `panel_form_before` and `panel_form_after` blocks; no
   panel template includes `partials/inline_record_form.html` itself.
+- Every framework form, in a panel or a dialog, draws each field with `<c-panel-form-field
+  :field="field">`. A checkbox sits on one row before its label (`[ ] Verified`), with no colon;
+  every other control has its label above. A template that lays out its own form fields uses the
+  component too, and puts anything that belongs to one field (a notice under it) in its slot.
 - A form in a panel puts its submit button(s) in the card footer (the `actions` slot, right-aligned
   above the rule, where Deactivate sits), never beside or under the fields. The fields and their
   error lines stay in the body. `FormPanel`'s template renders `partials/inline_record_form.html` in

@@ -727,6 +727,11 @@ Framework templates draw controls with the package's primitives: `panel-button`,
 Every anchor is a control: `c-panel-person-link` links a person, `c-panel-back-link` goes back, and
 `c-panel-button` with `variant="link"` is a text action.
 
+`c-panel-form-field` draws one form field: its label, control, help text and error. A checkbox sits
+on one row before its label; every other control has its label above. Both framework form
+templates use it, and so does a host template that lays out its own fields. Its slot renders under
+the field, for content that belongs to that field.
+
 ### The stylesheet
 
 The compiled stylesheet is built from the package's CSS sources and the Tailwind classes its

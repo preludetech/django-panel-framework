@@ -54,12 +54,7 @@ that gets no answer in 10 seconds counts as failed.
     {% endif %}
     <div class="flex max-w-md flex-col gap-4" data-form-fields>
         {% for field in form.visible_fields %}
-            <div class="form-field">
-                {{ field.label_tag }}
-                {{ field }}
-                {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="mt-1 text-sm text-muted">{{ field.help_text }}</p>{% endif %}
-                {% include "panel_framework/partials/field_error.html" with field=field extra_class="mt-1 text-sm" only %}
-            </div>
+            <c-panel-form-field :field="field" />
         {% endfor %}
     </div>
     {% include "panel_framework/partials/request_error.html" only %}
