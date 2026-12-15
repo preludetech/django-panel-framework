@@ -1330,6 +1330,40 @@ def workspace_create_form() -> type[forms.ModelForm]:
     return WorkspaceCreateForm
 
 
+class CreateFormCalls:
+    """The `creator` keyword each `creator_workspace_create_form` was built with."""
+
+    creators: ClassVar[list[AbstractBaseUser]] = []
+
+
+@functools.cache
+def creator_workspace_create_form() -> type[forms.ModelForm]:
+    """A create form that learns its creator from `create_form_kwargs` and makes
+    the workspace reachable to them."""
+    workspace_model = apps.get_model("panel_framework", "Workspace")
+    member_model = apps.get_model("panel_framework", "WorkspaceMember")
+
+    class CreatorWorkspaceCreateForm(forms.ModelForm):
+        class Meta:
+            model = workspace_model
+            fields = ["name"]
+
+        def __init__(
+            self, *args: object, creator: AbstractBaseUser, **kwargs: object
+        ) -> None:
+            super().__init__(*args, **kwargs)
+            self.creator = creator
+            CreateFormCalls.creators.append(creator)
+
+        def save(self, commit: bool = True) -> Model:
+            self.instance.slug = slugify(self.cleaned_data["name"])
+            workspace = super().save(commit=commit)
+            member_model.objects.create(workspace=workspace, user=self.creator)
+            return workspace
+
+    return CreatorWorkspaceCreateForm
+
+
 @functools.cache
 def unreachable_workspace_create_form() -> type[forms.ModelForm]:
     """A create form that saves a workspace nobody can reach."""

@@ -175,7 +175,8 @@ otherwise).
   Invalid input re-renders the form with 422 like any other dialog.
 - The framework never grants access. The form's `save` must leave the new scope in
   `accessible_to` for its creator, or the view rolls the save back and raises
-  `ImproperlyConfigured`.
+  `ImproperlyConfigured`. `ScopeConfig.create_form_kwargs(request)` is how the form learns its
+  creator: its dict is passed to the form as keyword arguments on GET and POST.
 - The create item is a `role="menuitem"` button in a dropdown menu, so closing the dialog returns
   focus to the menu's button, found by `aria-haspopup="menu"` markup rather than by component.
 

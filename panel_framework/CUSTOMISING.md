@@ -118,6 +118,10 @@ What you set in `ScopeConfig`, from `panel_framework.scoping`:
   view returns, outside it. The root, create and redirect views do not enter it.
 - `may_create`, `create_form_class` and `create_url_name` turn on the switcher's create item. Set
   all three or none.
+- `create_form_kwargs` takes the request and returns extra keyword arguments for
+  `create_form_class`, on GET and POST. A form whose `save` must grant its creator access needs to
+  know who that is: return `{"creator": request.user}` and have the form's `__init__` accept it.
+  It needs `create_form_class`.
 
 To keep old unscoped URLs working, mount `scope_redirect_view` on a route that captures
 `path_string`, ahead of the scoped route, with the same `config`, `scope_config` and `url_name` as

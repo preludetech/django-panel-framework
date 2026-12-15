@@ -22,6 +22,7 @@ requires_tailwind_rebuild: false
 - `scope_redirect_view` redirects an unscoped path, query string kept, to the same path under the remembered scope, else the first accessible one, with a 302. It answers GET and HEAD and raises `Http404` for other methods, and shares its scope choice with `scope_root_view`.
 - `ScopeConfig.no_scope_url_name` names a URL for a user who reaches no scope and may not create one. `scope_root_view` and `scope_redirect_view` redirect there (`HX-Redirect` for an htmx request) in place of the 404; unset keeps the 404.
 - `ScopeConfig.activate` takes a scope and returns a context manager that `panel_framework_view` holds open around the rest of a scoped request, for example to activate the scope's timezone. The root, create and redirect views do not enter it.
+- `ScopeConfig.create_form_kwargs` takes the request and returns extra keyword arguments that `scope_create_view` passes to `create_form_class` on GET and POST, so a form that must grant its creator access can learn who that is. Setting it without `create_form_class` raises `ImproperlyConfigured`.
 
 ## [0.18.1] - 2026-12-16
 

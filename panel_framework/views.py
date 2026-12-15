@@ -1886,7 +1886,12 @@ def scope_create_view(
     create_url_name = scope_config.create_url_name
     if form_class is None or create_url_name is None:
         raise PermissionDenied
-    form = form_class(request.POST or None)
+    form_kwargs = (
+        scope_config.create_form_kwargs(request)
+        if scope_config.create_form_kwargs is not None
+        else {}
+    )
+    form = form_class(request.POST or None, **form_kwargs)
     status = 200
     if request.method == "POST":
         if form.is_valid():

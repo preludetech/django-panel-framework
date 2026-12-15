@@ -25,6 +25,7 @@ from panel_framework.views import (
 from tests.stub_panels import (
     STUB_CONFIG,
     may_create_workspace,
+    creator_workspace_create_form,
     scoped_stub_config,
     unreachable_workspace_create_form,
     workspace_create_form,
@@ -90,6 +91,17 @@ def workspace_scope_with_unreachable_create() -> ScopeConfig:
         workspace_scope(),
         create_form_class=unreachable_workspace_create_form(),
         create_url_name="panel_framework_test:scope_create_unreachable",
+    )
+
+
+@functools.cache
+def workspace_scope_with_creator_form() -> ScopeConfig:
+    """A scope whose create form is built with the requesting user as its creator."""
+    return dataclasses.replace(
+        workspace_scope(),
+        create_form_class=creator_workspace_create_form(),
+        create_url_name="panel_framework_test:scope_create_creator",
+        create_form_kwargs=lambda request: {"creator": request.user},
     )
 
 
@@ -223,6 +235,15 @@ def _scope_create_unreachable_view(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _scope_create_creator_view(request: HttpRequest) -> HttpResponse:
+    return scope_create_view(
+        request,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        scope_config=workspace_scope_with_creator_form(),
+        url_name=SCOPED_URL_NAME,
+    )
+
+
 urlpatterns = [
     path("workspaces/", _scoped_root_view, name="scoped_root"),
     # Ahead of the scoped catch-all, which would read "create" as a slug.
@@ -231,6 +252,11 @@ urlpatterns = [
         "workspaces/create-unconfigured/",
         _scope_create_unconfigured_view,
         name="scope_create_unconfigured",
+    ),
+    path(
+        "workspaces/create-creator/",
+        _scope_create_creator_view,
+        name="scope_create_creator",
     ),
     path(
         "workspaces/create-unreachable/",

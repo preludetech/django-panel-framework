@@ -65,6 +65,9 @@ class ScopeConfig:
     may_create: Callable[[AbstractBaseUser], bool] | None = None
     create_form_class: type[ModelForm] | None = None
     create_url_name: str | None = None
+    # Extra keyword arguments for create_form_class, built from the request. A
+    # form whose save must grant its creator access needs to know who that is.
+    create_form_kwargs: Callable[[HttpRequest], dict[str, object]] | None = None
     image_url_of: Callable[[Model], str | None] | None = None
     # Where a user who reaches no scope and may not create one is sent, in place
     # of a 404. The page must sit outside the interface's shell.
@@ -95,6 +98,10 @@ class ScopeConfig:
             raise ImproperlyConfigured(
                 "ScopeConfig needs may_create, create_form_class and "
                 "create_url_name all set, or none of them."
+            )
+        if self.create_form_kwargs is not None and self.create_form_class is None:
+            raise ImproperlyConfigured(
+                "ScopeConfig.create_form_kwargs needs create_form_class."
             )
         form_class = self.create_form_class
         if form_class is not None and not (

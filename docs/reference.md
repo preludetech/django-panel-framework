@@ -187,6 +187,7 @@ A frozen dataclass handed to `panel_framework_view(..., scope_config=...)`, `sco
 | `may_create(user)` | whether the user may create a scope |
 | `create_form_class` | the `ModelForm` of `model` that makes one |
 | `create_url_name` | the URL name the host mounted `scope_create_view` under |
+| `create_form_kwargs(request)` | extra keyword arguments for `create_form_class`, built from the request, for a form whose save must grant its creator access; needs `create_form_class`; `None` (the default) passes none |
 | `no_scope_url_name` | the URL name a user who reaches no scope and may not create one is sent to, in place of a 404; `None` (the default) keeps the 404 |
 | `activate(scope)` | returns a context manager that `panel_framework_view` holds open around everything it does once the scope is resolved, for example to activate the scope's timezone; `None` (the default) activates nothing |
 | `image_url_of(scope)` | the URL of an image the switcher draws for the scope in place of its initials tile, or `None` for the tile; `None` (the default) gives every scope the tile |

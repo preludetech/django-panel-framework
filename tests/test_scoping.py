@@ -35,6 +35,7 @@ from panel_framework.views import (
 from tests.helpers import add_member, make_staff_user, make_workspace
 from tests.stub_models import StubModel, Workspace
 from tests.stub_panels import (
+    CreateFormCalls,
     STUB_CONFIG,
     ScopeCreationGate,
     StubMenulessConfig,
@@ -907,6 +908,41 @@ class TestScopeCreate:
         assert not Workspace.objects.filter(name="Ghost").exists()
 
 
+class TestScopeCreateFormKwargs:
+    URL = "panel_framework_test:scope_create_creator"
+
+    @pytest.fixture(autouse=True)
+    def _reset_calls(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(CreateFormCalls, "creators", [])
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_get_builds_the_form_with_the_kwargs(self) -> None:
+        user, _ = _user_with("Acme")
+
+        _create_client(user).get(reverse(self.URL))
+
+        assert CreateFormCalls.creators == [user]
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_post_builds_the_form_with_the_kwargs(self) -> None:
+        user, _ = _user_with("Acme")
+
+        _create_client(user).post(reverse(self.URL), {"name": "Beta Co"})
+
+        assert CreateFormCalls.creators == [user]
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_form_that_grants_its_creator_access_saves(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _create_client(user).post(reverse(self.URL), {"name": "Beta Co"})
+
+        assert response.status_code == 204
+        assert Workspace.objects.filter(
+            name="Beta Co", workspacemember__user=user
+        ).exists()
+
+
 class TestScopeConfigCreateRules:
     @staticmethod
     def _config(
@@ -970,6 +1006,19 @@ class TestScopeConfigCreateRules:
 
         with pytest.raises(ImproperlyConfigured):
             self._config(may_create, form, url_name)
+
+
+class TestScopeConfigCreateFormKwargs:
+    def test_kwargs_without_a_form_class_are_improperly_configured(self) -> None:
+        with pytest.raises(ImproperlyConfigured):
+            ScopeConfig(
+                model=Workspace,
+                accessible_to=lambda user: Workspace.objects.none(),
+                request_attr="workspace",
+                url_kwarg="workspace_slug",
+                session_key="k",
+                create_form_kwargs=lambda request: {},
+            )
 
 
 def _fetch_unscoped(
