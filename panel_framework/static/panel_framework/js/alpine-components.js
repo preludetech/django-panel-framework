@@ -63,6 +63,17 @@ const REQUEST_ERROR_GENERIC = "Your changes could not be saved. Try again.";
 // How a response carries a toast: an out-of-band fragment that appends to
 // one of the shell's two toast regions (shell/toasts.html).
 const TOAST_MARKER = 'hx-swap-oob="beforeend:#toast-region-';
+// Long enough that a typist mid-word is not saved on every keystroke.
+const LIVE_SAVE_DELAY_MS = 500;
+// A save that answers sooner never flashes "Saving…".
+const LIVE_SAVING_LABEL_DELAY_MS = 300;
+const LIVE_SAVING_TEXT = "Saving…";
+const LIVE_SAVED_TEXT = "Saved";
+// The input types whose edits save after a pause; every other control saves
+// on its change event.
+const LIVE_TEXT_INPUT_TYPES = new Set([
+    "text", "email", "url", "number", "search", "tel", "password",
+]);
 
 // A panel form whose request failed with nothing to swap in says so inside
 // the form: the response body is a server error page, never form markup.
@@ -190,7 +201,7 @@ function showUnavailableInModal(event) {
 // hand-listing them a second time. options is passed through to both calls
 // unchanged (e.g. `true` for a capture-phase listener), since
 // removeEventListener only matches a listener registered with the same
-// capture flag. Shared by appModal and quickView.
+// capture flag. Shared by appModal, quickView and liveForm.
 function trackListener(handlers, target, type, handler, options) {
     target.addEventListener(type, handler, options);
     handlers.push([target, type, handler, options]);
@@ -1330,6 +1341,161 @@ document.addEventListener("alpine:init", () => {
         refocus() {
             const id = this.$el.dataset.refocusId;
             setTimeout(() => document.getElementById(id)?.focus());
+        },
+    }));
+
+    // Saves a FormPanel's form as the user edits it. It sits on the panel's
+    // <section>, which holds both the form and the footer status line, so a
+    // swap of the form leaves this component and its state in place. The form
+    // posts when this component triggers its liveSave event; no template
+    // writes a trigger or a debounce of its own. Every listener is on the
+    // section, so it survives the form being replaced.
+    Alpine.data("liveForm", () => ({
+        statusText: "",
+        announcement: "",
+        // idle | saving | saved
+        state: "idle",
+        debounce: null,
+        savingTimer: null,
+        inFlight: false,
+        queued: false,
+        composing: false,
+        // The first "Saved" is announced; routine ones after it are not.
+        announceNextSaved: true,
+
+        init() {
+            this._handlers = [];
+            const on = (type, handler) =>
+                trackListener(this._handlers, this.$el, type, handler);
+            on("input", (event) => this.onInput(event));
+            on("change", () => this.saveNow());
+            on("keydown", (event) => this.onKeydown(event));
+            on("compositionstart", () => this.onCompositionStart());
+            on("compositionend", () => this.onCompositionEnd());
+            on("htmx:beforeRequest", (event) => this.onBeforeRequest(event));
+            on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
+            on("htmx:afterRequest", (event) => this.onAfterRequest(event));
+        },
+        destroy() {
+            this._handlers.forEach(([target, type, handler, options]) =>
+                target.removeEventListener(type, handler, options));
+            clearTimeout(this.debounce);
+            clearTimeout(this.savingTimer);
+        },
+
+        form() {
+            return this.$el.querySelector("form[data-live-form]");
+        },
+        // After a swap htmx still reports the old, detached form as the
+        // requester, so match on the attribute, not on the element.
+        ownsRequest(event) {
+            const elt = event.detail.elt;
+            return elt instanceof HTMLFormElement && elt.hasAttribute("data-live-form");
+        },
+        // 2xx only, and only when htmx did not follow a redirect elsewhere (a
+        // login page answering 200 is not a save). Never read
+        // detail.successful: the document-level 422 handler clears isError, so
+        // htmx reports a 422 as successful.
+        isSaved(detail) {
+            const xhr = detail.xhr;
+            return xhr.status >= 200 && xhr.status < 300 &&
+                new URL(xhr.responseURL).pathname ===
+                    new URL(detail.requestConfig.path, location.href).pathname;
+        },
+        isTextLike(el) {
+            if (el instanceof HTMLTextAreaElement) return true;
+            return el instanceof HTMLInputElement && LIVE_TEXT_INPUT_TYPES.has(el.type);
+        },
+
+        onInput(event) {
+            if (!this.isTextLike(event.target) || event.isComposing || this.composing) return;
+            this.schedule();
+        },
+        onKeydown(event) {
+            // Only an <input> submits a form natively on Enter; a textarea
+            // keeps its newline and the footer's buttons keep their own Enter.
+            if (
+                event.key !== "Enter" || event.isComposing ||
+                !(event.target instanceof HTMLInputElement) ||
+                !event.target.form?.hasAttribute("data-live-form")
+            ) return;
+            event.preventDefault();
+            this.saveNow();
+        },
+        // The 500 ms starts at compositionend: a half-composed character is
+        // not a value worth saving.
+        onCompositionStart() {
+            this.composing = true;
+            clearTimeout(this.debounce);
+            this.debounce = null;
+        },
+        onCompositionEnd() {
+            this.composing = false;
+            this.schedule();
+        },
+
+        schedule() {
+            clearTimeout(this.debounce);
+            // An edit that has not been sent makes "Saved" untrue.
+            if (this.state === "saved") this.show("idle");
+            this.debounce = setTimeout(() => this.saveNow(), LIVE_SAVE_DELAY_MS);
+        },
+        saveNow() {
+            clearTimeout(this.debounce);
+            this.debounce = null;
+            const form = this.form();
+            if (!form) return;
+            if (this.inFlight) {
+                this.queued = true;
+                this.show("saving");
+            }
+            htmx.trigger(form, "liveSave");
+        },
+        onBeforeRequest(event) {
+            if (!this.ownsRequest(event)) return;
+            this.inFlight = true;
+            this.queued = false;
+            clearTimeout(this.savingTimer);
+            this.savingTimer = setTimeout(
+                () => this.show("saving"), LIVE_SAVING_LABEL_DELAY_MS);
+        },
+        onBeforeSwap(event) {
+            // A successful save leaves the form alone, whatever the body:
+            // swapping it would reset the caret and drop text typed after the
+            // request left.
+            if (this.ownsRequest(event) && this.isSaved(event.detail)) {
+                event.detail.shouldSwap = false;
+            }
+        },
+        onAfterRequest(event) {
+            if (!this.ownsRequest(event)) return;
+            this.inFlight = false;
+            clearTimeout(this.savingTimer);
+            if (this.isSaved(event.detail)) this.settle("saved");
+        },
+        pending() {
+            return this.debounce !== null || this.inFlight || this.queued;
+        },
+        // "Saved" only once nothing is waiting, so it never claims an edit
+        // that has not reached the server.
+        settle(next) {
+            if (next === "saved" && this.pending()) return;
+            this.show(next);
+        },
+        show(next) {
+            this.state = next;
+            if (next === "idle") {
+                this.statusText = "";
+            } else if (next === "saving") {
+                this.statusText = LIVE_SAVING_TEXT;
+                this.announcement = "";
+            } else if (next === "saved") {
+                this.statusText = LIVE_SAVED_TEXT;
+                if (this.announceNextSaved) {
+                    this.announcement = LIVE_SAVED_TEXT;
+                    this.announceNextSaved = false;
+                }
+            }
         },
     }));
 

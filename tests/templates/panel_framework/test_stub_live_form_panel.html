@@ -1,0 +1,8 @@
+{% extends "panel_framework/panels/form_panel.html" %}
+
+{% comment %}
+This is only used in the tests: a live form followed by enough lines to make
+the main area taller than the rail, so a test can scroll the page.
+{% endcomment %}
+
+{% block panel_form_after %}<div data-stub-area>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>{% endblock panel_form_after %}

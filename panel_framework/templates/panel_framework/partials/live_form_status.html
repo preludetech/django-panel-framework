@@ -1,0 +1,10 @@
+{% comment %}
+The save status of a live FormPanel, rendered in the panel card's footer. Both
+elements read their text from the liveForm component on the panel's <section>.
+The visible line is neutral text, never a tone, and hidden from assistive
+technology; the role="status" element is in the page from load and has its
+text set only when the component decides a change is worth announcing, so a
+routine save stays quiet.
+{% endcomment %}
+<p class="text-sm text-muted" data-live-status x-text="statusText" aria-hidden="true"></p>
+<p class="sr-only" role="status" data-live-status-region x-text="announcement"></p>

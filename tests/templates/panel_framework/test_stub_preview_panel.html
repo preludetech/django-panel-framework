@@ -1,0 +1,12 @@
+{% extends "panel_framework/panels/panel.html" %}
+
+{% comment %}
+This is only used in the tests: the saved values of a stub, one element each,
+so a test can read what a refresh rendered.
+{% endcomment %}
+
+{% block panel_body %}
+    <p data-preview-name>{{ stub.name }}</p>
+    <p data-preview-kind>{{ stub.kind }}</p>
+    <p data-preview-sat-score>{{ stub.sat_score|default_if_none:"" }}</p>
+{% endblock panel_body %}

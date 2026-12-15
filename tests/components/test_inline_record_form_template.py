@@ -19,10 +19,10 @@ class _HelpTextForm(forms.Form):
     note = forms.CharField(required=False)
 
 
-def _render(form: forms.Form) -> str:
+def _render(form: forms.Form, live: bool = False) -> str:
     return render_to_string(
         "panel_framework/partials/inline_record_form.html",
-        {"form": form, "action_url": "/x", "form_id": "stub-form"},
+        {"form": form, "action_url": "/x", "form_id": "stub-form", "live": live},
     )
 
 
@@ -121,3 +121,52 @@ def test_the_footer_submit_takes_its_own_label() -> None:
     button = _render_submit(label="Save picture")
 
     assert "Save picture" in button.text_content()
+
+
+def test_a_form_that_is_not_live_disables_and_refocuses_around_its_submit() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm()))
+
+    assert root.get("hx-disabled-elt") == "#stub-form-submit"
+    assert root.get("hx-indicator") == "#stub-form-submit"
+    assert root.get("x-data") == "refocusAfterRequest"
+    assert root.get("hx-trigger") is None
+    assert root.get("hx-sync") is None
+    assert root.get("data-live-form") is None
+    assert root.cssselect("input[name='live']") == []
+
+
+def test_a_live_form_posts_on_its_save_event_and_queues_its_saves() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
+    assert root.get("data-live-form") is not None
+    assert root.get("hx-trigger") == "liveSave"
+    assert root.get("hx-sync") == "this:queue last"
+    assert root.get("hx-request") == '{"timeout": 10000}'
+    assert root.get("hx-post") == "/x"
+    assert root.get("hx-target") == "#stub-form"
+    assert root.get("hx-swap") == "outerHTML"
+
+
+def test_a_live_form_disables_and_refocuses_nothing() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
+    assert root.get("hx-disabled-elt") is None
+    assert root.get("hx-indicator") is None
+    assert root.get("x-data") is None
+    assert root.get("data-refocus-id") is None
+    assert root.get("x-on:htmx:after-request") is None
+
+
+def test_a_live_form_tells_the_action_it_is_live() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
+    (marker,) = root.cssselect("input[name='live']")
+    assert marker.get("type") == "hidden"
+    assert marker.get("value") == "1"
+
+
+def test_a_live_multipart_form_keeps_its_encoding() -> None:
+    root = lxml.html.fromstring(_render(_FileFieldForm(), live=True))
+
+    assert root.get("hx-encoding") == "multipart/form-data"
+    assert root.get("enctype") == "multipart/form-data"

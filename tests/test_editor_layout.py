@@ -108,7 +108,7 @@ def test_an_area_has_its_own_url(mock_site_context: Site) -> None:
     )
 
     html = response.content.decode()
-    assert "Pane line" in html
+    assert "data-preview-name" in html
     assert "Rail line" not in html
     assert "data-editor-layout" not in html
 

@@ -556,6 +556,9 @@ class FormPanelAction(ModalPanelAction):
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
             "form_id": self.inline_form_id,
+            # The action has no link to its panel on a POST, so a live form
+            # says so itself, and its 422 re-renders as the live form.
+            "live": ctx.request.POST.get("live") == "1",
         }
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:

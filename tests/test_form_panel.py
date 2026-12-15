@@ -3,10 +3,13 @@ submit in the card footer."""
 
 from __future__ import annotations
 
+import json
+
 import lxml.html
 import pytest
 
 from django import forms
+from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponse
 from django.template.loader import render_to_string
@@ -20,7 +23,9 @@ from panel_framework.actions import (
 )
 from panel_framework.context import PanelContext
 from panel_framework.panels import FormPanel
+from tests.helpers import make_stub
 from tests.stub_panels import RecordingCapabilityConfig
+from tests.view_helpers import fetch
 
 pytestmark = pytest.mark.django_db
 
@@ -69,6 +74,10 @@ class _NamePanel(FormPanel):
 
     def get_actions(self) -> list[PanelAction]:
         return [_InlineNameAction()]
+
+
+class _LiveNamePanel(_NamePanel):
+    live = True
 
 
 class _SavePicturePanel(_NamePanel):
@@ -210,3 +219,122 @@ def test_a_form_panel_with_no_available_inline_form_action_is_misconfigured(
 def test_an_inline_form_action_without_a_form_id_is_misconfigured() -> None:
     with pytest.raises(ImproperlyConfigured, match="inline_form_id"):
         _bind(_NoFormIdPanel).get_context_data()
+
+
+def _live_form_url(stub_pk: object) -> str:
+    return f"stubs/{stub_pk}/__tabs/editor/__areas/main/__actions/edit"
+
+
+def test_a_live_panel_carries_the_live_form_component_on_its_section() -> None:
+    document = _render(_LiveNamePanel)
+
+    (section,) = document.cssselect("section[data-panel]")
+    assert section.get("x-data") == "liveForm"
+
+
+def test_a_live_form_posts_on_the_save_event_with_a_hidden_live_field() -> None:
+    document = _render(_LiveNamePanel)
+
+    (form,) = document.cssselect("form")
+    assert form.get("hx-trigger") == "liveSave"
+    assert form.get("data-live-form") is not None
+    assert form.cssselect("input[type='hidden'][name='live'][value='1']")
+
+
+def test_a_live_form_queues_its_saves_and_times_out_after_ten_seconds() -> None:
+    document = _render(_LiveNamePanel)
+
+    (form,) = document.cssselect("form")
+    assert form.get("hx-sync") == "this:queue last"
+    assert form.get("hx-request") == '{"timeout": 10000}'
+
+
+def test_a_live_form_disables_nothing_and_does_not_refocus() -> None:
+    document = _render(_LiveNamePanel)
+
+    (form,) = document.cssselect("form")
+    assert form.get("hx-disabled-elt") is None
+    assert form.get("hx-indicator") is None
+    assert form.get("x-data") is None
+    assert form.get("data-refocus-id") is None
+
+
+def test_a_live_panels_save_button_is_inside_noscript() -> None:
+    panel = _bind(_LiveNamePanel)
+    html = render_to_string(
+        panel.template_name, panel.get_context_data(), request=panel.request
+    )
+
+    # lxml leaves a <noscript>'s content as text, so the button is searched for
+    # in the raw markup.
+    before, noscript, after = html.partition("<noscript>")
+    assert 'type="submit"' not in before
+    assert 'type="submit"' in after.partition("</noscript>")[0]
+    assert noscript
+
+
+def test_a_live_panel_has_a_status_line_and_a_status_region() -> None:
+    document = _render(_LiveNamePanel)
+
+    assert document.cssselect("[data-live-status]")
+    assert document.cssselect("[role='status'][data-live-status-region]")
+
+
+def test_a_panel_that_is_not_live_renders_the_submit_button_and_no_status() -> None:
+    document = _render(_NamePanel)
+
+    (section,) = document.cssselect("section[data-panel]")
+    assert section.get("x-data") is None
+    assert document.cssselect("button[type='submit']")
+    assert document.cssselect("[data-live-status]") == []
+    assert document.cssselect("form input[name='live']") == []
+
+
+def test_a_valid_live_save_answers_204_with_the_actions_event(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub()
+
+    response = fetch(
+        _live_form_url(stub.pk),
+        method="post",
+        data={"name": "Renamed", "kind": "b", "sat_score": "", "live": "1"},
+        htmx=True,
+    )
+
+    assert response.status_code == 204
+    assert "stubLiveSaved" in json.loads(response["HX-Trigger"])
+
+
+def test_an_invalid_live_save_answers_422_with_the_live_form(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub()
+
+    response = fetch(
+        _live_form_url(stub.pk),
+        method="post",
+        data={"name": "", "kind": "a", "sat_score": "", "live": "1"},
+        htmx=True,
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    assert "This field is required." in response.content.decode()
+    assert document.cssselect("form[data-live-form] input[name='live']")
+
+
+def test_a_plain_live_save_redirects_back_to_the_page(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub()
+
+    response = fetch(
+        _live_form_url(stub.pk),
+        method="post",
+        data={"name": "Renamed", "kind": "a", "sat_score": "", "live": "1"},
+    )
+
+    assert response.status_code == 303
+    stub.refresh_from_db()
+    assert stub.name == "Renamed"

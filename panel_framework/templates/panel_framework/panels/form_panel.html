@@ -5,18 +5,30 @@ body, through partials/inline_record_form.html, and the submit sits in the
 card footer. A subclass template fills panel_form_before or panel_form_after
 to put content around the fields (a read-only row above them, a link under
 them); it never includes the form partial itself. Context: inline_form (the
-form action's fragment context), form_id, submit_label, submit_loading_text.
+form action's fragment context), form_id, submit_label, submit_loading_text,
+live. A live panel (FormPanel.live) puts the liveForm component on the panel's
+<section>, which holds both the form and the footer status line, so the
+component outlives a 422 swap of the form. Its footer shows the save status
+and keeps the Save button only inside <noscript>, for a browser without
+JavaScript.
 {% endcomment %}
+
+{% block panel_attrs %}{% if live %}x-data="liveForm"{% endif %}{% endblock panel_attrs %}
 
 {% block panel_body %}
     <div class="flex flex-col gap-3">
         {% block panel_form_before %}{% endblock panel_form_before %}
-        {% block panel_form %}{% include "panel_framework/partials/inline_record_form.html" with form=inline_form.form action_url=inline_form.action_url %}{% endblock panel_form %}
+        {% block panel_form %}{% include "panel_framework/partials/inline_record_form.html" with form=inline_form.form action_url=inline_form.action_url live=live %}{% endblock panel_form %}
         {% block panel_form_after %}{% endblock panel_form_after %}
     </div>
 {% endblock panel_body %}
 
 {% block panel_actions %}
     {{ block.super }}
-    {% include "panel_framework/partials/inline_record_form_submit.html" with label=submit_label loading_text=submit_loading_text %}
+    {% if live %}
+        {% include "panel_framework/partials/live_form_status.html" %}
+        <noscript>{% include "panel_framework/partials/inline_record_form_submit.html" with label=submit_label loading_text=submit_loading_text %}</noscript>
+    {% else %}
+        {% include "panel_framework/partials/inline_record_form_submit.html" with label=submit_label loading_text=submit_loading_text %}
+    {% endif %}
 {% endblock panel_actions %}

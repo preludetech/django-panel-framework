@@ -315,6 +315,13 @@ class FormPanel(Panel):
     #: The footer submit's label and its label while the request runs.
     submit_label: str = "Save"
     submit_loading_text: str = "Saving…"
+    #: Save the form as the user edits it, with no Save click. The `liveForm`
+    #: component posts the inline action 500 ms after the last keystroke, at
+    #: once on a change or Enter, and never during an IME composition. A save
+    #: does not swap the form, so focus, caret and text typed after the
+    #: request left stay put. The footer shows the save status, and the Save
+    #: button renders only inside `<noscript>`.
+    live: bool = False
 
     def get_form_action(self) -> FormPanelAction:
         for action in self.available_actions:
@@ -340,6 +347,7 @@ class FormPanel(Panel):
         context["form_id"] = action.inline_form_id
         context["submit_label"] = self.get_submit_label()
         context["submit_loading_text"] = self.submit_loading_text
+        context["live"] = self.live
         return context
 
 

@@ -19,20 +19,36 @@ last child, and sibling margins would leave 12px under the fields, where a
 gap is only laid out between visible children. With JavaScript off the form
 posts plainly, which is why it carries a method, an action and a CSRF token;
 the action then redirects to the page with the outcome as a flash.
+
+With live set (a FormPanel.live panel) the form is the one the liveForm
+component saves as the user edits. It posts when the component triggers its
+liveSave event, and carries a hidden live field so the action's 422 re-renders
+it as this live form. It drops hx-disabled-elt and hx-indicator, so no control
+is disabled while the user types; it drops refocusAfterRequest, so focus does
+not jump; and a successful save leaves the form in place instead of swapping
+it, so the caret and any text typed after the request left survive. Saves
+queue (hx-sync="this:queue last") rather than abort: an aborted request may
+already have written, so aborting could let an older save land last. A save
+that gets no answer in 10 seconds counts as failed.
 {% endcomment %}
 <form id="{{ form_id }}"
       method="post"
       action="{{ action_url }}"
       hx-post="{{ action_url }}"
       hx-target="#{{ form_id }}"
-      hx-swap="outerHTML"
+      hx-swap="outerHTML"{% if live %}
+      data-live-form
+      hx-trigger="liveSave"
+      hx-sync="this:queue last"
+      hx-request='{"timeout": 10000}'{% else %}
       hx-disabled-elt="#{{ form_id }}-submit"
-      hx-indicator="#{{ form_id }}-submit"{% if form.is_multipart %} hx-encoding="multipart/form-data" enctype="multipart/form-data"{% endif %}
+      hx-indicator="#{{ form_id }}-submit"{% endif %}{% if form.is_multipart %} hx-encoding="multipart/form-data" enctype="multipart/form-data"{% endif %}{% if not live %}
       x-data="refocusAfterRequest"
       data-refocus-id="{{ form.visible_fields.0.id_for_label }}"
-      x-on:htmx:after-request="refocus"
+      x-on:htmx:after-request="refocus"{% endif %}
       class="flex flex-col gap-3 space-y-0">
     {% csrf_token %}
+    {% if live %}<input type="hidden" name="live" value="1">{% endif %}
     {% if form.non_field_errors %}
         <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout>
     {% endif %}

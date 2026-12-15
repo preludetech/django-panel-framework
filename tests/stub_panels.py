@@ -32,10 +32,12 @@ from django.utils.datastructures import MultiValueDict
 from django.utils.text import slugify
 
 from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
     ConfirmAction,
     CreateInstanceAction,
     DeleteAction,
     EditableListEditAction,
+    EditAction,
     FormPanelAction,
     PanelAction,
     ReasonMixin,
@@ -61,6 +63,7 @@ from panel_framework.panels import (
     EditableListPanel,
     EditableListSummary,
     EditorLayout,
+    FormPanel,
     Panel,
     PanelStack,
     TabSet,
@@ -945,6 +948,69 @@ class StubMainPanel(Panel):
         return context
 
 
+@functools.cache
+def _stub_live_form_class() -> type[forms.ModelForm]:
+    """Built on first use, so importing this module does not import the stub models."""
+
+    class _StubLiveForm(forms.ModelForm):
+        class Meta:
+            model = _stub_model()
+            fields = ["name", "kind", "sat_score"]
+
+    return _StubLiveForm
+
+
+class StubLiveEditAction(EditAction):
+    """Saves a stub's name, kind and score inline, telling the preview to refresh."""
+
+    template_name = INLINE_FORM_TEMPLATE
+    renders_in_footer = False
+    autofocus_first_field = False
+    inline_form_id = "stub-live-form"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+
+class StubLiveFormPanel(FormPanel):
+    """A live form, as tall as a main area so a sticky rail and pane have room to stay in view."""
+
+    title = "Live form"
+    live = True
+    template_name = "panel_framework/test_stub_live_form_panel.html"
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context["lines"] = [f"Main line {number}" for number in range(1, 121)]
+        return context
+
+    def get_actions(self) -> list[PanelAction]:
+        instance = cast(Model, self.instance)
+        return [
+            StubLiveEditAction(
+                form_class=_stub_live_form_class(),
+                form_title=f"Edit {instance}",
+                instance=instance,
+                success_events=("stubLiveSaved",),
+            )
+        ]
+
+
+class StubPreviewPanel(Panel):
+    """Shows the saved stub, and refetches itself when a live save fires its event."""
+
+    title = "Preview"
+    template_name = "panel_framework/test_stub_preview_panel.html"
+    refresh_events = ("stubLiveSaved",)
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        instance = cast(Model, self.instance)
+        instance.refresh_from_db()
+        context["stub"] = instance
+        return context
+
+
 class StubForbiddenPanePanel(StubPanePanel):
     def has_permission(self, request: HttpRequest) -> bool:
         return False
@@ -959,15 +1025,15 @@ class StubEditorLayout(EditorLayout):
     title = "Editor"
     # Declared out of DOM order: the layout orders the areas itself.
     children = {
-        "pane": StubPanePanel,
-        "main": StubMainPanel,
+        "pane": StubPreviewPanel,
+        "main": StubLiveFormPanel,
         "rail": StubRailPanel,
     }
 
 
 class StubEditorTwoLayout(EditorLayout):
     title = "Editor two"
-    children = {"main": StubMainPanel, "pane": StubPanePanel}
+    children = {"main": StubLiveFormPanel, "pane": StubPreviewPanel}
 
 
 class StubEditorNoPaneLayout(EditorLayout):
