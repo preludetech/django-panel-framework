@@ -17,6 +17,7 @@ from django.test import RequestFactory
 
 from panel_framework.actions import (
     INLINE_FORM_TEMPLATE,
+    EditAction,
     FormPanelAction,
     PanelAction,
     changed_response,
@@ -24,7 +25,7 @@ from panel_framework.actions import (
 from panel_framework.context import PanelContext
 from panel_framework.panels import FormPanel
 from tests.helpers import make_stub
-from tests.stub_panels import RecordingCapabilityConfig
+from tests.stub_panels import RecordingCapabilityConfig, _stub_live_form_class
 from tests.view_helpers import fetch
 
 pytestmark = pytest.mark.django_db
@@ -78,6 +79,42 @@ class _NamePanel(FormPanel):
 
 class _LiveNamePanel(_NamePanel):
     live = True
+
+
+class _FileForm(forms.Form):
+    picture = forms.FileField()
+
+
+class _FileFieldAction(_InlineNameAction):
+    form_class = _FileForm
+
+
+class _MessagingAction(EditAction):
+    success_message = "Saved"
+    renders_in_footer = False
+    inline_form_id = "stub-name-form"
+    template_name = INLINE_FORM_TEMPLATE
+
+    def __init__(self) -> None:
+        super().__init__(_stub_live_form_class(), "Rename", make_stub())
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+
+class _EventAction(_InlineNameAction):
+    success_events = ("name_changed",)
+
+
+def _live_panel(action: type[FormPanelAction], events: tuple[str, ...] = ()) -> type:
+    class _Panel(FormPanel):
+        live = True
+        refresh_events = events
+
+        def get_actions(self) -> list[PanelAction]:
+            return [action()]
+
+    return _Panel
 
 
 class _SavePicturePanel(_NamePanel):
@@ -355,3 +392,26 @@ def test_a_plain_live_save_redirects_back_to_the_page(
     assert response.status_code == 303
     stub.refresh_from_db()
     assert stub.name == "Renamed"
+
+
+def test_a_live_form_with_a_file_field_is_misconfigured() -> None:
+    with pytest.raises(ImproperlyConfigured, match="cannot hold a file field"):
+        _bind(_live_panel(_FileFieldAction)).get_context_data()
+
+
+def test_a_live_edit_action_with_a_success_message_is_misconfigured() -> None:
+    with pytest.raises(ImproperlyConfigured, match="must not set success_message"):
+        _bind(_live_panel(_MessagingAction)).get_context_data()
+
+
+def test_a_live_panel_refreshing_on_its_own_actions_event_is_misconfigured() -> None:
+    panel_class = _live_panel(_EventAction, events=("name_changed",))
+
+    with pytest.raises(ImproperlyConfigured, match="would replace itself"):
+        _bind(panel_class).get_context_data()
+
+
+def test_a_live_panel_refreshing_on_another_event_renders() -> None:
+    panel_class = _live_panel(_EventAction, events=("other_changed",))
+
+    assert _bind(panel_class).get_context_data()["live"] is True

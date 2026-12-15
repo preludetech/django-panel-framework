@@ -348,7 +348,30 @@ class FormPanel(Panel):
         context["submit_label"] = self.get_submit_label()
         context["submit_loading_text"] = self.submit_loading_text
         context["live"] = self.live
+        if self.live:
+            self._check_live_form(
+                action, cast(forms.BaseForm, context["inline_form"]["form"])
+            )
         return context
+
+    def _check_live_form(self, action: FormPanelAction, form: forms.BaseForm) -> None:
+        name = type(self).__name__
+        if any(isinstance(field.field, forms.FileField) for field in form):
+            raise ImproperlyConfigured(
+                f"{name} is live, so its form cannot hold a file field: a file "
+                "cannot be re-sent on every edit."
+            )
+        if isinstance(action, EditAction) and action.success_message:
+            raise ImproperlyConfigured(
+                f"{name} is live, so {type(action).__name__} must not set "
+                "success_message: it would toast on every pause in typing."
+            )
+        clash = set(self.refresh_events) & set(action.success_events)
+        if clash:
+            raise ImproperlyConfigured(
+                f"{name} is live and refreshes on {sorted(clash)}, which its own "
+                "action fires: it would replace itself while the user types."
+            )
 
 
 class PanelStack(Panel):
