@@ -1,6 +1,6 @@
 ---
 name: host-contract
-description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E010, W001 to W004) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
+description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E011, W001 to W004) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -140,11 +140,12 @@ outside it as internal.
 | `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
+| `panel_framework.E011` | error | an `EditorLayout` has a `children` key other than `rail`, `main` or `pane`, or has no `main` child |
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
 | `panel_framework.W004` | warning | `PANEL_FRAMEWORK_SHELL_PARENT` is not the default and no template backend lists `panel_framework.context_processors.shell_parent` |
 
-The panel checks (E001 to E009) walk every `Panel` and `ListViewConfig` subclass reachable from the
+The panel checks (E001 to E009 and E011) walk every `Panel` and `ListViewConfig` subclass reachable from the
 root URLconf, which they import first, since the framework keeps no registry. `panel_framework.W002`
 counts sites, so it runs only under `migrate` or `manage.py check --database default`.

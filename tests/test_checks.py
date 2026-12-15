@@ -26,6 +26,7 @@ from panel_framework.checks import (
     check_task_backend,
     default_sort_errors,
     editable_list_panel_errors,
+    editor_layout_errors,
     filter_key_errors,
     panel_errors,
     table_key_errors,
@@ -34,6 +35,7 @@ from panel_framework.filters import BooleanFilter, TableFilter
 from panel_framework.panels import (
     DataTablePanel,
     EditableListPanel,
+    EditorLayout,
     Panel,
     PanelStack,
 )
@@ -803,6 +805,48 @@ def test_an_icon_component_that_raises_a_backend_error_raises_e010(
 
     assert {message.id for message in messages} == {"panel_framework.E010"}
     assert len(messages) == len(REQUIRED_ICON_NAMES)
+
+
+def test_an_editor_layout_with_an_unknown_key_raises_e011_naming_it() -> None:
+    class UnknownKeyLayout(EditorLayout):
+        children = {"main": StubDataTable, "sidebar": StubDataTable}
+
+    errors = editor_layout_errors(UnknownKeyLayout)
+
+    assert [error.id for error in errors] == ["panel_framework.E011"]
+    assert "'sidebar'" in errors[0].msg
+    assert errors[0].obj is UnknownKeyLayout
+
+
+def test_an_editor_layout_without_main_raises_e011() -> None:
+    class NoMainLayout(EditorLayout):
+        children = {"rail": StubDataTable, "pane": StubDataTable}
+
+    errors = editor_layout_errors(NoMainLayout)
+
+    assert [error.id for error in errors] == ["panel_framework.E011"]
+    assert "'main'" in errors[0].msg
+
+
+def test_an_editor_layout_with_all_three_areas_raises_nothing() -> None:
+    class FullLayout(EditorLayout):
+        children = {"rail": StubDataTable, "main": StubDataTable, "pane": StubDataTable}
+
+    assert editor_layout_errors(FullLayout) == []
+
+
+def test_an_editor_layout_with_only_main_raises_nothing() -> None:
+    class MainOnlyLayout(EditorLayout):
+        children = {"main": StubDataTable}
+
+    assert editor_layout_errors(MainOnlyLayout) == []
+
+
+def test_an_editor_layout_with_main_and_pane_raises_nothing() -> None:
+    class MainAndPaneLayout(EditorLayout):
+        children = {"main": StubDataTable, "pane": StubDataTable}
+
+    assert editor_layout_errors(MainAndPaneLayout) == []
 
 
 def _templates_with_processors(

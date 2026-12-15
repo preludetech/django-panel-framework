@@ -20,7 +20,12 @@ from django.utils.module_loading import import_string
 
 from panel_framework.config import PanelFrameworkConfig, config
 from panel_framework.field_display import label_for_field
-from panel_framework.panels import DataTablePanel, EditableListPanel, Panel
+from panel_framework.panels import (
+    DataTablePanel,
+    EditableListPanel,
+    EditorLayout,
+    Panel,
+)
 from panel_framework.tables import DataTable, filter_key_message, is_valid_filter_key
 
 # Deferred: views.py imports panels.py and tables.py, not this module, so
@@ -30,6 +35,7 @@ from panel_framework.views import ListViewConfig, ListViewPanel
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
 
 EDITABLE_LIST_PANEL_ERROR_ID = "panel_framework.E009"
+EDITOR_LAYOUT_ERROR_ID = "panel_framework.E011"
 
 # Backends that run a task inline or never: Django's own and the django_tasks
 # backport's. The backport is optional, so a path that does not import is
@@ -260,6 +266,8 @@ def check_panels(
         errors.extend(table_key_errors(panel_class))
         errors.extend(filter_key_errors(panel_class))
         errors.extend(default_sort_errors(panel_class))
+    for layout_class in _all_subclasses(EditorLayout):
+        errors.extend(editor_layout_errors(layout_class))
     for config_class in _all_subclasses(ListViewConfig):
         errors.extend(table_key_errors(config_class))
         errors.extend(filter_key_errors(config_class))
@@ -477,6 +485,39 @@ def default_sort_errors(cls: type) -> list[CheckMessage]:
             obj=cls,
         )
     ]
+
+
+def editor_layout_errors(panel_class: type[Panel]) -> list[CheckMessage]:
+    """Validate one EditorLayout subclass's `children` keys.
+
+    Each key names the area its child fills. A key outside the areas would
+    never render, and with no `main` the layout hides itself entirely, so
+    both are caught here instead of showing up as an empty page.
+    """
+    if not issubclass(panel_class, EditorLayout) or panel_class is EditorLayout:
+        return []
+    allowed = ", ".join(f"'{area}'" for area in EditorLayout.AREAS)
+    errors: list[CheckMessage] = [
+        Error(
+            f"{panel_class.__name__}.children has the key '{key}', which is not "
+            f"an editor layout area.",
+            hint=f"Use only these keys: {allowed}.",
+            id=EDITOR_LAYOUT_ERROR_ID,
+            obj=panel_class,
+        )
+        for key in panel_class.children
+        if key not in EditorLayout.AREAS
+    ]
+    if "main" not in panel_class.children:
+        errors.append(
+            Error(
+                f"{panel_class.__name__}.children has no 'main' area.",
+                hint="Add a 'main' child: without one the layout never shows.",
+                id=EDITOR_LAYOUT_ERROR_ID,
+                obj=panel_class,
+            )
+        )
+    return errors
 
 
 def _editable_list_error(
