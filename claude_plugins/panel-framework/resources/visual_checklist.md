@@ -37,6 +37,8 @@ what the host's own templates, content and configuration decide.
   Cancel and the confirm share one line at the phone viewport. Options (radio choices, search
   results) are separated by space, with no box around each and no line between them. An empty
   result list draws nothing.
+- A tab row with tabs past an edge fades that edge, and the page never scrolls sideways at 375px:
+  only the tab row scrolls. Tab labels stay on one line.
 - A quick view's body has no link to the record's full page; the header icon is the only one.
 - A page header states each fact once and shows a state badge only for a state that differs from
   the default. A list page starts at its heading and toolbar, with help in a dialog or the docs,
