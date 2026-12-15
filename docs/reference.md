@@ -396,7 +396,7 @@ never read each other's parameters. Build a link to another state of a table fro
 | `ToggleFilter` | nothing itself: the table reads the switch from its query |
 | `PeriodFilter` | a date field within the last N calendar days, today included, from midnight in the project's time zone |
 | `TextFilter` | a field containing the typed text, case ignored |
-| `NumberRangeFilter` | a numeric field between two typed numbers, either end optional; the ORM gets an `int` or `float`, never a `Decimal` |
+| `NumberRangeFilter` | a numeric field between two typed numbers, either end optional; the ORM gets an `int` or `float`, never a `Decimal`, and an end too large for a float is dropped |
 | `DateRangeFilter` | a date field between two typed dates, either end optional; the ORM gets a `YYYY-MM-DD` string |
 
 `widget` is `"chips"`, `"select"`, `"grouped_checklist"` (with `get_groups` returning the

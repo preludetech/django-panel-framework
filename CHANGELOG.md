@@ -23,7 +23,7 @@ requires_tailwind_rebuild: true
 
 ### Added
 
-- `TextFilter`, `NumberRangeFilter` and `DateRangeFilter` are free-input filters: a typed text-contains match and number and date ranges, with `widget` values `"text"` and `"range"`. They render in the toolbar, "Add filter" and the phone filter sheet, and always render, since they have no choices. A range's two ends travel as `from:<value>` and `to:<value>` values of one `<table>-<filter>` parameter, handled by the new `rangeFilter` Alpine component.
+- `TextFilter`, `NumberRangeFilter` and `DateRangeFilter` are free-input filters: a typed text-contains match and number and date ranges, with `widget` values `"text"` and `"range"`. They render in the toolbar, "Add filter" and the phone filter sheet, and always render, since they have no choices. A range's two ends travel as `from:<value>` and `to:<value>` values of one `<table>-<filter>` parameter, handled by the new `rangeFilter` Alpine component. A number end too large for a float is dropped.
 - `TableFilter.chip_text(values, labels)` builds a filter's applied chip text; a filter overrides it to word its chip.
 - `DataTable.get_request_columns(request)` and `DataTable.get_request_filters(request)` let a table vary its columns and filters per request. Both return `get_columns()` / `get_filters()` by default. Every request-time read uses them; the system checks still read the static sets. A request filter key that breaks the filter-key rules raises `ImproperlyConfigured`.
 

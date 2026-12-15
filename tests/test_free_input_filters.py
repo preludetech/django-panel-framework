@@ -162,6 +162,10 @@ def test_number_range_with_only_an_upper_end_keeps_rows_at_or_below_it() -> None
     assert _rows(_NUMBER, ["to:10"]) == ["low"]
 
 
+def test_number_range_drops_an_end_too_large_for_a_float() -> None:
+    assert _NUMBER.validate(["from:1e5000", "to:30"], _REQUEST) == ["to:30"]
+
+
 @pytest.mark.django_db
 def test_date_range_keeps_rows_between_both_ends_inclusive() -> None:
     make_stub(name="early", created_at=datetime(2027, 1, 1, 23, 0, tzinfo=UTC))

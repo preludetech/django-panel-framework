@@ -7,6 +7,7 @@ that never varies per declaration, `__init__` holds what does.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -286,6 +287,9 @@ class TextFilter(TableFilter):
         return f'{self.label} contains "{values[0]}"'
 
 
+_LARGEST_BOUND = Decimal(sys.float_info.max)
+
+
 class _RangeFilter[Bound: (Decimal, date)](TableFilter):
     """Rows whose `lookup` field lies between a "from" and a "to" end, either
     of which may be left open. Subclasses say how an end is parsed, written
@@ -370,7 +374,11 @@ class NumberRangeFilter(_RangeFilter[Decimal]):
             bound = Decimal(raw.strip())
         except InvalidOperation:
             return None
-        return bound if bound.is_finite() else None
+        # A number a float can't hold is no end: handed on, a whole one becomes
+        # an int too long for Python to write into the query.
+        if not bound.is_finite() or abs(bound) > _LARGEST_BOUND:
+            return None
+        return bound
 
     def format_bound(self, bound: Decimal) -> str:
         return format(bound.normalize(), "f")

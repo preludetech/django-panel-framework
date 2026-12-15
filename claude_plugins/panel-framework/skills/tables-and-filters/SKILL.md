@@ -165,8 +165,8 @@ worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
 - `NumberRangeFilter` and `DateRangeFilter`: rows whose field lies between a typed From and To,
   either end optional. The ends travel as `from:<v>` and `to:<v>` values of one parameter, because
   blank values are dropped before `validate` and a lone To would otherwise read as a From. A From
-  after the To drops the filter. The ORM gets an `int` or `float` (never a `Decimal`) or a
-  `YYYY-MM-DD` string.
+  after the To drops the filter, and a number end too large for a float is dropped. The ORM gets
+  an `int` or `float` (never a `Decimal`) or a `YYYY-MM-DD` string.
 
 `widget` picks the control: `"chips"`, `"select"` or `"grouped_checklist"` (checkboxes under the
 headings `get_groups` returns, for a filter with many values), or `"text"` and `"range"` for free
