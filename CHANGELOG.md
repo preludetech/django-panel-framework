@@ -7,13 +7,12 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## [0.16.0] - 2026-12-15
+## [Unreleased]
 
 ```yaml
 requires_migrations: false
 requires_template_review: true
 changed_template_paths:
-  - panel_framework/partials/table_empty.html
   - panel_framework/partials/table_toolbar.html
   - panel_framework/partials/table_sheet.html
   - panel_framework/partials/filter_free_input.html
@@ -31,6 +30,17 @@ requires_tailwind_rebuild: true
 
 - `table_region_context` takes the `request` as a required keyword argument, so a host that calls it directly passes it.
 - `DataTable.parse_query` drops NUL characters from the search term, which PostgreSQL refuses in a string. A host table that stripped them itself no longer needs to.
+
+## [0.16.0] - 2026-12-15
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/table_empty.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
 
 ### Fixed
 
