@@ -145,6 +145,8 @@ def test_live_form_flow(
     _a_change_and_enter_save_at_once(page, stub)
     _an_ime_composition_saves_after_it_ends(page, stub)
     _saved_never_shows_while_an_edit_is_pending(page, stub, status)
+    _an_invalid_value_shows_its_error_and_saving_carries_on(page, stub, status)
+    _a_stale_invalid_answer_leaves_newer_typing_alone(page, stub, status)
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
@@ -319,3 +321,52 @@ def _saved_never_shows_while_an_edit_is_pending(
     expect(status).to_have_text("Saved")
     expect(page.locator("[data-preview-name]")).to_have_text("Burst three!ab12")
     assert _stored(stub).name == "Burst three!ab12"
+
+
+INVALID_TEXT = "Not saved. Fix the highlighted field."
+
+
+def _an_invalid_value_shows_its_error_and_saving_carries_on(
+    page: Page, stub: StubModel, status: Locator
+) -> None:
+    make_stub(name="Taken")
+    stored_before = _stored(stub).name
+
+    _replace_name(page, "Taken")
+
+    expect(status).to_have_text(INVALID_TEXT)
+    expect(page.locator("#id_name_error")).to_be_visible()
+    expect(page.locator("#id_name")).to_have_attribute("aria-invalid", "true")
+    assert page.evaluate("document.activeElement.id") == "id_name"
+    expect(page.locator("[data-live-status-region]")).to_have_text(INVALID_TEXT)
+    assert _stored(stub).name == stored_before
+
+    _replace_name(page, "Corrected")
+
+    expect(status).to_have_text("Saved")
+    expect(page.locator("#id_name_error")).to_have_count(0)
+    expect(page.locator("#id_name")).not_to_have_attribute("aria-invalid", "true")
+    expect(page.locator("[data-preview-name]")).to_have_text("Corrected")
+    assert _stored(stub).name == "Corrected"
+
+    # Saving is still live after the error cleared.
+    page.keyboard.type("!")
+    expect(page.locator("[data-preview-name]")).to_have_text("Corrected!")
+    assert _stored(stub).name == "Corrected!"
+
+
+def _a_stale_invalid_answer_leaves_newer_typing_alone(
+    page: Page, stub: StubModel, status: Locator
+) -> None:
+    held = HeldRoutes(page, SAVE_URL)
+
+    _replace_name(page, "Taken")
+    held.wait_for_count(1)
+    page.keyboard.type("xyz", delay=30)
+    held.release_all_and_stop_holding()
+
+    expect(status).to_have_text("Saved")
+    expect(page.locator("#id_name")).to_have_value("Takenxyz")
+    expect(page.locator("#id_name_error")).to_have_count(0)
+    assert page.evaluate("document.activeElement.id") == "id_name"
+    assert _stored(stub).name == "Takenxyz"

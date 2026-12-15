@@ -69,6 +69,7 @@ const LIVE_SAVE_DELAY_MS = 500;
 const LIVE_SAVING_LABEL_DELAY_MS = 300;
 const LIVE_SAVING_TEXT = "Saving…";
 const LIVE_SAVED_TEXT = "Saved";
+const LIVE_INVALID_TEXT = "Not saved. Fix the highlighted field.";
 // The input types whose edits save after a pause; every other control saves
 // on its change event.
 const LIVE_TEXT_INPUT_TYPES = new Set([
@@ -113,6 +114,9 @@ document.addEventListener("htmx:timeout", showRequestError);
 document.addEventListener("htmx:beforeSwap", (event) => {
     const status = event.detail.xhr.status;
     const body = event.detail.xhr.responseText || "";
+    // A live form marks a 422 stale when a newer edit is already on its way;
+    // swapping the stale form in would overwrite that edit.
+    if (status === 422 && event.detail.requestConfig?.liveStale) return;
     if (
         status === 422 ||
         ((status === 403 || status === 404) &&
@@ -1353,8 +1357,10 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("liveForm", () => ({
         statusText: "",
         announcement: "",
-        // idle | saving | saved
+        // idle | saving | saved | invalid
         state: "idle",
+        // A 422 that was swapped in and has not settled yet.
+        invalidSwapped: false,
         debounce: null,
         savingTimer: null,
         inFlight: false,
@@ -1375,6 +1381,7 @@ document.addEventListener("alpine:init", () => {
             on("htmx:beforeRequest", (event) => this.onBeforeRequest(event));
             on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
             on("htmx:afterRequest", (event) => this.onAfterRequest(event));
+            on("htmx:afterSettle", () => this.onAfterSettle());
         },
         destroy() {
             this._handlers.forEach(([target, type, handler, options]) =>
@@ -1459,7 +1466,32 @@ document.addEventListener("alpine:init", () => {
             this.savingTimer = setTimeout(
                 () => this.show("saving"), LIVE_SAVING_LABEL_DELAY_MS);
         },
+        // What the form holds now differs from what the request carried.
+        sentIsOutdated(event) {
+            const sent = new URLSearchParams(event.detail.requestConfig.formData);
+            const now = new URLSearchParams(new FormData(this.form()));
+            return sent.toString() !== now.toString();
+        },
         onBeforeSwap(event) {
+            if (this.ownsRequest(event) && event.detail.xhr.status === 422) {
+                // An answer about a value the user has already changed would
+                // overwrite that edit with an error about the old one.
+                if (this.queued || this.debounce !== null || this.sentIsOutdated(event)) {
+                    event.detail.requestConfig.liveStale = true;
+                    // The document-level handler would otherwise show the
+                    // generic request error for a save that was superseded.
+                    event.detail.requestConfig.panelErrorShown = true;
+                    if (this.debounce !== null) this.saveNow();
+                } else {
+                    // The swap detaches the form that made the request, so
+                    // htmx fires afterRequest on an element this component
+                    // no longer hears; the request ends here instead.
+                    this.invalidSwapped = true;
+                    this.inFlight = false;
+                    clearTimeout(this.savingTimer);
+                }
+                return;
+            }
             // A successful save leaves the form alone, whatever the body:
             // swapping it would reset the caret and drop text typed after the
             // request left.
@@ -1471,7 +1503,39 @@ document.addEventListener("alpine:init", () => {
             if (!this.ownsRequest(event)) return;
             this.inFlight = false;
             clearTimeout(this.savingTimer);
-            if (this.isSaved(event.detail)) this.settle("saved");
+            if (this.isSaved(event.detail)) {
+                this.clearFieldErrors();
+                this.settle("saved");
+            }
+        },
+        // A saved form is never swapped in, so the errors of an earlier 422
+        // would stay on screen beside "Saved". The server accepted every
+        // field, so none is still in error.
+        clearFieldErrors() {
+            this.form()?.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+                const error = document.getElementById(`${field.id}_error`);
+                error?.remove();
+                field.removeAttribute("aria-invalid");
+                const described = (field.getAttribute("aria-describedby") || "")
+                    .split(" ")
+                    .filter((id) => id && id !== error?.id);
+                if (described.length) {
+                    field.setAttribute("aria-describedby", described.join(" "));
+                } else {
+                    field.removeAttribute("aria-describedby");
+                }
+            });
+        },
+        // The swapped-in form is a new element, so it only takes focus when
+        // nothing in the form has it: htmx keeps focus on the control that had it.
+        onAfterSettle() {
+            if (!this.invalidSwapped) return;
+            this.invalidSwapped = false;
+            this.show("invalid");
+            const form = this.form();
+            if (form && !form.contains(document.activeElement)) {
+                form.querySelector('[aria-invalid="true"]')?.focus();
+            }
         },
         pending() {
             return this.debounce !== null || this.inFlight || this.queued;
@@ -1494,7 +1558,12 @@ document.addEventListener("alpine:init", () => {
                 if (this.announceNextSaved) {
                     this.announcement = LIVE_SAVED_TEXT;
                     this.announceNextSaved = false;
+                } else if (this.announcement === LIVE_INVALID_TEXT) {
+                    this.announcement = "";
                 }
+            } else if (next === "invalid") {
+                this.statusText = LIVE_INVALID_TEXT;
+                this.announcement = LIVE_INVALID_TEXT;
             }
         },
     }));

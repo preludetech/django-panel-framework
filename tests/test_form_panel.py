@@ -378,6 +378,26 @@ def test_an_invalid_live_save_answers_422_with_the_live_form(
     assert document.cssselect("form[data-live-form] input[name='live']")
 
 
+def test_an_invalid_live_save_marks_the_field_invalid_with_its_error(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Taken")
+    other = make_stub(name="Other")
+
+    response = fetch(
+        _live_form_url(other.pk),
+        method="post",
+        data={"name": stub.name, "kind": "a", "sat_score": "", "live": "1"},
+        htmx=True,
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    (field,) = document.cssselect("#id_name")
+    assert field.get("aria-invalid") == "true"
+    assert document.cssselect("#id_name_error")
+
+
 def test_a_plain_live_save_redirects_back_to_the_page(
     mock_site_context: Site,
 ) -> None:
