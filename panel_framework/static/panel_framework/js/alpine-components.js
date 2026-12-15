@@ -70,6 +70,8 @@ const LIVE_SAVING_LABEL_DELAY_MS = 300;
 const LIVE_SAVING_TEXT = "Saving…";
 const LIVE_SAVED_TEXT = "Saved";
 const LIVE_INVALID_TEXT = "Not saved. Fix the highlighted field.";
+const LIVE_FAILED_TEXT = "Not saved. Check your connection.";
+const LIVE_LEAVE_TEXT = "Your last change was not saved. Leave anyway?";
 // The input types whose edits save after a pause; every other control saves
 // on its change event.
 const LIVE_TEXT_INPUT_TYPES = new Set([
@@ -1357,7 +1359,7 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("liveForm", () => ({
         statusText: "",
         announcement: "",
-        // idle | saving | saved | invalid
+        // idle | saving | saved | invalid | failed
         state: "idle",
         // A 422 that was swapped in and has not settled yet.
         invalidSwapped: false,
@@ -1368,6 +1370,11 @@ document.addEventListener("alpine:init", () => {
         composing: false,
         // The first "Saved" is announced; routine ones after it are not.
         announceNextSaved: true,
+        // The last of saved, invalid and failed that the status reached: a
+        // "Saved" is announced only as the recovery from the other two.
+        lastSettled: "",
+        unloadGuard: null,
+        navigationGuard: null,
 
         init() {
             this._handlers = [];
@@ -1388,6 +1395,7 @@ document.addEventListener("alpine:init", () => {
                 target.removeEventListener(type, handler, options));
             clearTimeout(this.debounce);
             clearTimeout(this.savingTimer);
+            this.removeGuards();
         },
 
         form() {
@@ -1446,6 +1454,7 @@ document.addEventListener("alpine:init", () => {
             // An edit that has not been sent makes "Saved" untrue.
             if (this.state === "saved") this.show("idle");
             this.debounce = setTimeout(() => this.saveNow(), LIVE_SAVE_DELAY_MS);
+            this.syncGuards();
         },
         saveNow() {
             clearTimeout(this.debounce);
@@ -1457,6 +1466,13 @@ document.addEventListener("alpine:init", () => {
                 this.show("saving");
             }
             htmx.trigger(form, "liveSave");
+            this.syncGuards();
+        },
+        retry() {
+            this.saveNow();
+        },
+        isFailed() {
+            return this.state === "failed";
         },
         onBeforeRequest(event) {
             if (!this.ownsRequest(event)) return;
@@ -1506,7 +1522,11 @@ document.addEventListener("alpine:init", () => {
             if (this.isSaved(event.detail)) {
                 this.clearFieldErrors();
                 this.settle("saved");
+            } else if (event.detail.xhr.status !== 422) {
+                // htmx fires afterRequest for a network error and a timeout too.
+                this.show("failed");
             }
+            this.syncGuards();
         },
         // A saved form is never swapped in, so the errors of an earlier 422
         // would stay on screen beside "Saved". The server accepted every
@@ -1547,24 +1567,77 @@ document.addEventListener("alpine:init", () => {
             this.show(next);
         },
         show(next) {
+            const previous = this.state;
             this.state = next;
             if (next === "idle") {
                 this.statusText = "";
             } else if (next === "saving") {
                 this.statusText = LIVE_SAVING_TEXT;
-                this.announcement = "";
             } else if (next === "saved") {
                 this.statusText = LIVE_SAVED_TEXT;
-                if (this.announceNextSaved) {
-                    this.announcement = LIVE_SAVED_TEXT;
-                    this.announceNextSaved = false;
-                } else if (this.announcement === LIVE_INVALID_TEXT) {
-                    this.announcement = "";
+                if (this.announceNextSaved || this.lastSettled === "invalid" ||
+                    this.lastSettled === "failed") {
+                    this.announce(LIVE_SAVED_TEXT);
                 }
-            } else if (next === "invalid") {
-                this.statusText = LIVE_INVALID_TEXT;
-                this.announcement = LIVE_INVALID_TEXT;
+                this.announceNextSaved = false;
+            } else if (next === "invalid" || next === "failed") {
+                this.statusText = next === "invalid" ? LIVE_INVALID_TEXT : LIVE_FAILED_TEXT;
+                if (previous !== next) this.announce(this.statusText);
             }
+            if (next === "saved" || next === "invalid" || next === "failed") {
+                this.lastSettled = next;
+            }
+            this.syncGuards();
+        },
+        // Setting the text a screen reader already holds announces nothing, so
+        // the same words are cleared first and set on the next tick.
+        announce(text) {
+            if (this.announcement === text) {
+                this.announcement = "";
+                this.$nextTick(() => { this.announcement = text; });
+            } else {
+                this.announcement = text;
+            }
+        },
+
+        // Leaving with an edit that has not reached the server loses it, so
+        // the browser is asked while one is pending, and an htmx navigation
+        // is asked about while the last save has failed.
+        syncGuards() {
+            const failed = this.state === "failed";
+            if ((this.pending() || failed) && !this.unloadGuard) {
+                this.unloadGuard = (event) => {
+                    event.preventDefault();
+                    event.returnValue = "";
+                };
+                window.addEventListener("beforeunload", this.unloadGuard);
+            } else if (!this.pending() && !failed && this.unloadGuard) {
+                window.removeEventListener("beforeunload", this.unloadGuard);
+                this.unloadGuard = null;
+            }
+            if (failed && !this.navigationGuard) {
+                // On document, not on the section: a tab or a sidebar link
+                // sits outside this component, and its request must be seen.
+                this.navigationGuard = (event) => this.onNavigationRequest(event);
+                document.addEventListener("htmx:beforeRequest", this.navigationGuard);
+            } else if (!failed && this.navigationGuard) {
+                document.removeEventListener("htmx:beforeRequest", this.navigationGuard);
+                this.navigationGuard = null;
+            }
+        },
+        removeGuards() {
+            if (this.unloadGuard) window.removeEventListener("beforeunload", this.unloadGuard);
+            if (this.navigationGuard) {
+                document.removeEventListener("htmx:beforeRequest", this.navigationGuard);
+            }
+            this.unloadGuard = null;
+            this.navigationGuard = null;
+        },
+        onNavigationRequest(event) {
+            const form = this.form();
+            const { target, elt } = event.detail;
+            if (!form || !target || !target.contains(form) || form.contains(elt)) return;
+            if (!window.confirm(LIVE_LEAVE_TEXT)) event.preventDefault();
         },
     }));
 

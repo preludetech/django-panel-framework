@@ -334,6 +334,19 @@ def test_a_live_panel_has_a_status_region() -> None:
     assert document.cssselect("[role='status'][data-live-status-region]")
 
 
+def test_a_live_panel_has_a_retry_button_with_the_retry_icon_in_its_status() -> None:
+    document = _render(_LiveNamePanel)
+
+    button = document.cssselect("button[data-live-retry]")[0]
+    assert button.get("x-on:click") == "retry"
+    assert button.get("x-show") == "isFailed"
+    retry_icon = lxml.html.fragment_fromstring(
+        render_to_string("panel_framework/icons/retry.html"), create_parent="div"
+    )
+    drawn = {path.get("d") for path in button.cssselect("svg path")}
+    assert drawn == {path.get("d") for path in retry_icon.cssselect("path")}
+
+
 def test_a_panel_that_is_not_live_renders_the_submit_button_and_no_status() -> None:
     document = _render(_NamePanel)
 

@@ -92,6 +92,24 @@ class HeldRoutes:
         self.page.unroute(self.pattern, self._handle)
 
 
+def _record_announcements(page: Page) -> None:
+    """Record each text the `role="status"` element takes, in order."""
+    page.evaluate(
+        """() => {
+            const region = document.querySelector("[data-live-status-region]");
+            window.announced = [];
+            new MutationObserver(() => window.announced.push(region.textContent))
+                .observe(region, { childList: true, characterData: true, subtree: true });
+        }"""
+    )
+
+
+def _announced(page: Page) -> list[str]:
+    """The non-empty texts recorded since `_record_announcements`."""
+    texts: list[str] = page.evaluate("window.announced")
+    return [text for text in texts if text]
+
+
 def _status(page: Page) -> str:
     return page.locator("[data-live-status]").inner_text()
 
@@ -127,8 +145,9 @@ def test_live_form_flow(
 ) -> None:
     """One journey through the live form: typing loses nothing, the preview
     follows the last save in any order, a request inside the preview is not
-    aborted by its refresh, and a change, Enter and an IME composition each
-    save when they should.
+    aborted by its refresh, a change, Enter and an IME composition each
+    save when they should, an invalid value shows its error, and a failed or
+    unanswered save says so and recovers on Retry.
     """
     stub = make_stub(name="Live Stub")
     page.set_viewport_size({"width": 1920, "height": 1080})
@@ -138,6 +157,7 @@ def test_live_form_flow(
     preview = page.locator("[data-preview-name]")
     expect(status).to_have_text("")
     expect(announcer).to_have_text("")
+    _record_announcements(page)
 
     _type_a_sentence_at_speed(page, stub, status, announcer, preview)
     _a_burst_ends_on_the_last_edit(page, stub, preview)
@@ -147,6 +167,8 @@ def test_live_form_flow(
     _saved_never_shows_while_an_edit_is_pending(page, stub, status)
     _an_invalid_value_shows_its_error_and_saving_carries_on(page, stub, status)
     _a_stale_invalid_answer_leaves_newer_typing_alone(page, stub, status)
+    _a_failed_save_says_so_and_retry_recovers(page, stub, status)
+    _a_save_that_never_answers_fails_after_ten_seconds(page, stub, status)
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
@@ -175,6 +197,7 @@ def _type_a_sentence_at_speed(
     expect(announcer).to_have_text("Saved")
     expect(preview).to_have_text(SENTENCE)
     assert _stored(stub).name == SENTENCE
+    assert _announced(page) == ["Saved"]
     # The saved form was not swapped in: focus and caret are where typing ended.
     assert page.evaluate("document.activeElement.id") == "id_name"
     assert page.evaluate("document.activeElement.selectionStart") == len(SENTENCE)
@@ -370,3 +393,58 @@ def _a_stale_invalid_answer_leaves_newer_typing_alone(
     expect(page.locator("#id_name_error")).to_have_count(0)
     assert page.evaluate("document.activeElement.id") == "id_name"
     assert _stored(stub).name == "Takenxyz"
+
+
+FAILED_TEXT = "Not saved. Check your connection."
+
+
+def _a_failed_save_says_so_and_retry_recovers(
+    page: Page, stub: StubModel, status: Locator
+) -> None:
+    retry = page.get_by_role("button", name="Retry")
+    announced_before = len(_announced(page))
+    expect(retry).to_be_hidden()
+
+    # A routine save in between announces nothing.
+    page.click("#id_name")
+    page.keyboard.press("End")
+    page.keyboard.type("1")
+    expect(status).to_have_text("Saved")
+    assert len(_announced(page)) == announced_before
+
+    page.route(SAVE_URL, lambda route: route.abort())
+    page.keyboard.type("2")
+
+    expect(status).to_have_text(FAILED_TEXT)
+    expect(retry).to_be_visible()
+    expect(page.locator("[data-live-status-region]")).to_have_text(FAILED_TEXT)
+    assert not _stored(stub).name.endswith("2")
+
+    page.unroute(SAVE_URL)
+    retry.click()
+
+    expect(status).to_have_text("Saved")
+    expect(retry).to_be_hidden()
+    expect(page.locator("[data-live-status-region]")).to_have_text("Saved")
+    assert _stored(stub).name == "Takenxyz12"
+    assert _announced(page)[announced_before:] == [FAILED_TEXT, "Saved"]
+
+
+def _a_save_that_never_answers_fails_after_ten_seconds(
+    page: Page, stub: StubModel, status: Locator
+) -> None:
+    held = HeldRoutes(page, SAVE_URL)
+    page.click("#id_name")
+    page.keyboard.press("End")
+    page.keyboard.type("3")
+    held.wait_for_count(1)
+    expect(status).to_have_text("Saving…")
+
+    expect(status).to_have_text(FAILED_TEXT, timeout=15_000)
+    expect(page.get_by_role("button", name="Retry")).to_be_visible()
+
+    held.release_all_and_stop_holding()
+    page.get_by_role("button", name="Retry").click()
+
+    expect(status).to_have_text("Saved")
+    assert _stored(stub).name == "Takenxyz123"
