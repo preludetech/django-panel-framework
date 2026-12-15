@@ -78,7 +78,9 @@ class ReasonForm(forms.Form):
         return self.reason_required_label if required else self.reason_label
 
 
-type SearchCallable[M: Model] = Callable[[QuerySet[M], str], QuerySet[M]]
+# Both QuerySet parameters are written out: with QuerySet[M] alone, mypy leaks M into
+# every QuerySet a host that imports this module checks.
+type SearchCallable[M: Model] = Callable[[QuerySet[M, M], str], QuerySet[M, M]]
 
 
 @dataclass(frozen=True)
