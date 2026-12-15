@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.15.1] - 2026-12-15
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A host that imports `panel_framework.forms` passes mypy again. In 0.15.0 the `SearchCallable` type alias was written with `QuerySet[M]`, and mypy with django-stubs leaked its type variable into every `QuerySet` the host checked, failing unrelated code with `expected "QuerySet[X, M]"`. The alias now writes both parameters, `QuerySet[M, M]`. Nothing changes at runtime.
+
 ## [0.15.0] - 2026-12-15
 
 ```yaml
