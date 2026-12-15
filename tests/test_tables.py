@@ -66,6 +66,14 @@ from tests.view_helpers import call_view, fetch, make_request
 pytestmark = pytest.mark.django_db
 
 
+def test_parse_query_drops_nul_characters_from_the_search_term() -> None:
+    request = RequestFactory().get("/", {"stub-q": "Ad\x00a"})
+
+    query = StubDataTable.parse_query(request, "stub")
+
+    assert query.search == "Ada"
+
+
 def test_table_query_to_params_round_trips() -> None:
     request = RequestFactory().get("/", {"stub-page": "3", "stub-zzz": "nope"})
 

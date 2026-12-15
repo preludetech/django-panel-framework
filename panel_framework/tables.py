@@ -468,10 +468,13 @@ class DataTable:
         A sort naming a field none of this table's columns sort by is
         dropped rather than passed through to `order_by`, which would raise
         `FieldError` on a guessed or stale query parameter. A filter value
-        that fails its own `validate` is dropped the same way.
+        that fails its own `validate` is dropped the same way. The search
+        term loses its surrounding spaces and any NUL character.
         """
         page = request.GET.get(f"{key}-page", "1")
-        search = request.GET.get(f"{key}-q", "").strip()
+        # PostgreSQL rejects a NUL in a string, so one sent by hand would turn
+        # the search into a server error.
+        search = request.GET.get(f"{key}-q", "").replace("\x00", "").strip()
         sort = request.GET.get(f"{key}-sort", "")
         sortable_fields = {
             column.sort_field

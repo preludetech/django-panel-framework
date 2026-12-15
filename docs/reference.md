@@ -364,8 +364,8 @@ and a sort naming a field no sortable column owns is dropped.
 
 `TableQuery` is one table's slice of the query string: search, sort, page and filters, each
 prefixed with the `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`), so two tables on one page
-never read each other's parameters. Build a link to another state of a table from the query's
-`*_changes` methods.
+never read each other's parameters. The search term arrives without surrounding spaces or NUL
+characters. Build a link to another state of a table from the query's `*_changes` methods.
 
 ### Row detail, child rows and computed rows
 

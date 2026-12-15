@@ -41,7 +41,8 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
 
 `TableQuery` is one table's own slice of the query string: search, sort, page and filters, all
 prefixed with the table's `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`). Two tables on one
-page never read each other's parameters. Build a link to another state of a table from the query's
+page never read each other's parameters. The search term arrives without surrounding spaces or NUL
+characters, so a table never cleans it. Build a link to another state of a table from the query's
 `*_changes` methods, never from a hand-written query string.
 
 A table's rows per page are its `page_size`, else the project setting `PANEL_TABLE_PAGE_SIZE`

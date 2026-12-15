@@ -30,6 +30,7 @@ requires_tailwind_rebuild: true
 ### Changed
 
 - `table_region_context` takes the `request` as a required keyword argument, so a host that calls it directly passes it.
+- `DataTable.parse_query` drops NUL characters from the search term, which PostgreSQL refuses in a string. A host table that stripped them itself no longer needs to.
 
 ### Fixed
 
