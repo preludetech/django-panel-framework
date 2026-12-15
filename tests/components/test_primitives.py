@@ -240,6 +240,44 @@ def test_a_primitive_omits_what_its_props_leave_unset(
     assert {text for text in forbidden if text in html} == set()
 
 
+def _page_classes(source: str) -> list[str]:
+    html = render_cotton(source)
+    match = re.search(r'class="([^"]*)"', html)
+    assert match is not None
+    return match.group(1).split()
+
+
+def test_a_full_width_page_has_no_max_width_and_keeps_its_padding() -> None:
+    classes = _page_classes('<c-panel-page width="full">Body</c-panel-page>')
+
+    assert [c for c in classes if c.startswith("max-w-")] == []
+    assert {"mx-auto", "w-full", "px-4", "py-8"} <= set(classes)
+
+
+def test_a_full_width_flush_page_drops_the_horizontal_padding() -> None:
+    classes = _page_classes(
+        '<c-panel-page width="full" flush="true">Body</c-panel-page>'
+    )
+
+    assert [c for c in classes if c.startswith("px-")] == []
+    assert "py-8" in classes
+
+
+@pytest.mark.parametrize(
+    ("source", "max_width"),
+    [
+        ("<c-panel-page>Body</c-panel-page>", "max-w-7xl"),
+        ('<c-panel-page width="wide">Body</c-panel-page>', "max-w-7xl"),
+        ('<c-panel-page width="narrow">Body</c-panel-page>', "max-w-4xl"),
+        ('<c-panel-page width="unknown">Body</c-panel-page>', "max-w-7xl"),
+    ],
+)
+def test_a_page_other_than_full_width_keeps_its_max_width(
+    source: str, max_width: str
+) -> None:
+    assert max_width in _page_classes(source)
+
+
 @pytest.mark.parametrize(("name", "source"), PRIMITIVE_OVERRIDES)
 def test_a_template_at_the_first_template_dir_replaces_a_primitive(
     name: str,
