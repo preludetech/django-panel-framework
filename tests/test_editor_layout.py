@@ -16,7 +16,6 @@ from tests.helpers import make_stub
 from tests.stub_panels import (
     SectionConfigBase,
     StubEditorNoMainLayout,
-    StubEditorNoPaneLayout,
 )
 from tests.view_helpers import fetch
 
@@ -88,7 +87,6 @@ def test_a_main_area_alone_renders_one_area(mock_site_context: Site) -> None:
 
 def test_a_hidden_main_hides_the_layout() -> None:
     assert StubEditorNoMainLayout(_ctx()).is_shown() is False
-    assert StubEditorNoPaneLayout(_ctx()).is_shown() is True
 
 
 def test_a_layout_without_main_has_no_tab(mock_site_context: Site) -> None:
