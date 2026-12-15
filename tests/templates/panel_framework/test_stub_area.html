@@ -1,0 +1,8 @@
+{% extends "panel_framework/panels/panel.html" %}
+
+{% comment %}
+This is only used in the tests: a panel that fills one editor area with a
+known number of lines, so a test can make the area taller than the screen.
+{% endcomment %}
+
+{% block panel_body %}<div data-stub-area>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>{% endblock panel_body %}

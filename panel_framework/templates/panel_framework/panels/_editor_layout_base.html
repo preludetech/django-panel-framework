@@ -1,0 +1,20 @@
+{% load panel_tags %}
+{% comment %}
+Places a rail, a main area and a properties pane. The columns follow which
+areas are shown (layout_key) and switch on the layout's own width, not the
+window's. Each class is spelled out whole so Tailwind's source scan finds it.
+The rail and pane stay in view while the page scrolls and scroll on their own
+when taller than the screen. The wrappers add no padding, border or
+background: the children's cards are the only boxes.
+{% endcomment %}
+<div data-panel="{{ name }}" data-editor-layout data-editor-areas="{{ layout_key }}" class="@container">
+    <div class="grid min-w-0 grid-cols-1 gap-6 {% if layout_key == 'rail-main' %}@4xl:grid-cols-[280px_minmax(0,1fr)]{% elif layout_key == 'main-pane' %}@4xl:grid-cols-[minmax(0,1fr)_320px]{% elif layout_key == 'rail-main-pane' %}@6xl:grid-cols-[280px_minmax(0,1fr)_320px]{% endif %}">
+        {% block areas %}
+            {% for area, child in areas %}
+                <div data-editor-area="{{ area }}" class="min-w-0 {% if area != 'main' %}{% if layout_key == 'rail-main-pane' %}@6xl:sticky @6xl:top-0 @6xl:max-h-screen @6xl:self-start @6xl:overflow-y-auto{% else %}@4xl:sticky @4xl:top-0 @4xl:max-h-screen @4xl:self-start @4xl:overflow-y-auto{% endif %}{% endif %}">
+                    {% render_panel child %}
+                </div>
+            {% endfor %}
+        {% endblock areas %}
+    </div>
+</div>

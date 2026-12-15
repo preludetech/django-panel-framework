@@ -1,6 +1,6 @@
 ---
 name: defining-a-panel
-description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, DataTablePanel, InstanceDetailsPanel and EditableListPanel; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, or the layout of a card."
+description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, EditorLayout, DataTablePanel, InstanceDetailsPanel and EditableListPanel; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, or the layout of a card."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -18,6 +18,7 @@ and the instance is what renders, so a definition holds no request state.
 
 - `PanelStack`: its children, one under another.
 - `TabSet`: its children as tabs.
+- `EditorLayout`: up to three children as a rail, a main area and a pane, named by the keys `rail`, `main` and `pane`. They sit side by side when the layout itself is wide enough (a container query: three areas from `@6xl`, two from `@4xl`) and stack in that order otherwise. Without a shown `main` the layout is hidden. Each child is addressed under `__areas/<name>`.
 - `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
   `panel-framework:tables-and-filters`.
 - `InstanceDetailsPanel`: the `fields` of the bound instance, read-only, or editable with

@@ -11,6 +11,15 @@ QA_VIEWPORTS: tuple[ViewportSize, ...] = (
     {"width": 1920, "height": 1080},
 )
 
+# Widths an editor layout is checked at: phone, tablet, a laptop where the
+# shell's sidebar leaves room for two areas but not three, and a wide desktop.
+LAYOUT_VIEWPORTS: tuple[ViewportSize, ...] = (
+    {"width": 375, "height": 812},
+    {"width": 768, "height": 1024},
+    {"width": 1440, "height": 900},
+    {"width": 1920, "height": 1080},
+)
+
 
 def assert_no_horizontal_overflow(page: Page) -> None:
     """The document is no wider than its viewport, once layout has settled."""

@@ -45,6 +45,7 @@ __all__ = [
     "DataTablePanel",
     "EditableListPanel",
     "EditableListSummary",
+    "EditorLayout",
     "FormPanel",
     "InstanceDetailsPanel",
     "Panel",
@@ -142,7 +143,7 @@ def table_region_context(
 class Panel:
     """One rectangle of an interface page, rendered through `template_name`.
 
-    Containers (`PanelStack`, `TabSet`) declare `children`; every other panel
+    Containers (`PanelStack`, `TabSet`, `EditorLayout`) declare `children`; every other panel
     is a leaf. A panel that declares `model` needs an instance to bind to. One
     that leaves it `None` renders with or without an instance.
     """
@@ -155,7 +156,8 @@ class Panel:
     region_template_name: str | None = None
     model: type[Model] | None = None
     children: dict[str, type[Panel]] = {}
-    #: The URL segment ("__panels" or "__tabs") that addresses a child.
+    #: The URL segment ("__panels", "__tabs" or "__areas") that addresses a
+    #: child; empty for a leaf.
     child_segment: str = ""
     #: The capability this panel asks about, or None to show it whenever the
     #: page itself is reachable.
@@ -350,6 +352,38 @@ class PanelStack(Panel):
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
         context["children"] = self.get_children()
+        return context
+
+
+class EditorLayout(Panel):
+    """Places up to three children side by side: a rail, the main area and a
+    properties pane. Keys of `children` name the area each child fills.
+
+    The areas sit side by side only when the layout itself is wide enough,
+    measured with a container query rather than the viewport, because the
+    shell's sidebar or an instance view's tabs can leave the layout far
+    narrower than the window. Narrower, the areas stack in DOM order (rail,
+    main, pane), which is also the tab order.
+    """
+
+    template_name = "panel_framework/panels/editor_layout.html"
+    child_segment = "__areas"
+    AREAS = ("rail", "main", "pane")
+
+    def is_shown(self) -> bool:
+        # With no main area there is nothing to edit, so the layout hides
+        # rather than showing a rail and a pane around a gap.
+        return super().is_shown() and any(
+            child.ctx.name == "main" for child in self.get_children()
+        )
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        shown = {child.ctx.name: child for child in self.get_children()}
+        # Areas in DOM order whatever order the dict declared them in.
+        areas = [(name, shown[name]) for name in self.AREAS if name in shown]
+        context["areas"] = areas
+        context["layout_key"] = "-".join(name for name, _ in areas)
         return context
 
 

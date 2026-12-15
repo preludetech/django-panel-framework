@@ -47,7 +47,6 @@ from panel_framework.bulk_actions import (
     RecordedBulkAction,
 )
 from panel_framework.context import PanelContext
-from panel_framework.forms import SearchChoiceField
 from panel_framework.filters import (
     BooleanFilter,
     ChoiceFilter,
@@ -55,11 +54,13 @@ from panel_framework.filters import (
     TableFilter,
     ToggleFilter,
 )
+from panel_framework.forms import SearchChoiceField
 from panel_framework.models import BulkActionRun
 from panel_framework.panels import (
     DataTablePanel,
     EditableListPanel,
     EditableListSummary,
+    EditorLayout,
     Panel,
     PanelStack,
     TabSet,
@@ -910,6 +911,88 @@ class StubNoEditEditableListPanel(StubEditableListPanel):
         ]
 
 
+class StubRailPanel(Panel):
+    """A rail tall enough to overflow a 1080 px viewport."""
+
+    title = "Rail"
+    template_name = "panel_framework/test_stub_area.html"
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context["lines"] = [f"Rail line {number}" for number in range(1, 61)]
+        return context
+
+
+class StubPanePanel(Panel):
+    title = "Pane"
+    template_name = "panel_framework/test_stub_area.html"
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context["lines"] = ["Pane line"]
+        return context
+
+
+class StubMainPanel(Panel):
+    """A main area taller than the rail, so a sticky rail and pane have room to stay in view."""
+
+    title = "Main"
+    template_name = "panel_framework/test_stub_area.html"
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context["lines"] = [f"Main line {number}" for number in range(1, 121)]
+        return context
+
+
+class StubForbiddenPanePanel(StubPanePanel):
+    def has_permission(self, request: HttpRequest) -> bool:
+        return False
+
+
+class StubHiddenMainPanel(StubMainPanel):
+    def has_permission(self, request: HttpRequest) -> bool:
+        return False
+
+
+class StubEditorLayout(EditorLayout):
+    title = "Editor"
+    # Declared out of DOM order: the layout orders the areas itself.
+    children = {
+        "pane": StubPanePanel,
+        "main": StubMainPanel,
+        "rail": StubRailPanel,
+    }
+
+
+class StubEditorTwoLayout(EditorLayout):
+    title = "Editor two"
+    children = {"main": StubMainPanel, "pane": StubPanePanel}
+
+
+class StubEditorNoPaneLayout(EditorLayout):
+    title = "Editor no pane"
+    children = {
+        "rail": StubRailPanel,
+        "main": StubMainPanel,
+        "pane": StubForbiddenPanePanel,
+    }
+
+
+class StubEditorNoMainLayout(EditorLayout):
+    title = "Editor no main"
+    children = {
+        "rail": StubRailPanel,
+        "main": StubHiddenMainPanel,
+        "pane": StubPanePanel,
+    }
+
+
+class StubEditorMainOnlyLayout(EditorLayout):
+    title = "Editor main only"
+    children = {"main": StubMainPanel}
+
+
 class StubTabSet(TabSet):
     title = "Stub sections"
     children = {
@@ -930,6 +1013,11 @@ class StubTabSet(TabSet):
         "entries_add_another": StubAddAnotherEditableListPanel,
         "entries_table": StubTableEditableListPanel,
         "entries_no_edit": StubNoEditEditableListPanel,
+        "editor": StubEditorLayout,
+        "editor_two": StubEditorTwoLayout,
+        "editor_no_pane": StubEditorNoPaneLayout,
+        "editor_no_main": StubEditorNoMainLayout,
+        "editor_main_only": StubEditorMainOnlyLayout,
     }
 
 

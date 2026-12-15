@@ -89,6 +89,7 @@ renders, so a definition holds no request state. The shapes are in `panel_framew
 | --- | --- |
 | `PanelStack` | its children, one under another |
 | `TabSet` | its children as tabs |
+| `EditorLayout` | up to three children as a rail, a main area and a pane (keys `rail`, `main`, `pane`), side by side when the layout is wide enough and stacked otherwise; hidden without a shown `main` |
 | `DataTablePanel` | a data table in a card |
 | `InstanceDetailsPanel` | the `fields` of the bound instance, read-only, or editable with `editable = True` and a `form_class` |
 | `EditableListPanel` | the entries that belong to the page's instance, each with Edit and Remove, and one Add trigger |

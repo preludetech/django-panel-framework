@@ -695,7 +695,7 @@ def _resolve_path(
 ) -> _Resolved:
     """Walk the URL path parts down from a section to the panel or action they address.
 
-    `__panels/<name>` and `__tabs/<name>` step into a container's children,
+    `<child_segment>/<name>` steps into a container's children,
     and `__actions/<name>` or `__runs/<id>` must come last.
     """
     try:
@@ -761,7 +761,7 @@ def _resolve_path(
             )
         elif segment == "__runs" and i + 2 == len(parts):
             run_id = name
-        elif segment in ("__panels", "__tabs") and segment == current.child_segment:
+        elif current.child_segment and segment == current.child_segment:
             parents.append(current)
             current = current.child(name)
         else:
