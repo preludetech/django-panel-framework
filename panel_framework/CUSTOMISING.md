@@ -110,8 +110,20 @@ What you set in `ScopeConfig`, from `panel_framework.scoping`:
   They default to `slug` and `name`.
 - `image_url_of` takes a scope and returns the URL of the image the switcher draws beside its
   name, such as its logo, or `None` for the initials tile. Leave it unset for initials everywhere.
+- `no_scope_url_name` names the URL a user who reaches no scope and may not create one is sent to,
+  in place of a 404. Point it at a page outside the shell.
+- `activate` takes a scope and returns a context manager. `panel_framework_view` enters it once the
+  scope is resolved and holds it open for the rest of the request, so `timezone.override` or a
+  tenant-local setting applies to the whole page. A streamed response body is produced after the
+  view returns, outside it. The root, create and redirect views do not enter it.
 - `may_create`, `create_form_class` and `create_url_name` turn on the switcher's create item. Set
   all three or none.
+
+To keep old unscoped URLs working, mount `scope_redirect_view` on a route that captures
+`path_string`, ahead of the scoped route, with the same `config`, `scope_config` and `url_name` as
+`scope_root_view`. It sends `<path>?<query>` to the same path under the remembered scope, else the
+first accessible one, with a 302. Restrict its pattern to the paths you want redirected: it does
+not check that the path exists.
 
 The shell reads `request.panel_scope_name` for the document title and `request.panel_scope_config`
 to decide whether to draw the switcher. A host that overrides `sidebar.html` keeps the include that

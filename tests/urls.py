@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import ClassVar
 
 from django.apps import apps
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
 from django.urls import path, re_path
 
@@ -16,6 +19,7 @@ from panel_framework.scoping import ScopeConfig
 from panel_framework.views import (
     panel_framework_view,
     scope_create_view,
+    scope_redirect_view,
     scope_root_view,
 )
 from tests.stub_panels import (
@@ -89,6 +93,33 @@ def workspace_scope_with_unreachable_create() -> ScopeConfig:
     )
 
 
+class ActivationLog:
+    """The slugs of the scopes `workspace_scope_activating` was entered for."""
+
+    entered: ClassVar[list[str]] = []
+
+
+@contextmanager
+def _record_activation(scope: Model) -> Iterator[None]:
+    ActivationLog.entered.append(workspace_scope().slug_of(scope))
+    yield
+
+
+@functools.cache
+def workspace_scope_activating() -> ScopeConfig:
+    """The scope with an activation hook that logs the scopes it is entered for."""
+    return dataclasses.replace(workspace_scope(), activate=_record_activation)
+
+
+@functools.cache
+def workspace_scope_with_no_scope_url() -> ScopeConfig:
+    """A scope nobody may create, naming a page for users who reach none."""
+    return dataclasses.replace(
+        workspace_scope_without_create(),
+        no_scope_url_name="panel_framework_test:no_workspace",
+    )
+
+
 SCOPED_URL_NAME = "panel_framework_test:scoped_framework"
 
 
@@ -109,6 +140,58 @@ def _scoped_root_view(request: HttpRequest) -> HttpResponse:
         request,
         config=[*STUB_CONFIG, *scoped_stub_config()],
         scope_config=workspace_scope(),
+        url_name=SCOPED_URL_NAME,
+    )
+
+
+def _scoped_activating_view(
+    request: HttpRequest, workspace_slug: str, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    return panel_framework_view(
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        request=request,
+        path_string=path_string,
+        url_name=SCOPED_URL_NAME,
+        scope_config=workspace_scope_activating(),
+    )
+
+
+def _root_with_no_scope_url_view(request: HttpRequest) -> HttpResponse:
+    return scope_root_view(
+        request,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        scope_config=workspace_scope_with_no_scope_url(),
+        url_name=SCOPED_URL_NAME,
+    )
+
+
+def _scope_redirect_view(request: HttpRequest, path_string: str) -> HttpResponse:
+    return scope_redirect_view(
+        request,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        scope_config=workspace_scope(),
+        url_name=SCOPED_URL_NAME,
+    )
+
+
+def _scope_redirect_without_create_view(
+    request: HttpRequest, path_string: str
+) -> HttpResponse:
+    return scope_redirect_view(
+        request,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        scope_config=workspace_scope_without_create(),
+        url_name=SCOPED_URL_NAME,
+    )
+
+
+def _scope_redirect_with_no_scope_url_view(
+    request: HttpRequest, path_string: str
+) -> HttpResponse:
+    return scope_redirect_view(
+        request,
+        config=[*STUB_CONFIG, *scoped_stub_config()],
+        scope_config=workspace_scope_with_no_scope_url(),
         url_name=SCOPED_URL_NAME,
     )
 
@@ -153,6 +236,26 @@ urlpatterns = [
         "workspaces/create-unreachable/",
         _scope_create_unreachable_view,
         name="scope_create_unreachable",
+    ),
+    path("workspaces-elsewhere/", _root_with_no_scope_url_view, name="root_elsewhere"),
+    path("no-workspace/", _stub_view, name="no_workspace"),
+    re_path(
+        r"^unscoped/(?P<path_string>.*)$", _scope_redirect_view, name="scope_redirect"
+    ),
+    re_path(
+        r"^unscoped-plain/(?P<path_string>.*)$",
+        _scope_redirect_without_create_view,
+        name="scope_redirect_without_create",
+    ),
+    re_path(
+        r"^unscoped-elsewhere/(?P<path_string>.*)$",
+        _scope_redirect_with_no_scope_url_view,
+        name="scope_redirect_elsewhere",
+    ),
+    re_path(
+        r"^activating/(?P<workspace_slug>[\w-]+)/(?P<path_string>.*)$",
+        _scoped_activating_view,
+        name="scoped_activating",
     ),
     re_path(r"^framework/(?P<path_string>.*)$", _framework_view, name="framework"),
     re_path(

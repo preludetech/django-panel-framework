@@ -129,6 +129,8 @@ carries the scope's slug under `ScopeConfig.url_kwarg`, and `url_name` is the ro
 - A scoped interface mounts two URLs: the `panel_framework_view` route with the slug, and a bare
   root served by `scope_root_view(request, config=..., scope_config=..., url_name=...)`, which
   redirects to the remembered scope or the first accessible one.
+- An old unscoped path is redirected by `scope_redirect_view`, mounted on a route that captures
+  `path_string`, ahead of the scoped route. It shares the root's scope choice.
 - An empty path redirects to the first section `first_visible_section` finds, so a scope whose
   sections are all hidden from the user is a 404.
 

@@ -187,6 +187,8 @@ A frozen dataclass handed to `panel_framework_view(..., scope_config=...)`, `sco
 | `may_create(user)` | whether the user may create a scope |
 | `create_form_class` | the `ModelForm` of `model` that makes one |
 | `create_url_name` | the URL name the host mounted `scope_create_view` under |
+| `no_scope_url_name` | the URL name a user who reaches no scope and may not create one is sent to, in place of a 404; `None` (the default) keeps the 404 |
+| `activate(scope)` | returns a context manager that `panel_framework_view` holds open around everything it does once the scope is resolved, for example to activate the scope's timezone; `None` (the default) activates nothing |
 | `image_url_of(scope)` | the URL of an image the switcher draws for the scope in place of its initials tile, or `None` for the tile; `None` (the default) gives every scope the tile |
 
 `may_create`, `create_form_class` and `create_url_name` are set together or not at all. A field name
@@ -199,11 +201,21 @@ the model lacks, a partial set of the three, or a `create_form_class` that is no
   A slug that matches no scope the user may reach is a 404, the same as an unknown one. It sets the
   scope on `request.<request_attr>`, the scope's name on `request.panel_scope_name`, the slug on
   `request.panel_url_kwargs`, and remembers the slug in the session. An empty path redirects to the
-  first section the scope shows the visitor.
+  first section the scope shows the visitor. When `activate` is set, everything after the slug is
+  resolved runs inside the context manager it returns. The root, create and redirect views do not
+  call it.
 - `scope_root_view(request, *, config, scope_config, url_name, template_name=...)` redirects the
   interface's bare root to the remembered scope when the user can still reach it, otherwise to the
   first accessible one. A user who reaches no scope but may create one gets a landing that offers to
-  create it. It raises `Http404` when the user reaches no scope and may not create one.
+  create it. A user who reaches no scope and may not create one is redirected to
+  `no_scope_url_name` (`HX-Redirect` for an htmx request, since that page sits outside the shell), or
+  gets `Http404` when it is unset.
+- `scope_redirect_view(request, *, config, scope_config, url_name, template_name=...)` serves a route
+  that captures `path_string` and redirects it, query string kept, to the same path under the scope
+  the root would choose. The redirect is a 302 because the target depends on the session. It answers
+  GET and HEAD, and raises `Http404` for any other method. It does not check that the path exists:
+  the scoped view answers 404 for one that does not. A user who reaches no scope is answered as
+  `scope_root_view` answers them.
 - `scope_create_view(request, *, config, scope_config, url_name)` serves the create dialog on GET and
   saves on POST, and answers 422 for an invalid form. Both methods check `may_create` and raise
   `PermissionDenied` when it fails. A valid save remembers the new scope and navigates into its first

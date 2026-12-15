@@ -25,7 +25,13 @@ from django.test import Client, RequestFactory
 from django.urls import resolve, reverse
 
 from panel_framework.scoping import ScopeConfig, resolve_scope, scope_switcher
-from panel_framework.views import NavGroup, panel_framework_view, scope_root_view
+from panel_framework.views import (
+    NavGroup,
+    panel_framework_view,
+    scope_create_view,
+    scope_redirect_view,
+    scope_root_view,
+)
 from tests.helpers import add_member, make_staff_user, make_workspace
 from tests.stub_models import StubModel, Workspace
 from tests.stub_panels import (
@@ -34,7 +40,13 @@ from tests.stub_panels import (
     StubMenulessConfig,
     scoped_stub_config,
 )
-from tests.urls import SCOPED_URL_NAME, workspace_scope, workspace_scope_without_create
+from tests.urls import (
+    SCOPED_URL_NAME,
+    ActivationLog,
+    workspace_scope,
+    workspace_scope_activating,
+    workspace_scope_without_create,
+)
 from tests.view_helpers import call_view, fetch, fetch_scoped, make_request
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
@@ -958,3 +970,239 @@ class TestScopeConfigCreateRules:
 
         with pytest.raises(ImproperlyConfigured):
             self._config(may_create, form, url_name)
+
+
+def _fetch_unscoped(
+    user: AbstractBaseUser,
+    url_name: str,
+    path: str,
+    *,
+    remembered: str | None = None,
+    method: str = "get",
+    **extra: str,
+) -> HttpResponse:
+    client = _create_client(user)
+    if remembered is not None:
+        session = client.session
+        session[workspace_scope().session_key] = remembered
+        session.save()
+    return getattr(client, method)(
+        reverse(url_name, kwargs={"path_string": path}), **extra
+    )
+
+
+def _scoped_target(slug: str, path: str) -> str:
+    return reverse(
+        SCOPED_URL_NAME, kwargs={"workspace_slug": slug, "path_string": path}
+    )
+
+
+class TestScopeRedirect:
+    URL = "panel_framework_test:scope_redirect"
+
+    def test_keeps_the_path(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _fetch_unscoped(user, self.URL, "stubs/3")
+
+        assert response.status_code == 302
+        assert response["Location"] == _scoped_target("acme", "stubs/3")
+
+    def test_keeps_the_query_string(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _fetch_unscoped(user, self.URL, "stubs/3", QUERY_STRING="q=x&a=1")
+
+        assert response["Location"] == _scoped_target("acme", "stubs/3") + "?q=x&a=1"
+
+    def test_the_remembered_scope_wins(self) -> None:
+        user, _ = _user_with("Acme", "Zeta")
+
+        response = _fetch_unscoped(user, self.URL, "stubs", remembered="zeta")
+
+        assert response["Location"] == _scoped_target("zeta", "stubs")
+
+    def test_the_first_accessible_scope_is_used_when_nothing_is_remembered(
+        self,
+    ) -> None:
+        user, _ = _user_with("Zeta", "Acme")
+
+        response = _fetch_unscoped(user, self.URL, "stubs")
+
+        assert response["Location"] == _scoped_target("acme", "stubs")
+
+    def test_a_remembered_slug_the_user_cannot_reach_is_ignored(self) -> None:
+        user, _ = _user_with("Acme")
+        make_workspace("Other")
+
+        response = _fetch_unscoped(user, self.URL, "stubs", remembered="other")
+
+        assert response["Location"] == _scoped_target("acme", "stubs")
+
+    def test_answers_head(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _fetch_unscoped(user, self.URL, "stubs", method="head")
+
+        assert response.status_code == 302
+
+    @pytest.mark.parametrize("method", ["post", "put", "delete"])
+    def test_other_methods_are_a_404(self, method: str) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _fetch_unscoped(user, self.URL, "stubs", method=method)
+
+        assert response.status_code == 404
+
+    def test_does_not_check_that_the_path_exists(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _fetch_unscoped(user, self.URL, "nonsense")
+
+        assert response["Location"] == _scoped_target("acme", "nonsense")
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_a_user_with_no_scope_who_may_create_gets_the_landing(self) -> None:
+        user = make_staff_user()
+
+        response = _fetch_unscoped(user, self.URL, "stubs")
+
+        assert response.status_code == 200
+        assert "No workspaces yet" in response.content.decode()
+
+    def test_is_a_404_for_a_user_with_no_scope_who_may_not_create(self) -> None:
+        user = make_staff_user()
+
+        response = _fetch_unscoped(
+            user, "panel_framework_test:scope_redirect_without_create", "stubs"
+        )
+
+        assert response.status_code == 404
+
+    def test_redirects_a_user_with_no_scope_to_the_no_scope_url(self) -> None:
+        user = make_staff_user()
+
+        response = _fetch_unscoped(
+            user, "panel_framework_test:scope_redirect_elsewhere", "stubs"
+        )
+
+        assert response["Location"] == reverse("panel_framework_test:no_workspace")
+
+    def test_sends_an_htmx_request_with_no_scope_to_the_no_scope_url_by_header(
+        self,
+    ) -> None:
+        user = make_staff_user()
+
+        response = _fetch_unscoped(
+            user,
+            "panel_framework_test:scope_redirect_elsewhere",
+            "stubs",
+            HTTP_HX_REQUEST="true",
+        )
+
+        assert response.status_code == 204
+        assert response["HX-Redirect"] == reverse("panel_framework_test:no_workspace")
+
+
+class TestScopeRootNoScopeUrl:
+    URL = "panel_framework_test:root_elsewhere"
+
+    def test_redirects_to_the_no_scope_url(self) -> None:
+        user = make_staff_user()
+
+        response = _create_client(user).get(reverse(self.URL))
+
+        assert response.status_code == 302
+        assert response["Location"] == reverse("panel_framework_test:no_workspace")
+
+    def test_answers_an_htmx_request_with_hx_redirect(self) -> None:
+        user = make_staff_user()
+
+        response = _create_client(user).get(reverse(self.URL), HTTP_HX_REQUEST="true")
+
+        assert response.status_code == 204
+        assert response["HX-Redirect"] == reverse("panel_framework_test:no_workspace")
+
+    def test_still_redirects_into_a_scope_the_user_reaches(self) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _create_client(user).get(reverse(self.URL))
+
+        assert response["Location"] == _scoped_target("acme", "stubs")
+
+
+@pytest.fixture
+def activation_log() -> list[str]:
+    ActivationLog.entered.clear()
+    return ActivationLog.entered
+
+
+class TestScopeActivation:
+    def test_is_entered_for_a_scoped_request(self, activation_log: list[str]) -> None:
+        user, _ = _user_with("Acme")
+
+        response = _create_client(user).get(
+            reverse(
+                "panel_framework_test:scoped_activating",
+                kwargs={"workspace_slug": "acme", "path_string": "stubs/"},
+            )
+        )
+
+        assert response.status_code == 200
+        assert activation_log == ["acme"]
+
+    def test_is_not_entered_for_the_root(self, activation_log: list[str]) -> None:
+        user, _ = _user_with("Acme")
+        request = RequestFactory().get("/")
+        request.user = user
+        request.session = SessionStore()
+
+        scope_root_view(
+            request,
+            config=scoped_stub_config(),
+            scope_config=workspace_scope_activating(),
+            url_name=SCOPED_URL_NAME,
+        )
+
+        assert activation_log == []
+
+    def test_is_not_entered_for_the_redirect(self, activation_log: list[str]) -> None:
+        user, _ = _user_with("Acme")
+        request = RequestFactory().get("/")
+        request.user = user
+        request.session = SessionStore()
+        request.resolver_match = resolve(
+            reverse(
+                "panel_framework_test:scope_redirect", kwargs={"path_string": "stubs"}
+            )
+        )
+
+        scope_redirect_view(
+            request,
+            config=scoped_stub_config(),
+            scope_config=workspace_scope_activating(),
+            url_name=SCOPED_URL_NAME,
+        )
+
+        assert activation_log == []
+
+    @pytest.mark.usefixtures("creation_allowed")
+    def test_is_not_entered_for_the_create_dialog(
+        self, activation_log: list[str]
+    ) -> None:
+        user, _ = _user_with("Acme")
+        request = RequestFactory().get("/")
+        request.user = user
+        request.session = SessionStore()
+
+        scope_create_view(
+            request,
+            config=scoped_stub_config(),
+            scope_config=dataclasses.replace(
+                workspace_scope_activating(),
+                create_url_name="panel_framework_test:scope_create",
+            ),
+            url_name=SCOPED_URL_NAME,
+        )
+
+        assert activation_log == []

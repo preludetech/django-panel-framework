@@ -4,6 +4,7 @@ import csv
 import itertools
 import re
 from collections.abc import Iterator
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -92,6 +93,7 @@ __all__ = [
     "first_visible_section",
     "panel_framework_view",
     "scope_create_view",
+    "scope_redirect_view",
     "scope_root_view",
     "sections_by_url_name",
 ]
@@ -1691,7 +1693,24 @@ def panel_framework_view(
     if scope_config is None:
         return _panel_view(config, request, path_string, template_name, url_name)
     slug = request.resolver_match.kwargs[scope_config.url_kwarg]
-    resolve_scope(request, scope_config, slug, url_name=url_name)
+    scope = resolve_scope(request, scope_config, slug, url_name=url_name)
+    activate = scope_config.activate
+    with activate(scope) if activate is not None else nullcontext():
+        return _scoped_panel_view(
+            config, request, path_string, template_name, url_name, scope_config, slug
+        )
+
+
+def _scoped_panel_view(
+    config: list[NavGroup],
+    request: HttpRequest,
+    path_string: str,
+    template_name: str,
+    url_name: str,
+    scope_config: ScopeConfig,
+    slug: str,
+) -> HttpResponse | StreamingHttpResponse:
+    """The scoped request after its scope is resolved and activated."""
     request.path_string = path_string
     remember_scope(request, scope_config, slug)
     if not path_string.strip("/"):
@@ -1735,32 +1754,35 @@ def panel_framework_view(
     return response
 
 
-def scope_root_view(
-    request: HttpRequest,
-    *,
-    config: list[NavGroup],
-    scope_config: ScopeConfig,
-    url_name: str,
-    template_name: str = DEFAULT_SHELL_TEMPLATE,
-) -> HttpResponse:
-    """Redirect an interface's bare root to a scope the user can reach.
+def _chosen_scope(
+    request: HttpRequest, scope_config: ScopeConfig
+) -> tuple[Model | None, list[Model]]:
+    """The scope an unscoped request goes to, and every scope the user reaches.
 
-    The remembered scope is used when the user can still reach it, otherwise
-    the first accessible one. A user who reaches no scope but may create one
-    gets a landing that offers to create it. Raises Http404 when the user
-    reaches no scope and may not create one, or the chosen scope shows them no
-    section.
+    The remembered scope is used when the user can still reach it, otherwise the
+    first accessible one. The session value only picks a default, and is matched
+    against what the user can reach now, so a scope they lost access to is
+    never trusted.
     """
     accessible = list(scope_config.accessible_to(request.user))
     remembered = request.session.get(scope_config.session_key)
-    # The session value only picks a default, and is matched against what the
-    # user can reach now, so a scope they lost access to is never trusted.
-    scope = next((s for s in accessible if scope_config.slug_of(s) == remembered), None)
-    if scope is None and accessible:
-        scope = accessible[0]
-    if scope is None:
-        if not scope_config.can_create(request.user):
-            raise Http404
+    chosen = next(
+        (s for s in accessible if scope_config.slug_of(s) == remembered),
+        accessible[0] if accessible else None,
+    )
+    return chosen, accessible
+
+
+def _no_scope_response(
+    request: HttpRequest, scope_config: ScopeConfig, template_name: str
+) -> HttpResponse:
+    """The reply for a user who reaches no scope.
+
+    A user who may create one gets the landing that offers to. Otherwise they
+    go to `no_scope_url_name`, or get a 404 when the host names none.
+    """
+    create_url_name = scope_config.create_url_name
+    if create_url_name is not None and scope_config.can_create(request.user):
         # No scope is resolved, so the shell draws no switcher.
         heading = f"No {scope_config.model._meta.verbose_name_plural} yet"
         return render(
@@ -1774,15 +1796,74 @@ def scope_root_view(
                 "main": {
                     "heading": heading,
                     "noun": scope_config.resolved_noun,
-                    "create_url": reverse(scope_config.create_url_name),
+                    "create_url": reverse(create_url_name),
                 },
             },
         )
+    if scope_config.no_scope_url_name is None:
+        raise Http404
+    url = reverse(scope_config.no_scope_url_name)
+    if request.headers.get("HX-Request") == "true":
+        # The target sits outside the shell, so the whole page has to load.
+        response = HttpResponse(status=204)
+        response["HX-Redirect"] = url
+        return response
+    return redirect(url)
+
+
+def scope_root_view(
+    request: HttpRequest,
+    *,
+    config: list[NavGroup],
+    scope_config: ScopeConfig,
+    url_name: str,
+    template_name: str = DEFAULT_SHELL_TEMPLATE,
+) -> HttpResponse:
+    """Redirect an interface's bare root to a scope the user can reach.
+
+    The remembered scope is used when the user can still reach it, otherwise
+    the first accessible one. A user who reaches no scope but may create one
+    gets a landing that offers to create it. A user who reaches no scope and
+    may not create one is redirected to `scope_config.no_scope_url_name` when
+    that is set, otherwise Http404 is raised, as it is when the chosen scope
+    shows them no section.
+    """
+    scope, accessible = _chosen_scope(request, scope_config)
+    if scope is None:
+        return _no_scope_response(request, scope_config, template_name)
     attach_scope(request, scope_config, scope, accessible, url_name=url_name)
     landing = _landing_section(config, request)
     return redirect(
         scope_url(scope_config, url_name, scope_config.slug_of(scope), landing.url_name)
     )
+
+
+def scope_redirect_view(
+    request: HttpRequest,
+    *,
+    config: list[NavGroup],
+    scope_config: ScopeConfig,
+    url_name: str,
+    template_name: str = DEFAULT_SHELL_TEMPLATE,
+) -> HttpResponse:
+    """Redirect an unscoped path to the same path inside a scope.
+
+    Mount it on a route that captures `path_string`. The scope is chosen as
+    `scope_root_view` chooses it, and the query string is kept. The redirect is
+    a 302 because the target depends on the session. It does not check that
+    the path exists: the scoped view answers 404 for one that does not. A user
+    who reaches no scope is answered as `scope_root_view` answers them. Only
+    GET and HEAD are served; any other method raises Http404.
+    """
+    if request.method not in ("GET", "HEAD"):
+        raise Http404
+    path_string = request.resolver_match.kwargs["path_string"]
+    scope, _ = _chosen_scope(request, scope_config)
+    if scope is None:
+        return _no_scope_response(request, scope_config, template_name)
+    url = scope_url(scope_config, url_name, scope_config.slug_of(scope), path_string)
+    query = request.META.get("QUERY_STRING", "")
+    return redirect(f"{url}?{query}" if query else url)
 
 
 @require_http_methods(["GET", "POST"])

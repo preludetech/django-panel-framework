@@ -10,6 +10,7 @@ views can import it.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import cached_property
 from typing import cast, overload
@@ -46,6 +47,11 @@ class ScopeConfig:
     `scope_create_view` under. The framework never grants access to a scope it
     creates; the form's `save` must leave the new scope in `accessible_to` for
     the user who made it.
+
+    `no_scope_url_name` names a URL for a user who reaches no scope and may not
+    create one. `activate` returns a context manager that
+    `panel_framework_view` holds open around everything it does once the scope
+    is resolved. The root, create and redirect views do not call it.
     """
 
     model: type[Model]
@@ -60,6 +66,12 @@ class ScopeConfig:
     create_form_class: type[ModelForm] | None = None
     create_url_name: str | None = None
     image_url_of: Callable[[Model], str | None] | None = None
+    # Where a user who reaches no scope and may not create one is sent, in place
+    # of a 404. The page must sit outside the interface's shell.
+    no_scope_url_name: str | None = None
+    # Wraps the rest of a scoped request once the scope is resolved, for
+    # example to activate the scope's timezone.
+    activate: Callable[[Model], AbstractContextManager[None]] | None = None
 
     def __post_init__(self) -> None:
         # A system check cannot find a dataclass handed to a view, so a bad
