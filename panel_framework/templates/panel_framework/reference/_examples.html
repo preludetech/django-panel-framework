@@ -659,4 +659,15 @@ somewhere on the page to land.
         </div>
     </section>
 
+    <section class="space-y-6">
+        <h2>Editor layout</h2>
+
+        <div id="editor-layout-default">
+            <p class="text-sm text-muted">Use <code>EditorLayout</code> when a record is edited beside its preview: a rail, a live form in the main area and a preview in the pane. Put it on a page whose <code>panel-page</code> has <code>width="full"</code>, so the three areas have room.</p>
+            <c-panel-page width="full" flush="true">
+                {{ editor_layout }}
+            </c-panel-page>
+        </div>
+    </section>
+
 </div>

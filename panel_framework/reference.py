@@ -380,6 +380,28 @@ def _render_editable_list(
     return render_to_string("panel_framework/panels/editable_list.html", context)
 
 
+class _EditorForm(forms.Form):
+    title = forms.CharField(label="Title", initial="Welcome to the course")
+    alignment = forms.ChoiceField(
+        label="Alignment",
+        choices=[("left", "Left"), ("centre", "Centre")],
+        initial="left",
+    )
+
+
+def _render_editor_layout() -> SafeString:
+    """The editor layout's template over static data, the way a page draws it:
+    no panel, record or query behind it."""
+    context: dict[str, object] = {
+        "name": "editor-layout-example",
+        "layout_key": "rail-main-pane",
+        "form": _EditorForm(prefix="editor-layout"),
+        "form_id": "editor-layout-form",
+        "preview_title": "Welcome to the course",
+    }
+    return render_to_string("panel_framework/reference/_editor_layout.html", context)
+
+
 def example_context(request: HttpRequest) -> dict[str, object]:
     """Every example's context. The table, lazy-panel and dialog examples
     are rendered by the framework's own classes, so the page shows what a
@@ -460,6 +482,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
     return {
         **EXAMPLE_CONTEXT,
         "editable_lists": editable_lists,
+        "editor_layout": _render_editor_layout(),
         "reason_dialogs": reason_dialogs,
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,

@@ -57,6 +57,7 @@ COMPONENT_NAMES = [
     "reason-dialog",
     "lazy-panel",
     "editable-list",
+    "editor-layout",
     "data-table",
 ]
 
@@ -330,3 +331,19 @@ def test_reference_editable_list_table_heads_its_column_with_the_singular_noun()
     first_header = re.search(r"<thead>.*?<th[^>]*>(.*?)</th>", block, re.S)
     assert first_header is not None
     assert first_header.group(1).strip() == "Contact"
+
+
+def test_reference_editor_layout_example_shows_rail_main_and_pane() -> None:
+    block = _example_block(_render_examples(), "editor-layout-default")
+    assert 'data-editor-areas="rail-main-pane"' in block
+
+
+def test_reference_editor_layout_example_holds_a_live_form() -> None:
+    block = _example_block(_render_examples(), "editor-layout-default")
+    assert 'x-data="liveForm"' in block
+    assert "data-live-form" in block
+
+
+def test_reference_editor_layout_example_sits_in_an_uncapped_well() -> None:
+    block = _example_block(_render_examples(), "editor-layout-default")
+    assert "max-w-7xl" not in block.split("data-editor-layout")[0]

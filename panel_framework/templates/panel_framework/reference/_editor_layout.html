@@ -1,0 +1,35 @@
+{% extends "panel_framework/panels/editor_layout.html" %}
+{% comment %}
+The editor layout over static data, for the reference page: the layout
+template itself with the three areas filled by hand, because the page has no
+panels or record to render. The live form is the panel's own markup, so the
+liveForm component sits on the card's <section> and holds the form and the
+footer status. It has no record behind it, so typing here saves nothing.
+Context: name, layout_key, form, form_id, preview_title.
+{% endcomment %}
+{% block areas %}
+    <div data-editor-area="rail" class="min-w-0">
+        <c-panel-card title="Sections">
+            <ul class="flex flex-col gap-2 text-sm">
+                <li>Heading</li>
+                <li>Body text</li>
+                <li>Button</li>
+            </ul>
+        </c-panel-card>
+    </div>
+    <div data-editor-area="main" class="min-w-0">
+        <section data-panel="{{ name }}-form" x-data="liveForm">
+            <c-panel-card title="Heading settings">
+                {% include "panel_framework/partials/inline_record_form.html" with form=form action_url="#" live=True %}
+                <c-slot name="actions">
+                    {% include "panel_framework/partials/live_form_status.html" %}
+                </c-slot>
+            </c-panel-card>
+        </section>
+    </div>
+    <div data-editor-area="pane" class="min-w-0">
+        <c-panel-card title="Preview">
+            <p class="text-sm text-muted">{{ preview_title }}</p>
+        </c-panel-card>
+    </div>
+{% endblock areas %}
