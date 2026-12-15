@@ -7,12 +7,13 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## [Unreleased]
+## [0.17.0] - 2026-12-15
 
 ```yaml
 requires_migrations: false
 requires_template_review: true
 changed_template_paths:
+  - cotton/panel-button-table-cell.html
   - panel_framework/partials/table_toolbar.html
   - panel_framework/partials/table_sheet.html
   - panel_framework/partials/filter_free_input.html
@@ -24,12 +25,17 @@ requires_tailwind_rebuild: true
 
 - `TextFilter`, `NumberRangeFilter` and `DateRangeFilter` are free-input filters: a typed text-contains match and number and date ranges, with `widget` values `"text"` and `"range"`. They render in the toolbar, "Add filter" and the phone filter sheet, and always render, since they have no choices. A range's two ends travel as `from:<value>` and `to:<value>` values of one `<table>-<filter>` parameter, handled by the new `rangeFilter` Alpine component. A number end too large for a float is dropped.
 - `TableFilter.chip_text(values, labels)` builds a filter's applied chip text; a filter overrides it to word its chip.
+- `PostOnClickAction`, a row action with no dialog: its row button posts straight to the action, whose `perform` returns the changed row so `success_events` fire for it. `<c-panel-button-table-cell>` gains a `post` attribute that renders this button (`hx-post` to `url`, nothing swapped).
 - `DataTable.get_request_columns(request)` and `DataTable.get_request_filters(request)` let a table vary its columns and filters per request. Both return `get_columns()` / `get_filters()` by default. Every request-time read uses them; the system checks still read the static sets. A request filter key that breaks the filter-key rules raises `ImproperlyConfigured`.
 
 ### Changed
 
 - `table_region_context` takes the `request` as a required keyword argument, so a host that calls it directly passes it.
 - `DataTable.parse_query` drops NUL characters from the search term, which PostgreSQL refuses in a string. A host table that stripped them itself no longer needs to.
+
+### Fixed
+
+- A row action reads its row parameter from the query string of a POST when the body has none, so a post-on-click row button no longer answers 404.
 
 ## [0.16.0] - 2026-12-15
 
