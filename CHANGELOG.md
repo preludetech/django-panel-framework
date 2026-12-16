@@ -7,11 +7,11 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## Unreleased
+## [0.19.0] - 2026-12-16
 
 ```yaml
 requires_migrations: false
-requires_template_review: false
+requires_template_review: true
 changed_template_paths:
   - panel_framework/navigation_response.html
   - panel_framework/partials/toast.html
