@@ -94,6 +94,18 @@ renders, so a definition holds no request state. The shapes are in `panel_framew
 | `InstanceDetailsPanel` | the `fields` of the bound instance, read-only, or editable with `editable = True` and a `form_class` |
 | `EditableListPanel` | the entries that belong to the page's instance, each with Edit and Remove, and one Add trigger |
 
+An `EditorLayout` sets no fields of its own. Its `children` is a dict whose keys name the area each
+child fills: `rail`, `main` and `pane`. The layout hides itself unless a shown `main` child exists,
+so a rail or pane never sits around a gap. The areas always come out in `rail`, `main`, `pane`
+order, which is also the tab order, whatever order the dict declares. The grid has one column per
+shown area. The areas sit side by side only when the layout is wide enough, measured on the layout's
+own width and not the window's, because the shell sidebar or an instance view's tabs can leave it
+far narrower than the window: two areas from `@4xl`, three from `@6xl`. Narrower, they stack. Past
+that width the rail and the pane stay in view while the page scrolls, and scroll on their own when
+taller than the screen. Their wrappers add no padding or border, so each child's card is the only
+box. Put the layout in `<c-panel-page width="full">`, because the default page width leaves too
+little room for three areas. `panel_framework.E011` reports a `children` key other than those three, and a layout with no `main`.
+
 An `EditableListPanel` sets `form_class` (or overrides `get_form_class()`) and `parent_field`, the
 foreign key from an entry to the page's instance. It also sets `refresh_events`, and may set
 `empty_message`, `noun`, `max_entries` (the cap line replaces the Add trigger) and `layout`
@@ -267,6 +279,30 @@ htmx drops a 204's body. A form in a panel stays where it is, and a dialog close
 message shows as a toast only where the host's middleware adds queued messages to the response, as
 an out-of-band fragment appended to a toast region. With JavaScript off it shows on the page the
 save redirects to.
+
+#### Live mode
+
+A `FormPanel` with `live = True` saves as the user edits, with no Save click. The `liveForm` Alpine
+component, on the panel's `<section>`, posts the inline action 500 ms after the last keystroke in a
+text-like control (never during an IME composition), and at once on a `change` or Enter. The form's
+`hx-trigger` is `liveSave`, which only that component fires, so a template of your own writes no
+`hx-post`, `hx-trigger` or debounce.
+
+- Saves queue (`hx-sync="this:queue last"`), every save sends the whole form, and no control is
+  disabled during one.
+- A 2xx never swaps the form, so focus, caret and text typed after the request left stay put.
+- A 422 swaps in the re-rendered form, unless a newer save is queued or pending or the form's values
+  have changed since. That newer save then answers instead.
+- The card footer shows the save state: "Saving...", "Saved", "Not saved. Fix the highlighted
+  field." or "Not saved. Check your connection." with a Retry button. It sits in a `role="status"`
+  element that announces the first save and any change to invalid or failed.
+- The browser asks before leaving the page while an edit is pending, in flight or failed, and an
+  htmx navigation that would remove the form asks after a failed save.
+- With JavaScript off, the Save button renders inside `<noscript>` and the form posts plainly.
+- A live panel raises `ImproperlyConfigured` when its form has a `FileField`, when its inline action
+  is an `EditAction` that sets `success_message`, or when its `refresh_events` include an event its
+  action fires.
+- A preview beside the form refreshes through its own `refresh_events`.
 
 To put content around the fields, extend `panel_framework/panels/form_panel.html` and fill
 `panel_form_before` or `panel_form_after`. A panel template never includes
@@ -727,6 +763,11 @@ Framework templates draw controls with the package's primitives: `panel-button`,
 Every anchor is a control: `c-panel-person-link` links a person, `c-panel-back-link` goes back, and
 `c-panel-button` with `variant="link"` is a text action.
 
+`c-panel-page` takes `width`: `wide` (the default) is `max-w-7xl` and `narrow` is `max-w-4xl`. `full`
+sets no maximum width, for a page whose content sets its own widths, such as one holding an
+`EditorLayout`. It keeps `mx-auto w-full`, the vertical padding, and the horizontal padding unless
+`flush="true"`. Any other value renders as `wide`.
+
 `c-panel-form-field` draws one form field: its label, control, help text and error. A checkbox sits
 on one row before its label; every other control has its label above. Both framework form
 templates use it, and so does a host template that lays out its own fields. Its slot renders under
@@ -753,3 +794,4 @@ that names an unregistered `x-data` stays inert.
 | `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
 | `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |
+| `liveForm` | drives a live `FormPanel`: debounces typing, fires `liveSave`, tracks the save state for the footer status, and guards navigation while a save is pending or failed | `panel_framework/panels/form_panel.html`, when `live` is true |
