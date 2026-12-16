@@ -31,7 +31,7 @@ and the field are absent.
 {% if status_message %}
     <c-panel-callout tone="success" data-status-message>{{ status_message }}</c-panel-callout>
 {% endif %}
-{% include "panel_framework/partials/error_summary.html" %}
+{% include "panel_framework/partials/error_summary.html" with autofocus_summary=return_url %}
 
     {% include "panel_framework/partials/form.html" with hide_non_field_errors=True %}
     </c-modal-body>

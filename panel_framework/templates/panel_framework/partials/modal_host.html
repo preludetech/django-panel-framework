@@ -150,7 +150,7 @@ editing" brings the form back with everything typed into it.
 }
 </style>
 <dialog id="app-modal"
-        {% if main.server_modal_html %}open data-server-open{% endif %}
+        {% if main.server_modal_html %}open data-server-open aria-modal="true"{% endif %}
         x-data="appModal"
         aria-labelledby="app-modal-title"
         class="modal-backdrop-host panel-surface rounded-t-2xl border border-border text-on-surface shadow-xl max-sm:border-b-0 sm:rounded-lg">

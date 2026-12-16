@@ -11,7 +11,8 @@ request carries the page it came from (see `panel_return_url`): the close
 control and Cancel then link back to it, the form posts it back as `next`, and
 the form posts plainly, which is why it carries a method, an action and a CSRF
 token. An htmx render has no return URL, so those links and the field are
-absent.
+absent. A server-opened dialog takes focus itself, since no script does: the
+refusal or the reason's error summary when there is one, otherwise Cancel.
 Blocks: title, hidden_fields, body, reason and confirm_button.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
@@ -29,13 +30,14 @@ Blocks: title, hidden_fields, body, reason and confirm_button.
         {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% endblock hidden_fields %}
     <c-modal-body>
-        {% if refusal %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout>{% endif %}
+        {% if refusal %}{% if return_url %}<c-panel-callout tone="error" data-error-summary tabindex="-1" autofocus>{{ refusal }}</c-panel-callout>{% else %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout>{% endif %}{% endif %}
         {% block body %}{% endblock body %}
+        {% if return_url and reason_form.errors and not refusal %}{% include "panel_framework/partials/error_summary.html" with form=reason_form field_error_count=reason_form.errors|length autofocus_summary=True %}{% endif %}
         {% block reason %}{% if reason_form %}{% include "panel_framework/partials/reason_field.html" %}{% endif %}{% endblock reason %}
         {% if confirm_disabled_reason %}<p id="confirm-disabled-reason" class="text-muted">{{ confirm_disabled_reason }}</p>{% endif %}
     </c-modal-body>
 
-    <c-modal-footer focus_cancel="true" cancel_href="{{ return_url }}">
+    <c-modal-footer focus_cancel="{% if not return_url or not refusal and not reason_form.errors %}true{% endif %}" cancel_href="{{ return_url }}">
         {% block confirm_button %}
             <c-panel-button type="submit"
                       variant="{{ confirm_variant }}"

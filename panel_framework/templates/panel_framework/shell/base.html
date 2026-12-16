@@ -42,6 +42,7 @@ so a host changes it four ways:
                 {% endcomment %}
                 <dialog x-ref="panelDialog"
                         data-shell-navigation
+                        {% if main.server_modal_html %}inert{% endif %}
                         data-variant="{% block navigation_variant %}bottom-sheet{% endblock navigation_variant %}"
                         class="side-panel-dialog modal-backdrop-host border-0 p-0 m-0 bg-transparent text-inherit"
                         aria-label="{% block navigation_label %}Navigation{% endblock navigation_label %}">
@@ -55,7 +56,7 @@ so a host changes it four ways:
                 </dialog>
             {% endblock navigation %}
 
-            <main id="interface-main" class="flex-1 min-w-0 {% block main_class %}{% endblock main_class %}">
+            <main id="interface-main"{% if main.server_modal_html %} inert{% endif %} class="flex-1 min-w-0 {% block main_class %}{% endblock main_class %}">
                 {% block content_header %}
                     {% include "panel_framework/partials/page_title.html" %}
                 {% endblock content_header %}
