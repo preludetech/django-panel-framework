@@ -44,6 +44,7 @@ __all__ = [
     "ADD_ANOTHER_BUTTON",
     "CHOOSE_AGAIN_MESSAGE",
     "INLINE_FORM_TEMPLATE",
+    "REFRESH_SUBMIT_NAME",
     "ConfirmAction",
     "CreateInstanceAction",
     "DeleteAction",
@@ -79,6 +80,12 @@ ADD_ANOTHER_BUTTON: dict[str, str] = {
     "value": "add_another",
     "loading_text": "Adding…",
 }
+
+#: The name of the submit that re-renders a dialog with the choice made so far
+#: and runs nothing. A `<noscript>` button after each `refresh_on_change` field
+#: carries it, standing in for the change event JavaScript listens for. It is
+#: prefixed so no form field can share it.
+REFRESH_SUBMIT_NAME = "__refresh"
 
 
 def _model_capability(model: type[Model] | Model, verb: str) -> str:
@@ -302,6 +309,7 @@ def form_fragment_context(
     submit_buttons: list[dict[str, str]],
     empty_message: str | None = None,
     autofocus: bool = True,
+    refresh_fields: tuple[str, ...] = (),
 ) -> dict[str, object]:
     """Mark the form's first visible field for autofocus and build the
     context `modal/form.html` renders.
@@ -314,6 +322,9 @@ def form_fragment_context(
 
     `empty_message`, when set, replaces the form with that sentence and a
     Close button, for a picker with nothing to offer.
+
+    `refresh_fields` names the fields that get a `<noscript>` refresh submit
+    after them.
     """
     fields = form.visible_fields()
     if autofocus and fields and not form.errors:
@@ -325,6 +336,8 @@ def form_fragment_context(
         "action_url": action_url,
         "submit_buttons": submit_buttons,
         "empty_message": empty_message,
+        "refresh_fields": refresh_fields,
+        "refresh_name": REFRESH_SUBMIT_NAME,
     }
 
 
@@ -558,6 +571,7 @@ class FormPanelAction(ModalPanelAction):
                     None if form.is_bound else self.get_empty_message(ctx, form)
                 ),
                 autofocus=self.autofocus_first_field,
+                refresh_fields=self.refresh_on_change,
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
             "form_id": self.inline_form_id,
@@ -573,6 +587,8 @@ class FormPanelAction(ModalPanelAction):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         """Process form submission."""
         form = self.get_form(ctx)
+        if REFRESH_SUBMIT_NAME in ctx.request.POST:
+            return self.refresh_response(ctx, form)
         plain_inline_post = self._is_plain_inline_post(ctx)
         if form.is_valid():
             response = self.form_valid(ctx, form)
@@ -585,6 +601,19 @@ class FormPanelAction(ModalPanelAction):
                 messages.error(ctx.request, message)
             return _page_redirect(ctx)
         return self.form_invalid(ctx, form)
+
+    def refresh_response(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        """The dialog again with the choices made so far, for the refresh
+        submit. The form is bound to what was posted, so its dependent fields
+        follow the choice, but the person has not submitted it, so no error
+        shows and the action does not run."""
+        form.errors.clear()
+        html = render_to_string(
+            self.get_fragment_template_name(),
+            self.get_fragment_context(ctx, form),
+            request=ctx.request,
+        )
+        return HttpResponse(html)
 
     @property
     def is_inline(self) -> bool:
@@ -1014,6 +1043,14 @@ class ReasonMixin(PanelAction):
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         form = self.get_reason_form(ctx, ctx.request.POST)
+        if REFRESH_SUBMIT_NAME in ctx.request.POST:
+            form.errors.clear()
+            context = {**self.get_context_data(ctx), "reason_form": form}
+            return HttpResponse(
+                render_to_string(
+                    self.get_fragment_template_name(), context, request=ctx.request
+                )
+            )
         if not form.is_valid():
             context = {**self.get_context_data(ctx), "reason_form": form}
             html = render_to_string(
