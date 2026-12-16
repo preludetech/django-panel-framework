@@ -7,6 +7,44 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.18.0] - 2026-12-16
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-form-field.html
+  - cotton/panel-page.html
+  - panel_framework/panels/_editor_layout_base.html
+  - panel_framework/panels/_panel_base.html
+  - panel_framework/panels/editor_layout.html
+  - panel_framework/panels/form_panel.html
+  - panel_framework/partials/form.html
+  - panel_framework/partials/inline_record_form.html
+  - panel_framework/partials/live_form_status.html
+  - panel_framework/reference/_editor_layout.html
+  - panel_framework/reference/_examples.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `EditorLayout`, a container panel that places up to three children side by side: a `rail`, a `main` area and a `pane`, named by the keys of `children`. The areas sit side by side when the layout itself is wide enough, measured with a container query rather than the viewport, since a shell sidebar or an instance view's tabs can leave it much narrower than the window. Three areas need a container of about 1152 px: the rail is 280 px, the pane 320 px, and `main` takes the rest. Narrower, they stack in DOM order, which is also the tab order. A layout with no shown `main` hides itself. Its children are addressed under the URL segment `__areas`. Put the layout in `<c-panel-page width="full">`. The new classes need `npm run panel_framework_css`, and a host that builds its own Tailwind stylesheet rebuilds it.
+- `panel_framework.E011` reports an `EditorLayout` whose `children` has a key other than `rail`, `main` and `pane`, or has no `main`.
+- `FormPanel.live`, a form that saves as the user edits it. The new `liveForm` Alpine component posts the inline action 500 ms after the last keystroke, long enough that a pause mid-word does not save, and at once on a change or Enter. It never saves during an IME composition. A successful save does not swap the form, so focus, caret and text typed after the request left stay put. Saves queue rather than abort, a save that gets no answer in 10 seconds counts as failed, a failed save is shown and retried, and leaving the page with a save pending or failed asks first. The footer shows the save status, and the Save button renders only inside `<noscript>`. A live form refuses a file field, an `EditAction` with `success_message`, and a `refresh_events` entry that its own action fires; each raises `ImproperlyConfigured`.
+- `<c-panel-page width="full">`: no maximum width, for a page whose content sets its own widths. Any other unknown value is still treated as `wide`.
+- `<c-panel-form-field :field="field" />`, one form field with its label, control, help text and error. A checkbox sits on one row before its label; every other control has its label above it. A hidden field renders its input alone. Its slot renders inside the field's block, after the error.
+- The reference page shows a live form beside a preview panel that follows it, in an `EditorLayout` with all three areas.
+
+### Changed
+
+- `panel_framework/partials/form.html` and `panel_framework/partials/inline_record_form.html` draw each field with `<c-panel-form-field>`. A checkbox now sits before its label in both, and the dialog form's help text gains the `<field id>_helptext` id the inline form already had. A host that overrides either template keeps its own markup and does not get the change.
+- A panel with `refresh_events` carries `hx-sync="this:replace"`, so a burst of events ends on the newest render: the older refresh is aborted instead of landing after a newer one. `hx-disinherit="hx-sync"` keeps the section's descendants (a form's POST, a dialog's GET) from inheriting it. A host that overrides `panel_framework/panels/_panel_base.html` adds both attributes.
+- `_panel_base.html` gains a `panel_attrs` block inside the `<section>` tag, for a subclass template that needs an attribute on the element holding both the body and the footer.
+- `FormPanelAction` reads a hidden `live` field on a POST, so a live form's 422 re-renders as the live form. A host that overrides `panel_framework/panels/form_panel.html` or `inline_record_form.html` compares its copy with the new one for the live branch.
+- Panel resolution accepts any container's own `child_segment`, not only `__panels` and `__tabs`.
+
 ## [0.17.0] - 2026-12-15
 
 ```yaml
