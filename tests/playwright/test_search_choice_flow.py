@@ -40,7 +40,9 @@ def test_search_choice_is_picked_with_the_keyboard_only(
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
-        page.get_by_role("button", name="Pick", exact=True).click()
+        page.get_by_role("link", name="Pick", exact=True).and_(
+            page.locator("[aria-haspopup='dialog']")
+        ).click()
         dialog = page.locator("#app-modal")
         expect(dialog).to_be_visible()
         box = dialog.get_by_role("combobox")

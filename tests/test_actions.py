@@ -1120,7 +1120,7 @@ def test_rendering_a_panel_with_a_form_action_never_builds_its_form(
     ctx = _ctx(request, item)
     html = _render_panel(PanelWithEdit(ctx))
 
-    assert f'hx-get="{action.get_action_url(ctx)}"' in html
+    assert f'hx-get="{action.get_action_url(ctx)}?next=%2F"' in html
     assert "<form" not in html
 
 
@@ -1601,7 +1601,7 @@ def test_rendering_a_panel_with_a_delete_action_never_builds_a_cascade_summary(
     ctx = _ctx(request, item)
     html = _render_panel(PanelWithDelete(ctx))
 
-    assert f'hx-get="{action.get_action_url(ctx)}"' in html
+    assert f'hx-get="{action.get_action_url(ctx)}?next=%2F"' in html
     assert "<form" not in html
 
 
@@ -1663,7 +1663,6 @@ class StubConfirmAction(ConfirmAction):
         return {
             "refusal": ctx.request.GET.get("refusal", ""),
             "confirm_disabled_reason": ctx.request.GET.get("disabled", ""),
-            "page_url": ctx.request.GET.get("page_url", ""),
         }
 
 
@@ -1697,9 +1696,13 @@ def test_a_confirm_with_no_row_has_no_hidden_fields() -> None:
     assert PageConfirmAction().get_hidden_fields(_row_ctx("GET", {})) == {}
 
 
-def _render_confirm(action: ConfirmAction, **query: str) -> lxml.html.HtmlElement:
+def _render_confirm(
+    action: ConfirmAction, *, return_url: str = "", **query: str
+) -> lxml.html.HtmlElement:
     request = RequestFactory().get("/", query)
     request.user = make_staff_user()
+    if return_url:
+        request.panel_return_url = return_url
     return lxml.html.fromstring(_render(action, _ctx(request)))
 
 
@@ -1783,10 +1786,10 @@ def test_an_enabled_confirm_has_no_description_and_is_not_disabled(
 
 
 @pytest.mark.django_db
-def test_a_confirm_dialog_given_a_page_url_links_close_and_cancel_back_to_it(
+def test_a_confirm_dialog_given_a_return_url_links_close_and_cancel_back_to_it(
     mock_site_context: Site,
 ) -> None:
-    document = _render_confirm(StubConfirmAction(), page_url="/test/page")
+    document = _render_confirm(StubConfirmAction(), return_url="/test/page")
 
     links = [
         el.get("href")
@@ -1797,7 +1800,17 @@ def test_a_confirm_dialog_given_a_page_url_links_close_and_cancel_back_to_it(
 
 
 @pytest.mark.django_db
-def test_a_confirm_dialog_without_a_page_url_closes_through_the_dialog(
+def test_a_confirm_dialog_given_a_return_url_posts_it_back_as_next(
+    mock_site_context: Site,
+) -> None:
+    document = _render_confirm(StubConfirmAction(), return_url="/test/page?page=2")
+
+    (field,) = document.cssselect("form input[type='hidden'][name='next']")
+    assert field.get("value") == "/test/page?page=2"
+
+
+@pytest.mark.django_db
+def test_a_confirm_dialog_without_a_return_url_closes_through_the_dialog(
     mock_site_context: Site,
 ) -> None:
     document = _render_confirm(StubConfirmAction())

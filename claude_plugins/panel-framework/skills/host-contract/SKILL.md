@@ -122,7 +122,8 @@ its model, primary key and site id, so the host can tell the requester.
 ## Public API
 
 A framework module lists what a host may import in `__all__`. `tasks`, `checks`, `field_display`
-and `templatetags` are private. Import from a module that has an `__all__`, and treat a name
+and `templatetags` are private, except the `return_url_tags` library a hand-written dialog
+template loads. Import from a module that has an `__all__`, and treat a name
 outside it as internal.
 
 ## System checks

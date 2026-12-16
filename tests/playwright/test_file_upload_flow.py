@@ -72,7 +72,9 @@ def _open_upload_tab(
 
 
 def _open_dialog(page: Page) -> Locator:
-    page.get_by_role("button", name="Upload", exact=True).click()
+    page.get_by_role("link", name="Upload", exact=True).and_(
+        page.locator("[aria-haspopup='dialog']")
+    ).click()
     dialog = page.locator("#app-modal")
     expect(dialog).to_be_visible()
 
@@ -184,7 +186,7 @@ def test_file_upload_dialog_flow(
 
     held = _hold_requests(page, "create_item")
     page.goto(f"{live_server.url}/test-panel/framework/stubs")
-    page.get_by_role("button", name="Create Item").click()
+    page.get_by_role("link", name="Create Item").click()
     dialog = page.locator("#app-modal")
     expect(dialog).to_be_visible()
     dialog.get_by_label("Name").fill("Widget")

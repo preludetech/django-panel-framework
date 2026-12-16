@@ -22,6 +22,7 @@ from django.http import (
     Http404,
     HttpRequest,
     HttpResponse,
+    HttpResponseNotAllowed,
     HttpResponseRedirect,
     QueryDict,
     StreamingHttpResponse,
@@ -31,6 +32,8 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
+from django.utils.datastructures import MultiValueDict
+from django.utils.safestring import SafeString
 from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods
 
@@ -66,6 +69,7 @@ from panel_framework.events import BULK_RUN_STARTED_EVENT, build_hx_trigger
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
 from panel_framework.panels import DataTablePanel, Panel, TabSet
 from panel_framework.quick_view import QuickView
+from panel_framework.return_url import FRAGMENT_SEGMENTS, validated_return_url
 from panel_framework.scoping import (
     ScopeConfig,
     ScopeDenied,
@@ -1304,9 +1308,6 @@ def _handle_action(
     return action.render_fragment(ctx)
 
 
-_FRAGMENT_SEGMENTS = frozenset({"__actions", "__runs", "__quick-view"})
-
-
 def _is_htmx_fragment_request(request: HttpRequest, parts: list[str]) -> bool:
     """Whether htmx asked for a piece of a page (an action, a run's status, a
     quick view, a table region or the modal body) rather than the page itself."""
@@ -1314,7 +1315,7 @@ def _is_htmx_fragment_request(request: HttpRequest, parts: list[str]) -> bool:
         return False
     hx_target = request.headers.get("HX-Target", "")
     return (
-        not _FRAGMENT_SEGMENTS.isdisjoint(parts)
+        not FRAGMENT_SEGMENTS.isdisjoint(parts)
         or hx_target.endswith("-table")
         or hx_target == "app-modal-body"
     )
@@ -1516,6 +1517,37 @@ def _merge_current_url_state(request: HttpRequest, panel: DataTablePanel) -> Non
     query_string = merged.urlencode()
     request.GET = QueryDict(query_string)
     request.META["QUERY_STRING"] = query_string
+
+
+def _is_plain_get(request: HttpRequest) -> bool:
+    """Whether the browser followed a link for a whole page rather than asking
+    htmx for a fragment. A history restore is htmx asking for a page, so it
+    counts."""
+    return request.method == "GET" and (
+        request.headers.get("HX-Request") != "true"
+        or request.headers.get("HX-History-Restore-Request") == "true"
+    )
+
+
+def _shows_over_page(request: HttpRequest, result: HttpResponse) -> bool:
+    """Whether an action's response is a dialog to open over its page: the
+    request was plain, and the action has a template to render. An action with
+    no template answers 405, which stays a 405."""
+    return hasattr(request, "panel_return_url") and not isinstance(
+        result, HttpResponseNotAllowed
+    )
+
+
+def _render_as_page_get(request: HttpRequest, return_url: str) -> None:
+    """Turn a request for an action's dialog into a GET of the page behind it,
+    so the page renders its tables from the return URL's query. The dialog was
+    rendered before this, from the request as it arrived."""
+    request.method = "GET"
+    request.POST = QueryDict()
+    request._files = MultiValueDict()
+    query = urlsplit(return_url).query
+    request.GET = QueryDict(query)
+    request.META["QUERY_STRING"] = query
 
 
 def _is_current_url(request: HttpRequest, url: str) -> bool:
@@ -2092,7 +2124,7 @@ def _panel_view(
     main: dict[str, object] = {}
     main_template_name = "panel_framework/views/_main_base.html"
     heading = ""
-    bulk_status = 200
+    page_status = 200
     if parts:
         # Reversed rather than sliced off request.path: a host may render a
         # different path_string than the one it was asked for, and request.path
@@ -2115,6 +2147,14 @@ def _panel_view(
             if resolved.run_id is not None:
                 result = _handle_run_status(request, resolved)
             elif resolved.action is not None:
+                if _is_plain_get(request) and not isinstance(
+                    resolved.action.action, BulkAction
+                ):
+                    # Set before the action runs, so its dialog template can
+                    # link back to the page it opened over.
+                    request.panel_return_url = validated_return_url(
+                        request, resolved.panel.ctx.page_url
+                    )
                 result = _handle_action(request, resolved.action, resolved.panel)
         except Http404:
             # htmx drops a bare 404, so a fragment the page offered would
@@ -2131,20 +2171,36 @@ def _panel_view(
             raise
         if result is not None:
             if not isinstance(result, _BulkConfirmation):
-                return _vary_on_htmx(result)
-            # A JavaScript-off bulk-action POST: the page the action came
-            # from, with the confirmation rendered into #app-modal, open over
-            # it, so it reads as the same modal JavaScript would open.
-            main_template_name, main, heading = _main_for(request, resolved)
-            main = {
-                **main,
-                "server_modal_html": render_to_string(
-                    result.action.confirm_template_name,
-                    {**result.context(), "page_url": resolved.panel.ctx.page_url},
-                    request=request,
-                ),
-            }
-            bulk_status = result.status
+                if not _shows_over_page(request, result):
+                    return _vary_on_htmx(result)
+                # A JavaScript-off request for an action's dialog: the page
+                # the person came from, with the dialog open over it.
+                _render_as_page_get(request, request.panel_return_url)
+                main_template_name, main, heading = _main_for(request, resolved)
+                # The fragment came from the action's own template render, so
+                # it is already escaped, like render_to_string's output in the
+                # bulk branch.
+                main = {
+                    **main,
+                    "server_modal_html": SafeString(
+                        result.content.decode(result.charset)
+                    ),
+                }
+                page_status = result.status_code
+            else:
+                # A JavaScript-off bulk-action POST: the page the action came
+                # from, with the confirmation rendered into #app-modal, open
+                # over it, so it reads as the same modal JavaScript would open.
+                main_template_name, main, heading = _main_for(request, resolved)
+                main = {
+                    **main,
+                    "server_modal_html": render_to_string(
+                        result.action.confirm_template_name,
+                        {**result.context(), "page_url": resolved.panel.ctx.page_url},
+                        request=request,
+                    ),
+                }
+                page_status = result.status
         else:
             main_template_name, main, heading = _main_for(request, resolved)
 
@@ -2172,5 +2228,5 @@ def _panel_view(
         "main_template_name": main_template_name,
     }
     response = _vary_on_htmx(_respond(request, resolved, template_name, page_context))
-    response.status_code = bulk_status
+    response.status_code = page_status
     return response

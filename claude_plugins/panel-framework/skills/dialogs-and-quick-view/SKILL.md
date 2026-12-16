@@ -28,8 +28,10 @@ and its behaviour is the `quickView` component. A host's shell includes both
 - The discard prompt (`panel_framework/partials/discard_prompt.html`) puts its body in
   `<c-modal-body>` and ends in the same footer.
 - A confirmation is a modal in `#app-modal`, never a page of its own. Without JavaScript the
-  confirmation URL renders the page it came from with the same modal chrome open over it, its
-  Cancel a link back to that page.
+  trigger is a link to the confirmation URL carrying the page it was on as `next`; following it
+  renders that page, filters and sort kept, with the same modal chrome open over it, and Close and
+  Cancel are links back to `next`. A dialog template gets that URL from
+  `{% load return_url_tags %}{% panel_return_url as return_url %}`; it is empty on an htmx render.
 
 `panel_framework.testing.template_rules.dialogs_missing_a_part`,
 `dialogs_with_a_footer_inside_the_body`, `dialogs_padding_their_own_body` and

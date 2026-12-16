@@ -22,6 +22,9 @@ directory, which is always current.
   breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell, see "The shell" below), `views/` and `panels/`.
 - `panel_framework/templatetags/panel_tags.py` and `data_table_tags.py`: the tags and filters
   the templates load. They are private: a host calls the components, not the tag modules.
+- `panel_framework/templatetags/return_url_tags.py` is public: `{% panel_return_url as return_url %}`
+  gives a dialog template the page it opened over, for its Close and Cancel links, and
+  `{% url_with_return_url url as trigger_url %}` builds a trigger URL that carries the page it is on as `next`.
 - `panel_framework/CUSTOMISING.md` lists every primitive, the shell pieces and the hooks an
   override keeps. When the file is not on disk, read
   `https://raw.githubusercontent.com/preludetech/django-panel-framework/v<plugin version>/panel_framework/CUSTOMISING.md`,

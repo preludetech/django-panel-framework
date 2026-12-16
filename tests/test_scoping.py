@@ -798,11 +798,12 @@ class TestScopeRoot:
         document = lxml.html.fromstring(response.content.decode())
         assert "No workspaces yet" in document.text_content()
         assert "Create one to get started." in document.text_content()
-        trigger = document.cssselect("#main-content button[hx-get]")
+        trigger = document.cssselect("#main-content a[hx-get]")
         assert len(trigger) == 1
         assert trigger[0].text_content().strip() == "Create workspace"
         assert trigger[0].get("aria-haspopup") == "dialog"
-        assert trigger[0].get("hx-get") == reverse("panel_framework_test:scope_create")
+        create_url = reverse("panel_framework_test:scope_create")
+        assert trigger[0].get("hx-get").startswith(f"{create_url}?next=")
         assert not document.cssselect("#scope-switcher")
 
     def test_is_a_404_when_the_scope_shows_no_section(self) -> None:

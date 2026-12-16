@@ -144,7 +144,7 @@ def _check_drawer(
 
     # An open modal dialog is gone after navigating away and back.
     page.goto(list_url)
-    page.get_by_role("button", name="Create Item").click()
+    page.get_by_role("link", name="Create Item").click()
     expect(page.locator("#app-modal")).to_be_visible()
     page.evaluate(
         f"htmx.ajax('GET', '{_FRAMEWORK_PATH}/stubs/{detail_pk}', "
@@ -233,9 +233,7 @@ def _check_drawer(
                 assert box["height"] == pytest.approx(height, abs=1)
                 # The page content makes room for the docked drawer.
                 table_box = page.locator("#main-content table").bounding_box()
-                create_box = page.get_by_role(
-                    "button", name="Create Item"
-                ).bounding_box()
+                create_box = page.get_by_role("link", name="Create Item").bounding_box()
                 assert table_box is not None
                 assert create_box is not None
                 assert table_box["x"] + table_box["width"] <= box["x"]

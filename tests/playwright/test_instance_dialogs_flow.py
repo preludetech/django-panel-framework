@@ -36,7 +36,7 @@ def _check_message_and_confirm_dialogs_and_live_heading(
     page.goto(f"{base}/{stub.pk}/__tabs/details")
 
     # A message dialog focuses its Close button on open.
-    page.get_by_role("button", name="View Info").click()
+    page.get_by_role("link", name="View Info").click()
     expect(modal.locator("footer button[x-on\\:click=cancel]")).to_be_focused()
 
     # A click in the dialog's own padding leaves it open.
@@ -50,7 +50,7 @@ def _check_message_and_confirm_dialogs_and_live_heading(
 
     # A confirm dialog with a typed reason closes from the footer Cancel with
     # no discard prompt.
-    page.get_by_role("button", name="Retire Item").click()
+    page.get_by_role("link", name="Retire Item").click()
     dialog = page.get_by_role("dialog", name="Retire Item")
     expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
     reason = dialog.get_by_label("Reason (optional):")
@@ -128,7 +128,7 @@ def _check_refused_delete_moves_focus_to_its_error_notice(
     button, whose autofocus the swap re-applied after the refusal handler."""
     page.goto(f"{base}/{stub.pk}/__tabs/details")
 
-    page.get_by_role("button", name="Delete Refused", exact=True).click()
+    page.get_by_role("link", name="Delete Refused", exact=True).click()
     dialog = page.locator("#app-modal")
     expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
 
@@ -147,7 +147,7 @@ def _check_empty_required_reason_keeps_dialog_open(
     typed reason then closes the dialog and runs the action."""
     page.goto(f"{base}/{stub.pk}/__tabs/details")
 
-    page.get_by_role("button", name="Suspend Item").click()
+    page.get_by_role("link", name="Suspend Item").click()
     modal = page.locator("#app-modal")
     dialog = page.get_by_role("dialog", name="Suspend Item")
     reason = dialog.get_by_label("Reason")
@@ -181,7 +181,7 @@ def _check_delete_dialog_removes_the_row(
     modal = page.locator("#app-modal")
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(f"{base}/{stub.pk}/__tabs/details")
-    page.get_by_role("button", name="Delete", exact=True).click()
+    page.get_by_role("link", name="Delete", exact=True).click()
     expect(page.get_by_role("button", name="Cancel")).to_be_focused()
     # Scoped to the dialog: the trigger with the same name sits behind it,
     # outside #app-modal.
@@ -201,7 +201,7 @@ def _check_retire_dialog_layout(
     width = viewport["width"]
     page.set_viewport_size(viewport)
     page.goto(f"{base}/{stub.pk}/__tabs/details")
-    page.get_by_role("button", name="Retire Item").click()
+    page.get_by_role("link", name="Retire Item").click()
     modal = page.locator("#app-modal")
     expect(modal.get_by_role("button", name="Cancel")).to_be_visible()
     # The phone sheet slides up; measure once it has settled.

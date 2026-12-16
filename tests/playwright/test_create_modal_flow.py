@@ -28,7 +28,7 @@ _PHONE_MAX_WIDTH = 640
 
 def _open_create_modal(page: Page) -> Locator:
     """Open the create modal and wait for htmx to finish settling it."""
-    page.get_by_role("button", name="Create Item").first.click()
+    page.get_by_role("link", name="Create Item").first.click()
     name_field = page.locator("#app-modal").get_by_label("Name")
     expect(name_field).to_be_visible()
     expect(page.locator("#app-modal-body")).not_to_have_class(
@@ -47,7 +47,7 @@ def _check_settling_does_not_take_focus_back(page: Page) -> None:
     """
     page.evaluate("htmx.config.defaultSettleDelay = 600")
     try:
-        page.get_by_role("button", name="Create Item").first.click()
+        page.get_by_role("link", name="Create Item").first.click()
         modal = page.locator("#app-modal")
         expect(modal.get_by_label("Name")).to_be_focused()
         cancel = modal.get_by_role("button", name="Cancel")
@@ -92,7 +92,7 @@ def test_create_modal_flow(
         make_stub(name=f"row-{i:02d}")
     list_url = f"{live_server.url}{_LIST_PATH}"
     modal = page.locator("#app-modal")
-    create_button = page.get_by_role("button", name="Create Item")
+    create_button = page.get_by_role("link", name="Create Item")
 
     page.goto(list_url)
     expect(page.locator("[data-panel=''] #stubs-table")).to_have_count(1)

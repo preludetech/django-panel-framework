@@ -171,7 +171,7 @@ def test_create_only_landing_flow(
     assert_canvas_holds_only_boxes(page)
     assert_no_horizontal_overflow(page)
 
-    page.get_by_role("button", name="Create workspace").click()
+    page.get_by_role("link", name="Create workspace").click()
     name_field = modal.get_by_label("Name")
     expect(name_field).to_be_visible()
     expect(page.locator("#app-modal-body")).not_to_have_class(

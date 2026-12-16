@@ -7,6 +7,28 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/modal-trigger.html
+  - panel_framework/modal/confirm.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `panel_framework.return_url` holds `validated_return_url(request, page_url)` and `current_return_url(request)`, the page a dialog's links lead back to when JavaScript is off. The `return_url_tags` template library gives a hand-written dialog template `{% panel_return_url as return_url %}` and `{% url_with_return_url url as trigger_url %}`.
+
+### Changed
+
+- `<c-modal-trigger>`, and so every dialog trigger button, renders an `<a href>` that carries the page it was rendered on as `next`, in `hx-get` as well. Following it with JavaScript off renders that page with the dialog open over it, filters, sort and page kept. With JavaScript on, htmx fetches the same URL into the modal as before. A disabled trigger renders a disabled button with no `href` and no `hx-*` attributes. A test that looked for a `button` with `hx-get` looks for a link.
+- A plain GET of a single-record action's URL answers the page it came from with the action's dialog open over it, not the bare fragment. An htmx GET still answers the fragment.
+- `modal/confirm.html` links Close and Cancel to the return URL and posts it back as a hidden `next` field. It no longer reads a `page_url` context value for this.
+
 ## [0.24.0] - 2026-12-17
 
 ```yaml

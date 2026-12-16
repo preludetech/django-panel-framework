@@ -94,8 +94,9 @@ def test_with_an_href_the_button_is_a_link(tag: str) -> None:
 def test_with_a_url_and_label_the_button_opens_that_urls_dialog(tag: str) -> None:
     trigger = _button(tag, 'url="/rows/1/__actions/edit" label="Edit" data-x="1"', "")
 
-    assert trigger.tag == "button"
+    assert trigger.tag == "a"
     assert trigger.text_content().strip() == "Edit"
+    assert trigger.get("href") == "/rows/1/__actions/edit"
     assert trigger.get("hx-get") == "/rows/1/__actions/edit"
     assert trigger.get("hx-target") == "#app-modal-body"
     assert trigger.get("aria-haspopup") == "dialog"

@@ -22,7 +22,8 @@ them in its own skill.
 - Actions and triggers: an action is the operation; a trigger is the button or link that starts it.
 - Quick view: the sheet that previews a table row without leaving the table.
 - Public names: a framework module lists what a host may import in `__all__`. `tasks`, `checks`,
-  `field_display` and `templatetags` are private.
+  `field_display` and `templatetags` are private, except `return_url_tags`, which a hand-written
+  dialog template loads.
 
 Components live in `panel_framework/templates/cotton/` inside the installed package.
 

@@ -6,12 +6,16 @@ several dialogs at once), hidden_fields (name to value), confirm_label, confirm_
 loading_text, reason_form (a ReasonForm, set by ReasonMixin), refusal (a
 sentence for a re-render after a refused submit) and confirm_disabled_reason
 (text that disables the confirm button and is shown at the end of the body).
-With JavaScript off the server renders the dialog open and passes page_url, the
-page behind it: the close control and Cancel then link back to it, and the form
-posts plainly, which is why it carries a method, an action and a CSRF token.
+With JavaScript off the server renders the dialog open over its page and the
+request carries the page it came from (see `panel_return_url`): the close
+control and Cancel then link back to it, the form posts it back as `next`, and
+the form posts plainly, which is why it carries a method, an action and a CSRF
+token. An htmx render has no return URL, so those links and the field are
+absent.
 Blocks: title, hidden_fields, body, reason and confirm_button.
 {% endcomment %}
-<c-modal-header close_href="{{ page_url }}" title_id="{{ title_id|default:'app-modal-title' }}">{% block title %}{{ title }}{% endblock title %}</c-modal-header>
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header close_href="{{ return_url }}" title_id="{{ title_id|default:'app-modal-title' }}">{% block title %}{{ title }}{% endblock title %}</c-modal-header>
 
 <form method="post"
       action="{{ action_url }}"
@@ -20,6 +24,7 @@ Blocks: title, hidden_fields, body, reason and confirm_button.
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
     {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     {% block hidden_fields %}
         {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% endblock hidden_fields %}
@@ -30,7 +35,7 @@ Blocks: title, hidden_fields, body, reason and confirm_button.
         {% if confirm_disabled_reason %}<p id="confirm-disabled-reason" class="text-muted">{{ confirm_disabled_reason }}</p>{% endif %}
     </c-modal-body>
 
-    <c-modal-footer focus_cancel="true" cancel_href="{{ page_url }}">
+    <c-modal-footer focus_cancel="true" cancel_href="{{ return_url }}">
         {% block confirm_button %}
             <c-panel-button type="submit"
                       variant="{{ confirm_variant }}"

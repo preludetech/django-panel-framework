@@ -504,7 +504,7 @@ def test_a_delete_action_from_a_panel_renders_its_trigger(
 
     html = _as_a_user_permitted_to_delete("first-stub").content.decode()
 
-    assert f'hx-get="{DELETE_URL}"' in html
+    assert f'hx-get="{DELETE_URL}?next=' in html
 
 
 def test_a_delete_actions_trigger_url_returns_its_confirmation_fragment(

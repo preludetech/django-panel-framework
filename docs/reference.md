@@ -53,7 +53,8 @@ reports each one that is missing. `manage.py check` runs them. An id in
   Neither closing sweep requeues or reruns the work. Each takes an optional `report_closed`
   callback, called once per closed record with its model, primary key and site id.
 - **Public names.** A module lists what a project may import in `__all__`. `tasks`, `checks`,
-  `field_display` and `templatetags` are private.
+  `field_display` and `templatetags` are private, except the `return_url_tags` library a
+  hand-written dialog template loads.
 
 ### System checks
 

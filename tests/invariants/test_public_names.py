@@ -23,6 +23,7 @@ PUBLIC_MODULES = [
     "panels",
     "quick_view",
     "reference",
+    "return_url",
     "run_records",
     "scoping",
     "tables",

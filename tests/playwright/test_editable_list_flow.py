@@ -65,7 +65,7 @@ def _check_add_edit_remove_without_a_page_load(
     expect(panel.get_by_text("No entries yet.")).to_be_visible()
 
     # Adding an entry shows it, puts focus on it and announces it.
-    panel.get_by_role("button", name="Add stub entry").click()
+    panel.get_by_role("link", name="Add stub entry").click()
     # htmx focuses the form's autofocus field again when the swap settles, so
     # typing into a second field before then lands in the first.
     expect(modal.get_by_label("Title")).to_be_visible()
@@ -78,67 +78,67 @@ def _check_add_edit_remove_without_a_page_load(
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("Alpha")).to_be_visible()
     expect(panel.get_by_text("No entries yet.")).to_have_count(0)
-    expect(panel.get_by_role("button", name="Edit Alpha, first note")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Alpha, first note")).to_be_focused()
     expect(announcer).to_have_text("Added Alpha.")
 
     # Editing it shows the new title, puts focus on it and announces it.
-    panel.get_by_role("button", name="Edit Alpha, first note").click()
+    panel.get_by_role("link", name="Edit Alpha, first note").click()
     expect(modal.get_by_label("Title")).to_have_value("Alpha")
     modal.get_by_label("Title").fill("Beta")
     modal.get_by_role("button", name="Save").click()
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("Beta")).to_be_visible()
     expect(panel.get_by_text("Alpha")).to_have_count(0)
-    expect(panel.get_by_role("button", name="Edit Beta, first note")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Beta, first note")).to_be_focused()
     expect(announcer).to_have_text("Saved Beta.")
 
     # Cancelling an edit returns focus to its trigger and announces nothing.
-    panel.get_by_role("button", name="Edit Beta, first note").click()
+    panel.get_by_role("link", name="Edit Beta, first note").click()
     expect(modal.get_by_label("Title")).to_have_value("Beta")
     modal.get_by_role("button", name="Cancel").click()
     expect(modal).to_be_hidden()
-    expect(panel.get_by_role("button", name="Edit Beta, first note")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Beta, first note")).to_be_focused()
     expect(announcer).to_have_text("Saved Beta.")
 
     for title in ("Cora", "Dina"):
-        panel.get_by_role("button", name="Add stub entry").click()
+        panel.get_by_role("link", name="Add stub entry").click()
         modal.get_by_label("Title").fill(title)
         modal.get_by_role("button", name="Add", exact=True).click()
         expect(modal).to_be_hidden()
     expect(announcer).to_have_text("Added Dina.")
 
     # Removing a middle entry focuses the next one's Edit trigger.
-    panel.get_by_role("button", name="Remove Cora").click()
+    panel.get_by_role("link", name="Remove Cora").click()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("Cora")).to_have_count(0)
-    expect(panel.get_by_role("button", name="Edit Dina")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Dina")).to_be_focused()
     expect(announcer).to_have_text("Removed Cora.")
 
     # Removing the last entry focuses the previous one's Edit trigger.
-    panel.get_by_role("button", name="Remove Dina").click()
+    panel.get_by_role("link", name="Remove Dina").click()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
-    expect(panel.get_by_role("button", name="Edit Beta, first note")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Beta, first note")).to_be_focused()
     expect(announcer).to_have_text("Removed Dina.")
 
     # Removing the only entry focuses the empty state's Add trigger.
-    panel.get_by_role("button", name="Remove Beta, first note").click()
+    panel.get_by_role("link", name="Remove Beta, first note").click()
     expect(modal.get_by_text("Removing Beta cannot be undone.")).to_be_visible()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("No entries yet.")).to_be_visible()
-    expect(panel.get_by_role("button", name="Add stub entry")).to_be_focused()
+    expect(panel.get_by_role("link", name="Add stub entry")).to_be_focused()
     expect(announcer).to_have_text("Removed Beta.")
 
     # An entry deleted behind the page's back is reported as unavailable.
-    panel.get_by_role("button", name="Add stub entry").click()
+    panel.get_by_role("link", name="Add stub entry").click()
     modal.get_by_label("Title").fill("Zed")
     modal.get_by_role("button", name="Add", exact=True).click()
     expect(modal).to_be_hidden()
-    expect(panel.get_by_role("button", name="Edit Zed")).to_be_visible()
+    expect(panel.get_by_role("link", name="Edit Zed")).to_be_visible()
     StubEntry.objects.filter(title="Zed").delete()
-    panel.get_by_role("button", name="Edit Zed").click()
+    panel.get_by_role("link", name="Edit Zed").click()
     expect(modal.get_by_text("This is no longer available")).to_be_visible()
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
@@ -154,12 +154,12 @@ def _check_add_edit_remove_without_a_page_load(
     )
     capped = page.locator("[data-panel='entries_capped']")
     for title in ("One", "Two"):
-        capped.get_by_role("button", name="Add stub entry").click()
+        capped.get_by_role("link", name="Add stub entry").click()
         modal.get_by_label("Title").fill(title)
         modal.get_by_role("button", name="Add", exact=True).click()
         expect(modal).to_be_hidden()
     expect(capped.locator("[data-editable-list-cap]")).to_be_focused()
-    expect(capped.get_by_role("button", name="Add stub entry")).to_have_count(0)
+    expect(capped.get_by_role("link", name="Add stub entry")).to_have_count(0)
     expect(announcer).to_have_text("Added Two.")
 
     # "Add and add another" stays in the dialog and announces through its own notice.
@@ -168,7 +168,7 @@ def _check_add_edit_remove_without_a_page_load(
         f"{live_server.url}/test-panel/framework/stubs/{empty_parent.pk}/__tabs/entries_add_another"
     )
     another = page.locator("[data-panel='entries_add_another']")
-    another.get_by_role("button", name="Add stub entry").click()
+    another.get_by_role("link", name="Add stub entry").click()
     modal.get_by_label("Title").fill("First")
     modal.get_by_role("button", name="Add and add another").click()
     expect(modal.locator("[data-status-message]")).to_have_text("Added First.")
@@ -177,7 +177,7 @@ def _check_add_edit_remove_without_a_page_load(
     expect(announcer).to_have_text("")
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
-    expect(another.get_by_role("button", name="Add stub entry")).to_be_focused()
+    expect(another.get_by_role("link", name="Add stub entry")).to_be_focused()
 
     # The table layout focuses the visible trigger of an entry drawn twice.
     table_parent = make_stub(name="Table parent")
@@ -185,16 +185,16 @@ def _check_add_edit_remove_without_a_page_load(
         f"{live_server.url}/test-panel/framework/stubs/{table_parent.pk}/__tabs/entries_table"
     )
     table = page.locator("[data-panel='entries_table']")
-    table.get_by_role("button", name="Add stub entry").click()
+    table.get_by_role("link", name="Add stub entry").click()
     modal.get_by_label("Title").fill("Row")
     modal.get_by_role("button", name="Add", exact=True).click()
     expect(modal).to_be_hidden()
-    expect(table.get_by_role("button", name="Edit Row")).to_be_focused()
-    table.get_by_role("button", name="Remove Row").click()
+    expect(table.get_by_role("link", name="Edit Row")).to_be_focused()
+    table.get_by_role("link", name="Remove Row").click()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
-    expect(table.get_by_role("button", name="Add stub entry")).to_be_focused()
-    table.get_by_role("button", name="Add stub entry").click()
+    expect(table.get_by_role("link", name="Add stub entry")).to_be_focused()
+    table.get_by_role("link", name="Add stub entry").click()
     modal.get_by_label("Title").fill("Kept")
     modal.get_by_role("button", name="Add", exact=True).click()
     expect(modal).to_be_hidden()
@@ -203,8 +203,8 @@ def _check_add_edit_remove_without_a_page_load(
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
         for trigger in (
-            table.get_by_role("button", name="Add stub entry"),
-            table.get_by_role("button", name="Remove Kept"),
+            table.get_by_role("link", name="Add stub entry"),
+            table.get_by_role("link", name="Remove Kept"),
         ):
             trigger.click()
             expect(modal).to_be_visible()
@@ -234,20 +234,20 @@ def _check_entry_without_an_edit_trigger(
     )
 
     for title in ("Alpha", "Beta"):
-        panel.get_by_role("button", name="Add stub entry").click()
+        panel.get_by_role("link", name="Add stub entry").click()
         modal.get_by_label("Title").fill(title)
         modal.get_by_role("button", name="Add", exact=True).click()
         expect(modal).to_be_hidden()
         expect(announcer).to_have_text(f"Added {title}.")
-        expect(panel.get_by_role("button", name=f"Remove {title}")).to_be_focused()
-    expect(panel.get_by_role("button", name="Edit Alpha")).to_have_count(0)
+        expect(panel.get_by_role("link", name=f"Remove {title}")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Alpha")).to_have_count(0)
 
     # Removing an entry focuses the next entry's Remove trigger.
-    panel.get_by_role("button", name="Remove Alpha").click()
+    panel.get_by_role("link", name="Remove Alpha").click()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
     expect(announcer).to_have_text("Removed Alpha.")
-    expect(panel.get_by_role("button", name="Remove Beta")).to_be_focused()
+    expect(panel.get_by_role("link", name="Remove Beta")).to_be_focused()
 
 
 def _check_slow_refresh_from_add_another(
@@ -277,7 +277,7 @@ def _check_slow_refresh_from_add_another(
     )
     page.route("**/__tabs/entries_add_another*", hold_first_panel_refresh)
 
-    panel.get_by_role("button", name="Add stub entry").click()
+    panel.get_by_role("link", name="Add stub entry").click()
     modal.get_by_label("Title").fill("Alpha")
     modal.get_by_role("button", name="Add and add another").click()
     expect(modal.locator("[data-status-message]")).to_have_text("Added Alpha.")
@@ -298,7 +298,7 @@ def _check_slow_refresh_from_add_another(
 
     expect(panel.get_by_text("Beta")).to_be_visible()
     expect(announcer).to_have_text("Added Beta.")
-    expect(panel.get_by_role("button", name="Edit Beta")).to_be_focused()
+    expect(panel.get_by_role("link", name="Edit Beta")).to_be_focused()
 
 
 def _check_saving_one_entry_twice(
@@ -324,11 +324,11 @@ def _check_saving_one_entry_twice(
     )
 
     for _ in range(2):
-        panel.get_by_role("button", name="Edit Alpha").click()
+        panel.get_by_role("link", name="Edit Alpha").click()
         modal.get_by_role("button", name="Save").click()
         expect(modal).to_be_hidden()
         expect(announcer).to_have_text("Saved Alpha.")
-        expect(panel.get_by_role("button", name="Edit Alpha")).to_be_focused()
+        expect(panel.get_by_role("link", name="Edit Alpha")).to_be_focused()
 
     # The announcer clears and refills a moment after the list refreshes, so
     # wait for the observer to have seen all three changes before comparing.
@@ -368,11 +368,9 @@ def _check_footer_layout(
         if tab == "entries_table" and entries.count() == 0:
             # A wide container shows the table: the pair stays on one line in the last cell.
             for title in entries_and_details:
-                edit_box = page.get_by_role(
-                    "button", name=f"Edit {title}"
-                ).bounding_box()
+                edit_box = page.get_by_role("link", name=f"Edit {title}").bounding_box()
                 remove_box = page.get_by_role(
-                    "button", name=f"Remove {title}"
+                    "link", name=f"Remove {title}"
                 ).bounding_box()
                 assert edit_box is not None
                 assert remove_box is not None
@@ -385,16 +383,16 @@ def _check_footer_layout(
         )
         offsets: set[int] = set()
         for title, detail in entries_and_details.items():
-            entry = entries.filter(has=page.get_by_role("button", name=f"Edit {title}"))
+            entry = entries.filter(has=page.get_by_role("link", name=f"Edit {title}"))
             title_box = entry.get_by_text(title, exact=True).bounding_box()
             text_box = (
                 entry.get_by_text(detail, exact=True).bounding_box()
                 if detail
                 else title_box
             )
-            edit_box = entry.get_by_role("button", name=f"Edit {title}").bounding_box()
+            edit_box = entry.get_by_role("link", name=f"Edit {title}").bounding_box()
             remove_box = entry.get_by_role(
-                "button", name=f"Remove {title}"
+                "link", name=f"Remove {title}"
             ).bounding_box()
             entry_box = entry.bounding_box()
             assert title_box is not None
@@ -417,7 +415,7 @@ def _check_footer_layout(
             )
             for name, box in (("Edit", edit_box), ("Remove", remove_box)):
                 label_width = _label_width(
-                    entry.get_by_role("button", name=f"{name} {title}")
+                    entry.get_by_role("link", name=f"{name} {title}")
                 )
                 assert box["width"] == pytest.approx(label_width, abs=1), (
                     f"{name} of {title} wider than its label at {width}px on {tab}"
