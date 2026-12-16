@@ -1039,3 +1039,61 @@ def test_the_standalone_navigation_template_matches_the_shell_dialog(
     assert _canonical_navigation_dialog(standalone) == _canonical_navigation_dialog(
         shell
     )
+
+
+GOOD_DIALOG_FORM = (
+    '<form method="post" action="/x/" hx-post="/x/">{% csrf_token %}</form>'
+)
+
+
+@pytest.mark.parametrize(
+    ("markup", "missing"),
+    [
+        (
+            '<form action="/x/" hx-post="/x/">{% csrf_token %}</form>',
+            'method="post"',
+        ),
+        (
+            '<form method="post" hx-post="/x/">{% csrf_token %}</form>',
+            "an action",
+        ),
+        (
+            '<form method="post" action="/x/" hx-post="/x/"></form>',
+            "{% csrf_token %}",
+        ),
+    ],
+    ids=["no method", "no action", "no csrf token"],
+)
+def test_a_dialog_form_posting_through_htmx_without_a_plain_post_part_is_reported(
+    tmp_path: Path, markup: str, missing: str
+) -> None:
+    dialog = tmp_path / "dialog.html"
+    dialog.write_text(markup)
+
+    assert template_rules.dialog_forms_that_cannot_post_plainly([dialog]) == [
+        f"dialog.html: form lacks {missing}"
+    ]
+
+
+def test_a_dialog_form_with_a_method_an_action_and_a_csrf_token_passes(
+    tmp_path: Path,
+) -> None:
+    dialog = tmp_path / "dialog.html"
+    dialog.write_text(GOOD_DIALOG_FORM)
+
+    assert template_rules.dialog_forms_that_cannot_post_plainly([dialog]) == []
+
+
+def test_a_form_that_does_not_post_through_htmx_is_ignored(tmp_path: Path) -> None:
+    dialog = tmp_path / "dialog.html"
+    dialog.write_text('<form hx-get="/x/"></form><form></form>')
+
+    assert template_rules.dialog_forms_that_cannot_post_plainly([dialog]) == []
+
+
+def test_every_dialog_form_that_posts_through_htmx_posts_plainly() -> None:
+    offenders = template_rules.dialog_forms_that_cannot_post_plainly(
+        (*DIALOG_BODIES, INLINE_FORM)
+    )
+
+    assert offenders == []

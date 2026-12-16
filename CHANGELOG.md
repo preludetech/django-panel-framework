@@ -29,6 +29,7 @@ requires_tailwind_rebuild: false
 
 - `panel_framework.return_url` holds `validated_return_url(request, page_url)` and `current_return_url(request)`, the page a dialog's links lead back to when JavaScript is off. The `return_url_tags` template library gives a hand-written dialog template `{% panel_return_url as return_url %}` and `{% url_with_return_url url as trigger_url %}`.
 - `REFRESH_SUBMIT_NAME` (`panel_framework.actions`) is the name of the submit that re-renders a dialog without running its action. `partials/form.html` renders a `<noscript>` "Show what changes" button with it after each `refresh_on_change` field. `FormPanelAction.handle_submit` and `ReasonMixin.handle_submit` answer a POST that carries it with the dialog bound to what was posted, no errors and status 200. A form that includes `partials/form.html` itself passes `refresh_fields` (the field names) and `refresh_name` to get the button.
+- `panel_framework.testing.template_rules.dialog_forms_that_cannot_post_plainly(paths)` reports each `<form hx-post>` in the given templates that lacks `method="post"`, an `action` or a `{% csrf_token %}`, the three a browser needs to submit it without JavaScript. A host runs it over its own hand-written dialog templates.
 
 ### Changed
 

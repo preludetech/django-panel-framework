@@ -18,6 +18,7 @@ __all__ = [
     "anchors_without_classes",
     "buttons_setting_their_own_size",
     "dialog_footer_problems",
+    "dialog_forms_that_cannot_post_plainly",
     "dialog_parts_source",
     "dialogs_declaring_the_wide_size",
     "dialogs_disabling_more_than_their_submit_buttons",
@@ -371,6 +372,30 @@ def requesting_elements_inside_a_find_form(paths: Iterable[Path]) -> list[str]:
     return offenders
 
 
+def dialog_forms_that_cannot_post_plainly(paths: Iterable[Path]) -> list[str]:
+    """Dialog forms a browser cannot submit without JavaScript: each one that
+    posts through htmx must also carry a method, an action and a CSRF token."""
+    offenders: list[str] = []
+    for path in paths:
+        markup = _markup(path)
+        for opening in HTMX_FORM_OPENING.finditer(markup):
+            tag = opening.group(0)
+            end = markup.find("</form>", opening.end())
+            body = markup[opening.end() : end if end != -1 else len(markup)]
+            missing = [
+                name
+                for name, present in (
+                    ('method="post"', FORM_METHOD_POST.search(tag)),
+                    ("an action", FORM_ACTION.search(tag)),
+                    ("{% csrf_token %}", CSRF_TOKEN.search(body)),
+                )
+                if not present
+            ]
+            if missing:
+                offenders.append(f"{path.name}: form lacks {', '.join(missing)}")
+    return offenders
+
+
 def dialogs_declaring_the_wide_size(
     paths: Iterable[Path], modal_host: Path
 ) -> set[str]:
@@ -397,6 +422,12 @@ TEMPLATE_COMMENT = re.compile(
 ICON_TAG = re.compile(r"<c-(?:panel-)?icon\b[^>]*>")
 HAND_DRAWN_ALERT = re.compile(r'role="alert"|\btext-error\b|\bbg-error/|\bbg-warning/')
 REQUEST_ERROR_HOLDER = re.compile(r"data-request-error(?![\w-])")
+
+
+HTMX_FORM_OPENING = re.compile(r"<form\b(?=[^>]*\shx-post=)[^>]*>", re.DOTALL)
+FORM_METHOD_POST = re.compile(r'\smethod="post"', re.IGNORECASE)
+FORM_ACTION = re.compile(r'\saction="[^"]+"')
+CSRF_TOKEN = re.compile(r"{%\s*csrf_token\s*%}")
 
 
 def _markup(path: Path) -> str:
