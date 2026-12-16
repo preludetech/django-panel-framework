@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, refocusAfterRequest, tabStrip). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, refocusAfterRequest, tabStrip, liveForm). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -73,6 +73,11 @@ the package's primitives: `panel-button`, `panel-button-group`, `panel-chip`, `p
 (`.panel-surface`, `.panel-canvas`, `.panel-heading`, `.panel-btn`, the modal host, the selection
 bar and the compact table) live in the package's compiled stylesheet, not in a host's component
 CSS.
+
+`panel-page` takes `width`: `wide` (the default, `max-w-7xl`), `narrow` (`max-w-4xl`) or `full`, which
+sets no maximum width, for a page whose content sets its own widths, such as one holding an
+`EditorLayout`. `full` keeps `mx-auto w-full`, the vertical padding, and the horizontal padding
+unless `flush="true"`. Any other value renders as `wide`.
 
 Every anchor in a panel page is a control. The base layer underlines every `<a>`, and that
 underline means "a link inside prose", which these templates never hold. A control takes the
@@ -196,6 +201,11 @@ mounts each:
 - `refocusAfterRequest`: after an htmx request, focuses the element whose id `data-refocus-id`
   names, so a submit button disabled for its request does not drop focus to `<body>`. Mounted by
   `panel_framework/partials/inline_record_form.html`.
+- `liveForm`: drives a live `FormPanel`: debounces typing, fires the `liveSave` event that is the
+  form's only `hx-trigger`, tracks the save state for the card footer's status line, and guards
+  navigation while a save is pending or failed. Mounted on the panel's `<section>` by
+  `panel_framework/panels/form_panel.html` when `live` is true, through the `panel_attrs` block of
+  `_panel_base.html`. A template of your own writes no `hx-post`, `hx-trigger` or debounce for it.
 - `tabStrip`: scrolls the tab strip so the active tab is in view on a narrow screen. Mounted by
   `panel_framework/panels/_tab_nav.html`.
 

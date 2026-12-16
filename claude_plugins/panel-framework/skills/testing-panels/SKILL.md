@@ -1,6 +1,6 @@
 ---
 name: testing-panels
-description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the _panel_test_tables session fixture, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, and Playwright flows against the reference page. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
+description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the _panel_test_tables session fixture, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, Playwright flows against the reference page, and the Playwright flow pattern for a live form. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -95,6 +95,37 @@ whose manager call does not name a site.
   shape before widening the matcher.
 - A last test asserts a `Site` has no `bulkactionrun_set` reverse accessor, so a read through the
   site cannot skip the scoping.
+
+## Testing a live form
+
+`tests/playwright/test_live_form_flow.py` is the pattern for a live `FormPanel`. The stub editor tab
+in `tests/stub_panels.py` (`StubEditorLayout`: a live form in `main`, a preview that refreshes on the
+form's event in `pane`) stands in for a host's page, because the reference page renders static data
+and has no record a save can reach. Copy its shape.
+
+- One journey per file, each case a helper that leaves the form ready for the next. The first case
+  is the no-lost-keystrokes flow: type a sentence at speed with the save route held, then assert
+  every character is in the field, focus is still on it, the caret is at the end, and the status
+  line reads "Saving..." while held. Release the save, then assert "Saved", the preview shows the
+  sentence and the stored value equals it.
+- Hold requests with a `HeldRoutes` helper (`page.route`, answering on demand) so a test controls
+  the order answers arrive in. A burst of edits released newest first must still end on the last
+  edit in the store and the preview.
+- Cover each rule the form has: a `change` and Enter save at once; no save during an IME
+  composition and one 500 ms after it ends; "Saved" never shows while an edit is pending; an
+  invalid value shows its field error, keeps focus and reads "Not saved. Fix the highlighted
+  field."; a 422 for an older save leaves newer typing alone; a blocked request reads "Not saved.
+  Check your connection." and Retry recovers; a request that never answers fails after 10 s.
+- Read the status line from `[data-live-status]`, and record what the `role="status"` region
+  announces to assert it speaks on the first save and on a failure and stays quiet on routine saves.
+- `test_live_form_navigation_flow.py` covers the guards: `beforeunload` while a debounce is pending
+  or after a failed save and not after "Saved", and a tab click after typing or after a failed save.
+- A live panel's markup is also tested without a browser, in `tests/test_form_panel.py`: the
+  section's `x-data`, the form's hidden `live` field, `hx-trigger`, `hx-sync` and timeout, no
+  `hx-disabled-elt` or `hx-indicator`, the `<noscript>` Save button, each `ImproperlyConfigured`
+  case, a valid POST's `HX-Trigger`, an invalid POST's 422.
+- `test_editor_layout_flow.py` shows the layout checks: side by side or stacked by container width
+  at each QA viewport, and no horizontal scroll.
 
 ## Playwright against the reference page
 

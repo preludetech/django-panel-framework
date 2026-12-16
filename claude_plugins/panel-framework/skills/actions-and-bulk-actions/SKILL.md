@@ -238,6 +238,16 @@ rule that no two buttons in a row share a bare verb.
   with `form=`, so the form posts with JavaScript off and the button survives a 422 swapping the
   form. The form points `hx-indicator` and `hx-disabled-elt` at the button's id
   (`<form_id>-submit`). A form the framework does not render follows the same shape.
+- A live `FormPanel` (`live = True`) saves its inline action as the user edits. The action is posted
+  many times, so it must be safe to repeat: an `EditAction` or a `FormPanelAction` that answers
+  2xx with an `HX-Trigger` built by `build_hx_trigger`. A live form leaves in place whatever a 2xx
+  answers, so a redirect or swap in the response never shows. These raise
+  `ImproperlyConfigured`: a form with a `FileField`, an `EditAction` that sets `success_message`
+  (a toast at every pause in typing), and a panel whose `refresh_events` include an event its
+  action fires. A 422 swaps in the re-rendered live form, so editing carries on after a field error. A live form drops `hx-indicator`, `hx-disabled-elt` and
+  `refocusAfterRequest`: no control is disabled while a save runs, since that would drop focus and
+  caret, and the card footer's status line says "Saving..." instead. A live form has no submit
+  button for JavaScript users; with JavaScript off it renders one inside `<noscript>`.
 - An inline form works with JavaScript off: `partials/inline_record_form.html` carries a method, an
   action and a CSRF token, and a `FormPanelAction` with `renders_in_footer = False` answers a POST
   that has no `HX-Request` header with a 303 to the page, the save or the field errors as a flash.

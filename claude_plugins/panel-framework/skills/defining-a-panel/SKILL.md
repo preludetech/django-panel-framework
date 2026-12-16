@@ -1,6 +1,6 @@
 ---
 name: defining-a-panel
-description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, EditorLayout, DataTablePanel, InstanceDetailsPanel and EditableListPanel; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, or the layout of a card."
+description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, EditorLayout, DataTablePanel, InstanceDetailsPanel, EditableListPanel and a live FormPanel with a preview beside it; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, an editor page that saves as the user types, or the layout of a card."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -18,7 +18,7 @@ and the instance is what renders, so a definition holds no request state.
 
 - `PanelStack`: its children, one under another.
 - `TabSet`: its children as tabs.
-- `EditorLayout`: up to three children as a rail, a main area and a pane, named by the keys `rail`, `main` and `pane`. They sit side by side when the layout itself is wide enough (a container query: three areas from `@6xl`, two from `@4xl`) and stack in that order otherwise. Without a shown `main` the layout is hidden. Each child is addressed under `__areas/<name>`.
+- `EditorLayout`: up to three children as a rail, a main area and a pane, named by the keys `rail`, `main` and `pane`. They sit side by side when the layout itself is wide enough (a container query: three areas from `@6xl`, two from `@4xl`) and stack in that order otherwise. Without a shown `main` the layout is hidden, and a rail or pane that is not shown leaves its area out. A key other than those three, or no `main`, fails `panel_framework.E011`. Each child is addressed under `__areas/<name>`. Put the layout in `<c-panel-page width="full">`: the default page width leaves too little room for three areas. See "Editor pages" below.
 - `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
   `panel-framework:tables-and-filters`.
 - `InstanceDetailsPanel`: the `fields` of the bound instance, read-only, or editable with
@@ -48,6 +48,27 @@ subclass (`panel_framework.E003`). The full list of checks is in `panel-framewor
 The package's own examples are in `tests/stub_panels.py` (`StubPairStack`, `StubDetailsPanel`,
 `StubEditableListPanel`, `StubCappedEditableListPanel`) over the models in `tests/stub_models.py`.
 The reference page shows each component rendered.
+
+### Editor pages
+
+An editor page is an `EditorLayout` whose `main` is a `FormPanel` with `live = True` and whose `pane`
+is a preview of what the form edits.
+
+- A live `FormPanel` saves as the user edits, with no Save click. It still takes its inline action,
+  `inline_form_id` and the `panel_form_before` and `panel_form_after` blocks as a plain `FormPanel`
+  does. What its action may do is in `panel-framework:actions-and-bulk-actions`.
+- The preview is an ordinary `Panel` with `refresh_events` naming the event the form's action
+  fires on success (`success_events` on an `EditAction`, `build_hx_trigger` on a custom action). The
+  save fires it and the preview fetches itself again. A live panel never lists an event its own
+  action fires, since it would replace itself mid-typing: that raises `ImproperlyConfigured`.
+- A panel with `refresh_events` keeps its current render until the new one swaps in, and a burst of
+  saves never lets an older render land after a newer one. A request inside the panel (a form POST,
+  a dialog GET) is not aborted by its refresh.
+- A live panel raises `ImproperlyConfigured` when its form has a `FileField` and when its inline
+  action is an `EditAction` that sets `success_message`.
+
+How the live form saves, its status line and its navigation guards are in `docs/reference.md`
+under "Live mode"; read it rather than copying it here.
 
 ### Context
 
