@@ -2884,7 +2884,9 @@ def test_a_form_action_without_a_row_param_renders_no_hidden_input(
 
     root = lxml.html.fromstring(f"<div>{_render(action, ctx)}</div>")
 
-    assert root.xpath("//form//input[@type='hidden']") == []
+    assert (
+        root.xpath("//form//input[@type='hidden'][@name!='csrfmiddlewaretoken']") == []
+    )
 
 
 def _remove_path(parent: StubModel) -> str:

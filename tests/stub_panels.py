@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 from django import forms
 from django.apps import apps
+from django.contrib import messages
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Field, Model, QuerySet
@@ -238,6 +239,57 @@ class StubDataTable(DataTable):
         return [
             ExportColumn("Name", "name"),
             ExportColumn("Kind", lambda row: row.get_kind_display()),
+        ]
+
+
+class _StubRenameForm(forms.Form):
+    name = forms.CharField()
+
+    def clean_name(self) -> str:
+        # Checked on the server only, so a browser's own validation cannot
+        # stop the submit before the dialog's 422 page is reached.
+        name = self.cleaned_data["name"]
+        if _stub_model().objects.filter(name=name).exists():
+            raise forms.ValidationError("Another stub has this name.")
+        return name
+
+
+class StubRenameAction(FormPanelAction):
+    """A row action whose dialog form renames the stub it was opened on."""
+
+    label = "Rename"
+    action_name = "rename"
+    row_param = "item"
+    form_class = _StubRenameForm
+    form_title = "Rename stub"
+    renders_in_footer = False
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _stub_model().objects.all()
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        row = self.get_row_object(ctx)
+        row.name = form.cleaned_data["name"]
+        row.save(update_fields=["name"])
+        messages.success(ctx.request, f"Renamed to {row.name}.")
+        return changed_response({})
+
+
+class StubRenameDataTable(StubDataTable):
+    """The stub table with a Rename button on each row."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *StubDataTable.get_columns(),
+            Column(
+                header="Actions",
+                template_name="panel_framework/test_rename_cell.html",
+                card="secondary",
+            ),
         ]
 
 
@@ -1230,7 +1282,22 @@ class StubMenulessConfig(RecordingCapabilityConfig, ListViewConfig):
         return cls.instance_view(instance)
 
 
-STUB_CONFIG = [NavGroup("Stubs", [StubListConfig, StubBaseConfig])]
+class StubRenameConfig(RecordingCapabilityConfig, ListViewConfig):
+    """The stub list with a rename dialog on every row, reached by URL only."""
+
+    url_name = "rename-stubs"
+    menu_label = "Rename stubs"
+    in_menu = False
+    list_view = StubRenameDataTable
+    table_key = "rename_stubs"
+    instance_view = None
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return [StubRenameAction()]
+
+
+STUB_CONFIG = [NavGroup("Stubs", [StubListConfig, StubBaseConfig, StubRenameConfig])]
 
 
 class StubTabbedDataTable(StubDataTable):

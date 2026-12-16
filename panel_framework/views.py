@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import itertools
+import json
 import re
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
@@ -27,6 +28,7 @@ from django.http import (
     QueryDict,
     StreamingHttpResponse,
 )
+from django.http.response import HttpResponseRedirectBase
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -38,6 +40,7 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods
 
 from panel_framework.actions import (
+    FormPanelAction,
     PanelAction,
     count_noun,
     denied_response,
@@ -65,7 +68,11 @@ from panel_framework.bulk_runs import (
 )
 from panel_framework.context import PanelContext
 from panel_framework.csv_safety import UTF8_BOM, EchoWriter
-from panel_framework.events import BULK_RUN_STARTED_EVENT, build_hx_trigger
+from panel_framework.events import (
+    BULK_RUN_STARTED_EVENT,
+    CLOSE_MODAL_EVENT,
+    build_hx_trigger,
+)
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
 from panel_framework.panels import DataTablePanel, Panel, TabSet
 from panel_framework.quick_view import QuickView
@@ -1519,23 +1526,69 @@ def _merge_current_url_state(request: HttpRequest, panel: DataTablePanel) -> Non
     request.META["QUERY_STRING"] = query_string
 
 
-def _is_plain_get(request: HttpRequest) -> bool:
-    """Whether the browser followed a link for a whole page rather than asking
-    htmx for a fragment. A history restore is htmx asking for a page, so it
-    counts."""
-    return request.method == "GET" and (
+def _is_plain_request(request: HttpRequest) -> bool:
+    """Whether the browser followed a link or posted a form for a whole page
+    rather than asking htmx for a fragment. A history restore is htmx asking
+    for a page, so it counts."""
+    return request.method in ("GET", "POST") and (
         request.headers.get("HX-Request") != "true"
         or request.headers.get("HX-History-Restore-Request") == "true"
+    )
+
+
+def _opens_over_page(request: HttpRequest, action: PanelAction) -> bool:
+    """Whether a plain request to `action` is for a dialog to open over its
+    page. A form posted from inside a panel answers with a redirect to that
+    page instead, and a bulk action runs its own confirmation."""
+    if not _is_plain_request(request) or isinstance(action, BulkAction):
+        return False
+    return not (
+        request.method == "POST"
+        and isinstance(action, FormPanelAction)
+        and action.is_inline
     )
 
 
 def _shows_over_page(request: HttpRequest, result: HttpResponse) -> bool:
     """Whether an action's response is a dialog to open over its page: the
     request was plain, and the action has a template to render. An action with
-    no template answers 405, which stays a 405."""
+    no template answers 405, which stays a 405, and a redirect the action chose
+    stays that redirect."""
     return hasattr(request, "panel_return_url") and not isinstance(
-        result, HttpResponseNotAllowed
+        result, HttpResponseNotAllowed | HttpResponseRedirectBase
     )
+
+
+def _plain_success_target(response: HttpResponse, return_url: str) -> str | None:
+    """Where a browser without htmx goes after an action that succeeded, or
+    None when the response is a dialog to show again. htmx reads success from
+    headers a browser ignores, so they are read here. Targets from
+    `HX-Location` and `HX-Redirect` are built by the server and used as they
+    are."""
+    if location := response.headers.get("HX-Location"):
+        try:
+            parsed = json.loads(location)
+        except json.JSONDecodeError:
+            return location
+        if isinstance(parsed, dict):
+            return str(parsed.get("path") or return_url)
+        return str(parsed)
+    if redirect := response.headers.get("HX-Redirect"):
+        return redirect
+    if response.status_code == 204 or _closes_modal(response):
+        return return_url
+    return None
+
+
+def _closes_modal(response: HttpResponse) -> bool:
+    """Whether the response's `HX-Trigger` carries the close-modal event,
+    whether as a JSON object or as a bare comma-separated list of names."""
+    header = response.headers.get("HX-Trigger", "")
+    try:
+        parsed = json.loads(header)
+    except json.JSONDecodeError:
+        return CLOSE_MODAL_EVENT in {name.strip() for name in header.split(",")}
+    return isinstance(parsed, dict) and CLOSE_MODAL_EVENT in parsed
 
 
 def _render_as_page_get(request: HttpRequest, return_url: str) -> None:
@@ -2147,9 +2200,7 @@ def _panel_view(
             if resolved.run_id is not None:
                 result = _handle_run_status(request, resolved)
             elif resolved.action is not None:
-                if _is_plain_get(request) and not isinstance(
-                    resolved.action.action, BulkAction
-                ):
+                if _opens_over_page(request, resolved.action.action):
                     # Set before the action runs, so its dialog template can
                     # link back to the page it opened over.
                     request.panel_return_url = validated_return_url(
@@ -2173,6 +2224,10 @@ def _panel_view(
             if not isinstance(result, _BulkConfirmation):
                 if not _shows_over_page(request, result):
                     return _vary_on_htmx(result)
+                if request.method == "POST":
+                    target = _plain_success_target(result, request.panel_return_url)
+                    if target is not None:
+                        return _vary_on_htmx(HttpResponseRedirect(target, status=303))
                 # A JavaScript-off request for an action's dialog: the page
                 # the person came from, with the dialog open over it.
                 _render_as_page_get(request, request.panel_return_url)

@@ -12,7 +12,15 @@ from contextlib import contextmanager
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Browser, Locator, Page, Route, ViewportSize, expect
+from playwright.sync_api import (
+    Browser,
+    Locator,
+    Page,
+    Route,
+    ViewportSize,
+    expect,
+)
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from django.contrib.sites.models import Site
 
@@ -896,6 +904,74 @@ def test_data_table_no_js_flow(
     assert active_by_name["row-00"] is False
     assert active_by_name["row-01"] is False
     assert active_by_name["row-02"] is True
+
+
+def test_row_dialog_without_javascript_flow(
+    browser: Browser,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """A row's form dialog with JavaScript off, over a filtered, sorted table
+    on its second page.
+
+    Proves the dialog opens from a row link, Cancel returns to the exact page
+    it opened from, an invalid submit shows its error in the open dialog over
+    the same table, and a valid one lands back on that page with its flash.
+    Status codes, redirect targets and the 422 page are in the pytest tests.
+    """
+    for i in range(PAGE_SIZE + 3):
+        make_stub(name=f"row-{i:02d}", kind="a")
+    make_stub(name="row-other", kind="b")
+    start_url = (
+        f"{live_server.url}{_FRAMEWORK_PATH}/rename-stubs"
+        "?rename_stubs-kind=a&rename_stubs-sort=-name&rename_stubs-page=2"
+    )
+
+    with _no_js_page(browser, {"width": 1280, "height": 1400}) as no_js_page:
+        no_js_page.goto(start_url)
+        modal = no_js_page.locator("#app-modal")
+        expect(no_js_page.get_by_role("link", name="Rename row-02")).to_be_visible()
+        expect(modal).to_be_hidden()
+
+        no_js_page.get_by_role("link", name="Rename row-01").click()
+        expect(modal).to_be_visible()
+        expect(modal.get_by_role("heading", name="Rename stub")).to_be_visible()
+        modal.get_by_role("link", name="Cancel").click()
+        expect(no_js_page).to_have_url(start_url)
+        expect(modal).to_be_hidden()
+
+        no_js_page.get_by_role("link", name="Rename row-01").click()
+        modal.get_by_label("Name").fill("row-02")
+        modal.get_by_role("button", name="Save").click()
+        expect(modal).to_be_visible()
+        expect(modal.get_by_text("Another stub has this name.")).to_be_visible()
+        expect(
+            no_js_page.get_by_role("link", name="Rename row-02"),
+            "the table behind the dialog keeps its filter, sort and page",
+        ).to_be_attached()
+        expect(no_js_page.get_by_text("row-other")).to_have_count(0)
+
+        modal.get_by_label("Name").fill("row-005")
+        modal.get_by_role("button", name="Save").click()
+        expect(no_js_page).to_have_url(start_url)
+        expect(modal).to_be_hidden()
+        expect(no_js_page.get_by_text("Renamed to row-005.")).to_be_visible()
+        expect(no_js_page.get_by_role("link", name="Rename row-005")).to_be_visible()
+
+        no_js_page.get_by_role("link", name="Rename row-005").click()
+        for viewport in QA_VIEWPORTS:
+            no_js_page.set_viewport_size(viewport)
+            try:
+                assert_no_horizontal_overflow(no_js_page)
+            except PlaywrightTimeoutError as error:
+                width = viewport["width"]
+                raise AssertionError(
+                    f"the open dialog overflows horizontally at {width}px"
+                ) from error
+
+    assert StubModel.objects.filter(name="row-005").exists()
+    assert not StubModel.objects.filter(name="row-01").exists()
 
 
 def test_data_table_row_expansion_flow(

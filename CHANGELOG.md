@@ -15,6 +15,8 @@ requires_template_review: true
 changed_template_paths:
   - cotton/modal-trigger.html
   - panel_framework/modal/confirm.html
+  - panel_framework/modal/form.html
+  - panel_framework/modal/message.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
@@ -28,6 +30,10 @@ requires_tailwind_rebuild: false
 - `<c-modal-trigger>`, and so every dialog trigger button, renders an `<a href>` that carries the page it was rendered on as `next`, in `hx-get` as well. Following it with JavaScript off renders that page with the dialog open over it, filters, sort and page kept. With JavaScript on, htmx fetches the same URL into the modal as before. A disabled trigger renders a disabled button with no `href` and no `hx-*` attributes. A test that looked for a `button` with `hx-get` looks for a link.
 - A plain GET of a single-record action's URL answers the page it came from with the action's dialog open over it, not the bare fragment. An htmx GET still answers the fragment.
 - `modal/confirm.html` links Close and Cancel to the return URL and posts it back as a hidden `next` field. It no longer reads a `page_url` context value for this.
+- A plain POST of a dialog's form, from a browser with JavaScript off, reads the headers htmx would have acted on: it answers a 303 to the action's `HX-Location` or `HX-Redirect` target, or to the return URL when the response only closes the dialog (a 204, or a `closeModal` event in `HX-Trigger`). A response that shows a dialog again, whether a 422 re-render, a refusal or an "add another" step, answers the page with that dialog open over it, at the response's status. An htmx POST is unchanged.
+- `modal/form.html` and `modal/message.html` link Close and Cancel to the return URL. The form dialog posts plainly (`method`, `action`, a CSRF token) and carries the return URL as a hidden `next` field. With htmx these are all absent or ignored, so the dialog behaves as before.
+- `current_page_within` reads the request's validated `next` when there is no `HX-Current-URL` header.
+- `FormPanelAction.is_inline` says whether a form renders in a panel. A row action's form, which has a `row_param` and no footer trigger, is a dialog, so a plain POST of it no longer redirects to the page as an inline form does.
 
 ## [0.24.0] - 2026-12-17
 

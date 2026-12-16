@@ -1,0 +1,6 @@
+{% comment %}
+Only used by the JavaScript-off flow: a cell holding one row's rename trigger.
+{% endcomment %}
+<c-data-table-actions>
+    <c-panel-button-table-cell url="{{ row_action_urls.rename }}?item={{ object.pk }}" label="Rename" aria_label="Rename {{ object.name }}" />
+</c-data-table-actions>

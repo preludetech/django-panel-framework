@@ -30,6 +30,7 @@ from django.template.loader import render_to_string
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
+from panel_framework.return_url import validated_return_url
 from panel_framework.widgets import (
     SEARCH_SUFFIX,
     PanelClearableFileInput,
@@ -98,11 +99,15 @@ def navigation_response(path: str) -> HttpResponse:
 
 def current_page_within(request: HttpRequest, root: str) -> str:
     """The path of the page the request was made from, when it lies
-    under `root`; otherwise `root`. The header is client-supplied, so
-    only its path is used and only within the page the action belongs to.
-    Its host is not checked: a proxy that rewrites Host would fail that
-    check for every request, and the path alone names nothing off-site."""
-    path = urlsplit(request.headers.get("HX-Current-URL", "")).path
+    under `root`; otherwise `root`. A browser with JavaScript off sends no
+    header, so the page is the request's `next`. The header is
+    client-supplied, so only its path is used and only within the page the
+    action belongs to. Its host is not checked: a proxy that rewrites Host
+    would fail that check for every request, and the path alone names nothing
+    off-site."""
+    if "HX-Current-URL" not in request.headers:
+        return urlsplit(validated_return_url(request, root)).path
+    path = urlsplit(request.headers["HX-Current-URL"]).path
     if path == root or path.startswith(root.rstrip("/") + "/"):
         return path
     return root
@@ -581,15 +586,18 @@ class FormPanelAction(ModalPanelAction):
             return _page_redirect(ctx)
         return self.form_invalid(ctx, form)
 
+    @property
+    def is_inline(self) -> bool:
+        """Whether the form renders in a panel rather than a dialog. A row
+        action has no footer trigger either, but its form is a dialog."""
+        return not self.renders_in_footer and self.row_param is None
+
     def _is_plain_inline_post(self, ctx: PanelContext) -> bool:
         """Whether a form rendered in a panel was posted by the browser
         itself, with JavaScript off. The fragment an htmx post swaps in would
         then be the whole page, so the answer is the page the form sits on,
         with the outcome as a flash."""
-        return (
-            not self.renders_in_footer
-            and ctx.request.headers.get("HX-Request") != "true"
-        )
+        return self.is_inline and ctx.request.headers.get("HX-Request") != "true"
 
     def _add_choose_again_errors(self, ctx: PanelContext, form: forms.BaseForm) -> None:
         """A browser cannot be handed a file back, so a re-rendered file input
