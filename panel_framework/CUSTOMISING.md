@@ -77,6 +77,8 @@ want to change:
 | `navigation.html` | the navigation `<dialog>` |
 | `sidebar.html` | what the navigation holds: by default, the menu alone, with the scope switcher above it in a scoped interface |
 | `overlays.html` | the quick view, the modal dialog and the screen-reader announcer |
+| `panels/editor_layout.html` | the `EditorLayout` panel's own template: it extends `_editor_layout_base.html` and adds nothing |
+| `panels/_editor_layout_base.html` | the layout: a `@container` wrapper with a grid of the shown areas, in `rail`, `main`, `pane` order, filled through the `areas` block. The grid columns follow which areas are shown, and the areas sit side by side only when the layout is wide enough (`@4xl` for two areas, `@6xl` for three), so override this file to change a width or the gap |
 
 Two common changes:
 
@@ -336,7 +338,7 @@ framework's JavaScript and stylesheet select on them.
 | `panel-dropdown-menu` (`panel-dropdown-menu.html`) | `trigger` `class` `aria_label` `menu_label` `trigger_variant` `trigger_size` `trigger_class` `panel_class` | default; `trigger` as a named slot | an Alpine component on the wrapper (`panelDropdownMenu`, or the host's own) with `x-ref` `menuButton` and `menuPanel`; the `role="menu"` wrapper; the button is `aria-haspopup="menu"` and `aria-expanded`, and is a direct child of an ancestor of the `role="menu"` element, which is how a dialog opened from a menu item returns focus to the button | `<c-dropdown-menu :aria_label="aria_label" :class="class">{{ slot }}</c-dropdown-menu>` |
 | `panel-dropdown-menu-separator` (`panel-dropdown-menu-separator.html`) | none | none | `role="separator"`, which keeps it out of the arrow-key order | `<c-dropdown-menu-separator />` |
 | `panel-icon` (`panel-icon.html`) | `name` `class` `aria_label` | none | `aria-hidden="true"` without `aria_label`, `role="img"` and `aria-label` with one | `<c-icon :name="name" :class="class" :aria_label="aria_label" />` |
-| `panel-page` (`panel-page.html`) | `width` `flush` `class` | default | none | `<c-page :width="width" :flush="flush" :class="class">{{ slot }}</c-page>` |
+| `panel-page` (`panel-page.html`) | `width` (`wide`, `narrow` or `full`) `flush` `class` | default | none | `<c-page :width="width" :flush="flush" :class="class">{{ slot }}</c-page>` |
 | `panel-date` (`panel-date.html`) | `value` `short` | none | `<time datetime>` | `<c-date :value="value" :short="short" />` |
 | `panel-datetime` (`panel-datetime.html`) | `value` | none | `<time datetime>` and the two `whitespace-nowrap` spans | `<c-datetime :value="value" />` |
 
@@ -378,6 +380,27 @@ Notes that do not fit a row:
   lays the form out. A panel template of your own extends it and fills `panel_form_before` or
   `panel_form_after`. `inline_forms_outside_a_form_panel` in the same module lists the templates
   that include `partials/inline_record_form.html` themselves.
+- A `FormPanel` with `live = True` saves as the user edits, with no Save click. The `liveForm` Alpine
+  component, on the panel's `<section>`, posts the inline action 500 ms after the last keystroke in
+  a text-like control (never during an IME composition), and at once on a `change` or Enter. The
+  form's `hx-trigger` is `liveSave`, which only that component fires, so a template of your own
+  writes no `hx-post`, `hx-trigger` or debounce. Saves queue (`hx-sync="this:queue last"`), every
+  save sends the whole form, and no control is disabled during one. A 2xx never swaps the form, so
+  focus, caret and text typed after the request left stay put. A 422 swaps in the re-rendered
+  form, unless a newer save is queued or pending or the form's values have changed since, in which
+  case that newer save answers instead. The card footer shows the save state ("Saving…", "Saved",
+  "Not saved. Fix the highlighted field.", or "Not saved. Check your connection." with a Retry
+  button), in a `role="status"` element that announces the first save and any change to invalid or
+  failed. The browser asks before leaving the page while an edit is pending, in flight or failed,
+  and an htmx navigation that would remove the form asks after a failed save. With JavaScript off,
+  the Save button renders inside `<noscript>` and the form posts plainly. A live panel raises
+  `ImproperlyConfigured` when its form has a `FileField`, when its inline action is an `EditAction`
+  that sets `success_message`, or when its `refresh_events` include an event its action fires. A
+  preview beside the form refreshes through its own `refresh_events`.
+- `panel-page`: `wide` (the default) is `max-w-7xl` and `narrow` is `max-w-4xl`. `full` sets no
+  maximum width, for a page whose content sets its own widths, such as one holding an
+  `EditorLayout`. It keeps `mx-auto w-full`, the vertical padding, and the horizontal padding
+  unless `flush="true"`. Any other value renders as `wide`.
 - A long filter's search box is `partials/filter_search.html`, inside an element with
   `x-data="filterSearch"`. An override of the toolbar or the sheet keeps `data-filter-option` and a
   lower-cased `data-label` on each option and `data-filter-group` on each group, because the
