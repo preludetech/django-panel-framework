@@ -6,11 +6,13 @@ processor or setting.
 
 from __future__ import annotations
 
+from html import unescape
 from urllib.parse import urlsplit, urlunsplit
 
 from django import template
 from django.http import HttpRequest, QueryDict
 from django.template import Context
+from django.utils.safestring import SafeData
 
 from panel_framework.return_url import RETURN_URL_PARAM, current_return_url
 
@@ -35,7 +37,9 @@ def url_with_return_url(context: Context, url: str) -> str:
     return_url = current_return_url(request)
     if not return_url:
         return url
-    parts = urlsplit(url)
+    # A url a template passed through an attribute is already HTML-escaped,
+    # `&` as `&amp;`. The result is escaped again where it is printed.
+    parts = urlsplit(unescape(url) if isinstance(url, SafeData) else url)
     query = QueryDict(parts.query, mutable=True)
     query[RETURN_URL_PARAM] = return_url
     return urlunsplit(

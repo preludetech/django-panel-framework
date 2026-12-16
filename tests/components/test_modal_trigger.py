@@ -81,3 +81,16 @@ class TestModalTriggerReturnUrl:
             trigger.get("href"),
             [name for name in trigger.attrib if name.startswith("hx-")],
         ) == ("button", "disabled", None, [])
+
+    def test_a_url_with_several_parameters_keeps_them_apart_from_next(self) -> None:
+        request = RequestFactory().get("/framework/stubs")
+        html = _render_with_request(
+            '<c-modal-trigger url="{{ url }}" label="Go" />',
+            request,
+            url="/x/__actions/go?item=1&page=2",
+        )
+        trigger = lxml.html.fragment_fromstring(html.strip())
+
+        assert trigger.get("href") == (
+            "/x/__actions/go?item=1&page=2&next=%2Fframework%2Fstubs"
+        )
