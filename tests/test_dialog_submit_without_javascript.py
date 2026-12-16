@@ -199,9 +199,6 @@ def _document(response: HttpResponse) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(response.content.decode())
 
 
-# --- success: a 303 to where the action's response says -------------------
-
-
 def test_a_plain_post_that_changes_something_redirects_to_next(
     mock_site_context: Site,
 ) -> None:
@@ -301,9 +298,6 @@ def test_an_htmx_post_gets_the_response_unchanged(mock_site_context: Site) -> No
     assert response.status_code == 204
     assert response["HX-Trigger"] == build_hx_trigger({}, close_modal=True)
     assert "Location" not in response
-
-
-# --- a dialog to show again: the page at the response's status -----------
 
 
 def test_an_invalid_form_post_answers_422_with_the_page(
@@ -447,9 +441,6 @@ def test_a_return_url_naming_a_refresh_field_leaves_the_dialog_form_unbound(
     (note,) = document.cssselect("#app-modal input[name='note']")
     assert note.get("value") in (None, "")
     assert note.get("aria-invalid") == "true"
-
-
-# --- the helpers and templates the flow relies on -------------------------
 
 
 def test_the_current_page_within_a_root_reads_a_valid_next_without_a_header() -> None:
