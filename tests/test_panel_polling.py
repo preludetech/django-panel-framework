@@ -1,0 +1,241 @@
+"""Panel polling: the marker, the 204, the in-place render and the prompt."""
+
+from __future__ import annotations
+
+import lxml.html
+import pytest
+
+from django.contrib.sites.models import Site
+from django.http import HttpResponse, StreamingHttpResponse
+
+from panel_framework.checks import poll_seconds_errors
+from panel_framework.panels import Panel
+from tests.helpers import make_stub
+from tests.stub_panels import POLL_CONFIG, StubPollTablePanel
+from tests.view_helpers import call_view, make_request
+
+pytestmark = pytest.mark.django_db
+
+REGION_ID = "polled-table"
+PROMPT_ID = "polled-table-poll-prompt"
+
+
+def _poll(marker: str | None, **query: str) -> HttpResponse | StreamingHttpResponse:
+    request = make_request(
+        "stub-poll",
+        htmx=True,
+        hx_target=REGION_ID,
+        poll_marker=marker,
+        data=query,
+    )
+    return call_view(request, "stub-poll", config=POLL_CONFIG)
+
+
+def _page(response: HttpResponse | StreamingHttpResponse) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(response.content.decode())
+
+
+def _region_marker() -> str:
+    region = _page(_poll(None)).cssselect(f"#{REGION_ID}")[0]
+    return region.get("data-poll-marker")
+
+
+def _full_page_section() -> lxml.html.HtmlElement:
+    response = call_view(make_request("stub-poll"), "stub-poll", config=POLL_CONFIG)
+    return _page(response).cssselect('section[x-data="panelPoller"]')[0]
+
+
+def _make_stubs(count: int) -> None:
+    for number in range(count):
+        make_stub(name=f"Stub {number}")
+
+
+def test_the_marker_is_the_same_while_the_first_page_is_unchanged(
+    mock_site_context: Site,
+) -> None:
+    _make_stubs(3)
+
+    first = _region_marker()
+    second = _region_marker()
+
+    assert first == second
+
+
+def test_the_marker_changes_when_a_row_is_added(mock_site_context: Site) -> None:
+    _make_stubs(3)
+    before = _region_marker()
+
+    make_stub(name="Newest")
+
+    assert _region_marker() != before
+
+
+def test_the_marker_changes_under_a_filter(mock_site_context: Site) -> None:
+    _make_stubs(3)
+    unfiltered = _region_marker()
+
+    filtered = _page(_poll(None, **{"polled-kind": "b"})).cssselect(f"#{REGION_ID}")[0]
+
+    assert filtered.get("data-poll-marker") != unfiltered
+
+
+def test_an_unchanged_marker_gets_204(mock_site_context: Site) -> None:
+    _make_stubs(3)
+
+    response = _poll(_region_marker())
+
+    assert response.status_code == 204
+
+
+def test_an_unchanged_marker_gets_an_empty_body(mock_site_context: Site) -> None:
+    _make_stubs(3)
+
+    response = _poll(_region_marker())
+
+    assert response.content == b""
+
+
+def test_a_new_marker_on_the_first_page_renders_the_region_in_place(
+    mock_site_context: Site,
+) -> None:
+    _make_stubs(3)
+    stale = _region_marker()
+    make_stub(name="Brand new row")
+
+    response = _poll(stale)
+
+    assert "Brand new row" in response.content.decode()
+
+
+def test_an_in_place_render_carries_the_new_marker(mock_site_context: Site) -> None:
+    _make_stubs(3)
+    stale = _region_marker()
+    make_stub(name="Brand new row")
+
+    region = _page(_poll(stale)).cssselect(f"#{REGION_ID}")[0]
+
+    assert region.get("data-poll-marker") != stale
+
+
+def test_a_new_marker_on_page_two_gets_only_the_prompt(
+    mock_site_context: Site,
+) -> None:
+    _make_stubs(5)
+    stale = _region_marker()
+    make_stub(name="Brand new row")
+
+    response = _poll(stale, **{"polled-page": "2"})
+
+    assert StubPollTablePanel.poll_prompt_label in response.content.decode()
+
+
+def test_a_prompt_response_retargets_the_prompt_slot(mock_site_context: Site) -> None:
+    _make_stubs(5)
+    stale = _region_marker()
+    make_stub(name="Brand new row")
+
+    response = _poll(stale, **{"polled-page": "2"})
+
+    assert response["HX-Retarget"] == f"#{PROMPT_ID}"
+
+
+def test_a_prompt_response_holds_no_table(mock_site_context: Site) -> None:
+    _make_stubs(5)
+    stale = _region_marker()
+    make_stub(name="Brand new row")
+
+    response = _poll(stale, **{"polled-page": "2"})
+
+    assert _page(response).cssselect("table") == []
+
+
+def test_a_new_marker_under_a_filter_gets_the_prompt(mock_site_context: Site) -> None:
+    _make_stubs(3)
+
+    response = _poll("stale", **{"polled-kind": "a"})
+
+    assert response["HX-Retarget"] == f"#{PROMPT_ID}"
+
+
+def test_a_request_without_a_marker_renders_the_region(
+    mock_site_context: Site,
+) -> None:
+    _make_stubs(3)
+
+    response = _poll(None, **{"polled-page": "2"})
+
+    assert _page(response).cssselect(f"#{REGION_ID}") != []
+
+
+def test_the_panel_section_carries_the_poller_component(
+    mock_site_context: Site,
+) -> None:
+    section = _full_page_section()
+
+    assert section.get("x-data") == "panelPoller"
+
+
+def test_the_panel_section_carries_the_poll_interval(
+    mock_site_context: Site,
+) -> None:
+    section = _full_page_section()
+
+    assert section.get("data-poll-seconds") == str(StubPollTablePanel.poll_seconds)
+
+
+def test_the_panel_renders_a_status_line_from_load(
+    mock_site_context: Site,
+) -> None:
+    section = _full_page_section()
+
+    status = section.cssselect('[role="status"][aria-live="polite"]')
+
+    assert len(status) == 1
+
+
+def test_the_panel_renders_an_empty_prompt_slot_from_load(
+    mock_site_context: Site,
+) -> None:
+    section = _full_page_section()
+
+    assert section.cssselect(f"#{PROMPT_ID}")[0].text_content().strip() == ""
+
+
+def test_each_row_toggle_carries_its_row_key(mock_site_context: Site) -> None:
+    stub = make_stub(name="Keyed row")
+
+    region = _page(_poll(None)).cssselect(f"#{REGION_ID}")[0]
+
+    keys = {
+        button.get("data-row-key")
+        for button in region.cssselect("button[data-row-key]")
+    }
+    assert keys == {f"panel_framework.stubmodel:{stub.pk}"}
+
+
+def test_a_panel_without_poll_seconds_renders_no_poller(
+    mock_site_context: Site,
+) -> None:
+    response = call_view(make_request("stubs"), "stubs")
+
+    assert "panelPoller" not in response.content.decode()
+
+
+@pytest.mark.parametrize("seconds", [0, -5, 1.5, True, "5"])
+def test_a_poll_seconds_that_is_not_a_positive_integer_raises_e012(
+    seconds: object,
+) -> None:
+    polled = type("BadPoll", (Panel,), {"poll_seconds": seconds})
+
+    errors = poll_seconds_errors(polled)
+
+    assert [error.id for error in errors] == ["panel_framework.E012"]
+
+
+@pytest.mark.parametrize("seconds", [None, 1, 15])
+def test_a_poll_seconds_of_none_or_a_positive_integer_raises_no_error(
+    seconds: int | None,
+) -> None:
+    polled = type("GoodPoll", (Panel,), {"poll_seconds": seconds})
+
+    assert poll_seconds_errors(polled) == []

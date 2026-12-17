@@ -36,6 +36,7 @@ _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
 
 EDITABLE_LIST_PANEL_ERROR_ID = "panel_framework.E009"
 EDITOR_LAYOUT_ERROR_ID = "panel_framework.E011"
+POLL_SECONDS_ERROR_ID = "panel_framework.E012"
 
 # Backends that run a task inline or never: Django's own and the django_tasks
 # backport's. The backport is optional, so a path that does not import is
@@ -264,6 +265,7 @@ def check_panels(
     for panel_class in _all_subclasses(Panel):
         errors.extend(panel_errors(panel_class))
         errors.extend(editable_list_panel_errors(panel_class))
+        errors.extend(poll_seconds_errors(panel_class))
         errors.extend(table_key_errors(panel_class))
         errors.extend(filter_key_errors(panel_class))
         errors.extend(default_sort_errors(panel_class))
@@ -333,6 +335,25 @@ def panel_errors(panel_class: type[Panel]) -> list[CheckMessage]:
             )
 
     return errors
+
+
+def poll_seconds_errors(panel_class: type[Panel]) -> list[CheckMessage]:
+    """Validate `poll_seconds` on one Panel subclass: None, or a positive
+    integer. A zero, a negative number or a float would poll in a tight loop
+    or never."""
+    seconds = panel_class.poll_seconds
+    if seconds is None:
+        return []
+    if isinstance(seconds, int) and not isinstance(seconds, bool) and seconds > 0:
+        return []
+    return [
+        Error(
+            f"{panel_class.__name__} has poll_seconds {seconds!r}.",
+            hint="Set poll_seconds to None or an integer greater than 0.",
+            id=POLL_SECONDS_ERROR_ID,
+            obj=panel_class,
+        )
+    ]
 
 
 def table_key_errors(cls: type) -> list[CheckMessage]:

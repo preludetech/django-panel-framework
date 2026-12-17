@@ -1,0 +1,8 @@
+{% comment %}
+What a poll answers with when the new items cannot be swapped in place: a
+button for the prompt slot the panel renders beside its card. The response
+retargets the slot, so the region itself is left alone. data-poll-marker is the
+marker the button stands for, which the next poll sends so an unchanged panel
+answers 204 and the button is not rebuilt under the user's focus.
+{% endcomment %}
+<c-panel-button variant="secondary" size="small" data-poll-marker="{{ marker }}" x-on:click="loadFirstPage">{{ panel.poll_prompt_label }}</c-panel-button>

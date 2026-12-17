@@ -143,6 +143,19 @@ EXAMPLE_CONTEXT: dict[str, object] = {
     "file_field_error_count": field_error_count(_FILE_FIELD_ERROR_FORM),
     "file_field_inline_form": file_field_inline_form(),
     "search_choice_form": search_choice_form(),
+    "polling_options": [
+        (
+            "poll_seconds",
+            "Seconds between polls while the tab is visible. None, the default, "
+            "never polls. Set on any Panel, and independent of refresh_events.",
+        ),
+        (
+            "poll_prompt_label",
+            "The label of the button a poll shows when the new items cannot be "
+            "swapped in place, and of the announcement when they can. "
+            'Defaults to "New items".',
+        ),
+    ],
 }
 
 

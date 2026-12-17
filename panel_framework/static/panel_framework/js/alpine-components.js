@@ -1348,6 +1348,148 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Polls a panel's region (Panel.poll_seconds). It sits on the panel's
+    // <section>, which a region swap leaves in place, with the prompt slot and
+    // the status line beside the card. visibilityPoller drives it, so it
+    // pauses while the tab is hidden and polls once on return. Each poll sends
+    // the page's query string, as an eventRefresh does, and the marker it last
+    // saw: the region's own, or the prompt's while one is shown. An unchanged
+    // marker gets a 204. A new one swaps the region in place, or fills the
+    // prompt slot with a button when the region shows a later page or a
+    // filter. The CSP build passes no arguments, so every value travels in a
+    // data attribute. `$root`, not `$el`: the prompt's click handler runs with
+    // `$el` on the button.
+    Alpine.data("panelPoller", () => ({
+        announcement: "",
+        stopped: false,
+        poller: null,
+        init() {
+            this._handlers = [];
+            const on = (type, handler) =>
+                trackListener(this._handlers, this.$root, type, handler);
+            on("refresh", () => this.poll());
+            on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
+            on("htmx:afterRequest", (event) => this.onAfterRequest(event));
+            this.poller = visibilityPoller(
+                Number(this.$root.dataset.pollSeconds),
+                this.$root,
+            );
+        },
+        destroy() {
+            this._handlers.forEach(([target, type, handler]) =>
+                target.removeEventListener(type, handler));
+            this.poller.destroy();
+        },
+        region() {
+            return document.getElementById(this.$root.dataset.pollRegion);
+        },
+        slot() {
+            return document.getElementById(`${this.$root.dataset.pollRegion}-poll-prompt`);
+        },
+        // A tick is skipped while a modal dialog is open or a request made
+        // from this panel is still running.
+        busy() {
+            return (
+                document.querySelector("dialog:modal") !== null ||
+                this.$root.classList.contains("htmx-request") ||
+                this.$root.querySelector(".htmx-request") !== null
+            );
+        },
+        marker() {
+            const prompt = this.slot().querySelector("[data-poll-marker]");
+            return (prompt || this.region()).dataset.pollMarker || "";
+        },
+        // Row-detail toggles are named by data-row-key, which survives a swap
+        // that the positional detail ids do not.
+        openRowKeys() {
+            return Array.from(
+                this.region().querySelectorAll('button[data-row-key][aria-expanded="true"]'),
+            ).map((button) => button.dataset.rowKey);
+        },
+        reopenRows(keys) {
+            const region = this.region();
+            Array.from(region.querySelectorAll("button[data-row-key]"))
+                .filter((button) => keys.includes(button.dataset.rowKey))
+                .forEach((button) => {
+                    document.getElementById(button.getAttribute("aria-controls")).hidden =
+                        false;
+                    button.setAttribute("aria-expanded", "true");
+                });
+        },
+        poll() {
+            if (this.stopped || this.busy() || !this.region()) return;
+            const region = this.region();
+            const prompt = this.slot().firstElementChild;
+            const keys = this.openRowKeys();
+            this.requestedPath = this.$root.dataset.pollUrl;
+            htmx
+                .ajax("GET", this.$root.dataset.pollUrl + window.location.search, {
+                    source: this.$root,
+                    target: `#${this.$root.dataset.pollRegion}`,
+                    swap: "outerHTML",
+                    headers: { "X-Panel-Poll-Marker": this.marker() },
+                })
+                .then(() => this.afterPoll(region, prompt, keys));
+        },
+        // A 204 changes nothing, and is not announced. The region is a new
+        // element after an in-place swap, which also drops a prompt that is
+        // now stale; a new prompt is a new button in its slot.
+        afterPoll(region, prompt, keys) {
+            const swapped = this.region() !== region;
+            if (swapped) {
+                this.reopenRows(keys);
+                this.slot().replaceChildren();
+            }
+            if (swapped || this.slot().firstElementChild !== prompt) this.announce();
+        },
+        // Cleared first, so the same words are announced again for a second
+        // batch of new items.
+        announce() {
+            this.announcement = "";
+            setTimeout(() => {
+                this.announcement = this.$root.dataset.pollLabel;
+            }, 50);
+        },
+        isPoll(event) {
+            return (
+                event.detail.requestConfig.elt === this.$root &&
+                "X-Panel-Poll-Marker" in event.detail.requestConfig.headers
+            );
+        },
+        // A session that has ended answers 401, or redirects to the login
+        // page, which htmx follows and would swap in as a 200.
+        sessionEnded(xhr) {
+            if (xhr.status === 401 || xhr.getResponseHeader("HX-Redirect")) return true;
+            const answered = new URL(xhr.responseURL, window.location.href).pathname;
+            return answered !== new URL(this.requestedPath, window.location.href).pathname;
+        },
+        stop() {
+            this.stopped = true;
+            this.poller.destroy();
+        },
+        onBeforeSwap(event) {
+            if (!this.isPoll(event) || !this.sessionEnded(event.detail.xhr)) return;
+            event.detail.shouldSwap = false;
+            this.stop();
+        },
+        onAfterRequest(event) {
+            if (this.isPoll(event) && this.sessionEnded(event.detail.xhr)) this.stop();
+        },
+        // The prompt loads the first page with the filters kept.
+        loadFirstPage() {
+            const params = new URLSearchParams(window.location.search);
+            params.delete(this.$root.dataset.pollPageParam);
+            const query = params.toString();
+            htmx
+                .ajax("GET", this.$root.dataset.pollUrl + (query ? `?${query}` : ""), {
+                    source: this.$root,
+                    target: `#${this.$root.dataset.pollRegion}`,
+                    swap: "outerHTML",
+                })
+                .then(() => this.slot().replaceChildren());
+        },
+    }));
+
     // A form whose submit button is disabled for its request loses keyboard
     // focus to <body>, and the event the request fires may replace the
     // panel the form sits in. After the request, focus moves to the element

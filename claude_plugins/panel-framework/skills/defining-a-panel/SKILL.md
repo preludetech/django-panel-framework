@@ -70,6 +70,23 @@ is a preview of what the form edits.
 - A live panel raises `ImproperlyConfigured` when its form has a `FileField` and when its inline
   action is an `EditAction` that sets `success_message`.
 
+## Polling a panel
+
+Set `poll_seconds` (`None` or a positive integer, `panel_framework.E012`) to poll the panel's region
+while the tab is visible, and `poll_prompt_label` (default "New items") for its button and
+announcement. It is independent of `refresh_events`.
+
+- `get_poll_marker()` returns a string that changes when there is something new. A `DataTablePanel`
+  hashes the first page's row keys under the current filters, plus the count. A poll sends the
+  marker it last saw, and an unchanged one gets a 204.
+- On the first page with no search and no filter (`swaps_poll_in_place()`) the region swaps in place,
+  as for a `refresh_events` refresh, out-of-band parts included, and open row details stay open.
+  Anywhere else the panel shows a `poll_prompt_label` button above the card, and clicking it loads
+  the first page with the filters kept.
+- New items are announced once through a polite `role="status"` element rendered with the panel.
+- Polling stops when the session ends (401, `HX-Redirect`, or a redirect to another path), and
+  pauses while the tab is hidden or a modal dialog is open. Write no polling code in a project.
+
 How the live form saves, its status line and its navigation guards are in `docs/reference.md`
 under "Live mode"; read it rather than copying it here.
 

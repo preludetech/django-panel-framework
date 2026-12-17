@@ -25,6 +25,7 @@ def make_request(
     restore: bool = False,
     current_url: str = "",
     event_refresh: bool = False,
+    poll_marker: str | None = None,
 ) -> HttpRequest:
     """A request from a logged-in staff user for `path_string` under the stub URLconf."""
     headers: dict[str, str] = {}
@@ -40,6 +41,8 @@ def make_request(
         headers["HTTP_HX_CURRENT_URL"] = current_url
     if event_refresh:
         headers["HTTP_X_PANEL_EVENT_REFRESH"] = "true"
+    if poll_marker is not None:
+        headers["HTTP_X_PANEL_POLL_MARKER"] = poll_marker
     request: HttpRequest = getattr(RequestFactory(), method)(
         f"/test-panel/framework/{path_string}", data or {}, **headers
     )

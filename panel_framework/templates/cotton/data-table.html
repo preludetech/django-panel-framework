@@ -41,9 +41,10 @@
         compact=""
         align_top=""
         leading_columns=""
-        row_template_colspan="" />
+        row_template_colspan=""
+        poll_marker="" />
 
-<div id="{{ region_id }}" data-table-region class="panel-data-table{% if cards_when_narrow %} @container{% endif %}{% if compact %} panel-data-table-compact{% endif %}"{% if bulk_actions %} x-data="tableSelection"{% endif %}>
+<div id="{{ region_id }}" data-table-region{% if poll_marker %} data-poll-marker="{{ poll_marker }}"{% endif %} class="panel-data-table{% if cards_when_narrow %} @container{% endif %}{% if compact %} panel-data-table-compact{% endif %}"{% if bulk_actions %} x-data="tableSelection"{% endif %}>
     <div tabindex="-1" data-table-anchor></div>
     {% include "panel_framework/partials/table_toolbar.html" %}
 
@@ -174,6 +175,7 @@
                                             <button type="button"
                                                     class="group inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-on-surface aria-expanded:text-primary"
                                                     aria-expanded="false"
+                                                    data-row-key="{{ row.row_key }}"
                                                     aria-controls="{{ region_id }}-detail-{{ forloop.counter }}"
                                                     aria-label="More about {{ row.label }}"
                                                     x-on:click="toggle">

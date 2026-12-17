@@ -17,6 +17,11 @@ it land after a newer one. hx-disinherit="hx-sync" stops the section's
 descendants (a form's POST, a dialog's GET) inheriting that sync, which would
 let a refresh abort a request made inside the panel.
 
+A panel with poll_seconds carries the panelPoller component on the section.
+The prompt slot and the status line sit beside the card, which a region swap
+leaves alone, so the status line is in the page from load and a poll's
+announcement is never torn down with the content it announces.
+
 panel_attrs is a hook inside the <section> tag, for a subclass template that
 needs an attribute on the element holding both the body and the footer (a
 component whose state spans the two).
@@ -30,6 +35,15 @@ and status lines.
 {% endcomment %}
 <section data-panel="{{ name }}"
          {% if not region_template_name %}id="{{ region_id }}"{% endif %}
+         {% if poll_seconds %}
+         x-data="panelPoller"
+         data-poll-seconds="{{ poll_seconds }}"
+         data-poll-url="{{ base_url }}"
+         data-poll-region="{{ region_id }}"
+         data-poll-label="{{ poll_prompt_label }}"
+         data-poll-page-param="{{ poll_page_param }}"
+         {% if not region_template_name %}data-poll-marker="{{ poll_marker }}"{% endif %}
+         {% endif %}
          {% if refresh_events %}
          hx-get="{{ base_url }}"
          data-panel-event-refresh
@@ -40,6 +54,10 @@ and status lines.
          hx-disinherit="hx-sync"
          {% endif %}
          {% block panel_attrs %}{% endblock panel_attrs %}>
+    {% if poll_seconds %}
+    <div id="{{ region_id }}-poll-prompt" data-poll-prompt></div>
+    <div role="status" aria-live="polite" class="sr-only" x-text="announcement"></div>
+    {% endif %}
     <c-panel-card :title="title" heading_level="2" :flush="panel.card_flush">
         <c-slot name="header_action">{% block panel_header_action %}{% if panel_header_actions %}<c-panel-button-group variant="right" class="flex-wrap">{% for action in panel_header_actions %}{% render_action action panel.ctx %}{% endfor %}</c-panel-button-group>{% endif %}{% endblock panel_header_action %}</c-slot>
         {% block panel_header %}{% endblock panel_header %}

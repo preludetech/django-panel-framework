@@ -647,6 +647,15 @@ somewhere on the page to land.
             <p class="text-sm text-muted">Use <code>TextFilter</code>, <code>NumberRangeFilter</code> and <code>DateRangeFilter</code> when a person types the value to filter by. Each opens from "Add filter" and shows as a chip once applied.</p>
             {{ data_tables.free_input_filters }}
         </div>
+
+        <div id="data-table-polling">
+            <p class="text-sm text-muted">Use <code>poll_seconds</code> when new rows arrive while someone has the page open. An unfiltered first page is swapped in place, with open row details kept open; any other page gets a button instead.</p>
+            <c-panel-definition-list>
+                {% for name, description in polling_options %}
+                    <c-panel-definition-row :label="name">{{ description }}</c-panel-definition-row>
+                {% endfor %}
+            </c-panel-definition-list>
+        </div>
     </section>
 
     <section class="space-y-6">

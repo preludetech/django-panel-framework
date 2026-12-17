@@ -52,6 +52,7 @@ checkbox's slot but not the checkbox.
                 <button type="button"
                         class="group -m-2.5 inline-flex size-11 items-center justify-center rounded-full text-muted hover:text-on-surface aria-expanded:text-primary"
                         aria-expanded="false"
+                        data-row-key="{{ row.row_key }}"
                         aria-controls="{{ detail_id }}"
                         aria-label="More about {{ row.label }}"
                         x-on:click="toggle">

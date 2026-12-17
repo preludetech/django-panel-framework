@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, refocusAfterRequest, tabStrip, liveForm). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -214,6 +214,12 @@ mounts each:
   `<body>`, keeping the current query string; `data-url`, `data-target`, `data-select` and
   `data-swap` shape the request. Mounted by `panel_framework/partials/list_refresh.html` and
   `panel_framework/views/_instance_header.html`.
+- `panelPoller`: polls a panel's region every `data-poll-seconds` (`Panel.poll_seconds`) through
+  `visibilityPoller`, sending the marker it last saw. It swaps the region in place, reopening the row
+  details named by `data-row-key`, or fills the `#<region>-poll-prompt` slot with a button that loads
+  the first page, and writes `poll_prompt_label` into the panel's `role="status"` element. It stops
+  on a 401, an `HX-Redirect` or a redirect to another path. Mounted on the `<section>` by
+  `panel_framework/panels/_panel_base.html`.
 - `refocusAfterRequest`: after an htmx request, focuses the element whose id `data-refocus-id`
   names, so a submit button disabled for its request does not drop focus to `<body>`. Mounted by
   `panel_framework/partials/inline_record_form.html`.

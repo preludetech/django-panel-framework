@@ -135,6 +135,7 @@ def test_examples_partial_has_no_duplicate_ids() -> None:
         "data-table-compact",
         "data-table-end-note",
         "data-table-post-button",
+        "data-table-polling",
     ],
 )
 def test_reference_has_each_new_example(example_id: str) -> None:

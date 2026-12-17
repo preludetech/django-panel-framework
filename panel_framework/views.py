@@ -1036,6 +1036,8 @@ class _BulkConfirmation:
 #: run's do.
 REFRESH_IDS_LIMIT = 50
 EXPORT_CHUNK_SIZE = 500
+#: The request header a poll carries: the marker the page last saw.
+POLL_MARKER_HEADER = "X-Panel-Poll-Marker"
 
 
 def _result_response(
@@ -1493,6 +1495,33 @@ def _handle_quick_view(
     )
 
 
+def _poll_response(request: HttpRequest, panel: Panel) -> HttpResponse | None:
+    """The answer to a poll that needs no region render, or None when the
+    region should render.
+
+    A poll names the marker it last saw. The same marker gets a 204, so
+    nothing on the page changes. A new marker on a page the region cannot be
+    swapped in place gets only the prompt, retargeted to the panel's prompt
+    slot.
+    """
+    sent = request.headers.get(POLL_MARKER_HEADER)
+    if sent is None or not panel.poll_seconds:
+        return None
+    marker = panel.poll_marker
+    if marker and marker == sent:
+        return HttpResponse(status=204)
+    if panel.swaps_poll_in_place():
+        return None
+    response = render(
+        request,
+        "panel_framework/partials/poll_prompt.html",
+        {"panel": panel, "marker": marker},
+    )
+    response["HX-Retarget"] = f"#{panel.region_id}-poll-prompt"
+    response["HX-Reswap"] = "innerHTML"
+    return response
+
+
 def _vary_on_htmx(
     response: HttpResponse | StreamingHttpResponse,
 ) -> HttpResponse | StreamingHttpResponse:
@@ -1795,13 +1824,17 @@ def _respond(
             {"panel": panel, "announcement": f"Showing {panel.title}"},
         )
     if hx_target == panel.region_id:
+        if isinstance(panel, DataTablePanel):
+            _merge_current_url_state(request, panel)
+        poll_response = _poll_response(request, panel)
+        if poll_response is not None:
+            return poll_response
         if not isinstance(panel, DataTablePanel):
             return render(
                 request,
                 panel.region_template_name or panel.template_name,
                 panel.get_context_data(),
             )
-        _merge_current_url_state(request, panel)
         response = render(
             request, "panel_framework/table_response.html", panel.get_context_data()
         )
@@ -2382,5 +2415,6 @@ def _panel_view(
         "main_template_name": main_template_name,
     }
     response = _vary_on_htmx(_respond(request, resolved, template_name, page_context))
-    response.status_code = page_status
+    if page_status != 200:
+        response.status_code = page_status
     return response

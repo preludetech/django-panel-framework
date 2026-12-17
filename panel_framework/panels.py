@@ -8,6 +8,7 @@ built fresh for one request from a `PanelContext`, and it is what renders.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -39,6 +40,7 @@ from panel_framework.field_display import (
     label_for_field,
     lookup_field,
 )
+from panel_framework.row_keys import row_key_of
 from panel_framework.tables import DataTable, TableQuery
 
 __all__ = [
@@ -178,6 +180,12 @@ class Panel:
     #: The card drops its body padding because the body brings its own
     #: edge-to-edge content.
     card_flush: bool = False
+    #: Seconds between polls of this panel's region while the tab is visible,
+    #: or None to never poll. Independent of `refresh_events`.
+    poll_seconds: int | None = None
+    #: The label of the button a poll shows when the new items cannot be
+    #: swapped in place, and of the announcement when they can.
+    poll_prompt_label: str = "New items"
 
     def __init__(self, ctx: PanelContext) -> None:
         if self.model is not None and ctx.instance is None:
@@ -262,6 +270,30 @@ class Panel:
         raise Http404(f"Panel '{name}' not found")
 
     @property
+    def poll_page_param(self) -> str:
+        """The query parameter that holds the page number of this panel, or
+        an empty string for a panel that does not page."""
+        return ""
+
+    def get_poll_marker(self) -> str:
+        """A string that changes whenever this panel has something new to
+        show. A poll sends the marker it last saw, and an unchanged marker
+        gets a 204 so nothing on the page changes. The empty default never
+        matches, so a panel that does not override it renders on every poll.
+        """
+        return ""
+
+    def swaps_poll_in_place(self) -> bool:
+        """Whether a poll that finds a new marker swaps the region in place
+        (True) or shows a prompt for the user to click (False)."""
+        return True
+
+    @cached_property
+    def poll_marker(self) -> str:
+        """`get_poll_marker()`, computed once per request."""
+        return self.get_poll_marker()
+
+    @property
     def region_id(self) -> str:
         """The DOM id a targeted htmx refresh of this panel swaps.
 
@@ -313,6 +345,10 @@ class Panel:
             "region_id": self.region_id,
             "region_template_name": self.region_template_name,
             "refresh_events": self.refresh_events,
+            "poll_seconds": self.poll_seconds,
+            "poll_prompt_label": self.poll_prompt_label,
+            "poll_page_param": self.poll_page_param,
+            "poll_marker": self.poll_marker if self.poll_seconds else "",
         }
 
 
@@ -553,6 +589,30 @@ class DataTablePanel(Panel):
         """This table's own state from the request: page, search, sort and
         each filter's validated values."""
         return self.data_table.parse_query(self.request, self.table_key)
+
+    @property
+    def poll_page_param(self) -> str:
+        return f"{self.table_key}-page"
+
+    def get_poll_marker(self) -> str:
+        """A hash of the first page's row keys under the current search,
+        sort and filters, plus the number of rows."""
+        sequence = self.get_row_sequence(self.request)
+        rows = self.narrow(self.request)[1] if sequence is None else sequence
+        size = self.data_table.get_page_size()
+        count = len(rows) if isinstance(rows, Sequence) else rows.count()
+        keys = [row_key_of(row) for row in rows[:size]]
+        digest = hashlib.sha256("\n".join([*keys, str(count)]).encode())
+        return digest.hexdigest()[:16]
+
+    def swaps_poll_in_place(self) -> bool:
+        """True on the first page with no search and no filter set."""
+        query = self.table_query
+        return (
+            query.page in ("", "1")
+            and not query.search
+            and not any(query.filters.values())
+        )
 
     def get_export_scope_slug(self, request: HttpRequest) -> str:
         """A URL-safe fragment naming this panel's scope in its export

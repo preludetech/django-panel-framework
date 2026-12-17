@@ -507,6 +507,38 @@ class StubDetailTablePanel(DataTablePanel):
     table_key = "detail"
 
 
+class StubPollDataTable(StubDataTable):
+    """Newest rows first, two to a page, with a row detail on every row."""
+
+    page_size = 2
+    default_sort = ""
+    row_detail_template_name = "panel_framework/test_row_detail.html"
+
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return cast(QuerySet, _stub_model().objects.order_by("-pk"))
+
+
+class StubPollTablePanel(DataTablePanel):
+    title = "Polled"
+    data_table = StubPollDataTable
+    table_key = "polled"
+    poll_seconds = 1
+    poll_prompt_label = "New stubs"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubCreateAction()]
+
+
+class StubPollConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "stub-poll"
+    menu_label = "Stub poll"
+    panel = StubPollTablePanel
+
+
+POLL_CONFIG = [NavGroup("Poll", [StubPollConfig])]
+
+
 class StubBTablePanel(DataTablePanel):
     title = "B"
     data_table = StubPlainDataTable

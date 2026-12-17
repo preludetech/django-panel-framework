@@ -1,0 +1,212 @@
+"""Browser flow for a polled table panel.
+
+The stub poll view sits behind a login, so a `Client` signs in server-side and
+its session cookie is added to this test's browser context only. Clearing the
+cookies later is the logout.
+"""
+
+from __future__ import annotations
+
+import pytest
+import pytest_django.live_server_helper
+from playwright.sync_api import Locator, Page, Request, expect
+
+from django.conf import settings
+from django.contrib.sites.models import Site
+from django.test import Client
+
+from tests.helpers import make_staff_user, make_stub
+from tests.stub_panels import StubPollTablePanel
+
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+_POLL_PATH = "/test-panel/poll/stub-poll"
+_POLL_HEADER = "x-panel-poll-marker"
+# A poll runs every second, so a change shows within a few of them.
+_SHOWS_WITHIN_MS = 6000
+_QUIET_MS = 3500
+_ANNOUNCEMENTS = "window.__announcements"
+_RECORD_ANNOUNCEMENTS = """() => {
+    window.__announcements = [];
+    const status = document.querySelector('section[x-data="panelPoller"] [role="status"]');
+    new MutationObserver(() => {
+        if (status.textContent) window.__announcements.push(status.textContent);
+    }).observe(status, { childList: true, characterData: true, subtree: true });
+}"""
+_SET_VISIBILITY = """(state) => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+}"""
+
+
+class _PollCounter:
+    """The polls the page has sent."""
+
+    def __init__(self, page: Page) -> None:
+        self.count = 0
+        page.on("request", self._seen)
+
+    def _seen(self, request: Request) -> None:
+        if _POLL_HEADER in request.headers:
+            self.count += 1
+
+
+def _sign_in(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    client = Client()
+    client.force_login(make_staff_user())
+    page.context.add_cookies(
+        [
+            {
+                "name": settings.SESSION_COOKIE_NAME,
+                "value": client.cookies[settings.SESSION_COOKIE_NAME].value,
+                "url": live_server.url,
+            }
+        ]
+    )
+
+
+def _open(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    query: str = "",
+) -> None:
+    page.goto(f"{live_server.url}{_POLL_PATH}{query}")
+    expect(page.locator("#polled-table")).to_be_visible()
+
+
+def _row(page: Page, name: str) -> Locator:
+    """The link that names a row of the table."""
+    return page.locator("#polled-table table").get_by_role(
+        "link", name=name, exact=True
+    )
+
+
+def _check_in_place_swap_keeps_an_open_row_detail(page: Page) -> None:
+    detail = page.locator("#polled-table table").get_by_text("Detail for Row 5")
+    page.locator("#polled-table table").get_by_role(
+        "button", name="More about Row 5"
+    ).click()
+    expect(detail, "check 1: detail opens").to_be_visible()
+
+    make_stub(name="Fresh row")
+
+    expect(
+        _row(page, "Fresh row"),
+        "check 1: a new row is swapped in place",
+    ).to_be_visible(timeout=_SHOWS_WITHIN_MS)
+    expect(
+        detail,
+        "check 1: the open row detail stays open after the swap",
+    ).to_be_visible()
+
+
+def _check_prompt_on_page_two_and_under_a_filter(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    prompt = page.get_by_role("button", name=StubPollTablePanel.poll_prompt_label)
+    page.get_by_role("link", name="2", exact=True).first.click()
+    expect(page).to_have_url(f"{live_server.url}{_POLL_PATH}?polled-page=2")
+
+    make_stub(name="Second page trigger")
+
+    expect(prompt, "check 2: page two shows the prompt").to_be_visible(
+        timeout=_SHOWS_WITHIN_MS
+    )
+    expect(
+        _row(page, "Second page trigger"),
+        "check 2: page two is not swapped under the reader",
+    ).to_have_count(0)
+    prompt.click()
+    expect(
+        _row(page, "Second page trigger"),
+        "check 2: the prompt loads the first page",
+    ).to_be_visible()
+    expect(prompt, "check 2: the prompt goes once clicked").to_have_count(0)
+
+    _open(page, live_server, "?polled-kind=b")
+    make_stub(name="Filtered trigger", kind="b")
+
+    expect(prompt, "check 2: a filter shows the prompt").to_be_visible(
+        timeout=_SHOWS_WITHIN_MS
+    )
+
+
+def _check_no_polls_while_hidden(page: Page, polls: _PollCounter) -> None:
+    page.evaluate(_SET_VISIBILITY, "hidden")
+    sent = polls.count
+
+    page.wait_for_timeout(_QUIET_MS)
+
+    assert polls.count == sent, "check 3: a hidden tab sent a poll"
+    page.evaluate(_SET_VISIBILITY, "visible")
+    page.wait_for_function("() => true")
+    expect(page.locator("#polled-table")).to_be_visible()
+    page.wait_for_timeout(500)
+    assert polls.count == sent + 1, "check 3: coming back to the tab did not poll once"
+
+
+def _check_no_polls_while_a_dialog_is_open(page: Page, polls: _PollCounter) -> None:
+    page.get_by_role("button", name="Create Item").first.click()
+    expect(page.locator("#app-modal"), "check 4: the dialog opens").to_be_visible()
+    sent = polls.count
+
+    page.wait_for_timeout(_QUIET_MS)
+
+    assert polls.count == sent, "check 4: a poll was sent while a dialog was open"
+    page.keyboard.press("Escape")
+    expect(page.locator("#app-modal")).to_be_hidden()
+
+
+def _check_one_announcement(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    _open(page, live_server)
+    page.evaluate(_RECORD_ANNOUNCEMENTS)
+
+    make_stub(name="Announced row")
+
+    expect(
+        _row(page, "Announced row"),
+        "check 5: the row arrives",
+    ).to_be_visible(timeout=_SHOWS_WITHIN_MS)
+    page.wait_for_timeout(_QUIET_MS)
+    assert page.evaluate(_ANNOUNCEMENTS) == [StubPollTablePanel.poll_prompt_label], (
+        "check 5: new items were not announced exactly once"
+    )
+
+
+def _check_polling_stops_after_logout(page: Page, polls: _PollCounter) -> None:
+    page.context.clear_cookies()
+    page.wait_for_timeout(_QUIET_MS)
+    sent = polls.count
+
+    page.wait_for_timeout(_QUIET_MS)
+
+    assert polls.count == sent, "check 6: the page kept polling after logout"
+    expect(
+        page.locator("#polled-table"),
+        "check 6: the login page was swapped into the panel",
+    ).to_be_visible()
+
+
+def test_panel_polling_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    for number in range(1, 6):
+        make_stub(name=f"Row {number}")
+    _sign_in(page, live_server)
+    _open(page, live_server)
+    polls = _PollCounter(page)
+
+    _check_in_place_swap_keeps_an_open_row_detail(page)
+    _check_prompt_on_page_two_and_under_a_filter(page, live_server)
+    _open(page, live_server)
+    _check_no_polls_while_hidden(page, polls)
+    _check_no_polls_while_a_dialog_is_open(page, polls)
+    _check_one_announcement(page, live_server)
+    _check_polling_stops_after_logout(page, polls)

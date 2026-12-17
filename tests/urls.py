@@ -12,6 +12,7 @@ from django.apps import apps
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
+from django.shortcuts import redirect
 from django.urls import path, re_path
 
 from panel_framework.reference import component_reference
@@ -23,6 +24,7 @@ from panel_framework.views import (
     scope_root_view,
 )
 from tests.stub_panels import (
+    POLL_CONFIG,
     STUB_CONFIG,
     TABBED_CONFIG,
     may_create_workspace,
@@ -58,6 +60,21 @@ def _tabbed_view(
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:tabbed",
+    )
+
+
+def _poll_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    """The polled stub panel behind a login: a signed-out request is sent to
+    the login URL, as a host's login-required middleware does."""
+    if not request.user.is_authenticated:
+        return redirect("/test-panel/login/")
+    return panel_framework_view(
+        config=POLL_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:poll",
     )
 
 
@@ -297,6 +314,7 @@ urlpatterns = [
     ),
     re_path(r"^framework/(?P<path_string>.*)$", _framework_view, name="framework"),
     re_path(r"^tabbed/(?P<path_string>.*)$", _tabbed_view, name="tabbed"),
+    re_path(r"^poll/(?P<path_string>.*)$", _poll_view, name="poll"),
     re_path(
         r"^workspaces/(?P<workspace_slug>[\w-]+)/(?P<path_string>.*)$",
         _scoped_framework_view,

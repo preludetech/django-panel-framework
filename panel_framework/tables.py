@@ -15,6 +15,7 @@ from django.utils.functional import SimpleLazyObject
 from panel_framework.config import config
 from panel_framework.csv_safety import escape_csv_formula
 from panel_framework.filters import TableFilter
+from panel_framework.row_keys import row_key_of
 from panel_framework.templatetags.data_table_tags import getattr_str
 
 __all__ = [
@@ -731,6 +732,7 @@ def _row_dict(table: type[DataTable], row: object) -> dict[str, object]:
         and row_template_name is None
         and table.has_row_detail(row),
         "row_template_name": row_template_name,
+        "row_key": row_key_of(row),
         "row_id": "",
         "depth": 0,
         "parent_ids": (),

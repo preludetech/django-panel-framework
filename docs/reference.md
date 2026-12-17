@@ -70,11 +70,12 @@ reports each one that is missing. `manage.py check` runs them. An id in
 | `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
+| `panel_framework.E012` | error | a panel's `poll_seconds` is not `None` or a positive integer |
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
 
-The panel checks (E001 to E009) walk every `Panel` and `ListViewConfig` subclass reachable from the
+The panel checks (E001 to E009 and E012) walk every `Panel` and `ListViewConfig` subclass reachable from the
 root URLconf, which they import first. `panel_framework.W002` counts sites, so it runs only under
 `migrate` or `manage.py check --database default`.
 
@@ -112,6 +113,36 @@ foreign key from an entry to the page's instance. It also sets `refresh_events`,
 `empty_message`, `noun`, `max_entries` (the cap line replaces the Add trigger) and `layout`
 (`"list"`, the default, or `"table"`). It implements `get_entries()` and `get_summary(entry)`,
 which returns an `EditableListSummary(title, detail)`.
+
+### Polling a panel
+
+`Panel.poll_seconds` (default `None`) polls the panel's region every that many seconds while the
+tab is visible. `Panel.poll_prompt_label` (default `"New items"`) labels the button a poll can
+show, and the announcement a poll makes. Both are independent of `refresh_events`. `poll_seconds`
+must be `None` or a positive integer (`panel_framework.E012`).
+
+- `Panel.get_poll_marker()` returns a string that changes whenever there is something new. A
+  `DataTablePanel` hashes the first page's row keys under the current search, sort and filters,
+  plus the row count. The default on `Panel` is `""`, which never matches, so such a panel renders
+  on every poll.
+- A poll sends the marker it last saw in `X-Panel-Poll-Marker`, the page's query string and
+  `HX-Target`. An unchanged marker gets a 204 and nothing on the page changes.
+- Otherwise `Panel.swaps_poll_in_place()` decides. A `DataTablePanel` answers true on the first
+  page with no search and no filter. Then the region renders as it does for a `refresh_events`
+  refresh, out-of-band parts included, and the rows that were open in a row detail are open again,
+  matched by `data-row-key`. On any other page the response is only a button labelled
+  `poll_prompt_label`, swapped into the panel's prompt slot, and clicking it loads the first page
+  with the current filters.
+- New items are announced once, through a polite `role="status"` element that the panel renders
+  from load.
+- The `panelPoller` Alpine component sits on the panel's `<section>`. `visibilityPoller` drives it,
+  so it pauses while the tab is hidden and polls once on return. It skips a tick while a modal
+  dialog is open or a request from the panel is running. It stops for good on a 401, an
+  `HX-Redirect` or a redirect to another path, so a login page is never swapped into the panel.
+- The region carries the marker as `data-poll-marker`. A panel with its own region template that
+  does not render the `c-data-table` must set it on the region's root element.
+- A panel that keeps `panel_attrs` for its own `x-data` cannot also poll: both would need the
+  `<section>`'s `x-data`.
 
 ### Context
 
@@ -840,6 +871,7 @@ that names an unregistered `x-data` stays inert.
 | `panelDropdownMenu` | opens, closes and positions a dropdown menu; closes on Esc, outside click and scroll | `cotton/panel-dropdown-menu.html` |
 | `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
 | `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible | the menu count in `panel_framework/partials/sidebar_nav.html` |
+| `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, and keeps open row details open | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |
 | `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |

@@ -41,3 +41,11 @@ class RowKey:
     def names(self, model: type[Model]) -> bool:
         """Whether this key is for a row of `model`."""
         return self.model_label == model._meta.label_lower
+
+
+def row_key_of(row: object) -> str:
+    """A stable name for one row of a table: its `RowKey` when the row is a
+    model instance, else its `pk` attribute, else the empty string."""
+    if isinstance(row, Model):
+        return str(RowKey.of(row))
+    return str(getattr(row, "pk", ""))
