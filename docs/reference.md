@@ -416,6 +416,7 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `prepare_export_rows(request, rows)` | classmethod called once per export chunk, before that chunk's cells are read; set per-row attributes your export columns read, loading related data for the whole chunk instead of one query per row. Does nothing by default |
 | `get_row_label(row)` | the accessible name of the row's selection checkbox |
 | `empty_message`, `empty_no_results`, `empty_state_template_name` | the empty states |
+| `get_end_note(request, query, page_obj)` | classmethod: a line shown below the footer on the last page, and under the empty-state message when there are no rows. Empty by default, which shows nothing |
 | `page_size` | rows per page, else `PANEL_TABLE_PAGE_SIZE` |
 | `compact` | shorter rows from `md` up |
 | `align_top` | every cell, the row-detail toggle's included, sits at the top of its row, for rows whose cells wrap to different heights |

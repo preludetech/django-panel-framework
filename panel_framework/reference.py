@@ -46,7 +46,7 @@ from panel_framework.panels import (
     neighbour_index,
     table_region_context,
 )
-from panel_framework.tables import Column, DataTable
+from panel_framework.tables import Column, DataTable, TableQuery
 from panel_framework.widgets import PanelClearableFileInput, SearchChoiceInput
 
 __all__ = [
@@ -245,6 +245,14 @@ class ChildRowsExampleTable(_ExampleTable):
 
 class CompactExampleTable(_ExampleTable):
     compact = True
+
+
+class EndNoteExampleTable(_ExampleTable):
+    @classmethod
+    def get_end_note(
+        cls, request: HttpRequest, query: TableQuery, page_obj: Page
+    ) -> str:
+        return "History starts on 1 March 2026."
 
 
 class FreeInputFiltersExampleTable(_ExampleTable):
@@ -475,6 +483,13 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             EXAMPLE_ITEMS,
             "compact",
             "data-table-compact-region",
+        ),
+        "end_note": _render_table(
+            request,
+            EndNoteExampleTable,
+            EXAMPLE_ITEMS,
+            "endnote",
+            "data-table-end-note-region",
         ),
         "free_input_filters": _render_free_input_filters_table(request),
     }

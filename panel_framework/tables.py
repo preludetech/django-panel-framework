@@ -561,6 +561,16 @@ class DataTable:
         return Paginator(queryset, cls.get_page_size()).get_page(query.page)
 
     @classmethod
+    def get_end_note(
+        cls, request: HttpRequest, query: TableQuery, page_obj: Page
+    ) -> str:
+        """A line shown after the last row, and under the empty-state message
+        when the table has no rows. The footer shows it on the last page only,
+        so a table returns it for every page and may read `page_obj` to decide
+        anyway. An empty string shows nothing."""
+        return ""
+
+    @classmethod
     def get_context(
         cls,
         request: HttpRequest,
@@ -695,6 +705,7 @@ class DataTable:
             "empty_state_template_name": cls.empty_state_template_name,
             "empty_message": cls.empty_message,
             "empty_no_results": cls.empty_no_results,
+            "end_note": cls.get_end_note(request, query, page_obj),
             "sheet_hidden_inputs": hidden_inputs(
                 request, query, exclude=("page", "sort", *filter_keys)
             ),

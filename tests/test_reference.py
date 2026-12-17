@@ -133,6 +133,7 @@ def test_examples_partial_has_no_duplicate_ids() -> None:
         "data-table-row-detail",
         "data-table-child-rows",
         "data-table-compact",
+        "data-table-end-note",
         "data-table-post-button",
     ],
 )

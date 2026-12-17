@@ -35,6 +35,7 @@ from panel_framework.tables import (
     Column,
     DataTable,
     ExportColumn,
+    TableQuery,
     list_page_links,
     page_links,
 )
@@ -2572,3 +2573,96 @@ def test_a_search_fields_text_is_not_carried_by_the_filter_form(
     for search in document.cssselect("[data-filter-search]"):
         (form,) = search.xpath("ancestor::form")
         assert search not in form.cssselect("[name]")
+
+
+class _EndNoteDataTable(StubDataTable):
+    page_size = 2
+
+    @classmethod
+    def get_end_note(
+        cls, request: HttpRequest, query: TableQuery, page_obj: Page
+    ) -> str:
+        return "History starts on 1 May 2026."
+
+
+class _EndNoteTablePanel(DataTablePanel):
+    title = "End note"
+    data_table = _EndNoteDataTable
+    table_key = "endnote"
+
+
+class _NoEndNoteTablePanel(DataTablePanel):
+    title = "No end note"
+    data_table = StubDataTable
+    table_key = "noendnote"
+
+
+def _render_end_note_table(
+    panel_class: type[DataTablePanel], query_string: str = ""
+) -> lxml.html.HtmlElement:
+    panel = panel_class(
+        PanelContext(
+            request=RequestFactory().get(f"/p?{query_string}"),
+            instance=None,
+            base_url="/p",
+            name="",
+            config=SectionConfigBase,
+            page_url="/p",
+        )
+    )
+    html = render_to_string(
+        panel.region_template_name, panel.get_context_data(), request=panel.request
+    )
+    return lxml.html.fromstring(html)
+
+
+def test_a_table_has_no_end_note_by_default(mock_site_context: Site) -> None:
+    make_stub(name="row-a")
+
+    document = _render_end_note_table(_NoEndNoteTablePanel)
+
+    assert document.cssselect('[data-testid="table-end-note"]') == []
+
+
+def test_the_default_end_note_is_empty() -> None:
+    assert (
+        DataTable.get_end_note(RequestFactory().get("/p"), mock.Mock(), mock.Mock())
+        == ""
+    )
+
+
+def test_an_end_note_shows_after_the_last_row_on_the_last_page(
+    mock_site_context: Site,
+) -> None:
+    for name in ("row-a", "row-b", "row-c"):
+        make_stub(name=name)
+
+    document = _render_end_note_table(_EndNoteTablePanel, "endnote-page=2")
+
+    (note,) = document.cssselect('[data-testid="table-end-note"]')
+    assert note.text_content().strip() == "History starts on 1 May 2026."
+
+
+def test_an_end_note_is_not_shown_on_an_earlier_page(mock_site_context: Site) -> None:
+    for name in ("row-a", "row-b", "row-c"):
+        make_stub(name=name)
+
+    document = _render_end_note_table(_EndNoteTablePanel, "endnote-page=1")
+
+    assert document.cssselect('[data-testid="table-end-note"]') == []
+
+
+def test_an_end_note_shows_in_the_empty_state(mock_site_context: Site) -> None:
+    document = _render_end_note_table(_EndNoteTablePanel)
+
+    (note,) = document.cssselect('table [data-testid="table-end-note"]')
+    assert note.text_content().strip() == "History starts on 1 May 2026."
+
+
+def test_an_end_note_shows_under_the_no_results_message(
+    mock_site_context: Site,
+) -> None:
+    document = _render_end_note_table(_EndNoteTablePanel, "endnote-q=zzz")
+
+    (note,) = document.cssselect('table [data-testid="table-end-note"]')
+    assert note.text_content().strip() == "History starts on 1 May 2026."

@@ -7,6 +7,24 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - panel_framework/panels/_data_table_region_base.html
+  - panel_framework/partials/table_empty.html
+  - panel_framework/partials/table_footer.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `DataTable.get_end_note(request, query, page_obj)`, a classmethod returning `""` by default. A non-empty line shows as a muted `data-testid="table-end-note"` paragraph below the footer's count and pager on the last page, and under the empty-state message when the table has no rows. A host that shadows `partials/table_footer.html`, `partials/table_empty.html`, `cotton/data-table.html` or `panels/_data_table_region_base.html` passes `end_note` through and renders it.
+
 ## [0.25.0] - 2026-12-17
 
 ```yaml

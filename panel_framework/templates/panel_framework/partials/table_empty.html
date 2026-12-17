@@ -4,7 +4,8 @@ matched, so the way back is offered, named for what the table declares: "Clear
 filters" when it has filters, "Clear search" when search is all it has. A page emptied by the filters' own
 defaults offers every choice instead, since clearing would return to those
 defaults. Otherwise there is nothing yet, and only the message shows: the page
-header already holds the add action.
+header already holds the add action. A table's end note, when it has one,
+shows under whichever message renders.
 {% endcomment %}
 {% if any_filter_set or query.search %}
     {% querystring request.GET clear_changes clear_search_changes as qs %}
@@ -19,3 +20,4 @@ header already holds the add action.
 {% else %}
     <c-panel-empty-state message="{{ empty_message }}" />
 {% endif %}
+{% if end_note %}<p class="pb-6 text-sm text-muted" data-testid="table-end-note">{{ end_note }}</p>{% endif %}

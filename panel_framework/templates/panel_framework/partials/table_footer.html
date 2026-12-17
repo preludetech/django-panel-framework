@@ -6,7 +6,8 @@ body already says so. A static table includes it with just `entry_count`,
 to keep its own query string and address bar in step with the page. A paged
 list inside a padded card body passes `flush="true"`, which drops the side
 padding so the count lines up with the list, and `pagination` from
-`list_page_links`.
+`list_page_links`. An `end_note` shows as a muted line below the count and
+pager, on the last page only.
 {% endcomment %}
 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 {% if flush %}pt-3{% else %}px-4 py-3 sm:px-6{% endif %}">
     {% include "panel_framework/partials/entry_count.html" %}
@@ -19,3 +20,6 @@ padding so the count lines up with the list, and `pagination` from
                         :push_url="push_url"
                         class="" />
 </div>
+{% if end_note and not page_obj.has_next %}
+    <p class="text-sm text-muted {% if flush %}pt-1{% else %}px-4 pb-3 sm:px-6{% endif %}" data-testid="table-end-note">{{ end_note }}</p>
+{% endif %}

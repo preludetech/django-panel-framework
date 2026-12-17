@@ -40,6 +40,8 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   for the chunk instead of querying per row. It runs while the CSV streams, after middleware has
   finished, so a lookup that relies on request-scoped state must scope itself. Does nothing by default.
 - `empty_message`, `empty_no_results` and `empty_state_template_name`.
+- `get_end_note(request, query, page_obj)`: a classmethod returning a muted line that closes the table,
+  shown below the footer on the last page and under the empty-state message. Empty by default.
 
 `TableQuery` is one table's own slice of the query string: search, sort, page and filters, all
 prefixed with the table's `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`). Two tables on one

@@ -633,6 +633,11 @@ somewhere on the page to land.
             {{ data_tables.compact }}
         </div>
 
+        <div id="data-table-end-note">
+            <p class="text-sm text-muted">Use <code>get_end_note</code> for a line that closes the table: it shows below the footer on the last page, and under the message when the table is empty.</p>
+            {{ data_tables.end_note }}
+        </div>
+
         <div id="data-table-post-button">
             <p class="text-sm text-muted">Use <code>post</code> on <code>c-panel-button-table-cell</code> when a row action needs no dialog: the click posts to the action and the page refreshes from its events.</p>
             <c-data-table-actions><c-panel-button-table-cell url="#" post="true" label="Deactivate" /></c-data-table-actions>
