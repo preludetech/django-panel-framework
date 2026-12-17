@@ -101,6 +101,18 @@ mounted through `panel_framework_view`.
 
 - `ListViewConfig`: a section's table page, with its quick view. It declares `list_view` (the
   table panel) and a `table_key`. Without a `table_key` it fails `panel_framework.E004`.
+  A list section with several tables overrides `get_tabs(request)` to return `ListTab`s, in
+  order, and leaves `list_view` unset. A `ListTab` holds `name` (the URL segment, unique in the
+  section), `label`, `list_view`, `table_key`, `actions` (a callable from the request to that
+  tab's action instances) and `refresh_events`. The first tab is served at the section's own URL,
+  the others at `<section>/__tab/<name>`; an unknown name is a 404. Give each tab its own
+  `table_key`, so search, filter, sort and page state are never shared. A header action shows
+  only on the tab whose `actions` returns it. The tab row sits at the foot of the page header
+  band, and a click swaps the whole `#main-content`, since the header's actions change with the
+  tab. With no tabs, or one, the section is the single table from `list_view`, `table_key`,
+  `get_actions` and `refresh_events`. `get_bulk_actions` and `get_cell_context` are shared by
+  every tab. A section's own `get_action` does not resolve on a tab: a tab's actions come from
+  its `actions` callable.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`,
   usually a `PanelStack` or `TabSet`, bound to the instance on every request.
 - `InstanceView`: `get_actions()` holds the actions that belong to the instance as a whole and

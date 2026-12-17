@@ -139,7 +139,9 @@ Each section is a class that subclasses a config in `panel_framework.views` and 
 through `panel_framework_view(sections, request, path_string, url_name=...)`.
 
 - `ListViewConfig`: a section's table page. It declares `list_view` (the table panel), a
-  `table_key`, and optionally `quick_view`. `get_back_link(request, instance)` returns the
+  `table_key`, and optionally `quick_view`. A section with several tables overrides
+  `get_tabs(request)` to return `ListTab`s and leaves `list_view` unset; see "List section tabs"
+  below. `get_back_link(request, instance)` returns the
   `(label, url)` an instance page's back link goes to, or `None` for the section's own list.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`.
 - `InstanceView`: `get_actions()` returns the actions that belong to the instance as a whole.
@@ -816,3 +818,29 @@ that names an unregistered `x-data` stays inert.
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
 | `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |
 | `liveForm` | drives a live `FormPanel`: debounces typing, fires `liveSave`, tracks the save state for the footer status, and guards navigation while a save is pending or failed | `panel_framework/panels/form_panel.html`, when `live` is true |
+
+## List section tabs
+
+A `ListViewConfig` whose `get_tabs(request)` returns `ListTab`s shows one table per tab. Each
+`ListTab` holds:
+
+| Attribute | Meaning |
+| --- | --- |
+| `name` | the URL segment, unique within the section |
+| `label` | the tab's title |
+| `list_view` | the tab's `DataTable` |
+| `table_key` | namespaces the tab's query parameters, so tabs never share search, filter, sort or page state |
+| `actions` | a callable from the request to that tab's action instances; a header action shows only on the tab that returns it |
+| `refresh_events` | the events that make the tab's table fetch itself again |
+
+The first tab is served at the section's own URL and the others at `<section>/__tab/<name>`; an
+unknown name is a 404, and so is `__tab` on a section without tabs. The tab row sits at the foot
+of the page header band and a click swaps the whole `#main-content`. With no tabs, or one, the
+section is the single table from `list_view`, `table_key`, `get_actions` and `refresh_events`.
+`get_bulk_actions` and `get_cell_context` apply to every tab.
+
+## Form field headings
+
+A form class may set `field_headings`, a dict from a field name to a heading. The default form
+template (`partials/form.html`) draws each heading as an `<h3>` panel heading before its field.
+Fields the dict does not name get none.

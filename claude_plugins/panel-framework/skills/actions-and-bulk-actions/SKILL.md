@@ -230,6 +230,11 @@ rule that no two buttons in a row share a bare verb.
   :field="field">`. A checkbox sits on one row before its label (`[ ] Verified`), with no colon;
   every other control has its label above. A template that lays out its own form fields uses the
   component too, and puts anything that belongs to one field (a notice under it) in its slot.
+- A long form groups its fields under headings. The default form template
+  (`partials/form.html`) reads a `field_headings` dict on the form class, mapping a field name to
+  the heading drawn above that field: `field_headings = {"nickname": "Extras"}` puts an `<h3>`
+  panel heading before `nickname`. A field the dict does not name has none, and a form with no
+  `field_headings` draws none. A heading opens a group, so name the first field of each group.
 - A form in a panel puts its submit button(s) in the card footer (the `actions` slot, right-aligned
   above the rule, where Deactivate sits), never beside or under the fields. The fields and their
   error lines stay in the body. `FormPanel`'s template renders `partials/inline_record_form.html` in
