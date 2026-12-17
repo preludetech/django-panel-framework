@@ -74,6 +74,7 @@ from panel_framework.tables import Column, DataTable, ExportColumn
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
+    ListTab,
     ListViewConfig,
     NavGroup,
     SectionConfigBase,
@@ -1230,6 +1231,102 @@ class StubMenulessConfig(RecordingCapabilityConfig, ListViewConfig):
 
 
 STUB_CONFIG = [NavGroup("Stubs", [StubListConfig, StubBaseConfig])]
+
+
+class StubTabbedDataTable(StubDataTable):
+    """The stub rows with plain text cells, for the tabs of a tabbed section."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                template_name="cotton/data-table-cells/text.html",
+                attr="name",
+                sortable=True,
+                card="primary",
+            ),
+            Column(
+                header="Kind",
+                template_name="cotton/data-table-cells/text.html",
+                attr="get_kind_display",
+                card="secondary",
+            ),
+        ]
+
+
+class StubTabbedActiveDataTable(StubTabbedDataTable):
+    """The second tab's table: only the active rows."""
+
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return cast(
+            QuerySet, _stub_model().objects.filter(is_active=True).order_by("name")
+        )
+
+
+class StubTabNoteAction(PanelAction):
+    """A header action built with the tab it serves, so one class serves two tabs."""
+
+    action_name = "note"
+    trigger_template_name = "panel_framework/test_action_url.html"
+
+    def __init__(self, tab_name: str) -> None:
+        self.tab_name = tab_name
+        self.label = f"Note on {tab_name}"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        return HttpResponse(f"note for {self.tab_name}")
+
+
+class StubTabRowAction(PanelAction):
+    """A row-scoped action: its URL reaches each row's trigger through
+    `row_action_urls`."""
+
+    label = "Row action"
+    action_name = "row_note"
+    renders_in_footer = False
+
+    def __init__(self, tab_name: str) -> None:
+        self.tab_name = tab_name
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        return HttpResponse(f"row note for {self.tab_name}")
+
+
+class StubTabbedConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list section with two tabs, each with its own table, key and actions."""
+
+    url_name = "tabbed"
+    menu_label = "Tabbed"
+    model = None
+
+    @classmethod
+    def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
+        return [
+            ListTab(
+                name="all",
+                label="All items",
+                list_view=StubTabbedDataTable,
+                table_key="all_items",
+                actions=lambda request: [
+                    StubTabNoteAction("all"),
+                    StubTabRowAction("all"),
+                ],
+                refresh_events=("allChanged",),
+            ),
+            ListTab(
+                name="active",
+                label="Active items",
+                list_view=StubTabbedActiveDataTable,
+                table_key="active_items",
+                actions=lambda request: [StubTabRowAction("active")],
+                refresh_events=("activeChanged",),
+            ),
+        ]
+
+
+TABBED_CONFIG = [NavGroup("Tabbed", [StubTabbedConfig])]
 
 MENULESS_CONFIG = [NavGroup("Menuless", [StubMenulessConfig, StubListConfig])]
 

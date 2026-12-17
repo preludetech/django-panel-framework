@@ -34,6 +34,13 @@ def tone(value: str) -> str:
 
 
 @register.filter
+def field_heading(form: object, field_name: str) -> str:
+    """The heading a form names for a field in its `field_headings`, or ""."""
+    headings: dict[str, str] = getattr(form, "field_headings", {})
+    return headings.get(field_name, "")
+
+
+@register.filter
 def heading_level(value: str, default: str) -> str:
     """Fall back to `default` unless `value` is a heading level 1-6."""
     return value if str(value) in HEADING_LEVELS else default

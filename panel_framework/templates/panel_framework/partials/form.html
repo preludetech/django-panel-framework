@@ -1,5 +1,9 @@
+{% load panel_tags %}
 <div class="space-y-4     text-left">
     {% for field in form %}
+        {% with heading=form|field_heading:field.name %}
+            {% if heading %}<c-panel-heading tag="h3">{{ heading }}</c-panel-heading>{% endif %}
+        {% endwith %}
         <c-panel-form-field :field="field" />
     {% endfor %}
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import itertools
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -81,6 +81,7 @@ __all__ = [
     "BaseViewConfig",
     "HeaderStat",
     "InstanceView",
+    "ListTab",
     "ListViewConfig",
     "ListViewPanel",
     "NavGroup",
@@ -326,6 +327,38 @@ class SectionConfigBase:
         return {"who_to_ask": "Ask an administrator."}
 
 
+#: The URL segment before a tab's name: `<section>/__tab/<name>`. It starts
+#: with two underscores so it can never be an instance's primary key.
+TAB_SEGMENT = "__tab"
+
+
+def _no_actions(request: HttpRequest) -> list[PanelAction]:
+    return []
+
+
+@dataclass(frozen=True)
+class ListTab:
+    """One tab of a list section: its own table, query parameters, actions and
+    refresh events.
+
+    `name` is the URL segment and must be unique within the section. The
+    first tab is served at the section's own URL, the others at
+    `<section>/__tab/<name>`. `table_key` namespaces the tab's query
+    parameters, so switching tabs never shares search, filter, sort or page
+    state. `actions` is called once per request and returns that tab's
+    action instances, so one action class can serve two tabs with different
+    constructor arguments; a header action shows only on the tab that
+    returns it.
+    """
+
+    name: str
+    label: str
+    list_view: type[DataTable]
+    table_key: str
+    actions: Callable[[HttpRequest], list[PanelAction]] = _no_actions
+    refresh_events: tuple[str, ...] = ()
+
+
 class ListViewConfig(SectionConfigBase):
     """A section that lists rows in a table, each linking to an instance view."""
 
@@ -342,6 +375,14 @@ class ListViewConfig(SectionConfigBase):
 
     @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return []
+
+    @classmethod
+    def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
+        """The section's tabs, in order. Empty means one table, from
+        `list_view`, `table_key`, `get_actions` and `refresh_events`. With
+        tabs, each tab's own table, key, actions and refresh events replace
+        those, and `list_view` may stay unset."""
         return []
 
     @classmethod
@@ -468,8 +509,15 @@ class ListViewPanel(DataTablePanel):
     bulk_actions: list[BulkAction] = []
     cell_context: dict[str, object] = {}
     config: type[ListViewConfig]
+    #: The tab this table belongs to, or None on an untabbed section.
+    tab: ListTab | None = None
+    #: One entry per tab of the section (name, title, url, active, count),
+    #: for the header band's tab strip. Empty on an untabbed section.
+    tabs: list[dict[str, object]] = []
 
     def get_export_queryset(self, request: HttpRequest) -> QuerySet:
+        if self.tab is not None:
+            return self.tab.list_view.get_queryset(request)
         return self.config.get_export_queryset(request)
 
     def before_export(self, request: HttpRequest, rows: QuerySet) -> QuerySet:
@@ -576,7 +624,11 @@ def _resolve_action(
 ) -> _ResolvedAction:
     """An action addressed on the current panel, or on the page it roots."""
     if current is root:
-        if issubclass(section, ListViewConfig) and instance_view is None:
+        if (
+            issubclass(section, ListViewConfig)
+            and instance_view is None
+            and not (isinstance(root, ListViewPanel) and root.tab is not None)
+        ):
             action = section.get_action(request, name)
             if action is not None:
                 return _ResolvedAction(action, root.ctx)
@@ -594,6 +646,29 @@ def _resolve_action(
     raise Http404(f"Action '{name}' not found")
 
 
+def _tab_url(section_url: str, tabs: list[ListTab], tab: ListTab) -> str:
+    """The URL a tab is served at: the section's own for the first tab."""
+    if tab is tabs[0]:
+        return section_url
+    return f"{section_url}/{TAB_SEGMENT}/{tab.name}"
+
+
+def _pick_tab(tabs: list[ListTab], parts: list[str]) -> tuple[ListTab, int]:
+    """The tab a path addresses and the index of the first part after it.
+
+    The section's own path addresses the first tab; `__tab/<name>` addresses
+    the one named, and an unknown name is a 404.
+    """
+    if parts[1:2] != [TAB_SEGMENT]:
+        return tabs[0], 1
+    if len(parts) < 3:
+        raise Http404(f"Missing name after '{TAB_SEGMENT}'")
+    for tab in tabs:
+        if tab.name == parts[2]:
+            return tab, 3
+    raise Http404(f"Unknown tab '{parts[2]}'")
+
+
 def _bind_root(
     request: HttpRequest,
     section: SectionConfig,
@@ -604,7 +679,14 @@ def _bind_root(
     is one, and the index of the first path part after the root."""
     if issubclass(section, ListViewConfig):
         if len(parts) == 1 or parts[1].startswith("__"):
-            if section.list_view is None:
+            tabs = section.get_tabs(request)
+            tab: ListTab | None = None
+            consumed = 1
+            if parts[1:2] == [TAB_SEGMENT] and not tabs:
+                raise Http404(f"{section.__name__} has no tabs")
+            if tabs:
+                tab, consumed = _pick_tab(tabs, parts)
+            elif section.list_view is None:
                 # A section outside the menu is reached only from other
                 # pages, so a guessed list URL is a missing page. One the
                 # menu links to is misconfigured and must fail loudly.
@@ -614,6 +696,9 @@ def _bind_root(
                         "list_view; set list_view, or in_menu = False"
                     )
                 raise Http404(f"{section.__name__} has no list page")
+            base_url = (
+                _tab_url(section_url, tabs, tab) if tab is not None else section_url
+            )
             # No check_request here, as today: the list root binds (and the
             # unauthenticated stub playwright tests browse it) before any
             # access check runs.
@@ -621,20 +706,36 @@ def _bind_root(
                 PanelContext(
                     request=request,
                     instance=None,
-                    base_url=section_url,
+                    base_url=base_url,
                     name="",
                     config=section,
                     scope=section.get_scope(request),
-                    page_url=section_url,
+                    page_url=base_url,
                 )
             )
-            table.data_table = section.list_view
-            table.table_key = section.table_key
-            table.actions = section.get_actions(request)
+            if tab is not None:
+                table.tab = tab
+                table.tabs = [
+                    {
+                        "name": each.name,
+                        "title": each.label,
+                        "url": _tab_url(section_url, tabs, each),
+                        "active": each is tab,
+                        "count": None,
+                    }
+                    for each in tabs
+                ]
+                table.data_table = tab.list_view
+                table.table_key = tab.table_key
+                table.actions = tab.actions(request)
+            else:
+                table.data_table = section.list_view
+                table.table_key = section.table_key
+                table.actions = section.get_actions(request)
             table.bulk_actions = section.get_bulk_actions(request)
             table.cell_context = section.get_cell_context(request)
             table.config = section
-            return table, None, 1
+            return table, None, consumed
         instance_view = section.get_instance_view(request, parts[1])
         instance_view.section = section
         instance_base_url = f"{section_url}/{parts[1]}"
@@ -1365,6 +1466,8 @@ def _main_for(
         list_actions = [
             action for action in root.available_actions if action.renders_in_footer
         ]
+        tab = root.tab if isinstance(root, ListViewPanel) else None
+        refresh_events = tab.refresh_events if tab else section.refresh_events
         return (
             "panel_framework/views/list_view.html",
             {
@@ -1374,8 +1477,9 @@ def _main_for(
                 "ctx": root.ctx,
                 # Space-separated event names: simple identifiers, so no JSON
                 # escaping is needed in the data-* attribute.
-                "refresh_events": " ".join(section.refresh_events),
+                "refresh_events": " ".join(refresh_events),
                 "refresh_url": root.ctx.base_url,
+                "tabs": root.tabs if isinstance(root, ListViewPanel) else [],
                 "intro_template_name": section.intro_template_name,
                 "intro": section.get_intro_context(request),
             },

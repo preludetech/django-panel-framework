@@ -1,10 +1,20 @@
 {% extends "panel_framework/views/_main_base.html" %}
 {% load panel_tags %}
 
+{% comment %}
+A tabbed list section draws its tab row at the foot of the header band, as an
+instance page does, so the band's bottom padding gives way to it. A tab click
+swaps the whole main content, since the heading's actions belong to the tab.
+{% endcomment %}
+{% block page_header_padding %}{% if main.tabs|length > 1 %}pb-0{% else %}pb-5{% endif %}{% endblock page_header_padding %}
+
 {% block page_header %}
     <c-panel-page-header title="{{ main.heading }}" panel_toggle="true">
         <c-slot name="actions">{% for action in main.actions %}{% render_action action main.ctx %}{% endfor %}</c-slot>
     </c-panel-page-header>
+    {% if main.tabs|length > 1 %}
+        {% include "panel_framework/panels/_tab_nav.html" with tabs=main.tabs title=main.heading in_band=True swap_main=True only %}
+    {% endif %}
 {% endblock page_header %}
 
 {% block main %}

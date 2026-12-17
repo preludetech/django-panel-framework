@@ -24,6 +24,7 @@ from panel_framework.views import (
 )
 from tests.stub_panels import (
     STUB_CONFIG,
+    TABBED_CONFIG,
     may_create_workspace,
     creator_workspace_create_form,
     scoped_stub_config,
@@ -46,6 +47,17 @@ def _framework_view(
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:framework",
+    )
+
+
+def _tabbed_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    return panel_framework_view(
+        config=TABBED_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:tabbed",
     )
 
 
@@ -284,6 +296,7 @@ urlpatterns = [
         name="scoped_activating",
     ),
     re_path(r"^framework/(?P<path_string>.*)$", _framework_view, name="framework"),
+    re_path(r"^tabbed/(?P<path_string>.*)$", _tabbed_view, name="tabbed"),
     re_path(
         r"^workspaces/(?P<workspace_slug>[\w-]+)/(?P<path_string>.*)$",
         _scoped_framework_view,

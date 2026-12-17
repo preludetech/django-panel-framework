@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
+import lxml.html
 import pytest
 
 from django import forms
+from django.template.loader import render_to_string
 
 from panel_framework.forms import REASON_LENGTH, ReasonForm
 
@@ -143,3 +145,32 @@ def test_no_field_renders_the_required_attribute_and_required_ones_are_aria_requ
     assert " required" not in html
     assert html.count('aria-required="true"') == 2
     assert "aria-required" not in str(ReasonForm())
+
+
+class _TwoFieldForm(forms.Form):
+    name = forms.CharField()
+    nickname = forms.CharField()
+
+
+class _HeadedForm(_TwoFieldForm):
+    field_headings = {"nickname": "Extras"}
+
+
+def _render_default_form(form: forms.Form) -> lxml.html.HtmlElement:
+    html = render_to_string("panel_framework/partials/form.html", {"form": form})
+    return lxml.html.fragment_fromstring(html, create_parent="div")
+
+
+def test_the_default_form_renders_a_heading_before_the_named_field() -> None:
+    document = _render_default_form(_HeadedForm())
+
+    (heading,) = document.cssselect("h3.panel-heading")
+    next_input = heading.getnext().cssselect("input")[0]
+    assert heading.text_content() == "Extras"
+    assert next_input.get("name") == "nickname"
+
+
+def test_the_default_form_renders_no_heading_without_field_headings() -> None:
+    document = _render_default_form(_TwoFieldForm())
+
+    assert document.cssselect(".panel-heading") == []
