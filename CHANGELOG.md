@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths:
+  - cotton/panel-callout.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Fixed
+
+- `panel-callout` showed a bullet before a list in its slot even when the list held a single item, such as Django's one-item `non_field_errors` list. A one-item `<ul>` or `<ol>` now renders without a marker, level with the title text; a list of two or more items keeps its markers. A host that overrides the callout or builds its own stylesheet from the framework's templates rebuilds it.
+
 ## [0.20.0] - 2026-12-17
 
 ```yaml

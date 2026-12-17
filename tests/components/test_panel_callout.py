@@ -76,3 +76,24 @@ def test_framework_default_renders_the_title_escaped_once() -> None:
 
     assert "We couldn&#x27;t save" in html or "We couldn't save" in html
     assert "&amp;" not in html
+
+
+def _slot_container(box: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
+    return box.xpath("//strong/.. | //div[contains(@class, 'space-y-3')]")[0]
+
+
+def test_framework_default_drops_the_marker_of_a_single_item_list() -> None:
+    """A one-item list in the slot used to show a disc before its text."""
+    box = _default(slot="<ul><li>Check your email.</li></ul>")
+
+    assert "[&_:is(ul,ol):has(>li:only-child)]:list-none" in _classes(
+        _slot_container(box)
+    )
+
+
+def test_framework_default_keeps_the_bullets_of_a_longer_list() -> None:
+    """Only a one-item list loses its marker: the class is conditional on one child."""
+    classes = _classes(_slot_container(_default(slot="<ul><li>a</li><li>b</li></ul>")))
+
+    assert "[&_:is(ul,ol)]:list-none" not in classes
+    assert "[&_:is(ul,ol)]:list-inside" in classes
