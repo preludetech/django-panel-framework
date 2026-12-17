@@ -27,6 +27,8 @@ what the host's own templates, content and configuration decide.
 - A table with action columns has `cards_when_narrow` on: it shows as cards at 768 and beside an
   open quick view, with no button cut off or behind a sideways scroll. In a table that scrolls
   sideways, every person's name is readable.
+- After a dialog's success refreshes a table, the table shows the same page, sort and filters as
+  before, and the address bar keeps its query.
 - The table toolbar is one row at tablet and desktop widths. If the filters wrap it, the table has
   too many filters.
 - An error or a warning in a host panel, sheet or quick view is a toned callout with its icon,

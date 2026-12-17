@@ -83,6 +83,11 @@ but not offered still resolves, so a stale submit is refused with a reason, not 
 `is_available(ctx)` is both. A trigger that is not available does not render, and the server
 refuses a hand-built request for it all the same.
 
+A record that changed under the person, so the action no longer applies (someone else already made
+the change), is refused in the dialog: the row lookup still finds the record, and `handle_submit`
+calls `refuse` with a title naming what already happened and a message saying nothing was changed.
+A 404 is for a record that does not exist or lies outside the person's scope.
+
 How the host words capabilities and which models they cover is the host's: read the skill named by
 the `Host panel skill` key in `.claude/panel-framework/config.md`. When the key is blank, report it
 as missing and apply only the rules above.
