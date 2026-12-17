@@ -90,7 +90,9 @@ component for its job:
   the text "None"). Empty shows the initials, which stay under the picture as the fallback when
   the image fails to load. An avatar is drawn once per person per row group: a nested row naming
   the same person as the row it expands keeps the name and drops the avatar with
-  `<c-panel-avatar-chip avatar_hidden=True>`. The avatar shows by default.
+  `<c-panel-avatar-chip avatar_hidden=True>`. The avatar shows by default. The name and second line truncate by default; a row with the room
+  for a long name (a record's overview at phone width) shows it whole with
+  `<c-panel-avatar-chip name_wrap=True>`, which `<c-panel-person-link name_wrap=True>` passes on.
 - A way back: `<c-panel-back-link>`.
 - A text action ("Edit", "Change", "Clear all"): `<c-panel-button variant="link">`.
 - A clickable row, a sort header or a filter choice: the row-link style (`no-underline

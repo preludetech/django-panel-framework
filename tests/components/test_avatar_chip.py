@@ -241,3 +241,48 @@ def test_an_id_keeps_the_initials_even_with_a_fallback_icon() -> None:
 
     assert re.search(r'class="panel-avatar-\d', html)
     assert 'data-icon="user"' not in html
+
+
+def _name_spans(html: str) -> list[lxml.html.HtmlElement]:
+    return lxml.html.fromstring(html).cssselect("span.block")
+
+
+def test_the_name_and_second_line_truncate_by_default() -> None:
+    spans = _name_spans(
+        render_cotton(
+            '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
+            'secondary="thandi@example.com" />'
+        )
+    )
+
+    assert len(spans) == 2
+    assert all("truncate" in span.get("class").split() for span in spans)
+
+
+@pytest.mark.parametrize("value", ["True", "1"])
+def test_name_wrap_lets_the_name_and_second_line_wrap_instead_of_truncating(
+    value: str,
+) -> None:
+    spans = _name_spans(
+        render_cotton(
+            '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
+            f'secondary="thandi@example.com" name_wrap="{value}" />'
+        )
+    )
+
+    assert len(spans) == 2
+    for span in spans:
+        classes = span.get("class").split()
+        assert "truncate" not in classes
+        assert "wrap-break-word" in classes
+
+
+@pytest.mark.parametrize("value", ["False", "0", ""])
+def test_name_wrap_off_values_keep_truncating(value: str) -> None:
+    (span,) = _name_spans(
+        render_cotton(
+            f'<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" name_wrap="{value}" />'
+        )
+    )
+
+    assert "truncate" in span.get("class").split()

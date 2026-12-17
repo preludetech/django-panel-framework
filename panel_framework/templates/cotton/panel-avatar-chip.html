@@ -1,4 +1,4 @@
-<c-vars user="" name="" user_id="" initials="" secondary="" size="md" name_hidden="" avatar_hidden="" fallback_icon="" picture_url="" />
+<c-vars user="" name="" user_id="" initials="" secondary="" size="md" name_hidden="" name_wrap="" avatar_hidden="" fallback_icon="" picture_url="" />
 
 {% load panel_tags %}
 
@@ -32,6 +32,10 @@ Attributes:
                subject rather than two). Read through the `flag` filter,
                so "False", "false", "0", "none" and an empty string all
                count as off.
+  name_wrap    Off (default: the name and second line truncate with an
+               ellipsis). On: they wrap onto further lines instead, so a long
+               name shows whole, for a caller whose row has the room (a
+               record's overview at phone width). Read through `flag`.
   avatar_hidden  Off (default). On: the circle is not rendered and the name
                stands alone, for a nested row naming the same person as the
                row it expands (an audit run's entries under the run summary),
@@ -79,8 +83,8 @@ this component.
     {% endif %}
     {% if not name_hidden|flag %}
         <span class="min-w-0">
-            <span class="block truncate">{{ person_name }}</span>
-            {% if person_secondary %}<span class="block truncate text-sm font-normal text-muted">{{ person_secondary }}</span>{% endif %}
+            <span class="block {% if name_wrap|flag %}wrap-break-word{% else %}truncate{% endif %}">{{ person_name }}</span>
+            {% if person_secondary %}<span class="block {% if name_wrap|flag %}wrap-break-word{% else %}truncate{% endif %} text-sm font-normal text-muted">{{ person_secondary }}</span>{% endif %}
         </span>
         {% if badges %}<span class="{% if not avatar_hidden|flag %}col-start-2 {% endif %}mt-1 flex flex-wrap gap-1 font-normal">{{ badges }}</span>{% endif %}
     {% endif %}

@@ -187,3 +187,23 @@ def test_a_person_with_a_second_line_keeps_only_the_larger_floor() -> None:
 
     assert "[td_&]:min-w-84" in classes
     assert "[td_&]:min-w-56" not in classes
+
+
+def test_name_wrap_reaches_the_avatar_chip() -> None:
+    html = render_cotton(
+        '<c-panel-person-link name="Thandi Mokoena" user_id="42" href="/people/42" '
+        'name_wrap="True" />'
+    )
+
+    (name,) = lxml.html.fromstring(html).cssselect("span.block")
+
+    assert "truncate" not in name.get("class").split()
+    assert "wrap-break-word" in name.get("class").split()
+
+
+def test_the_name_truncates_in_a_person_link_by_default() -> None:
+    html = render_cotton('<c-panel-person-link name="Thandi Mokoena" user_id="42" />')
+
+    (name,) = lxml.html.fromstring(html).cssselect("span.block")
+
+    assert "truncate" in name.get("class").split()

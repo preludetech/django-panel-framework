@@ -1,4 +1,4 @@
-<c-vars user="" name="" user_id="" secondary="" href="" quick_view_url="" hx_nav="" size="md" link_class="" class="" picture_url="" />
+<c-vars user="" name="" user_id="" secondary="" href="" quick_view_url="" hx_nav="" name_wrap="" size="md" link_class="" class="" picture_url="" />
 
 {% load panel_tags %}
 
@@ -26,6 +26,9 @@ Attributes:
                   the #quick-view drawer; at least 44px square below md.
   hx_nav          On: the link navigates with HTMX into #main-content, as the
                   data-table link cell does. Read through the `flag` filter.
+  name_wrap       On: the name and second line wrap instead of truncating
+                  (default off). Read through the `flag` filter; see
+                  panel-avatar-chip.
   picture_url     Profile picture URL for the avatar chip (default none:
                   initials). Pass it bound (`:picture_url="..."`).
 
@@ -58,9 +61,9 @@ control, for a row whose trigger has to be a <button>.
                hx-target="#main-content"
                hx-push-url="true"
                hx-swap="outerHTML"
-           {% endif %}><c-panel-avatar-chip :user="user" :name="name" :user_id="user_id" :secondary="secondary" :size="size" badges="" :picture_url="picture_url" /></a>
+           {% endif %}><c-panel-avatar-chip :user="user" :name="name" :user_id="user_id" :secondary="secondary" :size="size" :name_wrap="name_wrap" badges="" :picture_url="picture_url" /></a>
     {% else %}
-        <span class="min-w-0 {% if size == 'sm' %}text-sm font-semibold{% else %}font-bold{% endif %} text-on-surface"><c-panel-avatar-chip :user="user" :name="name" :user_id="user_id" :secondary="secondary" :size="size" badges="" :picture_url="picture_url" /></span>
+        <span class="min-w-0 {% if size == 'sm' %}text-sm font-semibold{% else %}font-bold{% endif %} text-on-surface"><c-panel-avatar-chip :user="user" :name="name" :user_id="user_id" :secondary="secondary" :size="size" :name_wrap="name_wrap" badges="" :picture_url="picture_url" /></span>
     {% endif %}
     {% if badges %}<span class="mt-1 flex flex-wrap gap-1 {% if size == 'sm' %}pl-9{% else %}pl-11{% endif %}">{{ badges }}</span>{% endif %}
     </span>
