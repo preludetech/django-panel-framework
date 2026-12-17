@@ -20,7 +20,8 @@ Every icon is drawn through the `c-panel-icon` component, which takes `name`, `c
 `aria_label`. `panel_framework.checks.REQUIRED_ICON_NAMES` is the set of names the framework's own
 templates draw, and the package ships a body for each in `panel_framework/icons/`. A host that
 overrides `c-panel-icon` (for example to forward to its own icon component) must draw every name in
-that set. Names that host data supplies, such as a sidebar item's `icon`, an empty state's `icon`
+that set, `unknown` included: the scope switcher draws it for a scope with no image and no initials.
+Names that host data supplies, such as a sidebar item's `icon`, an empty state's `icon`
 or a button's `icon_left`, need a body each: a name with no body raises `TemplateDoesNotExist`.
 
 How the host serves icons, and which names its icon set calls them, is the host's own: read the

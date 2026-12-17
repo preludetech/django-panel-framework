@@ -110,6 +110,9 @@ What you set in `ScopeConfig`, from `panel_framework.scoping`:
   They default to `slug` and `name`.
 - `image_url_of` takes a scope and returns the URL of the image the switcher draws beside its
   name, such as its logo, or `None` for the initials tile. Leave it unset for initials everywhere.
+- `initials_of` takes a scope and returns the letters the tile draws when there is no image, or
+  `None` or an empty string for none. Leave it unset for the first letters of the label's first and
+  last words. A scope with no image and no letters gets the `unknown` icon.
 - `no_scope_url_name` names the URL a user who reaches no scope and may not create one is sent to,
   in place of a 404. Point it at a page outside the shell.
 - `activate` takes a scope and returns a context manager. `panel_framework_view` enters it once the
