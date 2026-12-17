@@ -40,6 +40,9 @@ so a host changes it four ways:
                 carries any heading. shell/navigation.html holds the same fixed
                 markup for a host that includes the pieces itself.
                 {% endcomment %}
+                {% comment %}With JavaScript off below lg, a native disclosure shows the navigation
+                dialog below it; hidden by CSS everywhere else.{% endcomment %}
+                <details class="side-panel-menu"><summary>Menu</summary></details>
                 <dialog x-ref="panelDialog"
                         data-shell-navigation
                         {% if main.server_modal_html %}inert{% endif %}

@@ -159,6 +159,30 @@
         display: none;
     }
 }
+/* Below lg with scripting off the navigation would sit open above the page
+ * content, so it collapses behind a native <details> "Menu" disclosure that
+ * works without script. The <details> is empty and comes just before the
+ * dialog: while it is open, the dialog it precedes shows in flow. The
+ * disclosure is hidden everywhere else, scripted pages and lg and up included. */
+.side-panel-menu {
+    display: none;
+}
+@media (scripting: none) and (max-width: 1023.98px) {
+    .side-panel-grid > .side-panel-dialog[data-shell-navigation] {
+        display: none;
+    }
+    .side-panel-grid > .side-panel-menu {
+        display: block;
+    }
+    .side-panel-menu > summary {
+        cursor: pointer;
+        font-weight: 600;
+        padding: 0.75rem 0;
+    }
+    .side-panel-grid > .side-panel-menu[open] ~ .side-panel-dialog[data-shell-navigation] {
+        display: block;
+    }
+}
 @media (scripting: none) and (min-width: 1024px) {
     .side-panel-grid {
         grid-template-columns: var(--sidebar-width, 16rem) minmax(0, 1fr);

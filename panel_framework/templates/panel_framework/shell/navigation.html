@@ -8,6 +8,9 @@ When main.server_modal_html is set (a dialog the server rendered open), the
 dialog is inert, so its docked links take no focus behind that dialog. The
 host's own <main id="interface-main"> needs the same guard.
 {% endcomment %}
+{% comment %}With JavaScript off below lg, a native disclosure shows the navigation
+dialog below it; hidden by CSS everywhere else.{% endcomment %}
+<details class="side-panel-menu"><summary>Menu</summary></details>
 <dialog x-ref="panelDialog"
         data-shell-navigation
         {% if main.server_modal_html %}inert{% endif %}

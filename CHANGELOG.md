@@ -34,6 +34,7 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
+- With JavaScript off below `lg`, the shell navigation rendered open in flow above the page content on every page. It now sits behind a "Menu" disclosure, closed on load: a native `<details class="side-panel-menu"><summary>Menu</summary></details>` that `shell/base.html` and `shell/navigation.html` render just before the navigation `<dialog>`, with CSS in `side_panel.css` (`@media (scripting: none)`) that shows the dialog while the disclosure is open. With JavaScript on, and at `lg` and up, the disclosure is hidden and nothing changes. A host shell that does not extend `shell/base.html` and writes its own navigation puts the same `<details>` immediately before its dialog to get the disclosure.
 - A table that refreshes itself when one of its `refresh_events` fires (a dialog's success, say) lost its sort, page, search and filters: it asked for the bare panel URL, rendered page 1 in default order and pushed that URL into the address bar, adding a history entry. The panel's `<section>` now carries `data-panel-event-refresh`, `alpine-components.js` marks that request with an `X-Panel-Event-Refresh` header, and the table takes its own state from `HX-Current-URL` when the header is present. The address bar is left alone and no history entry is added. A link whose query is empty, such as Clear filters, still resets the table.
 
 ### Changed

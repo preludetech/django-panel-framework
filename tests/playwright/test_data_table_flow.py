@@ -62,6 +62,33 @@ def _no_js_page(
         context.close()
 
 
+def _check_navigation_menu_disclosure(
+    page: Page, list_url: str, viewport: ViewportSize
+) -> None:
+    """With JavaScript off below lg the navigation sits behind a Menu disclosure.
+
+    It used to render open in flow above the page content. Closed on load, it
+    leaves the content first; it opens and closes with the keyboard.
+    """
+    width = viewport["width"]
+    page.set_viewport_size(viewport)
+    page.goto(list_url)
+    navigation = page.locator("dialog[data-shell-navigation]")
+    menu = page.get_by_text("Menu", exact=True)
+
+    expect(menu, f"Menu disclosure missing at {width}px").to_be_visible()
+    expect(navigation, f"navigation open on load at {width}px").to_be_hidden()
+    heading_box = page.locator("#main-content h1").bounding_box()
+    assert heading_box is not None
+    assert heading_box["y"] < 200, f"content pushed down at {width}px"
+
+    menu.focus()
+    page.keyboard.press("Enter")
+    expect(navigation, f"Menu did not open at {width}px").to_be_visible()
+    page.keyboard.press("Enter")
+    expect(navigation, f"Menu did not close at {width}px").to_be_hidden()
+
+
 def _check_bar_takes_toolbar_place(page: Page, list_url: str) -> None:
     """The selection bar replaces the toolbar in its row without moving the
     table; Clear brings the toolbar back. Below lg it does the same."""
@@ -536,6 +563,10 @@ def test_data_table_flow(
     # working after an htmx navigation replaces it.
     page.set_viewport_size(QA_VIEWPORTS[0])
     page.goto(list_url)
+    expect(
+        page.get_by_text("Menu", exact=True),
+        "the no-script Menu disclosure shows with JavaScript on",
+    ).to_be_hidden()
     toggle = page.get_by_role("button", name="Open navigation panel")
     expect(toggle).to_have_count(1)
     toggle_box = toggle.bounding_box()
@@ -858,6 +889,20 @@ def test_data_table_no_js_flow(
     list_url = f"{live_server.url}{_LIST_PATH}"
 
     with _no_js_page(browser, _PHONE_VIEWPORT) as no_js_page:
+        for viewport in QA_VIEWPORTS[:2]:
+            _check_navigation_menu_disclosure(no_js_page, list_url, viewport)
+        no_js_page.set_viewport_size(QA_VIEWPORTS[2])
+        no_js_page.goto(list_url)
+        expect(
+            no_js_page.get_by_text("Menu", exact=True),
+            "Menu disclosure shown on a desktop with JavaScript off",
+        ).to_be_hidden()
+        expect(
+            no_js_page.locator("dialog[data-shell-navigation]"),
+            "docked navigation missing on a desktop with JavaScript off",
+        ).to_be_visible()
+
+        no_js_page.set_viewport_size(_PHONE_VIEWPORT)
         no_js_page.goto(list_url)
 
         sheet = no_js_page.locator("#stubs-sheet")

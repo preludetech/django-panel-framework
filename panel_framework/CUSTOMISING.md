@@ -262,6 +262,11 @@ reloads the page. Inside it the page stays as it is, and a form that includes
 `partials/request_error.html` shows its error callout instead.
 Filling `navigation` replaces the whole `<dialog>`, hooks included, and still works. `navigation.html`
 holds the same dialog for a page that includes the pieces itself.
+With JavaScript off below `lg`, the navigation collapses behind a "Menu" disclosure, a
+`<details class="side-panel-menu"><summary>Menu</summary></details>` that comes immediately before
+the dialog. `base.html` and `navigation.html` render it; a `navigation` fill or a hand-written shell
+that replaces the dialog adds it itself to get the same behaviour. Without it the navigation is
+hidden below `lg` when scripting is off.
 
 The side-panel layout rules live in `css/side_panel.css`. `css/shell.css` imports it, and
 `write_panel_framework_css` imports it into your own build (see below), so the navigation lays out
