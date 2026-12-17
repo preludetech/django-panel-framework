@@ -41,7 +41,7 @@ requires_tailwind_rebuild: false
 - `current_page_within` reads the request's validated `next` when there is no `HX-Current-URL` header.
 - `FormPanelAction.is_inline` says whether a form renders in a panel. A row action's form, which has a `row_param` and no footer trigger, is a dialog, so a plain POST of it no longer redirects to the page as an inline form does.
 - A dialog the server renders open (JavaScript off) takes focus itself: the error summary when it has errors (a confirm's `refusal` or its reason form's errors, a form's summary), the first field of a form without errors, otherwise Cancel or Close. The summary gets `autofocus` only then; an htmx render marks the same elements as before. `partials/error_summary.html` takes `autofocus_summary` and renders its body from the new `partials/error_summary_body.html`.
-- With a dialog open over its page, `shell/base.html` marks `<main id="interface-main">` and the navigation dialog `inert`, and `partials/modal_host.html` adds `aria-modal="true"` to `#app-modal`. A host shell that writes its own `<main>` and navigation does the same when `main.server_modal_html` is set.
+- With a dialog open over its page, `shell/base.html` marks `<main id="interface-main">` and the navigation dialog `inert`, and `partials/modal_host.html` adds `aria-modal="true"` to `#app-modal`. `shell/navigation.html` sets `inert` on its own dialog when `main.server_modal_html` is set, so a host shell that includes it needs no change there. A host's own `<main>` still needs ` inert` when `main.server_modal_html` is set, and a host that writes its own navigation does the same.
 
 ## [0.24.0] - 2026-12-17
 

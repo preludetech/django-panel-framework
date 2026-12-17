@@ -3,9 +3,14 @@ The navigation <dialog>, driven by the sidePanel controller on an ancestor
 (x-data="sidePanel"): docked in-flow on desktop and a modal sheet below lg.
 The controller finds it by the side-panel-dialog class. What it shows is
 shell/sidebar.html.
+
+When main.server_modal_html is set (a dialog the server rendered open), the
+dialog is inert, so its docked links take no focus behind that dialog. The
+host's own <main id="interface-main"> needs the same guard.
 {% endcomment %}
 <dialog x-ref="panelDialog"
         data-shell-navigation
+        {% if main.server_modal_html %}inert{% endif %}
         data-variant="bottom-sheet"
         class="side-panel-dialog modal-backdrop-host border-0 p-0 m-0 bg-transparent text-inherit"
         aria-label="Navigation">

@@ -12,6 +12,7 @@ from django import forms
 from django.contrib.sites.models import Site
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse
+from django.template.loader import render_to_string
 
 from panel_framework.actions import (
     ConfirmAction,
@@ -281,3 +282,30 @@ def test_a_page_with_no_dialog_is_neither_inert_nor_marked_modal(
     assert document.cssselect("main#interface-main")
     assert not document.cssselect("[inert]")
     assert not document.cssselect("[aria-modal]")
+
+
+def _navigation_document(main: dict[str, str]) -> lxml.html.HtmlElement:
+    html = render_to_string(
+        "panel_framework/shell/navigation.html",
+        {"main": main, "request": make_request("focus-stubs")},
+    )
+    return lxml.html.fromstring(f"<div>{html}</div>")
+
+
+def test_the_standalone_navigation_dialog_is_inert_behind_a_server_opened_dialog(
+    mock_site_context: Site,
+) -> None:
+    """navigation.html, included by a host's own shell, left its docked
+    dialog focusable behind a dialog opened without JavaScript."""
+    document = _navigation_document({"server_modal_html": "<p>dialog</p>"})
+
+    assert document.cssselect("dialog[data-shell-navigation][inert]")
+
+
+def test_the_standalone_navigation_dialog_is_not_inert_without_a_dialog(
+    mock_site_context: Site,
+) -> None:
+    document = _navigation_document({})
+
+    assert document.cssselect("dialog[data-shell-navigation]")
+    assert not document.cssselect("[inert]")

@@ -165,7 +165,7 @@ That template includes the pieces in this order:
     <div x-data="sidePanel" data-storage-key="my-sidebar" data-desktop-lock="true">
         <div class="side-panel-grid grid relative">
             {% include "panel_framework/shell/navigation.html" %}
-            <main id="interface-main">
+            <main id="interface-main"{% if main.server_modal_html %} inert{% endif %}>
                 {% include "panel_framework/partials/page_title.html" %}
                 {% include main_template_name with main=main breadcrumbs=breadcrumbs request=request csrf_token=csrf_token only %}
             </main>
@@ -181,6 +181,8 @@ What each part is for:
   answers 403.
 - The `sidePanel` wrapper holds the navigation and the main region, because the menu toggle in each
   page header belongs to it.
+- `{% if main.server_modal_html %} inert{% endif %}` on `<main>` keeps the page unfocusable behind a
+  dialog the server rendered open. The included `navigation.html` does the same for its own dialog.
 - `#interface-main` holds the page. The overlays sit outside it, so an open dialog survives an htmx
   swap of the page.
 - A project that already loads htmx 2.x and Alpine's CSP build leaves out `scripts.html` and
