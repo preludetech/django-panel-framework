@@ -27,11 +27,18 @@ and its behaviour is the `quickView` component. A host's shell includes both
   `partials/error_summary.html` and `<c-panel-callout>`.
 - The discard prompt (`panel_framework/partials/discard_prompt.html`) puts its body in
   `<c-modal-body>` and ends in the same footer.
-- A confirmation is a modal in `#app-modal`, never a page of its own. Without JavaScript the
-  trigger is a link to the confirmation URL carrying the page it was on as `next`; following it
-  renders that page, filters and sort kept, with the same modal chrome open over it, and Close and
-  Cancel are links back to `next`. A dialog template gets that URL from
+- Every dialog, confirm or form, is a modal in `#app-modal`, never a page of its own. Without
+  JavaScript the trigger (`<c-modal-trigger>`) is a plain `<a href>` to the dialog URL carrying the
+  page it was on as `next`; following it renders that page, filters, sort and page kept, with the
+  same chrome open over it. Close and Cancel are links back to `next`, and the form posts it back
+  as a hidden `next` field. A dialog template gets that URL from
   `{% load return_url_tags %}{% panel_return_url as return_url %}`; it is empty on an htmx render.
+  `next` is client-supplied: `validated_return_url` accepts only a same-site path under the page,
+  else the page itself.
+- A dialog the server renders open takes focus itself, with exactly one `autofocus`: the error
+  summary when it has errors, else the first field of a form, else Cancel or Close. While it is
+  open `<main id="interface-main">` and the navigation dialog are `inert`; a host's own `<main>`
+  and hand-written navigation add `inert` when `main.server_modal_html` is set.
 
 `panel_framework.testing.template_rules.dialogs_missing_a_part`,
 `dialogs_with_a_footer_inside_the_body`, `dialogs_padding_their_own_body` and

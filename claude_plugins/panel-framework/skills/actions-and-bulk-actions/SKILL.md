@@ -263,6 +263,16 @@ rule that no two buttons in a row share a bare verb.
   that has no `HX-Request` header with a 303 to the page, the save or the field errors as a flash.
   A template that renders its own inline form carries the same three, and a test that reads such an
   action's fragment sends `HX-Request: true`.
+- A plain POST of a dialog's form, with no `HX-Request` header, reads the headers htmx would have
+  acted on: an `HX-Location` or `HX-Redirect` target answers a 303 to it; a response that only
+  closes the dialog (a 204, or `closeModal` in `HX-Trigger`) answers a 303 to the `next` return
+  URL; a response that shows a dialog again (a 422 re-render, a refusal, "add another") answers
+  the page with the dialog open over it, at the response's status. A trigger's `next` is read
+  through `validated_return_url`, never trusted.
+- A `refresh_on_change` field gets a `<noscript>` submit named `REFRESH_SUBMIT_NAME`
+  (`panel_framework.actions`); `FormPanelAction.handle_submit` and `ReasonMixin.handle_submit`
+  answer a POST carrying it with the dialog re-rendered, bound, no errors, status 200. A form that
+  includes `partials/form.html` itself passes `refresh_fields` and `refresh_name`.
 - An inline form in a panel shows a field error as one line under its field: the message alone,
   never prefixed with the field's label, with `role="alert"`. The input names it with
   `aria-describedby` and carries `aria-invalid`. It gets no notice box and no error summary.
