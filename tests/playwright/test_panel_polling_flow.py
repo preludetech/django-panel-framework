@@ -148,7 +148,7 @@ def _check_no_polls_while_hidden(page: Page, polls: _PollCounter) -> None:
 
 
 def _check_no_polls_while_a_dialog_is_open(page: Page, polls: _PollCounter) -> None:
-    page.get_by_role("button", name="Create Item").first.click()
+    page.get_by_role("link", name="Create Item").first.click()
     expect(page.locator("#app-modal"), "check 4: the dialog opens").to_be_visible()
     sent = polls.count
 
