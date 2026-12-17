@@ -188,6 +188,11 @@ mounts each:
   (pk to the hidden input, label to the text box), Esc and an outside click close, and typing clears
   the pk. Reads `data-min-term-length` from its root. Mounted by
   `panel_framework/widgets/search_choice_input.html`.
+- `panelCopyValue`: copies the value of a read-only input with `navigator.clipboard.writeText`
+  and announces "Copied" in a polite live region; when the clipboard is unavailable it selects the
+  input so the user can copy by hand. Mounted by `cotton/panel-copy-value.html`, used as
+  `<c-panel-copy-value value="..." label="...">` for a value the user must carry elsewhere. The
+  input's name is `label` and the button is named "Copy <label>".
 - `sidePanel`: owns the navigation dialog, its toggle and the mobile sheet's open state, and
   declares `running` (always false) for the shared close control. Mounted by the shell wrapper in
   `panel_framework/shell/base.html`, and by `cotton/panel-toolbar.html` when `sheet_key` is set.

@@ -1824,6 +1824,28 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Copy button beside a read-only input (cotton/panel-copy-value.html).
+    // Without the clipboard API (an insecure origin, a denied permission) the
+    // input's text is selected instead, so the user can copy it by hand.
+    Alpine.data("panelCopyValue", () => ({
+        announcement: "",
+        async copy() {
+            const input = this.$refs.value;
+            // Cleared first so copying twice announces twice.
+            this.announcement = "";
+            try {
+                await navigator.clipboard.writeText(input.value);
+            } catch (error) {
+                if (!(error instanceof TypeError || error instanceof DOMException)) {
+                    throw error;
+                }
+                input.select();
+                return;
+            }
+            this.announcement = "Copied";
+        },
+    }));
+
     // Dropdown menu component (cotton/panel-dropdown-menu.html)
     Alpine.data("panelDropdownMenu", () => ({
         open: false,

@@ -39,6 +39,7 @@ COMPONENT_NAMES = [
     "attention-list",
     "attention-row",
     "progress-bar",
+    "copy-value",
     "card",
     "definition-list",
     "definition-row",

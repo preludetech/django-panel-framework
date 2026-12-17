@@ -807,6 +807,7 @@ that names an unregistered `x-data` stays inert.
 | `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
 | `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible | the menu count in `panel_framework/partials/sidebar_nav.html` |
 | `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
+| `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
 | `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |
 | `liveForm` | drives a live `FormPanel`: debounces typing, fires `liveSave`, tracks the save state for the footer status, and guards navigation while a save is pending or failed | `panel_framework/panels/form_panel.html`, when `live` is true |

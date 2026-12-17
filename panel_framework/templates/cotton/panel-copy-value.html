@@ -1,0 +1,21 @@
+<c-vars value="" label="Value" />
+
+{% comment %}
+A read-only value with a Copy button, for a value the user must carry elsewhere,
+such as a key shown once. The input stays selectable so the value can be copied
+by hand when the browser has no clipboard API.
+
+Attributes:
+  value   The text held in the input and copied.
+  label   The input's accessible name (default "Value"). The button is named
+          "Copy <label>".
+
+The `panelCopyValue` Alpine component copies the value and announces "Copied"
+in the polite live region beside the button.
+{% endcomment %}
+
+<div x-data="panelCopyValue" class="flex items-center gap-2" {{ attrs }}>
+    <input type="text" readonly x-ref="value" value="{{ value }}" aria-label="{{ label }}" class="min-w-0 flex-1 font-mono" />
+    <c-panel-button type="button" variant="secondary" aria_label="Copy {{ label }}" x-on:click="copy">Copy</c-panel-button>
+    <span role="status" aria-live="polite" aria-atomic="true" class="sr-only" x-text="announcement"></span>
+</div>

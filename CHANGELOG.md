@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `<c-panel-copy-value value="..." label="...">` draws a read-only input holding a value and a Copy button. Its `panelCopyValue` Alpine component copies the value with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region.
+
 ## [0.20.1] - 2026-12-17
 
 ```yaml
