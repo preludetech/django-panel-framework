@@ -5,6 +5,7 @@ import zlib
 from dataclasses import dataclass
 
 from django import template
+from django.db.models import Model
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -14,6 +15,7 @@ from panel_framework.actions import PanelAction
 from panel_framework.context import PanelContext
 from panel_framework.initials import name_initials
 from panel_framework.panels import Panel
+from panel_framework.row_keys import RowKey
 from panel_framework.scoping import ScopeSwitcher, scope_switcher
 
 register = template.Library()
@@ -143,6 +145,15 @@ def render_action(action: PanelAction, ctx: PanelContext) -> SafeString:
     )
 
 
+@register.filter
+def row_key(instance: Model) -> str:
+    """The `RowKey` naming `instance`, as a row of a list over several models.
+
+    Usage: {{ row.object|row_key }}
+    """
+    return str(RowKey.of(instance))
+
+
 @register.simple_tag(takes_context=True)
 def resolve_url_path_template(
     context: template.Context, obj: object, url_name: str, path_template: str
@@ -157,10 +168,15 @@ def resolve_url_path_template(
     hosting view supplies to the menu and breadcrumb builders — so a link
     built from a table cell carries whatever scope segment the current
     request needs, without this tag ever knowing what that segment means.
+
+    `{row_key}` stands for the object's `RowKey`, for a row of a list over
+    several models: `app_label.model:pk`.
     """
 
     def replace_attr(match: re.Match[str]) -> str:
         attr_name = match.group(1)
+        if attr_name == "row_key" and isinstance(obj, Model):
+            return str(RowKey.of(obj))
         value = obj
         for part in attr_name.split("."):
             value = getattr(value, part)

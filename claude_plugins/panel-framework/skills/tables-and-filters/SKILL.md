@@ -120,6 +120,22 @@ and returns only the rows it keeps. Use `ChoiceFilter` with no `lookup`, and `To
 on/off switch. Set `empty_no_results` for the message shown when the filters leave no rows. The
 worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
 
+### One list over several models
+
+A `ListViewConfig` lists rows from more than one model by setting `models` to the model classes and
+overriding the config's `get_row_sequence(request)` to return the merged, ordered rows. It is a
+sequence table: the table sets `noun` and `noun_singular`, and has no search, sorting, export or
+bulk actions. The section has no `model`.
+
+- A row is named by `RowKey(model_label, pk)` (`panel_framework.row_keys`), written
+  `app_label.model:pk`. `RowKey.of(instance)` builds one and `RowKey.parse(text)` reads one. A row's
+  link uses `{row_key}` in `Column.url_path_template`; a cell template uses `{{ row.object|row_key }}`.
+- `get_instance` finds a key's row through `get_model_queryset(request, model)`, then `check_access`.
+  Override `get_model_queryset` to scope each model; the default is all of its rows. A malformed key,
+  a model outside `models` and a row outside the scope are a 404.
+- `has_row_detail(row)` decides the detail per row, so it tells the models apart by `isinstance`.
+- A row action limited to one model sets `row_model`; see `actions-and-bulk-actions`.
+
 ## Layout rules
 
 - The footer states the entry count at the left, in line with the pager, on a single-page table

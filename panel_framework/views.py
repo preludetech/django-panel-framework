@@ -4,7 +4,7 @@ import csv
 import itertools
 import json
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -74,7 +74,7 @@ from panel_framework.events import (
     build_hx_trigger,
 )
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
-from panel_framework.panels import DataTablePanel, Panel, TabSet
+from panel_framework.panels import DataTablePanel, Panel, TabSet, _check_sequence_table
 from panel_framework.quick_view import QuickView
 from panel_framework.return_url import FRAGMENT_SEGMENTS, validated_return_url
 from panel_framework.scoping import (
@@ -85,6 +85,7 @@ from panel_framework.scoping import (
     resolve_scope,
     scope_url,
 )
+from panel_framework.row_keys import RowKey
 from panel_framework.sites import resolve_site
 from panel_framework.tables import DataTable
 
@@ -383,6 +384,11 @@ class ListViewConfig(SectionConfigBase):
     #: The drawer a row's quick-view trigger opens. None means rows have no
     #: quick view and the __quick-view route 404s.
     quick_view: type[QuickView] | None = None
+    #: The models a list over several models draws its rows from. Set, the
+    #: section names a row by `RowKey` instead of pk, `get_row_sequence`
+    #: supplies the rows and `get_model_queryset` scopes each model's lookup.
+    #: `model` is then unused. Empty for a list over one model.
+    models: tuple[type[Model], ...] = ()
 
     @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
@@ -395,6 +401,21 @@ class ListViewConfig(SectionConfigBase):
         tabs, each tab's own table, key, actions and refresh events replace
         those, and `list_view` may stay unset."""
         return []
+
+    @classmethod
+    def get_row_sequence(cls, request: HttpRequest) -> Sequence[object] | None:
+        """The rows of a list over several models, merged and ordered, each
+        row an instance of one of `models`. A list over several models must
+        override this: its rows are not one queryset. The table behind it is
+        a sequence table, with no search, sort, export or bulk actions."""
+        return None
+
+    @classmethod
+    def get_model_queryset(cls, request: HttpRequest, model: type[Model]) -> QuerySet:
+        """The rows of `model` this request may reach, for a list over
+        several models. Every lookup of a row by key starts here, so this is
+        where each model is scoped. All of the model's rows by default."""
+        return model._default_manager.all()
 
     @classmethod
     def get_bulk_actions(cls, request: HttpRequest) -> list[BulkAction]:
@@ -455,6 +476,8 @@ class ListViewConfig(SectionConfigBase):
         """The row `pk` names, once check_access has passed it. The instance
         page and, for a section with no instance pages, the quick view both
         reach a row through here."""
+        if cls.models:
+            return cls._get_keyed_instance(request, pk)
         if cls.model is None:
             raise ValueError(f"{cls.__name__} must define model")
         # pk is a raw, visitor-supplied URL segment, so one that isn't a
@@ -467,6 +490,29 @@ class ListViewConfig(SectionConfigBase):
             instance = get_object_or_404(cls.model, pk=pk)
         except (ValidationError, ValueError) as err:
             raise Http404(f"'{pk}' is not a valid identifier") from err
+        cls.check_access(request, instance)
+        return instance
+
+    @classmethod
+    def _get_keyed_instance(cls, request: HttpRequest, value: str) -> Model:
+        """The row a `RowKey` names, from its model's scoped queryset. A key
+        that is malformed, names a model outside `models` or names a row the
+        scope does not reach is a 404."""
+        try:
+            key = RowKey.parse(value)
+        except ValueError as err:
+            raise Http404(f"'{value}' is not a valid row key") from err
+        for model in cls.models:
+            if key.names(model):
+                break
+        else:
+            raise Http404(f"'{key.model_label}' is not listed here")
+        try:
+            instance = get_object_or_404(
+                cls.get_model_queryset(request, model), pk=key.pk
+            )
+        except (ValidationError, ValueError) as err:
+            raise Http404(f"'{key.pk}' is not a valid identifier") from err
         cls.check_access(request, instance)
         return instance
 
@@ -525,6 +571,17 @@ class ListViewPanel(DataTablePanel):
     #: One entry per tab of the section (name, title, url, active, count),
     #: for the header band's tab strip. Empty on an untabbed section.
     tabs: list[dict[str, object]] = []
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object] | None:
+        if not self.config.models:
+            return None
+        rows = self.config.get_row_sequence(request)
+        if rows is None:
+            raise ImproperlyConfigured(
+                f"{self.config.__name__} lists several models, so it must "
+                "override `get_row_sequence`."
+            )
+        return rows
 
     def get_export_queryset(self, request: HttpRequest) -> QuerySet:
         if self.tab is not None:
@@ -740,6 +797,8 @@ def _bind_root(
                 table.table_key = tab.table_key
                 table.actions = tab.actions(request)
             else:
+                if section.models:
+                    _check_sequence_table(section.list_view)
                 table.data_table = section.list_view
                 table.table_key = section.table_key
                 table.actions = section.get_actions(request)

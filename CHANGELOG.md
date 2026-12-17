@@ -7,6 +7,22 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## Unreleased
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- A `ListViewConfig` can list rows from more than one model in one table. Set `models` to the model classes and override `get_row_sequence(request)` to return the merged rows; the table is a sequence table, so it has no search, sort, export or bulk actions. A row is named by a `RowKey` (`panel_framework.row_keys`), written `app_label.model:pk`, in its instance URL and in a row action's row parameter. `get_instance` resolves a key through `get_model_queryset(request, model)`, the one place each model is scoped, then runs `check_access`. A malformed key, a key for a model outside `models` and a key for a row the scope does not reach are a 404.
+- `PanelAction.row_model` limits a row action to one model of such a list: its row parameter carries a `RowKey`, and a key for any other model, or a bare pk, is a 404. `get_hidden_fields` posts the key, and `get_success_events` names the row by it.
+- The `row_key` template filter (`{{ row.object|row_key }}`) and the `{row_key}` placeholder of `Column.url_path_template` write a row's key.
+
 ## [0.26.0] - 2026-12-19
 
 ```yaml

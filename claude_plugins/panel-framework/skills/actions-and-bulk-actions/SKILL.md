@@ -22,6 +22,10 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
 - `submit_buttons` names a form's buttons.
 - `row_param` names the parameter a row-scoped action reads. `get_row_object(ctx)` looks that row
   up in `get_row_queryset(ctx)` (404 when absent), once per request.
+- `row_model` limits a row action to one model of a list over several models. `row_param` then
+  carries a `RowKey` (`app_label.model:pk`) rather than a pk, and a key for any other model, or a
+  bare pk, is a 404. `get_hidden_fields` posts the key, and `get_row_queryset` returns that model's
+  rows.
 - `get_hidden_fields(ctx)` returns the name-to-value pairs the submit posts back as hidden inputs:
   the row `row_param` names, by default. `ConfirmAction` and `FormPanelAction` pass it to their
   template as `hidden_fields`, and `modal/confirm.html` and `modal/form.html` render it.

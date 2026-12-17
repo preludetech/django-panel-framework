@@ -31,6 +31,7 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
 from panel_framework.return_url import validated_return_url
+from panel_framework.row_keys import RowKey
 from panel_framework.widgets import (
     SEARCH_SUFFIX,
     PanelClearableFileInput,
@@ -192,6 +193,11 @@ class PanelAction:
     renders_in_header: bool = False
     #: The request parameter naming the row a row-scoped action acts on.
     row_param: str | None = None
+    #: The one model this row action acts on, for a list over several models.
+    #: Set, the row parameter carries a `RowKey` instead of a pk, and a key
+    #: for any other model is a 404, so the action limits itself to the rows
+    #: of one model. `get_row_queryset` then returns that model's rows.
+    row_model: type[Model] | None = None
 
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet[Model]:
         """The rows this action may act on, already narrowed to what the
@@ -213,21 +219,36 @@ class PanelAction:
         value = value or ctx.request.GET.get(self.row_param, "")
 
         def load() -> Model:
+            pk = self._row_pk(value)
             # A value the pk field cannot parse is the same miss as an
             # unknown one.
             try:
-                return get_object_or_404(self.get_row_queryset(ctx), pk=value)
+                return get_object_or_404(self.get_row_queryset(ctx), pk=pk)
             except (ValueError, ValidationError):
                 raise Http404 from None
 
         return ctx.once((type(self), ctx.base_url, self.row_param, value), load)
+
+    def _row_pk(self, value: str) -> str:
+        """The pk the row parameter's `value` names. The value itself for a
+        list over one model; for `row_model`, the pk of a key for that model."""
+        if self.row_model is None:
+            return value
+        try:
+            key = RowKey.parse(value)
+        except ValueError:
+            raise Http404 from None
+        if not key.names(self.row_model):
+            raise Http404
+        return key.pk
 
     def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
         """Row parameters the submit needs, posted as hidden inputs: the row
         `row_param` names, for a row-scoped action."""
         if self.row_param is None:
             return {}
-        return {self.row_param: str(self.get_row_object(ctx).pk)}
+        row = self.get_row_object(ctx)
+        return {self.row_param: str(RowKey.of(row)) if self.row_model else str(row.pk)}
 
     def get_capability(self, ctx: PanelContext) -> str | None:
         return self.capability
@@ -257,7 +278,9 @@ class PanelAction:
         return self.has_permission(ctx) and self.is_offered(ctx)
 
     def get_success_events(self, instance: Model | None) -> dict[str, list[str]]:
-        ids = [str(instance.pk)] if instance is not None else []
+        ids = []
+        if instance is not None:
+            ids = [str(RowKey.of(instance) if self.row_model else instance.pk)]
         return {name: list(ids) for name in self.success_events}
 
     def get_action_url(self, ctx: PanelContext) -> str:

@@ -140,7 +140,8 @@ Each section is a class that subclasses a config in `panel_framework.views` and 
 through `panel_framework_view(sections, request, path_string, url_name=...)`.
 
 - `ListViewConfig`: a section's table page. It declares `list_view` (the table panel), a
-  `table_key`, and optionally `quick_view`. A section with several tables overrides
+  `table_key`, and optionally `quick_view` and `models` (a list over several models; see
+  "Row detail, child rows and computed rows"). A section with several tables overrides
   `get_tabs(request)` to return `ListTab`s and leaves `list_view` unset; see "List section tabs"
   below. `get_back_link(request, instance)` returns the
   `(label, url)` an instance page's back link goes to, or `None` for the section's own list.
@@ -448,6 +449,17 @@ characters. Build a link to another state of a table from the query's `*_changes
   `noun_singular` must be set. The panel class checks this when it is defined. A filter's `apply`
   is never called for it: `get_row_sequence` reads `self.table_query.filters` and returns only
   the rows the selection keeps.
+- A `ListViewConfig` lists rows from several models by setting `models` (a tuple of model
+  classes) and overriding `get_row_sequence(request)` to return the merged rows. The table is a
+  sequence table, so it has no search, sorting, export or bulk actions, and a `ListViewConfig`
+  with `models` and no `get_row_sequence` raises `ImproperlyConfigured` on render. A row is named
+  by `RowKey(model_label, pk)` from `panel_framework.row_keys`, written `app_label.model:pk`:
+  `RowKey.of(instance)` builds it and `RowKey.parse(text)` reads it, raising `ValueError` for text
+  that is not a key. The key is the row's instance URL segment, and `{{ row.object|row_key }}`
+  and the `{row_key}` placeholder in `Column.url_path_template` write it. `get_instance` resolves
+  the key through `get_model_queryset(request, model)`, which is where each model is scoped, then
+  runs `check_access`. A malformed key, a model outside `models` and a row outside the scope are
+  a 404. `has_row_detail(row)` decides the detail per row, so it can tell the models apart.
 
 ### Filters
 
@@ -503,6 +515,7 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 | `submit_buttons` | a form's buttons |
 | `row_param` | the parameter a row-scoped action reads |
 | `get_row_object(ctx)` | the row `row_param` names, looked up in `get_row_queryset(ctx)` (404 when absent), once per request |
+| `row_model` | the one model a row action acts on in a list over several models: `row_param` then carries a `RowKey`, and a key for another model, or a bare pk, is a 404 |
 | `get_hidden_fields(ctx)` | the name-to-value pairs the submit posts back as hidden inputs |
 
 A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every

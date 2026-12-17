@@ -216,3 +216,13 @@ def test_flag_is_true_for_an_on_value(value: bool | int | str) -> None:
 )
 def test_flag_is_false_for_an_off_value(value: bool | int | str | None) -> None:
     assert flag(value) is False
+
+
+@pytest.mark.django_db
+def test_row_key_filter_writes_the_key_of_a_row(mock_site_context: None) -> None:
+    stub = make_stub()
+    template = Template("{% load panel_tags %}{{ obj|row_key }}")
+
+    result = template.render(Context({"obj": stub}))
+
+    assert result == f"panel_framework.stubmodel:{stub.pk}"
