@@ -348,3 +348,12 @@ def test_reference_editor_layout_example_holds_a_live_form() -> None:
 def test_reference_editor_layout_example_sits_in_an_uncapped_well() -> None:
     block = _example_block(_render_examples(), "editor-layout-default")
     assert "max-w-7xl" not in block.split("data-editor-layout")[0]
+
+
+def test_reference_tab_counts_example_shows_labelled_and_plain_counts() -> None:
+    block = _example_block(_render_examples(), "tab-counts-default")
+
+    assert "2 open" in block
+    assert "3 closed" in block
+    assert block.count('aria-hidden="true"') == 1
+    assert 'tabular-nums">4</span>' in block

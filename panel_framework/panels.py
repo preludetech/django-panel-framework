@@ -50,6 +50,7 @@ __all__ = [
     "InstanceDetailsPanel",
     "Panel",
     "PanelStack",
+    "TabCount",
     "TabSet",
     "entry_count_text",
     "region_id_for",
@@ -58,6 +59,15 @@ __all__ = [
 #: How many permitted, non-destructive bulk actions the selection bar shows
 #: as buttons. Every other action goes under More.
 PROMOTED_BULK_ACTION_COUNT = 4
+
+
+@dataclass(frozen=True)
+class TabCount:
+    """One number shown after a tab label, with the word that says what it
+    counts."""
+
+    count: int
+    label: str = ""
 
 
 def region_id_for(panel_url: str) -> str:
@@ -213,6 +223,13 @@ class Panel:
         """A number shown after this panel's tab label when it is a tab, or
         None to show none."""
         return None
+
+    def get_tab_counts(self) -> Sequence[TabCount] | None:
+        """The numbers shown after this panel's tab label when it is a tab,
+        or None to show none. By default the single unlabelled number from
+        `get_tab_count`; override this to show several labelled counts."""
+        count = self.get_tab_count()
+        return None if count is None else (TabCount(count),)
 
     @cached_property
     def _shown_children(self) -> list[Panel]:
@@ -442,7 +459,7 @@ class TabSet(Panel):
     @cached_property
     def tabs(self) -> list[dict[str, object]]:
         """One entry per shown child, in declared order: its name, label,
-        URL, whether it is the active tab, and its count. Cached, since the
+        URL, whether it is the active tab, and its counts. Cached, since the
         instance page reads it for the header band and the template reads
         it again."""
         active = self.get_active_child()
@@ -452,7 +469,7 @@ class TabSet(Panel):
                 "title": child.title,
                 "url": child.ctx.base_url,
                 "active": child is active,
-                "count": child.get_tab_count(),
+                "counts": child.get_tab_counts(),
             }
             for child in self.get_children()
         ]

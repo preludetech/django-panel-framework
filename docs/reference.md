@@ -88,7 +88,7 @@ renders, so a definition holds no request state. The shapes are in `panel_framew
 | Class | What it shows |
 | --- | --- |
 | `PanelStack` | its children, one under another |
-| `TabSet` | its children as tabs |
+| `TabSet` | its children as tabs; each tab shows the numbers its panel returns from `get_tab_counts()` |
 | `EditorLayout` | up to three children as a rail, a main area and a pane (keys `rail`, `main`, `pane`), side by side when the layout is wide enough and stacked otherwise; hidden without a shown `main` |
 | `DataTablePanel` | a data table in a card |
 | `InstanceDetailsPanel` | the `fields` of the bound instance, read-only, or editable with `editable = True` and a `form_class` |
@@ -153,6 +153,11 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   instance is also the current scope overrides it to name the page, so the tab does not repeat the
   scope's name. When it differs from the instance label, a saved rename changes the heading and
   leaves the tab title alone.
+- `Panel.get_tab_count()` returns one number shown after the panel's tab label, or `None`.
+  `Panel.get_tab_counts()` returns a sequence of `TabCount(count, label="")` for a tab that shows
+  several, for example `TabCount(2, "open")` and `TabCount(3, "closed")`. A `·` that screen
+  readers skip sits between them, so the tab reads "Items 2 open 3 closed". The default
+  `get_tab_counts()` wraps `get_tab_count()`, so a panel that defines only that renders as before.
 - `in_menu = False` keeps a section out of the menu while its paths still resolve.
   `section.is_in_menu(request)` also applies `is_visible` and `is_available`.
 - A section with `list_view = None` has no list page: its bare list path is a 404 when

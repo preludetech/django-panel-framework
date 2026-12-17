@@ -17,7 +17,10 @@ host must provide first is in `panel-framework:host-contract`.
 and the instance is what renders, so a definition holds no request state.
 
 - `PanelStack`: its children, one under another.
-- `TabSet`: its children as tabs.
+- `TabSet`: its children as tabs. A tab shows the numbers its panel returns from
+  `get_tab_counts()`, a sequence of `TabCount(count, label="")`, as in `TabCount(2, "open")` and
+  `TabCount(3, "closed")`. A panel that defines only `get_tab_count()` shows that one number
+  with no label.
 - `EditorLayout`: up to three children as a rail, a main area and a pane, named by the keys `rail`, `main` and `pane`. They sit side by side when the layout itself is wide enough (a container query: three areas from `@6xl`, two from `@4xl`) and stack in that order otherwise. Without a shown `main` the layout is hidden, and a rail or pane that is not shown leaves its area out. A key other than those three, or no `main`, fails `panel_framework.E011`. Each child is addressed under `__areas/<name>`. Put the layout in `<c-panel-page width="full">`: the default page width leaves too little room for three areas. See "Editor pages" below.
 - `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
   `panel-framework:tables-and-filters`.

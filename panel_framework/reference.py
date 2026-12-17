@@ -39,6 +39,7 @@ from panel_framework.forms import ReasonForm
 from panel_framework.panels import (
     BulkActionEntry,
     EditableListSummary,
+    TabCount,
     editable_list_cap_line,
     editable_list_entry,
     entry_count_text,
@@ -402,6 +403,30 @@ def _render_editor_layout() -> SafeString:
     return render_to_string("panel_framework/reference/_editor_layout.html", context)
 
 
+def _render_tab_counts() -> SafeString:
+    """The tab row over fixed tabs: one with two labelled counts and one with
+    a single unlabelled count."""
+    tabs = [
+        {
+            "title": "Items",
+            "url": "#",
+            "active": True,
+            "counts": (TabCount(2, "open"), TabCount(3, "closed")),
+        },
+        {"title": "Notes", "url": "#", "active": False, "counts": (TabCount(4),)},
+        {"title": "Settings", "url": "#", "active": False, "counts": None},
+    ]
+    return render_to_string(
+        "panel_framework/panels/_tab_nav.html",
+        {
+            "tabs": tabs,
+            "title": "Tab counts example",
+            "region_id": "tab-counts-region",
+            "in_band": False,
+        },
+    )
+
+
 def example_context(request: HttpRequest) -> dict[str, object]:
     """Every example's context. The table, lazy-panel and dialog examples
     are rendered by the framework's own classes, so the page shows what a
@@ -483,6 +508,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         **EXAMPLE_CONTEXT,
         "editable_lists": editable_lists,
         "editor_layout": _render_editor_layout(),
+        "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,

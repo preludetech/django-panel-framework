@@ -30,6 +30,7 @@ from panel_framework.panels import (
     InstanceDetailsPanel,
     Panel,
     PanelStack,
+    TabCount,
     TabSet,
     neighbour_index,
     promote_bulk_actions,
@@ -1723,3 +1724,99 @@ def test_neighbour_index_is_the_next_entry_else_the_previous_else_none(
     index: int, length: int, expected: int | None
 ) -> None:
     assert neighbour_index(index, length) == expected
+
+
+class _LabelledCountsPanel(Panel):
+    title = "Items"
+
+    def get_tab_counts(self) -> list[TabCount]:
+        return [TabCount(2, "open"), TabCount(3, "closed")]
+
+
+class _PlainCountPanel(Panel):
+    title = "Plain"
+
+    def get_tab_count(self) -> int | None:
+        return 0
+
+
+class _NoCountPanel(Panel):
+    title = "Bare"
+
+
+class _CountedTabs(TabSet):
+    title = "Counted"
+    children = {
+        "items": _LabelledCountsPanel,
+        "plain": _PlainCountPanel,
+        "bare": _NoCountPanel,
+    }
+
+
+def _tab_nav_links() -> dict[str, lxml.html.HtmlElement]:
+    tabs = _CountedTabs(_ctx())
+    html = render_to_string(
+        "panel_framework/panels/_tab_nav.html",
+        {
+            "tabs": tabs.tabs,
+            "title": tabs.title,
+            "region_id": "region",
+            "in_band": False,
+        },
+    )
+    document = lxml.html.fromstring(html)
+    return {
+        link.get("href").rsplit("/", 1)[-1]: link
+        for link in document.cssselect("nav a")
+    }
+
+
+def test_a_panel_with_only_get_tab_count_gets_one_unlabelled_count() -> None:
+    assert _PlainCountPanel(_ctx()).get_tab_counts() == (TabCount(0),)
+
+
+def test_a_panel_with_no_count_gets_no_counts() -> None:
+    assert _NoCountPanel(_ctx()).get_tab_counts() is None
+
+
+def test_a_tab_with_two_labelled_counts_shows_both_and_one_separator() -> None:
+    link = _tab_nav_links()["items"]
+
+    spans = link.cssselect("span")
+    assert [span.text_content().strip() for span in spans] == [
+        "2 open",
+        "\u00b7",
+        "3 closed",
+    ]
+    assert [span.get("aria-hidden") for span in spans] == [None, "true", None]
+
+
+def test_the_accessible_text_of_a_tab_holds_every_count_and_label() -> None:
+    link = _tab_nav_links()["items"]
+
+    visible = " ".join(
+        [link.text.strip()]
+        + [
+            span.text_content().strip()
+            for span in link.cssselect("span:not([aria-hidden])")
+        ]
+    )
+    assert visible == "Items 2 open 3 closed"
+
+
+def test_a_zero_count_still_renders() -> None:
+    (span,) = _tab_nav_links()["plain"].cssselect("span")
+
+    assert span.text_content() == "0"
+
+
+def test_a_single_unlabelled_count_keeps_its_original_markup() -> None:
+    html = lxml.html.tostring(_tab_nav_links()["plain"], encoding="unicode")
+
+    assert (
+        '<span class="font-mono text-xs text-muted tabular-nums">0</span>' in html
+    )
+
+
+def test_a_tab_with_no_count_renders_no_span() -> None:
+    assert _tab_nav_links()["bare"].cssselect("span") == []
