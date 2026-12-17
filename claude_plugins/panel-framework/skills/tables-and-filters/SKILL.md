@@ -204,6 +204,9 @@ Filtering and sorting both return to page 1.
   (selects and grouped checklists, one group per facet, never a chip cloud; chips show the values
   already applied). Sort opens a menu of columns; choosing the active column again flips its
   direction.
+- Without JavaScript the phone filter sheet stays closed on load behind the Filter control, a
+  disclosure that works without script; opened, the filter form shows in flow under the toolbar.
+  The table comes straight after the toolbar until then.
 - A filter with more than `panel_framework.tables.FILTER_SEARCH_THRESHOLD` (8) options opens with
   a search field above its options, in the popover and in the filter sheet. Typing narrows the
   options by label, case ignored, and hides a group with no option left. The `filterSearch` Alpine

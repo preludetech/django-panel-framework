@@ -66,7 +66,8 @@ template never includes a host component or template: it draws every control wit
   Filling `navigation` replaces the whole `<dialog>`, hooks included.
 - Without JavaScript the shell navigation stays a docked left column from `lg` up. Below `lg` it
   collapses behind a "Menu" disclosure that works without script, closed on load, so the page's
-  content comes first; opened, it shows the navigation in flow above the content.
+  content comes first; opened, it shows the navigation in flow above the content. Its summary
+  lines up with the page header and ends in the dropdown chevron, which flips while it is open.
 - A page whose forms must keep what the user typed puts `data-htmx-no-reload` in `wrapper_attrs`:
   inside it an unmarked 403 or 404 does not reload the page.
 

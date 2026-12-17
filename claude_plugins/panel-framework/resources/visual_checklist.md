@@ -62,4 +62,7 @@ what the host's own templates, content and configuration decide.
 - The browser tab title names each thing once: no segment repeats, and a page whose record is the
   current scope names the page rather than the scope twice.
 - With JavaScript off at the phone and tablet viewports, the shell navigation is a closed "Menu"
-  disclosure above the content, never the full navigation list drawn above it.
+  disclosure above the content, lined up with the page header and ending in a chevron, never the
+  full navigation list drawn above it.
+- With JavaScript off at the phone viewport, a table's filter sheet is closed under the toolbar
+  until Filter is pressed; the rows follow the toolbar directly.
