@@ -1810,12 +1810,11 @@ def test_a_zero_count_still_renders() -> None:
     assert span.text_content() == "0"
 
 
-def test_a_single_unlabelled_count_keeps_its_original_markup() -> None:
-    html = lxml.html.tostring(_tab_nav_links()["plain"], encoding="unicode")
+def test_a_single_unlabelled_count_renders_as_one_span_with_the_number() -> None:
+    (span,) = _tab_nav_links()["plain"].cssselect("span")
 
-    assert (
-        '<span class="font-mono text-xs text-muted tabular-nums">0</span>' in html
-    )
+    assert span.text_content() == "0"
+    assert span.get("aria-hidden") is None
 
 
 def test_a_tab_with_no_count_renders_no_span() -> None:

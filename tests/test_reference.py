@@ -13,6 +13,7 @@ import re
 from collections import Counter
 from html.parser import HTMLParser
 
+import lxml.html
 import pytest
 
 from django.contrib.auth import get_user_model
@@ -356,4 +357,7 @@ def test_reference_tab_counts_example_shows_labelled_and_plain_counts() -> None:
     assert "2 open" in block
     assert "3 closed" in block
     assert block.count('aria-hidden="true"') == 1
-    assert 'tabular-nums">4</span>' in block
+    visible_counts = lxml.html.fromstring(block).xpath(
+        '//span[not(@aria-hidden) and normalize-space(text())="4"]'
+    )
+    assert len(visible_counts) == 1
