@@ -7,12 +7,14 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## [Unreleased]
+## [0.24.0] - 2026-12-17
 
 ```yaml
 requires_migrations: false
 requires_template_review: true
 changed_template_paths:
+  - cotton/panel-avatar-chip.html
+  - cotton/panel-person-link.html
   - panel_framework/panels/_tab_nav.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
@@ -21,6 +23,7 @@ requires_tailwind_rebuild: false
 ### Added
 
 - `Panel.get_tab_counts()` returns a sequence of `TabCount(count, label="")`, so a tab can show several labelled counts, such as `2 open` and `3 closed`, with a separator between them that screen readers skip. It defaults to the single unlabelled number from `get_tab_count()`, so a tab that only defines `get_tab_count()` renders as before. `TabSet.tabs` carries `counts` in place of `count`. A host that shadows `_tab_nav.html` reads `tab.counts`, a sequence or `None`, in place of `tab.count`.
+- `<c-panel-avatar-chip>` and `<c-panel-person-link>` take `name_wrap`. Off by default, so the name and second line still truncate; on, they wrap onto further lines, for a row with room for the whole name. A host that overrides either template adds the attribute.
 
 ## [0.23.0] - 2026-12-17
 
