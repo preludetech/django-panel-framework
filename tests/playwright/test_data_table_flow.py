@@ -62,6 +62,44 @@ def _no_js_page(
         context.close()
 
 
+def _check_phone_filter_sheet_disclosure(page: Page, list_url: str) -> None:
+    """With JavaScript off below md the filter sheet stays closed behind Filter.
+
+    It used to render open in flow under the search box, pushing the rows
+    down. Closed on load, the rows follow the toolbar; Filter opens the form
+    in flow above them and Show results filters by a plain GET.
+    """
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(list_url)
+    sheet = page.locator("#stubs-sheet")
+    filter_summary = page.locator(".table-sheet-disclosure > summary")
+
+    expect(sheet, "filter sheet open on load with JavaScript off").to_be_hidden()
+    expect(
+        page.locator(".table-sheet-trigger"), "inert Filter button shown"
+    ).to_be_hidden()
+    expect(filter_summary, "Filter disclosure missing").to_be_visible()
+    expect(
+        filter_summary.locator("svg[data-icon=dropdown]"),
+        "Filter disclosure shows no chevron",
+    ).to_be_visible()
+    closed_row_box = page.get_by_role("link", name="row-00", exact=True).bounding_box()
+    assert closed_row_box is not None
+
+    filter_summary.click()
+    expect(sheet, "Filter did not open the form").to_be_visible()
+    expect(sheet.get_by_role("button", name="Show results")).to_be_visible()
+    open_row_box = page.get_by_role("link", name="row-00", exact=True).bounding_box()
+    assert open_row_box is not None
+    assert open_row_box["y"] > closed_row_box["y"] + 100, (
+        "the open sheet is not in flow above the rows"
+    )
+    sheet.get_by_text("Beta", exact=True).click()
+    sheet.get_by_role("button", name="Show results").click()
+    expect(page.get_by_role("link", name="zz-beta", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="row-00", exact=True)).to_have_count(0)
+
+
 def _check_navigation_menu_disclosure(
     page: Page, list_url: str, viewport: ViewportSize
 ) -> None:
@@ -907,13 +945,14 @@ def test_data_table_no_js_flow(
 ) -> None:
     """The data table with JavaScript off.
 
-    Proves the filter sheet is visible, the sticky bar covers nothing at each
+    Proves the filter sheet stays closed behind Filter, the sticky bar covers nothing at each
     width, the More actions trigger is hidden in favour of a <details> menu,
     and a bulk action confirms and posts as plain forms. The bulk post runs
     last because it changes rows.
     """
     for i in range(PAGE_SIZE + 1):
         make_stub(name=f"row-{i:02d}")
+    make_stub(name="zz-beta", kind="b")
     list_url = f"{live_server.url}{_LIST_PATH}"
 
     with _no_js_page(browser, _PHONE_VIEWPORT) as no_js_page:
@@ -933,10 +972,8 @@ def test_data_table_no_js_flow(
         no_js_page.set_viewport_size(_PHONE_VIEWPORT)
         no_js_page.goto(list_url)
 
-        sheet = no_js_page.locator("#stubs-sheet")
-        expect(sheet, "filter sheet hidden with JavaScript off").to_be_visible()
-        expect(sheet).to_have_css("opacity", "1")
-        expect(sheet).to_have_css("transform", "none")
+        _check_phone_filter_sheet_disclosure(no_js_page, list_url)
+        no_js_page.set_viewport_size(_PHONE_VIEWPORT)
 
         for viewport in QA_VIEWPORTS:
             width = viewport["width"]

@@ -35,8 +35,8 @@
         
     </head>
 
-    <body class="min-h-dvh" hx-headers='{"X-CSRFToken": "MASKED"}'>
-
+    <body class="min-h-dvh" hx-headers='{"X-CSRFToken": "dsj38YakSpTlbLKVH9bg31Co7jPKh5II0CCkRGI7mSRFIqSlhPMb3FDj2YTsvFzP"}'>
+        
         
             
 <div id="toast-region-polite" role="status" aria-live="polite"></div>
@@ -44,27 +44,31 @@
 
 
         
-
         
-        <div x-data="sidePanel"
-             class="px-4 sm:px-6 lg:px-8"
-             data-storage-key="panel-framework-sidebar"
-             data-desktop-lock="true">
-            <div class="side-panel-grid grid relative lg:gap-12">
+    
+    <div x-data="sidePanel"
+         class="px-4 sm:px-6 lg:px-8"
+         data-storage-key="panel-framework-sidebar"
+         data-desktop-lock="true"
+         >
+        <div class="side-panel-grid grid relative lg:gap-12">
+            
                 
-                    
-<details class="side-panel-menu group"><summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">Menu 
+                
+                <details class="side-panel-menu group"><summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">Menu 
 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
 </summary></details>
-<dialog x-ref="panelDialog"
-        data-shell-navigation
-        data-variant="bottom-sheet"
-        class="side-panel-dialog modal-backdrop-host border-0 p-0 m-0 bg-transparent text-inherit"
-        aria-label="Navigation">
-    <div class="side-panel-body bg-sidepanel lg:h-full max-lg:in-data-[variant=bottom-sheet]:bottom-sheet overflow-y-auto overscroll-contain">
-        <div class="flex flex-col lg:min-h-full px-4 pb-6 lg:px-6 pt-6">
-            
+                <dialog x-ref="panelDialog"
+                        data-shell-navigation
+                        
+                        data-variant="bottom-sheet"
+                        class="side-panel-dialog modal-backdrop-host border-0 p-0 m-0 bg-transparent text-inherit"
+                        aria-label="Navigation">
+                    <div class="side-panel-body bg-sidepanel lg:h-full max-lg:in-data-[variant=bottom-sheet]:bottom-sheet overflow-y-auto overscroll-contain ">
+                        <div class="flex flex-col lg:min-h-full px-4 pb-6 lg:px-6 pt-6">
+                            
+                                
 
 
 <nav id="sidebar-nav" class="mt-2" aria-label="Sections"
@@ -106,23 +110,23 @@
 </nav>
 
 
-        </div>
-    </div>
-</dialog>
+                            
+                        </div>
+                    </div>
+                </dialog>
+            
 
+            <main id="interface-main" class="flex-1 min-w-0 ">
                 
-
-                <main id="interface-main" class="flex-1 min-w-0">
                     
-                        
 <hgroup id="page-title">
     
 </hgroup>
 
-                    
+                
+                
                     
                         
-                            
 <div id="main-content" class="flex flex-1 flex-col" tabindex="-1">
     <div class="panel-surface border-b border-border px-4 pt-4 sm:px-6 lg:px-8 pb-5">
         
@@ -172,6 +176,9 @@
 
 
 
+
+
+
 <a href="/test-panel/framework/stubs/__actions/create_item?next=%2Ftest-panel%2Fframework%2Fstubs"
 
 
@@ -190,6 +197,7 @@ hx-get="/test-panel/framework/stubs/__actions/create_item?next=%2Ftest-panel%2Ff
 Create Item
 
 </a>
+
 
 
 
@@ -222,6 +230,7 @@ Create Item
 
 <section data-panel=""
          
+         
          >
     
 
@@ -245,6 +254,7 @@ Create Item
 <div id="stubs-table" data-table-region class="panel-data-table" x-data="tableSelection">
     <div tabindex="-1" data-table-anchor></div>
     
+
 
 
 
@@ -524,7 +534,7 @@ class="panel-btn panel-btn-secondary panel-btn-sm ml-auto shrink-0 whitespace-no
 
 
 data-variant="secondary"
-class="panel-btn panel-btn-secondary panel-btn-sm "
+class="panel-btn panel-btn-secondary panel-btn-sm table-sheet-trigger"
 x-on:click="toggle"
 >
 
@@ -538,6 +548,20 @@ x-on:click="toggle"
 
 
 
+                
+                <details class="table-sheet-disclosure group">
+                    <summary class="panel-btn panel-btn-secondary panel-btn-sm list-none marker:hidden [&::-webkit-details-marker]:hidden">
+                        <span aria-hidden="true" class="inline-flex">
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-5" aria-hidden="true" data-icon="filter"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3c2.755 0 5.455.232 8.083.678c.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.3 48.3 0 0 1 12 3"/></svg>
+</span>
+                        Filter
+                        
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="inline size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" data-icon="dropdown"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.5 8.25l-7.5 7.5l-7.5-7.5"/></svg>
+
+                    </summary>
+                </details>
             
             
                 
@@ -680,7 +704,7 @@ class="panel-btn panel-btn-secondary panel-btn-sm "
 <dialog id="stubs-sheet"
         x-ref="panelDialog"
         data-variant="bottom-sheet"
-        class="side-panel-dialog modal-backdrop-host bg-transparent md:hidden"
+        class="side-panel-dialog table-sheet modal-backdrop-host bg-transparent md:hidden"
         aria-label="Filter">
     <div class="side-panel-body bg-surface bottom-sheet overflow-y-auto overscroll-contain">
         <form method="get"
@@ -851,16 +875,6 @@ Show results
         </form>
     </div>
 </dialog>
-<style>
-    @media (scripting: none) {
-        #stubs-sheet {
-            display: block;
-            position: static;
-            opacity: 1;
-            transform: none;
-        }
-    }
-</style>
 
             
         
@@ -875,7 +889,7 @@ Show results
     
     <span role="status" class="sr-only" x-text="countSentence"></span>
     
-    <form method="post" class="space-y-0"><input type="hidden" name="csrfmiddlewaretoken" value="MASKED"><input type="hidden" name="mode" value="keys" x-ref="modeInput">
+    <form method="post" class="space-y-0"><input type="hidden" name="csrfmiddlewaretoken" value="TPwzNphywtwHTwIN0o6IzDhujev11cGEGZPQw7Pl0Wu1qbQdA4HDzhipeTzJfMxL"><input type="hidden" name="mode" value="keys" x-ref="modeInput">
         
 <div class="panel-table-selection-bar sticky top-[var(--sidebar-top,0px)] z-10 flex min-h-16.75 items-start gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-md:max-h-[70dvh] max-md:overflow-y-auto md:px-6"
      data-selection-bar-pending
@@ -1540,7 +1554,6 @@ x-cloak x-on:click="clearSelection" x-bind:disabled="running"
                             <td colspan="4" class="text-center text-muted ">
                                 
 
-
     
 
 
@@ -1550,13 +1563,7 @@ x-cloak x-on:click="clearSelection" x-bind:disabled="running"
         
         <p class="text-muted">Nothing to see</p>
         
-        
-
-
-
-
-
-</div>
+    </div>
 
 
 
@@ -1572,7 +1579,6 @@ x-cloak x-on:click="clearSelection" x-bind:disabled="running"
         
             <li class="text-center text-muted ">
 
-
     
 
 
@@ -1582,13 +1588,7 @@ x-cloak x-on:click="clearSelection" x-bind:disabled="running"
         
         <p class="text-muted">Nothing to see</p>
         
-        
-
-
-
-
-
-</div>
+    </div>
 
 
 
@@ -1616,13 +1616,13 @@ x-cloak x-on:click="clearSelection" x-bind:disabled="running"
     </div>
 </div>
 
-                        
                     
-                </main>
-            </div>
-
-            
                 
+            </main>
+        </div>
+
+        
+            
 
 <style>
 @layer components {
@@ -2148,7 +2148,9 @@ Discard
 <div id="scope-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
 
-            
-        </div>
+        
+    </div>
+
+        
     </body>
 </html>

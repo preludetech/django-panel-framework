@@ -1,13 +1,15 @@
 {% comment %}
 The mobile filter sheet: a plain GET form inside base's shared
-bottom-sheet dialog, reachable and submittable below md with JavaScript off
-via the scripting-none override below. A <noscript> would leak into the page
-when htmx swaps this fragment in.
+bottom-sheet dialog. Below md with JavaScript off the toolbar's Filter control
+is a native <details> disclosure and side_panel.css shows this dialog in flow
+while it is open, so the form is reachable and submittable without script. The
+rule is a scripting media query, not a <noscript>, which would leak into the
+page when htmx swaps this fragment in.
 {% endcomment %}
 <dialog id="{{ query.key }}-sheet"
         x-ref="panelDialog"
         data-variant="bottom-sheet"
-        class="side-panel-dialog modal-backdrop-host bg-transparent md:hidden"
+        class="side-panel-dialog table-sheet modal-backdrop-host bg-transparent md:hidden"
         aria-label="Filter">
     <div class="side-panel-body bg-surface bottom-sheet overflow-y-auto overscroll-contain">
         <form method="get"
@@ -94,13 +96,3 @@ when htmx swaps this fragment in.
         </form>
     </div>
 </dialog>
-<style>
-    @media (scripting: none) {
-        #{{ query.key }}-sheet {
-            display: block;
-            position: static;
-            opacity: 1;
-            transform: none;
-        }
-    }
-</style>

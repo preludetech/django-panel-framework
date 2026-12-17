@@ -21,6 +21,8 @@ changed_template_paths:
   - panel_framework/partials/error_summary.html
   - panel_framework/partials/form.html
   - panel_framework/partials/modal_host.html
+  - panel_framework/partials/table_sheet.html
+  - panel_framework/partials/table_toolbar.html
   - panel_framework/shell/base.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
@@ -34,6 +36,7 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
+- With JavaScript off below `md`, a table's filter sheet rendered open in flow under the search box, ahead of the rows. It is now closed on load behind a native `<details class="table-sheet-disclosure">` "Filter" disclosure that `partials/table_toolbar.html` renders beside the inert Filter button (hidden by CSS when scripting is on and from `md` up), and `side_panel.css` (`@media (scripting: none)`) shows the sheet in flow while it is open. Submitting still filters by a plain GET. The sheet `<dialog>` in `partials/table_sheet.html` gained a `table-sheet` class and lost its inline `<style>`; a host that overrides either template keeps the disclosure and the class to get the behaviour.
 - With JavaScript off below `lg`, the shell navigation rendered open in flow above the page content on every page. It now sits behind a "Menu" disclosure, closed on load: a native `<details class="side-panel-menu group"><summary>Menu <c-panel-icon name="dropdown" /></summary></details>` with a chevron that flips while it is open, which `shell/base.html` and `shell/navigation.html` render just before the navigation `<dialog>`, with CSS in `side_panel.css` (`@media (scripting: none)`) that shows the dialog while the disclosure is open. With JavaScript on, and at `lg` and up, the disclosure is hidden and nothing changes. A host shell that does not extend `shell/base.html` and writes its own navigation puts the same `<details>` immediately before its dialog to get the disclosure.
 - A table that refreshes itself when one of its `refresh_events` fires (a dialog's success, say) lost its sort, page, search and filters: it asked for the bare panel URL, rendered page 1 in default order and pushed that URL into the address bar, adding a history entry. The panel's `<section>` now carries `data-panel-event-refresh`, `alpine-components.js` marks that request with an `X-Panel-Event-Refresh` header, and the table takes its own state from `HX-Current-URL` when the header is present. The address bar is left alone and no history entry is added. A link whose query is empty, such as Clear filters, still resets the table.
 

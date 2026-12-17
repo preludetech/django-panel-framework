@@ -205,3 +205,29 @@
         height: min(100vh, 100%);
     }
 }
+
+/* Below md the table's filter sheet is a bottom-sheet <dialog> that only
+ * script opens. With scripting off the toolbar's Filter button does nothing,
+ * so a native <details> disclosure stands in for it and the sheet shows in
+ * flow, full width under the toolbar row, while the disclosure is open. The
+ * disclosure is hidden when scripting is on and from md up. Unlayered so the
+ * rules beat the utilities on the elements. */
+.table-sheet-disclosure {
+    display: none;
+}
+@media (scripting: none) and (max-width: 767.98px) {
+    .table-sheet-trigger {
+        display: none;
+    }
+    .table-sheet-disclosure {
+        display: block;
+    }
+    :has(> * > .table-sheet-disclosure[open]) > .table-sheet {
+        display: block;
+        position: static;
+        width: 100%;
+        flex-basis: 100%;
+        opacity: 1;
+        transform: none;
+    }
+}
