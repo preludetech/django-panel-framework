@@ -7,6 +7,26 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.20.0] - 2026-12-17
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/panels/_tab_nav.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `ScopeConfig.refuse` lets a host say why a user is refused a scope. The framework calls it with the request and the slug just before it answers 404 for a scope the user cannot reach, and with `None` where the user reaches no scope and may not create one. It may raise `PermissionDenied` to give a reason; returning lets the 404 stand. Unset keeps the 404.
+- A tab row fades an edge that has tabs past it, so a reader can tell there are more tabs to swipe to. `tabStrip` sets `data-overflow-start` and `data-overflow-end` on the strip as it scrolls and resizes, and the new `.panel-tab-strip` class draws the fade with a mask, which hides no tab from the keyboard. A host that shadows `panel_framework/panels/_tab_nav.html` adds `panel-tab-strip`, `x-on:scroll.passive="updateOverflow"` and `x-on:focusin="showFocusedTab"` to its `<ul x-data="tabStrip">`, and rebuilds its Tailwind output.
+
+### Fixed
+
+- A keyboard-focused tab with only a sliver showing under the strip's edge now scrolls fully into view.
+
 ## [0.19.0] - 2026-12-16
 
 ```yaml
