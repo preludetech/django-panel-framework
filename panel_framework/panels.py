@@ -594,15 +594,39 @@ class DataTablePanel(Panel):
     def poll_page_param(self) -> str:
         return f"{self.table_key}-page"
 
+    @cached_property
+    def _narrowed(self) -> tuple[TableQuery, QuerySet | Sequence[object], bool]:
+        """This request's query and the rows it shows, computed once: the
+        render and the poll marker both read it. The flag is True for a
+        sequence-backed table."""
+        sequence = self.get_row_sequence(self.request)
+        if sequence is None:
+            query, rows = self.narrow(self.request)
+            return query, rows, False
+        return self.table_query, sequence, True
+
+    @cached_property
+    def _page_obj(self) -> Page:
+        """The page this request renders, fetched once."""
+        query, rows, _ = self._narrowed
+        return self.data_table.get_rows(self.request, rows, query)
+
+    @cached_property
+    def _first_page(self) -> Page:
+        """The first page under the current search, sort and filters. It is
+        `_page_obj` when the request asks for the first page, so a polling
+        render fetches its rows once."""
+        query, rows, _ = self._narrowed
+        if self._page_obj.number == 1:
+            return self._page_obj
+        return self.data_table.get_rows(self.request, rows, replace(query, page="1"))
+
     def get_poll_marker(self) -> str:
         """A hash of the first page's row keys under the current search,
         sort and filters, plus the number of rows."""
-        sequence = self.get_row_sequence(self.request)
-        rows = self.narrow(self.request)[1] if sequence is None else sequence
-        size = self.data_table.get_page_size()
-        count = len(rows) if isinstance(rows, Sequence) else rows.count()
-        keys = [row_key_of(row) for row in rows[:size]]
-        digest = hashlib.sha256("\n".join([*keys, str(count)]).encode())
+        page = self._first_page
+        keys = [row_key_of(row) for row in page.object_list]
+        digest = hashlib.sha256("\n".join([*keys, str(page.paginator.count)]).encode())
         return digest.hexdigest()[:16]
 
     def swaps_poll_in_place(self) -> bool:
@@ -674,13 +698,7 @@ class DataTablePanel(Panel):
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
-        sequence = self.get_row_sequence(self.request)
-        rows: QuerySet | Sequence[object]
-        if sequence is None:
-            query, rows = self.narrow(self.request)
-        else:
-            query = self.table_query
-            rows = sequence
+        query, rows, is_sequence = self._narrowed
         context.update(
             self.data_table.get_context(
                 self.request,
@@ -689,6 +707,7 @@ class DataTablePanel(Panel):
                 base_url=self.ctx.base_url,
                 page_url=self.ctx.page_url,
                 region_id=self.region_id,
+                page_obj=self._page_obj,
             )
         )
         # Checked before the permission filter, so a misconfigured table
@@ -699,7 +718,7 @@ class DataTablePanel(Panel):
                 f"{self.data_table.__name__} sets `has_child_rows`, so it cannot "
                 "have bulk actions: a selection would not cover a group's rows."
             )
-        if bulk_actions and sequence is not None:
+        if bulk_actions and is_sequence:
             raise ImproperlyConfigured(
                 f"{type(self).__name__} returns a sequence of rows, so it cannot "
                 "have bulk actions: its rows have no keys to select."
@@ -729,7 +748,7 @@ class DataTablePanel(Panel):
         # hiding rows, and the empty state must say so and offer them.
         # A sequence has no unfiltered rows to ask, so it never claims this.
         context["hidden_by_defaults"] = (
-            sequence is None
+            not is_sequence
             and cast(Page, context["page_obj"]).paginator.count == 0
             and bool(context["has_defaulted_filters"])
             and not context["any_filter_set"]

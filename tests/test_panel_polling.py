@@ -11,7 +11,12 @@ from django.http import HttpResponse, StreamingHttpResponse
 from panel_framework.checks import poll_seconds_errors
 from panel_framework.panels import Panel
 from tests.helpers import make_stub
-from tests.stub_panels import POLL_CONFIG, StubPollTablePanel
+from tests.stub_panels import (
+    POLL_CONFIG,
+    POLL_SEQUENCE_CONFIG,
+    CountingRows,
+    StubPollTablePanel,
+)
 from tests.view_helpers import call_view, make_request
 
 pytestmark = pytest.mark.django_db
@@ -241,3 +246,32 @@ def test_a_poll_seconds_of_none_or_a_positive_integer_raises_no_error(
     polled = type("GoodPoll", (Panel,), {"poll_seconds": seconds})
 
     assert poll_seconds_errors(polled) == []
+
+
+def _fetch_sequence_page(marker: str | None = None) -> HttpResponse | StreamingHttpResponse:
+    request = make_request(
+        "stub-poll-sequence",
+        htmx=True,
+        hx_target="polledseq-table",
+        poll_marker=marker,
+    )
+    return call_view(request, "stub-poll-sequence", config=POLL_SEQUENCE_CONFIG)
+
+
+def test_a_polling_render_slices_the_row_sequence_once(mock_site_context: Site) -> None:
+    CountingRows.slices.clear()
+
+    _fetch_sequence_page()
+
+    assert len(CountingRows.slices) == 1
+
+
+def test_an_unchanged_poll_slices_the_row_sequence_once(mock_site_context: Site) -> None:
+    marker = _page(_fetch_sequence_page()).cssselect("#polledseq-table")[0].get(
+        "data-poll-marker"
+    )
+    CountingRows.slices.clear()
+
+    _fetch_sequence_page(marker)
+
+    assert len(CountingRows.slices) == 1

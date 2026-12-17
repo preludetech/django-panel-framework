@@ -19,7 +19,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar, cast, overload
 
 from django import forms
 from django.apps import apps
@@ -590,6 +590,50 @@ class StubSequenceTablePanel(DataTablePanel):
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         return STUB_SEQUENCE_ROWS
+
+
+class CountingRows(Sequence[StubSequenceRow]):
+    """Rows that record each slice taken from them, so a test can see how many
+    times a table built its page."""
+
+    slices: list[slice] = []
+
+    def __init__(self, rows: list[StubSequenceRow]) -> None:
+        self._rows = rows
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    @overload
+    def __getitem__(self, index: int) -> StubSequenceRow: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> list[StubSequenceRow]: ...
+
+    def __getitem__(self, index: int | slice) -> StubSequenceRow | list[StubSequenceRow]:
+        if isinstance(index, slice):
+            type(self).slices.append(index)
+        return self._rows[index]
+
+
+class StubPollSequenceTablePanel(DataTablePanel):
+    title = "Polled sequence"
+    data_table = StubSequenceDataTable
+    table_key = "polledseq"
+    poll_seconds = 1
+    rows = CountingRows(STUB_SEQUENCE_ROWS)
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return self.rows
+
+
+class StubPollSequenceConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "stub-poll-sequence"
+    menu_label = "Stub poll sequence"
+    panel = StubPollSequenceTablePanel
+
+
+POLL_SEQUENCE_CONFIG = [NavGroup("Poll sequence", [StubPollSequenceConfig])]
 
 
 @dataclass(frozen=True)

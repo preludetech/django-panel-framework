@@ -581,10 +581,16 @@ class DataTable:
         base_url: str,
         page_url: str,
         region_id: str,
+        page_obj: Page | None = None,
     ) -> dict[str, object]:
-        """Everything the table's region template needs to render one page."""
+        """Everything the table's region template needs to render one page.
+
+        `page_obj` is the page already fetched from `queryset` for `query`,
+        for a caller that needs the same page elsewhere; it is fetched when
+        not given."""
         columns = cls.get_request_columns(request)
-        page_obj = cls.get_rows(request, queryset, query)
+        if page_obj is None:
+            page_obj = cls.get_rows(request, queryset, query)
 
         def _sort_state(column: Column) -> Literal["asc", "desc", ""]:
             if query.effective_sort == column.sort_field:
