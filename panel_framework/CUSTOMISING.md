@@ -267,6 +267,42 @@ The side-panel layout rules live in `css/side_panel.css`. `css/shell.css` import
 `write_panel_framework_css` imports it into your own build (see below), so the navigation lays out
 the same either way.
 
+## Dialogs without JavaScript
+
+With JavaScript off, a dialog's URL renders the page it opened over with the dialog open, and its
+links and form lead back to that page. The page travels as a `next` query parameter on the trigger
+and as a hidden `next` field on the form. The framework only follows a `next` that is a path on the
+same site, at or under the panel page's URL, with no `.` or `..` segment and no fragment segment
+(`__actions`, `__runs`, `__quick-view`). Anything else falls back to the panel page.
+
+A plain POST of a dialog form reads the headers htmx would have acted on. A 303 goes to the
+`HX-Location` or `HX-Redirect` target, or to `next` when the response only closes the dialog (a 204,
+or a `closeModal` event in `HX-Trigger`). A response that shows a dialog again (a 422 re-render, a
+refusal, an "add another" step) answers the page with that dialog open over it, at the response's
+status. An htmx POST is unchanged.
+
+A hand-written dialog template loads `return_url_tags`:
+
+```django
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header close_href="{{ return_url }}">Rename</c-modal-header>
+<form method="post" action="{{ action_url }}" hx-post="{{ action_url }}" hx-target="#app-modal-body">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
+    ...
+</form>
+```
+
+`panel_return_url` is empty for an htmx render, so the links and the field vanish there. For a link
+that opens a dialog, `{% url_with_return_url url as trigger_url %}` appends the current page as
+`next`. A field that refreshes the form on change (`refresh_on_change`) shows a `<noscript>` "Show
+what changes" button; a form that includes `partials/form.html` itself passes `refresh_fields` and
+`refresh_name` (the value of `REFRESH_SUBMIT_NAME`, from `panel_framework.actions`) to get it.
+
+Run `template_rules.dialog_forms_that_cannot_post_plainly` over your dialog templates in an
+invariant test (see `testing-panels`). It reports each `<form hx-post>` that lacks `method="post"`,
+an `action` or `{% csrf_token %}`. It does not check for `next`.
+
 ## Your own Tailwind build
 
 A project that builds its own Tailwind stylesheet can compile the framework into it, in place of

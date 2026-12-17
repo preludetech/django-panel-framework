@@ -48,6 +48,14 @@ requires_tailwind_rebuild: false
 - A dialog the server renders open (JavaScript off) takes focus itself: the error summary when it has errors (a confirm's `refusal` or its reason form's errors, a form's summary), the first field of a form without errors, otherwise Cancel or Close. The summary gets `autofocus` only then; an htmx render marks the same elements as before. `partials/error_summary.html` takes `autofocus_summary` and renders its body from the new `partials/error_summary_body.html`.
 - With a dialog open over its page, `shell/base.html` marks `<main id="interface-main">` and the navigation dialog `inert`, and `partials/modal_host.html` adds `aria-modal="true"` to `#app-modal`. `shell/navigation.html` sets `inert` on its own dialog when `main.server_modal_html` is set, so a host shell that includes it needs no change there. A host's own `<main>` still needs ` inert` when `main.server_modal_html` is set, and a host that writes its own navigation does the same.
 
+Upgrade: a hand-written dialog `<form hx-post>` needs `method="post"`, an `action`, `{% csrf_token %}`
+and, so a plain POST can lead back to the page, a hidden `next` field. Load `return_url_tags` and
+write `{% panel_return_url as return_url %}`, then `{% if return_url %}<input type="hidden"
+name="next" value="{{ return_url }}">{% endif %}`. Add `template_rules.dialog_forms_that_cannot_post_plainly`
+to your invariant tests; it checks the first three, not `next`. A host shell that does not extend
+`shell/base.html` puts `inert` on its `<main>` (and on its own navigation) when
+`main.server_modal_html` is set, as in `CUSTOMISING.md`.
+
 ## [0.24.0] - 2026-12-17
 
 ```yaml
