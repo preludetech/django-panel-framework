@@ -40,6 +40,12 @@ def _region_marker() -> str:
     return region.get("data-poll-marker")
 
 
+def _row_keys(region: lxml.html.HtmlElement) -> set[str]:
+    return {
+        button.get("data-row-key") for button in region.cssselect("button[data-row-key]")
+    }
+
+
 def _full_page_section() -> lxml.html.HtmlElement:
     response = call_view(make_request("stub-poll"), "stub-poll", config=POLL_CONFIG)
     return _page(response).cssselect('section[x-data="panelPoller"]')[0]
@@ -206,11 +212,7 @@ def test_each_row_toggle_carries_its_row_key(mock_site_context: Site) -> None:
 
     region = _page(_poll(None)).cssselect(f"#{REGION_ID}")[0]
 
-    keys = {
-        button.get("data-row-key")
-        for button in region.cssselect("button[data-row-key]")
-    }
-    assert keys == {f"panel_framework.stubmodel:{stub.pk}"}
+    assert _row_keys(region) == {f"panel_framework.stubmodel:{stub.pk}"}
 
 
 def test_a_panel_without_poll_seconds_renders_no_poller(
