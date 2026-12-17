@@ -1509,14 +1509,20 @@ def _merge_current_url_state(request: HttpRequest, panel: DataTablePanel) -> Non
     every parameter outside this table's own namespace is taken from it, and
     this table's own parameters from the request. Only the header's path and
     query are read, never its host.
+
+    An event refresh (marked by the X-Panel-Event-Refresh header) has no
+    query of its own and must keep the table's state, so its own parameters
+    come from the address bar too. A link whose query is empty carries no
+    marker and still resets the table.
     """
     current = urlsplit(request.headers.get("HX-Current-URL", ""))
     if current.path != panel.ctx.page_url:
         return
     prefix = f"{panel.table_key}-"
     merged = QueryDict(mutable=True)
+    keep_own_state = request.headers.get("X-Panel-Event-Refresh") == "true"
     for name, values in QueryDict(current.query).lists():
-        if not name.startswith(prefix):
+        if keep_own_state or not name.startswith(prefix):
             merged.setlist(name, values)
     for name, values in request.GET.lists():
         if name.startswith(prefix):

@@ -32,6 +32,7 @@ and status lines.
          {% if not region_template_name %}id="{{ region_id }}"{% endif %}
          {% if refresh_events %}
          hx-get="{{ base_url }}"
+         data-panel-event-refresh
          hx-trigger="{% for event in refresh_events %}{{ event }} from:body{% if refresh_events|length > 1 %} delay:10ms{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}"
          hx-target="#{{ region_id }}"
          hx-swap="outerHTML"

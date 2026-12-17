@@ -17,6 +17,7 @@ changed_template_paths:
   - panel_framework/modal/confirm.html
   - panel_framework/modal/form.html
   - panel_framework/modal/message.html
+  - panel_framework/panels/_panel_base.html
   - panel_framework/partials/error_summary.html
   - panel_framework/partials/form.html
   - panel_framework/partials/modal_host.html
@@ -30,6 +31,10 @@ requires_tailwind_rebuild: false
 - `panel_framework.return_url` holds `validated_return_url(request, page_url)` and `current_return_url(request)`, the page a dialog's links lead back to when JavaScript is off. The `return_url_tags` template library gives a hand-written dialog template `{% panel_return_url as return_url %}` and `{% url_with_return_url url as trigger_url %}`.
 - `REFRESH_SUBMIT_NAME` (`panel_framework.actions`) is the name of the submit that re-renders a dialog without running its action. `partials/form.html` renders a `<noscript>` "Show what changes" button with it after each `refresh_on_change` field. `FormPanelAction.handle_submit` and `ReasonMixin.handle_submit` answer a POST that carries it with the dialog bound to what was posted, no errors and status 200. A form that includes `partials/form.html` itself passes `refresh_fields` (the field names) and `refresh_name` to get the button.
 - `panel_framework.testing.template_rules.dialog_forms_that_cannot_post_plainly(paths)` reports each `<form hx-post>` in the given templates that lacks `method="post"`, an `action` or a `{% csrf_token %}`, the three a browser needs to submit it without JavaScript. A host runs it over its own hand-written dialog templates.
+
+### Fixed
+
+- A table that refreshes itself when one of its `refresh_events` fires (a dialog's success, say) lost its sort, page, search and filters: it asked for the bare panel URL, rendered page 1 in default order and pushed that URL into the address bar, adding a history entry. The panel's `<section>` now carries `data-panel-event-refresh`, `alpine-components.js` marks that request with an `X-Panel-Event-Refresh` header, and the table takes its own state from `HX-Current-URL` when the header is present. The address bar is left alone and no history entry is added. A link whose query is empty, such as Clear filters, still resets the table.
 
 ### Changed
 

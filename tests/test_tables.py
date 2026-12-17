@@ -309,6 +309,54 @@ def test_region_request_takes_sibling_state_from_current_url(
         assert "extra=1" in href
 
 
+def test_event_refresh_keeps_own_state_from_current_url(
+    mock_site_context: Site,
+) -> None:
+    """A refresh fired by an event carries no query, so the table used to fall
+    back to page 1 in default order and push the bare URL. It keeps the
+    state in the address bar and leaves the address bar alone."""
+    stubs = [make_stub(name=f"row-{i:02d}") for i in range(30)]
+    pk = stubs[0].pk
+    page_path = f"/test-panel/framework/stubs/{pk}/__tabs/pair"
+
+    response = fetch(
+        f"stubs/{pk}/__tabs/pair/__panels/a",
+        htmx=True,
+        hx_target="a-table",
+        event_refresh=True,
+        current_url=f"http://testserver{page_path}?a-sort=-name&a-page=2&b-page=2",
+    )
+
+    assert response["HX-Replace-Url"] == "false"
+    assert "HX-Push-Url" not in response
+    document = lxml.html.fromstring(response.content.decode())
+    for href in _a_page_link_hrefs(document):
+        assert "a-sort=-name" in href
+        assert "b-page=2" in href
+    (table_a,) = document.cssselect("#a-table")
+    assert "row-00" not in table_a.text_content()
+
+
+def test_reset_link_without_own_state_still_resets_the_table(
+    mock_site_context: Site,
+) -> None:
+    """A link whose query is empty (Clear filters) returns the table to its
+    default: only an event refresh takes the table's own state from the
+    address bar."""
+    stubs = [make_stub(name=f"row-{i:02d}") for i in range(30)]
+    pk = stubs[0].pk
+    page_path = f"/test-panel/framework/stubs/{pk}/__tabs/pair"
+
+    response = fetch(
+        f"stubs/{pk}/__tabs/pair/__panels/a",
+        htmx=True,
+        hx_target="a-table",
+        current_url=f"http://testserver{page_path}?a-sort=-name&a-page=2&b-page=2",
+    )
+
+    assert response["HX-Push-Url"] == f"{page_path}?b-page=2"
+
+
 def test_region_request_ignores_current_url_for_another_page(
     mock_site_context: Site,
 ) -> None:

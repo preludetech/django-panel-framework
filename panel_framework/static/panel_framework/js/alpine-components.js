@@ -33,6 +33,17 @@ function requestErrorText(holder) {
     return holder.querySelector("[data-request-error-text]");
 }
 
+// A panel that refreshes itself on an event asks for its bare URL. The header
+// tells the server the request is such a refresh, so a table keeps the state
+// in the address bar instead of falling back to page 1 in default order. Only
+// the section's own request is marked, not a link inside it.
+document.addEventListener("htmx:configRequest", (event) => {
+    const { elt, headers } = event.detail;
+    if (elt.hasAttribute("data-panel-event-refresh")) {
+        headers["X-Panel-Event-Refresh"] = "true";
+    }
+});
+
 document.addEventListener("htmx:beforeRequest", (event) => {
     const form = event.detail.elt;
     if (!(form instanceof HTMLFormElement)) return;

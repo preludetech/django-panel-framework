@@ -24,6 +24,7 @@ def make_request(
     hx_trigger: str = "",
     restore: bool = False,
     current_url: str = "",
+    event_refresh: bool = False,
 ) -> HttpRequest:
     """A request from a logged-in staff user for `path_string` under the stub URLconf."""
     headers: dict[str, str] = {}
@@ -37,6 +38,8 @@ def make_request(
         headers["HTTP_HX_HISTORY_RESTORE_REQUEST"] = "true"
     if current_url:
         headers["HTTP_HX_CURRENT_URL"] = current_url
+    if event_refresh:
+        headers["HTTP_X_PANEL_EVENT_REFRESH"] = "true"
     request: HttpRequest = getattr(RequestFactory(), method)(
         f"/test-panel/framework/{path_string}", data or {}, **headers
     )

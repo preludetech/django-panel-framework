@@ -263,6 +263,27 @@ def test_data_table_flow(
     _page_link(page, 2).click()
     expect(page).to_have_url(re.compile(r"stub-page=2"))
     expect_no_nested_panel(page)
+
+    # An event refresh keeps the table's sort and page, leaves the address bar
+    # alone and adds no history entry.
+    sorted_page_url = page.url
+    history_length = page.evaluate("history.length")
+    page.evaluate(
+        """() => new Promise((resolve) => {
+            document.body.addEventListener("htmx:afterSettle", (event) => {
+                if (event.detail.pathInfo.requestPath.endsWith("/__tabs/default")) {
+                    resolve();
+                }
+            });
+            document.body.dispatchEvent(new CustomEvent("itemChanged"));
+        })"""
+    )
+    expect(page).to_have_url(sorted_page_url)
+    assert page.evaluate("history.length") == history_length
+    rows = page.locator("[data-panel] tbody tr")
+    expect(rows).to_have_count(5)
+    expect(rows.first).to_contain_text("row-04")
+    expect_no_nested_panel(page)
     _page_link(page, 1).click()
     expect(page).not_to_have_url(re.compile(r"stub-page=2"))
     expect_no_nested_panel(page)
