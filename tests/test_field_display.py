@@ -470,3 +470,41 @@ def test_display_for_field_formats_a_date_field_as_day_month_year() -> None:
     assert display_for_field(datetime.date(2026, 11, 3), models.DateField(), "-") == (
         "3 Nov 2026"
     )
+
+
+def _render_link_cell(row: StubModel, text_attr: str) -> str:
+    column = {
+        "url_name": LINK_CELL_URL_NAME,
+        "url_path_template": "stubs/{pk}",
+        "text_attr": text_attr,
+    }
+    return render_to_string(
+        "cotton/data-table-cells/link.html", {"object": row, "column": column}
+    )
+
+
+def test_a_link_column_shows_a_datetime_through_the_datetime_display() -> None:
+    row = StubModel(
+        pk=1,
+        name="Ada",
+        created_at=datetime.datetime(2026, 12, 17, 7, 58, tzinfo=datetime.UTC),
+    )
+
+    html = _render_link_cell(row, "created_at")
+
+    document = lxml.html.fromstring(f"<div>{html}</div>")
+    (link,) = document.cssselect("a")
+    assert link.get("href") == "/test-panel/framework/stubs/1"
+    assert " ".join(link.text_content().split()) == "17 Dec 2026, 07:58"
+    assert link.cssselect("time[datetime]")
+
+
+def test_a_link_column_shows_a_date_through_the_date_display() -> None:
+    row = StubModel(pk=1, name="Ada")
+    row.created_on = datetime.date(2026, 12, 17)
+
+    html = _render_link_cell(row, "created_on")
+
+    document = lxml.html.fromstring(f"<div>{html}</div>")
+    (link,) = document.cssselect("a")
+    assert link.text_content().strip() == "17 Dec 2026"

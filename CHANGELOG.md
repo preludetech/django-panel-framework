@@ -11,14 +11,17 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 
 ```yaml
 requires_migrations: false
-requires_template_review: false
-changed_template_paths: []
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table-cells/link.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
 
 ### Added
 
+- A `ChoiceFilter` over a boolean field works: it reads each value as the field's own type, so `"true"` and `"false"` (any case) narrow a `BooleanField`, where the raw strings used to raise a validation error. Other field types are coerced through the field's `to_python` too.
+- A link column (`cotton/data-table-cells/link.html`) whose text is a date or date-time shows it through `<c-panel-date>` or `<c-panel-datetime>`, in the same format as every other table, instead of the raw value.
 - `<c-panel-copy-value value="..." label="...">` draws a read-only input holding a value and a Copy button. Its `panelCopyValue` Alpine component copies the value with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region.
 
 ## [0.20.1] - 2026-12-17

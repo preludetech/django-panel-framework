@@ -392,3 +392,42 @@ def test_a_filter_is_searchable_only_with_more_choices_than_the_threshold(
 
 def test_the_filter_search_threshold_is_eight_choices() -> None:
     assert FILTER_SEARCH_THRESHOLD == 8
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        (["true"], ["live"]),
+        (["false"], ["gone"]),
+        (["true", "false"], ["gone", "live"]),
+    ],
+)
+def test_choice_filter_over_a_boolean_field_reads_true_and_false(
+    values: list[str], expected: list[str]
+) -> None:
+    make_stub(name="live", is_active=True)
+    make_stub(name="gone", is_active=False)
+    request = RequestFactory().get("/")
+    filter_ = ChoiceFilter(
+        "state",
+        "State",
+        lookup="is_active",
+        choices=[("true", "Active"), ("false", "Inactive")],
+    )
+
+    rows = filter_.apply(request, StubModel.objects.all(), values)
+
+    assert sorted(rows.values_list("name", flat=True)) == expected
+
+
+def test_choice_filter_reads_values_as_the_fields_own_type() -> None:
+    make_stub(name="low", sat_score=3)
+    make_stub(name="high", sat_score=9)
+    request = RequestFactory().get("/")
+    filter_ = ChoiceFilter(
+        "score", "Score", lookup="sat_score", choices=[("9", "Nine")]
+    )
+
+    rows = filter_.apply(request, StubModel.objects.all(), ["9"])
+
+    assert list(rows.values_list("name", flat=True)) == ["high"]

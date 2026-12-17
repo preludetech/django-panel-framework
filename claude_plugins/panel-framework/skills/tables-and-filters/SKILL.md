@@ -31,6 +31,8 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   span) uses them; the system checks keep reading the static `get_columns()` / `get_filters()`, so
   keep the static sets valid. A request filter key that breaks the filter-key rules raises
   `ImproperlyConfigured`.
+- A link column whose `text_attr` is a date or date-time shows it through `<c-panel-date>` or
+  `<c-panel-datetime>`; never rebuild the link cell to format one.
 - `get_filters()`, `get_export_columns()` and `get_row_label(row)`. An empty export list turns the
   export off. `get_row_label` is the accessible name of a row's selection checkbox.
 - `prepare_export_rows(cls, request, rows: list[Model]) -> None`: a classmethod called once per export
@@ -159,7 +161,8 @@ worked example is `StubFilteredSequenceTablePanel` in `tests/stub_panels.py`.
 `filters.py` holds the declared filters. Each is a `TableFilter` with a `key`, a `label` and a
 `lookup`:
 
-- `ChoiceFilter`: a fixed, or per-request, set of choices.
+- `ChoiceFilter`: a fixed, or per-request, set of choices. Each value is read as the lookup field's own
+  type, so a boolean field takes `"true"` and `"false"`; never subclass it to convert values.
 - `RelatedChoiceFilter`: choices from another model's rows. Its `get_queryset` is scoped the same
   way the table's is, so a value outside the scope is invisible and dropped.
 - `BooleanFilter`: an on/off toggle that narrows by a field when its value is `"1"`.

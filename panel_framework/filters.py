@@ -13,7 +13,8 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from django.db.models import QuerySet
+from django.core.exceptions import FieldDoesNotExist
+from django.db.models import Field, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
 
@@ -151,6 +152,47 @@ class ChoiceFilter(TableFilter):
 
     def get_choices(self, request: HttpRequest) -> list[tuple[str, str]]:
         return self.choices
+
+    def apply(
+        self, request: HttpRequest, queryset: QuerySet, values: list[str]
+    ) -> QuerySet:
+        """Narrow to rows whose field holds any of `values`, each value read as
+        the field's own type. A boolean field takes `"true"` and `"false"` (any
+        case) as well as Django's own spellings, which the query string would
+        otherwise hand it as text it rejects."""
+        field = _lookup_field(queryset, self.lookup)
+        if field is None:
+            return super().apply(request, queryset, values)
+        return queryset.filter(
+            **{f"{self.lookup}__in": [_field_value(field, value) for value in values]}
+        )
+
+
+def _lookup_field(queryset: QuerySet, lookup: str) -> Field | None:
+    """The model field `lookup` ends at, following relations, or `None` when a
+    segment is not a field (a transform, or no lookup at all)."""
+    if not lookup:
+        return None
+    model = queryset.model
+    field = None
+    for name in lookup.split("__"):
+        try:
+            field = model._meta.get_field(name)
+        except FieldDoesNotExist:
+            return None
+        model = field.related_model or model
+    return field if isinstance(field, Field) and field.concrete else None
+
+
+_BOOLEAN_SPELLINGS = {"true": True, "false": False}
+
+
+def _field_value(field: Field, value: str) -> object:
+    if field.get_internal_type() in ("BooleanField", "NullBooleanField"):
+        spelled = _BOOLEAN_SPELLINGS.get(value.lower())
+        if spelled is not None:
+            return spelled
+    return field.to_python(value)
 
 
 class RelatedChoiceFilter(TableFilter):

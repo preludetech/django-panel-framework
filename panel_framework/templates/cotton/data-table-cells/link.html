@@ -7,7 +7,8 @@ and the triggers line up down the column whatever each name's length. The
 trigger is labelled by the name it sits beside, and is at least 44px square
 below md, where it sits on a card tapped with a finger. A blank name shows
 column.fallback_text_attr instead; with neither, the cell is a plain "-" and
-no link, since an empty link has no accessible name.
+no link, since an empty link has no accessible name. A date or date-time name is drawn
+through <c-panel-date> or <c-panel-datetime>, so it reads the same as in every other table.
 {% endcomment %}
 {% link_cell_text object column.text_attr column.fallback_text_attr as cell_text %}
 {% if cell_text|is_blank %}
@@ -22,6 +23,6 @@ no link, since an empty link has no accessible name.
            hx-target="#main-content"
            hx-push-url="true"
            hx-swap="outerHTML"
-       {% endif %}>{{ cell_text }}</a>{% if column.quick_view %}
+       {% endif %}>{% if cell_text|is_datetime %}<c-panel-datetime :value="cell_text" />{% elif cell_text|is_plain_date %}<c-panel-date :value="cell_text" />{% else %}{{ cell_text }}{% endif %}</a>{% if column.quick_view %}
     {% include "panel_framework/partials/quick_view_button.html" with href=resolved_url url=resolved_url|add:"/__quick-view" label=cell_text only %}</span>{% endif %}
 {% endif %}

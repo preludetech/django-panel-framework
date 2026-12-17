@@ -1,3 +1,5 @@
+from datetime import date, datetime
+
 from django import template
 from django.utils.http import urlencode
 
@@ -43,6 +45,19 @@ def is_blank(value: object) -> bool:
         return True
 
     return not str(value).strip()
+
+
+@register.filter
+def is_datetime(value: object) -> bool:
+    """True for a `datetime`, which the link cell shows through <c-panel-datetime>."""
+    return isinstance(value, datetime)
+
+
+@register.filter
+def is_plain_date(value: object) -> bool:
+    """True for a `date` that is not a `datetime`, which the link cell shows
+    through <c-panel-date>."""
+    return isinstance(value, date) and not isinstance(value, datetime)
 
 
 @register.simple_tag

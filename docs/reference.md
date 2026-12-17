@@ -411,6 +411,9 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `align_top` | every cell, the row-detail toggle's included, sits at the top of its row, for rows whose cells wrap to different heights |
 | `card_template_name`, `cards_when_narrow` | the card body used below `md`, and whether the cards show whenever the table's own container is too narrow |
 
+A link column whose `text_attr` is a date or date-time shows it through `<c-panel-date>` or
+`<c-panel-datetime>`.
+
 A column sorts only when `sortable = True`. Its `sort_field` defaults to `text_attr` or `attr`,
 and a sort naming a field no sortable column owns is dropped.
 
@@ -442,7 +445,7 @@ characters. Build a link to another state of a table from the query's `*_changes
 
 | Filter | Narrows by |
 | --- | --- |
-| `ChoiceFilter` | a fixed, or per-request, set of choices |
+| `ChoiceFilter` | a fixed, or per-request, set of choices, each read as the field's own type (`"true"` and `"false"` on a boolean field) |
 | `RelatedChoiceFilter` | choices from another model's rows, through a `get_queryset` scoped like the table's |
 | `BooleanFilter` | a field, when its value is `"1"` |
 | `ToggleFilter` | nothing itself: the table reads the switch from its query |
