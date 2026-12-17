@@ -34,7 +34,7 @@ def _post(path_string: str) -> HttpResponse:
     client = Client()
     client.force_login(make_staff_user())
     url = reverse(TABBED, kwargs={"path_string": path_string})
-    return client.post(url)
+    return client.post(url, HTTP_HX_REQUEST="true")
 
 
 def _tab_links(response: HttpResponse) -> list[lxml.html.HtmlElement]:
