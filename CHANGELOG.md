@@ -14,6 +14,7 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - panel_framework/partials/scope_switcher.html
+  - panel_framework/icons/unknown.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
@@ -21,10 +22,12 @@ requires_tailwind_rebuild: false
 ### Added
 
 - `ScopeConfig.initials_of` takes a scope and returns the letters the switcher's tile draws when the scope has no image, drawn as given. `ScopeSwitcher.initials` and `ScopeOption.initials` carry them to the template. Unset, the tile keeps the first letters of the label's first and last words.
+- The switcher's tile draws the `unknown` icon when a scope has no image and no initials, with or without `initials_of`, where it was an empty tile before.
 
 ### Changed
 
 - The `scope_tile` partial in `scope_switcher.html` takes `initials` in place of `label`, so a host that overrides `scope_switcher.html` passes `initials`.
+- `unknown` joins the required icon names, so a host that overrides `c-panel-icon` must draw `unknown`, or `panel_framework.E010` fires.
 
 ## [0.21.0] - 2026-12-17
 

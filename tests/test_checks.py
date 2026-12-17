@@ -774,6 +774,22 @@ def test_each_failing_icon_name_gets_one_error_naming_it(
     ] == [1, 1]
 
 
+def test_an_icon_component_that_cannot_draw_unknown_raises_e010_naming_it(
+    tmp_path: Path, settings: SettingsWrapper
+) -> None:
+    _put_icon_component_first(
+        tmp_path,
+        settings,
+        '<c-vars name="" />{% if name == "unknown" %}'
+        '{% include "no_such_icon.html" %}{% else %}<svg></svg>{% endif %}',
+    )
+
+    messages = _run_icon_check()
+
+    assert [message.id for message in messages] == ["panel_framework.E010"]
+    assert "'unknown'" in messages[0].msg
+
+
 def test_a_required_name_with_no_icon_body_raises_e010(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -12,11 +12,12 @@ The last item, when the user may create a scope, opens the create dialog.
 
 Every scope is shown with a tile beside its name, on the trigger and on each
 option: the image the scope config's `image_url_of` gives, else its initials
-(`initials_of`, else the first letters of the label). Below lg the option list opens in flow under the trigger,
+(`initials_of`, else the first letters of the label), else the `unknown` icon.
+Below lg the option list opens in flow under the trigger,
 inside the navigation sheet; from lg it is a popover.
 {% endcomment %}
 {% scope_switcher request as switcher %}
-{% partialdef scope_tile %}{% if image_url %}<img data-scope-image src="{{ image_url }}" alt="" class="size-6 shrink-0 rounded-md border border-border bg-surface object-contain p-px">{% else %}<span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ initials }}</span>{% endif %}{% endpartialdef %}
+{% partialdef scope_tile %}{% if image_url %}<img data-scope-image src="{{ image_url }}" alt="" class="size-6 shrink-0 rounded-md border border-border bg-surface object-contain p-px">{% elif initials %}<span data-scope-initials aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[0.625rem] font-bold leading-none text-primary">{{ initials }}</span>{% else %}<span data-scope-icon aria-hidden="true" class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-primary"><c-panel-icon name="unknown" class="size-4" /></span>{% endif %}{% endpartialdef %}
 <div id="scope-switcher"
      class="mb-2"
      {% if oob %}hx-swap-oob="true"{% endif %}>

@@ -512,6 +512,64 @@ class TestSwitcherInitials:
         assert acme.cssselect("[data-scope-initials]") == []
         assert beta.cssselect("[data-scope-initials]")[0].text == "be"
 
+    @staticmethod
+    def _render(request: HttpRequest) -> lxml.html.HtmlElement:
+        return lxml.html.fromstring(
+            render_to_string(
+                "panel_framework/partials/scope_switcher.html", {"request": request}
+            )
+        )
+
+    @pytest.mark.parametrize("letters", [None, ""], ids=["none", "empty"])
+    def test_a_scope_with_no_letters_draws_the_unknown_icon(
+        self, letters: str | None
+    ) -> None:
+        scope_config = dataclasses.replace(
+            workspace_scope(), initials_of=lambda w: letters
+        )
+        switcher = self._render(self._resolved(scope_config, "Acme", "Beta"))
+
+        trigger = switcher.cssselect("button[aria-haspopup='menu']")[0]
+        acme, beta = switcher.cssselect("[role='menuitemradio']")
+        assert trigger.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert acme.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert beta.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert switcher.cssselect("[data-scope-initials]") == []
+        assert trigger.cssselect("[data-scope-icon]")[0].get("aria-hidden") == "true"
+
+    def test_the_single_scope_shell_draws_the_unknown_icon(self) -> None:
+        scope_config = dataclasses.replace(workspace_scope(), initials_of=lambda w: None)
+
+        switcher = self._render(self._resolved(scope_config, "Acme"))
+
+        assert switcher.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert switcher.cssselect("[data-scope-initials]") == []
+
+    def test_a_blank_label_without_the_hook_draws_the_unknown_icon(self) -> None:
+        user = cast(AbstractBaseUser, make_staff_user())
+        workspace = Workspace.objects.create(name=" ", slug="blank")
+        add_member(workspace, user)
+        request = _scoped_request(user, "blank")
+        resolve_scope(request, workspace_scope(), "blank", url_name=SCOPED_URL_NAME)
+        request.path_string = "stubs/"
+
+        switcher = self._render(request)
+
+        assert switcher.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert switcher.cssselect("[data-scope-initials]") == []
+
+    def test_an_image_still_wins_over_the_unknown_icon(self) -> None:
+        scope_config = dataclasses.replace(
+            workspace_scope(),
+            initials_of=lambda w: None,
+            image_url_of=lambda w: "/media/a.png" if w.slug == "acme" else None,
+        )
+        switcher = self._render(self._resolved(scope_config, "Acme", "Beta"))
+
+        trigger = switcher.cssselect("button[aria-haspopup='menu']")[0]
+        assert trigger.cssselect("img[data-scope-image]")
+        assert trigger.cssselect("[data-scope-icon]") == []
+
 
 class TestSwitching:
     def test_a_switch_returns_the_list_in_the_new_scope_with_an_announcement(

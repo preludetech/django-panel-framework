@@ -79,6 +79,7 @@ REQUIRED_ICON_NAMES: frozenset[str] = frozenset(
         "success",
         "trend_down",
         "trend_up",
+        "unknown",
         "user",
         "warning",
     }

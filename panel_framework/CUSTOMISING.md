@@ -316,6 +316,7 @@ sort_neutral
 success
 trend_down
 trend_up
+unknown
 user
 warning
 ```
