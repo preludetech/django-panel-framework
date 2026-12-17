@@ -41,6 +41,12 @@ def test_tab_row_fades_the_edges_that_have_tabs_past_them(
     expect(strip).to_have_attribute("data-overflow-start", "")
     expect(strip).not_to_have_attribute("data-overflow-end", "")
 
+    # The stub page has more tabs than fit even at desktop width, so keep three
+    # and let the resize be what clears the fades.
+    strip.evaluate(
+        "el => el.querySelectorAll('li:nth-child(n+4)')"
+        ".forEach(li => { li.hidden = true; })"
+    )
     resize_viewport(page, _DESKTOP)
     expect(strip).not_to_have_attribute("data-overflow-start", "")
     expect(strip).not_to_have_attribute("data-overflow-end", "")
