@@ -69,7 +69,9 @@ def _check_navigation_menu_disclosure(
 
     It used to render open in flow above the page content. Closed on load, it
     leaves the content first, lines up with the page header's left edge, is a
-    tap target at least 44px tall, and opens and closes with the keyboard.
+    tap target at least 44px tall, and opens and closes with the keyboard. It
+    ends in a dropdown chevron that flips while the disclosure is open; the
+    summary used to show bare text because its flex display dropped the marker.
     """
     width = viewport["width"]
     page.set_viewport_size(viewport)
@@ -95,9 +97,22 @@ def _check_navigation_menu_disclosure(
         f"{heading_box['x']}px at {width}px"
     )
 
+    chevron = page.locator("summary", has_text="Menu").locator("svg[data-icon=dropdown]")
+    expect(chevron, f"Menu chevron missing at {width}px").to_be_visible()
+    marker = page.locator("summary", has_text="Menu").evaluate(
+        "el => getComputedStyle(el).display"
+    )
+    assert marker == "flex", f"Menu summary shows a browser marker at {width}px"
+    closed_transform = chevron.evaluate("el => getComputedStyle(el).rotate")
+
     menu.focus()
     page.keyboard.press("Enter")
     expect(navigation, f"Menu did not open at {width}px").to_be_visible()
+    page.wait_for_timeout(400)
+    open_transform = chevron.evaluate("el => getComputedStyle(el).rotate")
+    assert open_transform != closed_transform, (
+        f"Menu chevron did not flip while open at {width}px"
+    )
     page.keyboard.press("Enter")
     expect(navigation, f"Menu did not close at {width}px").to_be_hidden()
 
