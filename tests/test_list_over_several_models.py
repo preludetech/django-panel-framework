@@ -167,18 +167,29 @@ def test_a_rows_link_carries_its_row_key(mock_site_context: Site) -> None:
     assert hrefs[-1].endswith(f"/mixed/{RowKey.of(entry)}")
 
 
-@pytest.mark.parametrize(
-    "model_label", ["panel_framework.stubmodel", "panel_framework.stubentry"]
-)
-def test_an_instance_page_opens_for_a_row_of_either_model(
-    mock_site_context: Site, model_label: str
+def _instance_page_text(response: HttpResponse) -> str:
+    document = lxml.html.fromstring(response.content.decode())
+    return document.cssselect("[data-stub-details]")[0].text_content().strip()
+
+
+def test_an_instance_page_opens_for_a_row_of_the_first_model(
+    mock_site_context: Site,
 ) -> None:
     stub = make_stub("Alpha")
-    row = stub if model_label.endswith("stubmodel") else make_stub_entry(stub, "E")
 
-    response = _get(f"mixed/{RowKey.of(row)}")
+    response = _get(f"mixed/{RowKey.of(stub)}")
 
-    assert response.status_code == 200
+    assert _instance_page_text(response) == "Alpha"
+
+
+def test_an_instance_page_opens_for_a_row_of_the_second_model(
+    mock_site_context: Site,
+) -> None:
+    entry = make_stub_entry(make_stub("Alpha"), "Entry one")
+
+    response = _get(f"mixed/{RowKey.of(entry)}")
+
+    assert _instance_page_text(response) == "Entry one"
 
 
 def test_row_detail_is_offered_only_for_the_rows_that_have_it(
