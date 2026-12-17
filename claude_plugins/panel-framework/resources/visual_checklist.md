@@ -61,3 +61,5 @@ what the host's own templates, content and configuration decide.
 - No cell or card footer that holds a button also holds a sentence; no text wraps beside a button.
 - The browser tab title names each thing once: no segment repeats, and a page whose record is the
   current scope names the page rather than the scope twice.
+- With JavaScript off at the phone and tablet viewports, the shell navigation is a closed "Menu"
+  disclosure above the content, never the full navigation list drawn above it.

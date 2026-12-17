@@ -64,6 +64,9 @@ template never includes a host component or template: it draws every control wit
   `navigation_label`, `navigation_body_class`, `navigation_content` and `main_class`.
   `panel_framework/CUSTOMISING.md`, "Hooks in `shell/base.html`", has each one's place and default.
   Filling `navigation` replaces the whole `<dialog>`, hooks included.
+- Without JavaScript the shell navigation stays a docked left column from `lg` up. Below `lg` it
+  collapses behind a "Menu" disclosure that works without script, closed on load, so the page's
+  content comes first; opened, it shows the navigation in flow above the content.
 - A page whose forms must keep what the user typed puts `data-htmx-no-reload` in `wrapper_attrs`:
   inside it an unmarked 403 or 404 does not reload the page.
 
