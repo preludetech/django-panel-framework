@@ -88,6 +88,7 @@ from panel_framework.scoping import (
 from panel_framework.row_keys import RowKey
 from panel_framework.sites import resolve_site
 from panel_framework.tables import DataTable
+from panel_framework.templatetags.panel_tags import TONES
 
 __all__ = [
     "BaseViewConfig",
@@ -103,6 +104,7 @@ __all__ = [
     "StatusBadge",
     "build_breadcrumbs",
     "build_menu_items",
+    "menu_count_fragment",
     "first_visible_section",
     "panel_framework_view",
     "scope_create_view",
@@ -251,6 +253,15 @@ class SectionConfigBase:
         When set, the sidebar renders a self-polling element that fetches the
         count from this URL instead of rendering `get_menu_count` with the
         page, so navigating never pays for the count query."""
+        return None
+
+    @classmethod
+    def get_menu_count_tone(cls, request: HttpRequest) -> str | None:
+        """A `panel-status-badge` tone for the menu count, or None.
+
+        None shows the count as plain muted text. A tone (`success`,
+        `warning`, `error`, `info` or `muted`) shows it as a badge of that
+        tone, and a count of zero then shows nothing."""
         return None
 
     @classmethod
@@ -1825,6 +1836,28 @@ def _menu_count_events(section: SectionConfig) -> tuple[str, ...]:
     return events
 
 
+def _menu_count_tone(section: SectionConfig, request: HttpRequest) -> str | None:
+    tone = section.get_menu_count_tone(request)
+    if tone is not None and tone not in TONES:
+        raise ImproperlyConfigured(
+            f"{section.__name__}.get_menu_count_tone() returned {tone!r}. "
+            f"A menu count tone is one of {sorted(TONES)} or None."
+        )
+    return tone
+
+
+def menu_count_fragment(
+    request: HttpRequest, section: SectionConfig, count: int
+) -> HttpResponse:
+    """The HTML fragment a `get_menu_count_url` view returns for `count`,
+    shown the way the section's `get_menu_count_tone` asks."""
+    return render(
+        request,
+        "panel_framework/partials/menu_count.html",
+        {"count": count, "tone": _menu_count_tone(section, request)},
+    )
+
+
 def build_menu_items(
     config: list[NavGroup],
     url_name: str,
@@ -1859,6 +1892,7 @@ def build_menu_items(
                     ),
                     "icon": section.icon,
                     "count": section.get_menu_count(request),
+                    "count_tone": _menu_count_tone(section, request),
                     "url_name": section.url_name,
                     # Part of the polled count element's id, so switching scope
                     # (for example organisation) yields a fresh element rather

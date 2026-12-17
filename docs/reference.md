@@ -162,6 +162,13 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   `get_tab_counts()` wraps `get_tab_count()`, so a panel that defines only that renders as before.
 - `in_menu = False` keeps a section out of the menu while its paths still resolve.
   `section.is_in_menu(request)` also applies `is_visible` and `is_available`.
+- A section can show a count beside its menu label. `get_menu_count(request)` renders it with the
+  page. `get_menu_count_url(request)` names a view that returns the count as a fragment, polled every
+  `get_menu_count_poll_seconds()` and reloaded on each event `get_menu_count_events()` names; that
+  view returns `menu_count_fragment(request, section, count)`. `get_menu_count_tone(request)`
+  returns a `panel-status-badge` tone (`success`, `warning`, `error`, `info` or `muted`) and shows the
+  count as a badge of that tone, with nothing shown for zero. The default `None` shows the count as
+  muted text. Any other value raises `ImproperlyConfigured`.
 - A section with `list_view = None` has no list page: its bare list path is a 404 when
   `in_menu = False`, and raises `ImproperlyConfigured` when the section is still in the menu.
 

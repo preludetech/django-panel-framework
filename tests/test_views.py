@@ -32,6 +32,7 @@ from panel_framework.views import (
     build_breadcrumbs,
     build_menu_items,
     first_visible_section,
+    menu_count_fragment,
     panel_framework_view,
     sections_by_url_name,
 )
@@ -1506,6 +1507,75 @@ class TestMenuCountEvents:
     ) -> None:
         with pytest.raises(ImproperlyConfigured):
             _count_trigger(section)
+
+
+# A section's menu count can be toned, and the count fragment renders it.
+
+
+class _WarningCountSectionConfig(_CountedSectionConfig):
+    @classmethod
+    def get_menu_count_tone(cls, request: HttpRequest) -> str | None:
+        return "warning"
+
+
+class _MisspeltToneSectionConfig(_CountedSectionConfig):
+    @classmethod
+    def get_menu_count_tone(cls, request: HttpRequest) -> str | None:
+        return "alarming"
+
+
+def _count_fragment(section: type[ListViewConfig], count: int) -> str:
+    response = menu_count_fragment(RequestFactory().get("/"), section, count)
+    return response.content.decode().strip()
+
+
+class _InlineWarningSectionConfig(_WarningCountSectionConfig):
+    @classmethod
+    def get_menu_count_url(cls, request: HttpRequest) -> str | None:
+        return None
+
+    @classmethod
+    def get_menu_count(cls, request: HttpRequest) -> int | None:
+        return 2
+
+
+def _sidebar_html(section: type[ListViewConfig]) -> str:
+    groups = build_menu_items(
+        [NavGroup("Group", [section])], INTERFACE_URL_NAME, RequestFactory().get("/")
+    )
+    return render_to_string(
+        "panel_framework/partials/sidebar_nav.html", {"menu_groups": groups}
+    )
+
+
+class TestToneMenuCount:
+    def test_a_toned_count_renders_a_badge_of_that_tone(self) -> None:
+        document = lxml.html.fromstring(
+            f"<div>{_count_fragment(_WarningCountSectionConfig, 3)}</div>"
+        )
+
+        (badge,) = document.cssselect("[data-tone]")
+        assert badge.get("data-tone") == "warning"
+        assert badge.text_content().strip() == "3"
+
+    def test_a_toned_count_of_zero_renders_nothing(self) -> None:
+        assert _count_fragment(_WarningCountSectionConfig, 0) == ""
+
+    def test_an_untoned_count_renders_the_bare_number(self) -> None:
+        assert _count_fragment(_CountedSectionConfig, 3) == "3"
+
+    def test_an_untoned_count_of_zero_renders_the_zero(self) -> None:
+        assert _count_fragment(_CountedSectionConfig, 0) == "0"
+
+    def test_a_tone_outside_the_badge_tones_is_rejected(self) -> None:
+        with pytest.raises(ImproperlyConfigured):
+            _count_fragment(_MisspeltToneSectionConfig, 3)
+
+    def test_the_sidebar_renders_an_inline_toned_count_as_a_badge(self) -> None:
+        document = lxml.html.fromstring(_sidebar_html(_InlineWarningSectionConfig))
+
+        (badge,) = document.cssselect("[data-tone]")
+        assert badge.get("data-tone") == "warning"
 
 
 def test_the_run_status_view_answers_404_for_a_run_of_another_site(

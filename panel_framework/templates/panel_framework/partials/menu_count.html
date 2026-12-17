@@ -1,0 +1,8 @@
+{% comment %}
+The menu count of a section: the bare number, or, when the section names a
+tone, a status badge of that tone that shows nothing for zero.
+
+Context:
+  count  The number to show.
+  tone   A `panel-status-badge` tone, or None for plain text.
+{% endcomment %}{% if not tone %}{{ count }}{% elif count %}<c-panel-status-badge :tone="tone" :label="count" />{% endif %}
