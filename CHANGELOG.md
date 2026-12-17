@@ -7,6 +7,29 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.23.0] - 2026-12-17
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/panels/_tab_nav.html
+  - panel_framework/partials/form.html
+  - panel_framework/views/_list_view_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `ListTab` and `ListViewConfig.get_tabs(request)`: a list section can show several tables, one per tab, each with its own `table_key`, header actions and refresh events. The first tab is served at the section's own URL and the others at `<section>/__tab/<name>`; an unknown name is a 404. The tab row sits at the foot of the page header band and a click swaps the whole `#main-content`.
+- A form class may set `field_headings`, a dict from a field name to a heading. The default form template draws each one as an `<h3>` panel heading before its field.
+
+### Changed
+
+- `_tab_nav.html` takes `swap_main`; when true its links swap `#main-content` instead of the tab region. A host that overrides `_tab_nav.html` passes it through.
+- `_list_view_base.html` draws the tab row in the header band when the section has more than one tab, and `partials/form.html` draws field headings. A host that overrides either keeps these.
+
 ## [0.22.0] - 2026-12-17
 
 ```yaml
