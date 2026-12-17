@@ -165,9 +165,25 @@ def test_a_person_with_a_second_line_has_a_width_floor_in_a_table_cell() -> None
     assert "[td_&]:min-w-84" in root.get("class", "").split()
 
 
-def test_a_name_alone_has_no_width_floor() -> None:
+def test_a_name_alone_has_a_smaller_width_floor_in_a_table_cell() -> None:
+    """A name with no second line used to take no floor, so an auto-layout table
+    squeezed it to an ellipsis beside wider sibling columns."""
     html = render_cotton('<c-panel-person-link name="Thandi Mokoena" user_id="42" />')
 
     root = lxml.html.fromstring(html)
+    classes = root.get("class", "").split()
 
-    assert not any("min-w-84" in name for name in root.get("class", "").split())
+    assert "[td_&]:min-w-56" in classes
+    assert "[td_&]:min-w-84" not in classes
+
+
+def test_a_person_with_a_second_line_keeps_only_the_larger_floor() -> None:
+    html = render_cotton(
+        '<c-panel-person-link name="Thandi Mokoena" user_id="42" '
+        'secondary="thandi.mokoena@mylearners.co.za" />'
+    )
+
+    classes = lxml.html.fromstring(html).get("class", "").split()
+
+    assert "[td_&]:min-w-84" in classes
+    assert "[td_&]:min-w-56" not in classes

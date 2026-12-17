@@ -14,9 +14,14 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - cotton/data-table-cells/link.html
+  - cotton/panel-person-link.html
 requires_settings_change: false
-requires_tailwind_rebuild: false
+requires_tailwind_rebuild: true
 ```
+
+### Changed
+
+- A person link with no second line in a data-table cell keeps a smaller minimum width (`min-w-56`, 14rem), enough for an ordinary two-word name beside the avatar chip. Without it the name collapsed to an ellipsis beside wide sibling columns. The floor with a second line (`min-w-84`) is unchanged, a longer name still truncates, a card is unaffected, and `[td_&]:min-w-0!` in `class` still opts a cell out. A host that shadows `cotton/panel-person-link.html` adds `[td_&]:min-w-56` to its root span when there is no second line and rebuilds its Tailwind output.
 
 ### Added
 
