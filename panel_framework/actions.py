@@ -492,6 +492,9 @@ class FormPanelAction(ModalPanelAction):
                 {
                     "hx-get": url,
                     "hx-include": "closest form",
+                    # The form's CSRF token is for its POST; in a GET query
+                    # it would be written to access logs.
+                    "hx-params": "not csrfmiddlewaretoken",
                     "hx-trigger": "change",
                     "hx-target": "#app-modal-body",
                     "hx-swap": "innerHTML",

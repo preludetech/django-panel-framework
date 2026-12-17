@@ -263,3 +263,21 @@ def test_a_reason_dialog_has_no_noscript_submit(mock_site_context: Site) -> None
     _, document = _post(RETIRE_PATH, {"row": str(row.pk), REFRESH_SUBMIT_NAME: "1"})
 
     assert not document.cssselect(f"[name='{REFRESH_SUBMIT_NAME}']")
+
+
+def test_a_refreshing_fields_get_leaves_the_csrf_token_out_of_its_url(
+    mock_site_context: Site,
+) -> None:
+    """The field's hx-get includes its form, which holds the CSRF token for
+    the plain POST; a token in a GET query lands in access logs."""
+    response = call_view(
+        make_request(ORDER_PATH, htmx=True), ORDER_PATH, config=CONFIG
+    )
+
+    assert isinstance(response, HttpResponse)
+    fragment = lxml.html.fragment_fromstring(
+        response.content.decode(), create_parent="div"
+    )
+    (item,) = fragment.cssselect("select[name='item'][hx-get]")
+    assert item.get("hx-include") == "closest form"
+    assert item.get("hx-params") == "not csrfmiddlewaretoken"
