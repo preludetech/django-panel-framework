@@ -2625,17 +2625,19 @@ def test_a_table_has_no_end_note_by_default(mock_site_context: Site) -> None:
 
 
 def test_the_default_end_note_is_empty() -> None:
-    assert (
-        DataTable.get_end_note(RequestFactory().get("/p"), mock.Mock(), mock.Mock())
-        == ""
+    end_note = DataTable.get_end_note(
+        RequestFactory().get("/p"), mock.Mock(), mock.Mock()
     )
+
+    assert end_note == ""
 
 
 def test_an_end_note_shows_after_the_last_row_on_the_last_page(
     mock_site_context: Site,
 ) -> None:
-    for name in ("row-a", "row-b", "row-c"):
-        make_stub(name=name)
+    make_stub(name="row-a")
+    make_stub(name="row-b")
+    make_stub(name="row-c")
 
     document = _render_end_note_table(_EndNoteTablePanel, "endnote-page=2")
 
@@ -2644,8 +2646,9 @@ def test_an_end_note_shows_after_the_last_row_on_the_last_page(
 
 
 def test_an_end_note_is_not_shown_on_an_earlier_page(mock_site_context: Site) -> None:
-    for name in ("row-a", "row-b", "row-c"):
-        make_stub(name=name)
+    make_stub(name="row-a")
+    make_stub(name="row-b")
+    make_stub(name="row-c")
 
     document = _render_end_note_table(_EndNoteTablePanel, "endnote-page=1")
 
