@@ -426,6 +426,93 @@ class TestSwitcherImages:
         assert [o.image_url for o in switcher.options] == [None, None]
 
 
+class TestSwitcherInitials:
+    """A scope config's `initials_of` sets the letters each scope's tile
+    draws when it has no image."""
+
+    @staticmethod
+    def _hook_scope() -> ScopeConfig:
+        return dataclasses.replace(
+            workspace_scope(),
+            initials_of=lambda w: w.name[:2].lower(),
+            image_url_of=lambda w: "/media/a.png" if w.slug == "acme" else None,
+        )
+
+    @staticmethod
+    def _resolved(scope_config: ScopeConfig, *names: str) -> HttpRequest:
+        user, _ = _user_with(*names)
+        request = _scoped_request(user, "acme")
+        resolve_scope(request, scope_config, "acme", url_name=SCOPED_URL_NAME)
+        request.path_string = "stubs/"
+        return request
+
+    @staticmethod
+    def _hook_only() -> ScopeConfig:
+        return dataclasses.replace(
+            workspace_scope(), initials_of=lambda w: w.name[:2].lower()
+        )
+
+    def test_switcher_carries_the_hooks_letters(self) -> None:
+        switcher = scope_switcher(self._resolved(self._hook_only(), "Acme", "Beta"))
+
+        assert switcher.initials == "ac"
+        assert [o.initials for o in switcher.options] == ["ac", "be"]
+
+    def test_the_tiles_draw_the_hooks_letters_unchanged(self) -> None:
+        html = render_to_string(
+            "panel_framework/partials/scope_switcher.html",
+            {"request": self._resolved(self._hook_only(), "Acme", "Beta")},
+        )
+        switcher = lxml.html.fromstring(html)
+
+        trigger = switcher.cssselect("button[aria-haspopup='menu']")[0]
+        assert trigger.cssselect("[data-scope-initials]")[0].text == "ac"
+        acme, beta = switcher.cssselect("[role='menuitemradio']")
+        assert acme.cssselect("[data-scope-initials]")[0].text == "ac"
+        assert beta.cssselect("[data-scope-initials]")[0].text == "be"
+
+    def test_without_the_hook_the_letters_come_from_the_label(self) -> None:
+        switcher = scope_switcher(self._resolved(workspace_scope(), "Acme", "Beta"))
+
+        assert switcher.initials == "A"
+        assert [o.initials for o in switcher.options] == ["A", "B"]
+
+    def test_without_the_hook_the_tile_draws_the_labels_letters(self) -> None:
+        user, _ = _user_with("Northside")
+        request = _scoped_request(user, "northside")
+        resolve_scope(
+            request, workspace_scope(), "northside", url_name=SCOPED_URL_NAME
+        )
+        request.path_string = "stubs/"
+
+        html = render_to_string(
+            "panel_framework/partials/scope_switcher.html", {"request": request}
+        )
+
+        tile = lxml.html.fromstring(html).cssselect("[data-scope-initials]")[0]
+        assert tile.text == "N"
+
+    def test_an_empty_string_from_the_hook_becomes_none(self) -> None:
+        scope_config = dataclasses.replace(workspace_scope(), initials_of=lambda w: "")
+
+        assert scope_config.initials_of_scope(make_workspace("Acme")) is None
+
+    def test_an_image_still_wins_over_the_hooks_letters(self) -> None:
+        html = render_to_string(
+            "panel_framework/partials/scope_switcher.html",
+            {"request": self._resolved(self._hook_scope(), "Acme", "Beta")},
+        )
+        switcher = lxml.html.fromstring(html)
+
+        trigger = switcher.cssselect("button[aria-haspopup='menu']")[0]
+        assert trigger.cssselect("img[data-scope-image]")
+        assert trigger.cssselect("[data-scope-initials]") == []
+        acme, beta = switcher.cssselect("[role='menuitemradio']")
+        assert acme.cssselect("img[data-scope-image]")
+        assert acme.cssselect("[data-scope-initials]") == []
+        assert beta.cssselect("[data-scope-initials]")[0].text == "be"
+
+
 class TestSwitching:
     def test_a_switch_returns_the_list_in_the_new_scope_with_an_announcement(
         self,

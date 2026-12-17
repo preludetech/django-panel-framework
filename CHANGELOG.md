@@ -7,6 +7,25 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## Unreleased
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/scope_switcher.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `ScopeConfig.initials_of` takes a scope and returns the letters the switcher's tile draws when the scope has no image, drawn as given. `ScopeSwitcher.initials` and `ScopeOption.initials` carry them to the template. Unset, the tile keeps the first letters of the label's first and last words.
+
+### Changed
+
+- The `scope_tile` partial in `scope_switcher.html` takes `initials` in place of `label`, so a host that overrides `scope_switcher.html` passes `initials`.
+
 ## [0.21.0] - 2026-12-17
 
 ```yaml

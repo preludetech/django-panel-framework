@@ -12,6 +12,7 @@ from django.utils.safestring import SafeString
 
 from panel_framework.actions import PanelAction
 from panel_framework.context import PanelContext
+from panel_framework.initials import name_initials
 from panel_framework.panels import Panel
 from panel_framework.scoping import ScopeSwitcher, scope_switcher
 
@@ -85,11 +86,7 @@ def initials(name: str) -> str:
 
     One word gives one letter, and an empty name gives none.
     """
-    words = str(name).split()
-    if not words:
-        return ""
-    letters = words[0][0] if len(words) == 1 else words[0][0] + words[-1][0]
-    return letters.upper()
+    return name_initials(name)
 
 
 @register.filter

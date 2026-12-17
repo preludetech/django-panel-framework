@@ -23,6 +23,8 @@ from django.http import Http404, HttpRequest
 from django.urls import reverse
 from django.utils.text import capfirst
 
+from panel_framework.initials import name_initials
+
 __all__ = [
     "ScopeConfig",
     "ScopeDenied",
@@ -47,6 +49,11 @@ class ScopeConfig:
     `scope_create_view` under. The framework never grants access to a scope it
     creates; the form's `save` must leave the new scope in `accessible_to` for
     the user who made it.
+
+    `image_url_of` returns the URL of an image the switcher draws for a scope.
+    `initials_of` returns the letters it draws when there is no image, drawn as
+    given. Unset, the letters are the first letters of the label's first and
+    last words.
 
     `no_scope_url_name` names a URL for a user who reaches no scope and may not
     create one. `activate` returns a context manager that
@@ -76,6 +83,7 @@ class ScopeConfig:
     # form whose save must grant its creator access needs to know who that is.
     create_form_kwargs: Callable[[HttpRequest], dict[str, object]] | None = None
     image_url_of: Callable[[Model], str | None] | None = None
+    initials_of: Callable[[Model], str | None] | None = None
     # Where a user who reaches no scope and may not create one is sent, in place
     # of a 404. The page must sit outside the interface's shell.
     no_scope_url_name: str | None = None
@@ -147,6 +155,17 @@ class ScopeConfig:
         or None when the host set no `image_url_of` or it has none for `scope`."""
         return self.image_url_of(scope) if self.image_url_of else None
 
+    def initials_of_scope(self, scope: Model) -> str | None:
+        """The letters the switcher draws for `scope` when it has no image:
+        the host's `initials_of`, else the first letters of its label's first
+        and last words. None when there is nothing to draw."""
+        letters = (
+            self.initials_of(scope)
+            if self.initials_of
+            else name_initials(self.label_of(scope))
+        )
+        return letters or None
+
 
 class ScopeDenied(Http404):
     """The object exists but belongs to another scope."""
@@ -160,6 +179,7 @@ class ScopeOption:
     url: str
     is_current: bool
     image_url: str | None = None
+    initials: str | None = None
 
 
 @dataclass(frozen=True)
@@ -177,6 +197,7 @@ class ScopeSwitcher:
     options: list[ScopeOption]
     create_url: str | None = None
     image_url: str | None = None
+    initials: str | None = None
 
 
 def scope_url(
@@ -282,6 +303,7 @@ def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
     """
     scope_config = cast(ScopeConfig, getattr(request, "panel_scope_config", None))
     current_slug = request.panel_url_kwargs[scope_config.url_kwarg]
+    current_scope = getattr(request, scope_config.request_attr)
     options = [
         ScopeOption(
             label=scope_config.label_of(scope),
@@ -293,6 +315,7 @@ def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
             ),
             is_current=scope_config.slug_of(scope) == current_slug,
             image_url=scope_config.image_url_of_scope(scope),
+            initials=scope_config.initials_of_scope(scope),
         )
         for scope in request.panel_accessible_scopes
     ]
@@ -301,9 +324,8 @@ def scope_switcher(request: HttpRequest) -> ScopeSwitcher:
         noun=scope_config.resolved_noun,
         label=str(getattr(request, "panel_scope_name", "")),
         options=options,
-        image_url=scope_config.image_url_of_scope(
-            getattr(request, scope_config.request_attr)
-        ),
+        image_url=scope_config.image_url_of_scope(current_scope),
+        initials=scope_config.initials_of_scope(current_scope),
         create_url=(
             reverse(scope_config.create_url_name)
             if scope_config.create_url_name and scope_config.can_create(request.user)
