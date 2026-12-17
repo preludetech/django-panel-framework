@@ -177,10 +177,21 @@
     .side-panel-menu > summary {
         cursor: pointer;
         font-weight: 600;
-        padding: 0.75rem 0;
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding-inline: 1rem;
     }
     .side-panel-grid > .side-panel-menu[open] ~ .side-panel-dialog[data-shell-navigation] {
         display: block;
+    }
+}
+/* The page header band inside <main> pads itself 1rem, then 1.5rem from sm, on
+ * top of whatever the host's wrapper adds. The summary takes the same inset so
+ * its left edge lines up with the page header in any host's shell. */
+@media (scripting: none) and (min-width: 640px) and (max-width: 1023.98px) {
+    .side-panel-menu > summary {
+        padding-inline: 1.5rem;
     }
 }
 @media (scripting: none) and (min-width: 1024px) {

@@ -68,7 +68,8 @@ def _check_navigation_menu_disclosure(
     """With JavaScript off below lg the navigation sits behind a Menu disclosure.
 
     It used to render open in flow above the page content. Closed on load, it
-    leaves the content first; it opens and closes with the keyboard.
+    leaves the content first, lines up with the page header's left edge, is a
+    tap target at least 44px tall, and opens and closes with the keyboard.
     """
     width = viewport["width"]
     page.set_viewport_size(viewport)
@@ -81,6 +82,18 @@ def _check_navigation_menu_disclosure(
     heading_box = page.locator("#main-content h1").bounding_box()
     assert heading_box is not None
     assert heading_box["y"] < 200, f"content pushed down at {width}px"
+
+    summary_box = page.locator("summary", has_text="Menu").bounding_box()
+    assert summary_box is not None
+    assert summary_box["height"] >= 44, f"Menu tap target under 44px at {width}px"
+    summary_left = page.locator("summary", has_text="Menu").evaluate(
+        "el => el.getBoundingClientRect().left"
+        " + parseFloat(getComputedStyle(el).paddingLeft)"
+    )
+    assert abs(summary_left - heading_box["x"]) <= 2, (
+        f"Menu starts at {summary_left}px but the page header at "
+        f"{heading_box['x']}px at {width}px"
+    )
 
     menu.focus()
     page.keyboard.press("Enter")
