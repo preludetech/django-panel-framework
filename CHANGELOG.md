@@ -7,6 +7,27 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/bulk_confirmation_form.html
+  - panel_framework/partials/bulk_picker.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A bulk action's picker lost what the user typed. Confirm posted hidden copies of the picker's fields as of its last refresh, so text typed after that refresh (a reason typed just before Confirm) was sent empty. A refresh that answered while the user was typing overwrote the field with what had been posted, then moved focus to Cancel. Now:
+  - With JavaScript, the confirm form in `partials/bulk_confirmation_form.html` posts the picker's live fields (`hx-include="#bulk-picker"`). It is `novalidate`, so a value the browser would refuse still reaches the server and comes back with its own error, and it cancels a refresh still on its way (`hx-sync="#bulk-picker:replace"`). It renders the hidden copies only for the JavaScript-off page (`page_url` set).
+  - `partials/bulk_picker.html` gives the picker form `id="bulk-picker"` and `data-bulk-picker`.
+  - `appModal` puts back each picker field the user changed after a refresh left, with its caret. A refresh moves no focus, on a 422 too: the error shows under its field and the user stays in the field they are in. A refresh that lands after the dialog closed is dropped instead of opening the dialog again.
+
+Upgrade: a host that overrides `partials/bulk_picker.html` keeps `id="bulk-picker"` and `data-bulk-picker` on the picker form. One that overrides `partials/bulk_confirmation_form.html` copies the new attributes onto its form and wraps the hidden picker copies in `{% if page_url and form.is_bound %}`. Left as they were, the copies take precedence over the live fields and the typed text is still lost.
+
 ## [0.25.0] - 2026-12-17
 
 ```yaml

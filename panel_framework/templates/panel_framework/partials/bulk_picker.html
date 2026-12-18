@@ -4,10 +4,15 @@ picker. Choosing a value re-posts the dialog with refresh=1, so the
 confirmation below it shows what the chosen target would change. The form
 is novalidate so that clearing the choice re-posts too. Without
 JavaScript the button does the same. A failed re-post ran nothing, so the
-form holds its own request-error message. Context: form, action_url, selection.
+form holds its own request-error message. The confirm form names this form
+by its id to post the live fields, and appModal finds it by data-bulk-picker
+to keep what was typed while a refresh was on its way.
+Context: form, action_url, selection.
 {% endcomment %}
 {% querystring request.GET as qs %}
 <form method="post"
+      id="bulk-picker"
+      data-bulk-picker
       action="{{ action_url }}{{ qs }}"
       class="mb-4 space-y-2"
       novalidate

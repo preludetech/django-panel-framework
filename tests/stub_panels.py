@@ -425,6 +425,41 @@ class StubDataTablePanel(DataTablePanel):
         ]
 
 
+class _StubExtendForm(forms.Form):
+    days = forms.IntegerField(min_value=1)
+    reason = forms.CharField(widget=forms.Textarea, required=False)
+
+
+class StubExtendBulkAction(StubBulkAction):
+    """A bulk action whose picker holds a number and a free-text reason, the
+    shape where text typed during a refresh can be lost. It records each
+    reason it applies."""
+
+    label = "Extend"
+    action_name = "stub_extend_bulk"
+    form_class = _StubExtendForm
+    reasons: ClassVar[list[object]] = []
+
+    def apply(
+        self,
+        user: AbstractBaseUser | AnonymousUser,
+        obj: Model,
+        cleaned_data: dict[str, object],
+    ) -> BulkOutcome:
+        type(self).reasons.append(cleaned_data["reason"])
+        return BulkOutcome("changed")
+
+
+class StubBulkPickerTablePanel(StubDataTablePanel):
+    """The stub table with one bulk action that asks for input first."""
+
+    title = "Bulk picker"
+    table_key = "bulkpicker"
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return [StubExtendBulkAction()]
+
+
 class StubChildDataTable(DataTable):
     """A table over StubChild, whose one filter narrows by its parent —
     the RelatedChoiceFilter case, scoped to a subset of StubModel rows."""
@@ -1199,6 +1234,7 @@ class StubTabSet(TabSet):
         "people": StubPersonTablePanel,
         "upload": StubUploadPanel,
         "pick": StubPickPanel,
+        "bulk_picker": StubBulkPickerTablePanel,
         "entries": StubEditableListPanel,
         "entries_capped": StubCappedEditableListPanel,
         "entries_add_another": StubAddAnotherEditableListPanel,

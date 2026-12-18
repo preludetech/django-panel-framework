@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from playwright.sync_api import Page, ViewportSize
+import time
+from collections.abc import Callable
+
+from playwright.sync_api import APIResponse, Page, Request, Route, ViewportSize
+from playwright.sync_api import Error as PlaywrightError
 
 # Phone, tablet and desktop widths a flow's layout checks run at.
 QA_VIEWPORTS: tuple[ViewportSize, ...] = (
@@ -43,3 +47,60 @@ def resize_viewport(page: Page, viewport: ViewportSize) -> None:
             return Alpine.$data(nav).isMobile === !desktop;
         }"""
     )
+
+
+class HeldRoutes:
+    """Requests a test holds until it chooses to answer them.
+
+    `fetch=True` asks the server at once and holds only the response, so a
+    held answer is the render of the moment it was asked, however late the
+    test releases it.
+    """
+
+    def __init__(
+        self,
+        page: Page,
+        pattern: str,
+        *,
+        fetch: bool = False,
+        only: Callable[[Request], bool] | None = None,
+    ) -> None:
+        self.page = page
+        self.pattern = pattern
+        self.fetch = fetch
+        self.only = only
+        self.held: list[tuple[Route, APIResponse | None]] = []
+        self.open = False
+        page.route(pattern, self._handle)
+
+    def _handle(self, route: Route) -> None:
+        if self.open or (self.only and not self.only(route.request)):
+            route.continue_()
+        elif self.fetch:
+            self.held.append((route, route.fetch()))
+        else:
+            self.held.append((route, None))
+
+    def wait_for_count(self, count: int) -> None:
+        deadline = time.monotonic() + 5
+        while len(self.held) < count:
+            assert time.monotonic() < deadline, f"{len(self.held)} of {count} held"
+            self.page.wait_for_timeout(20)
+
+    def release(self, *indexes: int) -> None:
+        """Answer the held requests at `indexes`, in that order."""
+        for index in indexes:
+            route, response = self.held[index]
+            try:
+                if response is None:
+                    route.continue_()
+                else:
+                    route.fulfill(response=response)
+            except PlaywrightError:
+                # The browser already abandoned a request that was aborted.
+                pass
+
+    def release_all_and_stop_holding(self) -> None:
+        self.open = True
+        self.release(*range(len(self.held)))
+        self.page.unroute(self.pattern, self._handle)

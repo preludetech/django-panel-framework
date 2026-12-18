@@ -2159,14 +2159,33 @@ def test_a_refresh_with_an_empty_picker_shows_no_error(
     assert field.get("value") is None
 
 
-def test_the_confirm_form_carries_an_invalid_pickers_values_escaped(
+def _render_plain_short_picker(**data: object) -> lxml.html.HtmlElement:
+    """The confirmation a JavaScript-off POST renders into the page."""
+    request = RequestFactory().post(
+        "/stubs/__actions/stub_short_picker", {"mode": "all_matching", **data}
+    )
+    request.user = make_staff_user()
+    panel = _stub_panel(request)
+    action = _ShortTargetBulkAction()
+    confirmation = _handle_action(request, _ResolvedAction(action, panel.ctx), panel)
+    assert isinstance(confirmation, _BulkConfirmation)
+    return lxml.html.fromstring(
+        render_to_string(
+            action.confirm_template_name,
+            {**confirmation.context(), "page_url": "/stubs"},
+            request=request,
+        )
+    )
+
+
+def test_a_plain_confirm_form_carries_an_invalid_pickers_values_escaped(
     mock_site_context: Site,
 ) -> None:
     """The confirm form used to drop every picker value when the picker had an
     error, so confirming answered "This field is required."."""
     make_stub(name="row-0")
 
-    document, _status = _post_short_picker(
+    document = _render_plain_short_picker(
         refresh="1", target='<b>"long"</b>', labels=["a", "b"]
     )
 
@@ -2174,6 +2193,40 @@ def test_the_confirm_form_carries_an_invalid_pickers_values_escaped(
     carried = [(i.get("name"), i.get("value")) for i in hidden]
     assert ("target", '<b>"long"</b>') in carried
     assert [v for n, v in carried if n == "labels"] == ["a", "b"]
+
+
+def test_an_htmx_confirm_posts_the_live_picker_fields_instead_of_copies(
+    mock_site_context: Site,
+) -> None:
+    """The confirm used to post hidden copies of the picker as of its last
+    refresh, so text typed after that refresh was never sent."""
+    make_stub(name="row-0")
+
+    document, _status = _post_short_picker(
+        refresh="1", target="ok", labels=["a", "b"]
+    )
+
+    (picker,) = document.cssselect("form[hx-vals]")
+    (confirm,) = document.cssselect("footer form")
+    assert picker.get("id")
+    assert confirm.get("hx-include") == f"#{picker.get('id')}"
+    # The browser must not stop the post over an included field: the server
+    # answers with the field's own error, as for the picker's refresh.
+    assert confirm.get("novalidate") is not None
+    carried = {i.get("name") for i in confirm.cssselect("input")}
+    assert "target" not in carried
+    assert "labels" not in carried
+
+
+def test_the_picker_form_is_marked_for_the_dialog_to_keep_what_is_typed(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-0")
+
+    document, _status = _post_short_picker(refresh="1", target="ok")
+
+    (picker,) = document.cssselect("form[hx-vals]")
+    assert picker.get("data-bulk-picker") is not None
 
 
 def test_confirming_an_invalid_picker_value_answers_422_with_the_real_error_and_runs_nothing(
@@ -2201,9 +2254,12 @@ def test_a_valid_picker_refresh_still_previews_and_carries_its_value(
     document, status = _post_short_picker(refresh="1", target="ok")
 
     assert status == 200
+    (field,) = document.cssselect("form[hx-vals] input[name='target']")
+    assert field.get("value") == "ok"
+    plain = _render_plain_short_picker(refresh="1", target="ok")
     carried = {
         i.get("name"): i.get("value")
-        for i in document.cssselect("footer form input[type='hidden']")
+        for i in plain.cssselect("footer form input[type='hidden']")
     }
     assert carried["target"] == "ok"
 
