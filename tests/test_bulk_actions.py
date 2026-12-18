@@ -2213,6 +2213,10 @@ def test_an_htmx_confirm_posts_the_live_picker_fields_instead_of_copies(
     # The browser must not stop the post over an included field: the server
     # answers with the field's own error, as for the picker's refresh.
     assert confirm.get("novalidate") is not None
+    # appModal drops a refresh that answers once this has been sent; an
+    # htmx abort would log an error instead.
+    assert confirm.get("data-bulk-confirm") is not None
+    assert confirm.get("hx-sync") is None
     carried = {i.get("name") for i in confirm.cssselect("input")}
     assert "target" not in carried
     assert "labels" not in carried

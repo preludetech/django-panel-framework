@@ -22,11 +22,12 @@ requires_tailwind_rebuild: false
 ### Fixed
 
 - A bulk action's picker lost what the user typed. Confirm posted hidden copies of the picker's fields as of its last refresh, so text typed after that refresh (a reason typed just before Confirm) was sent empty. A refresh that answered while the user was typing overwrote the field with what had been posted, then moved focus to Cancel. Now:
-  - With JavaScript, the confirm form in `partials/bulk_confirmation_form.html` posts the picker's live fields (`hx-include="#bulk-picker"`). It is `novalidate`, so a value the browser would refuse still reaches the server and comes back with its own error, and it cancels a refresh still on its way (`hx-sync="#bulk-picker:replace"`). It renders the hidden copies only for the JavaScript-off page (`page_url` set).
+  - With JavaScript, the confirm form in `partials/bulk_confirmation_form.html` posts the picker's live fields (`hx-include="#bulk-picker"`). It is `novalidate`, so a value the browser would refuse still reaches the server and comes back with its own error. It carries `data-bulk-confirm`, and renders the hidden copies only for the JavaScript-off page (`page_url` set).
   - `partials/bulk_picker.html` gives the picker form `id="bulk-picker"` and `data-bulk-picker`.
-  - `appModal` puts back each picker field the user changed after a refresh left, with its caret. A refresh moves no focus, on a 422 too: the error shows under its field and the user stays in the field they are in. A refresh that lands after the dialog closed is dropped instead of opening the dialog again.
+  - `appModal` puts back each picker field the user changed after a refresh left, with its caret, then sends one more refresh so the title, preview, count and errors are worded from the values on screen, the ones Confirm sends. Refreshes stop once one lands with nothing changed since it left. A refresh moves no focus, on a 422 too: the error shows under its field and the user stays in the field they are in.
+  - A picker refresh that answers after the dialog closed, while a confirm is under way, or after the confirm's answer replaced the picker is dropped. It no longer opens the dialog again or puts the confirm back over the result. Nothing is aborted, so htmx logs no error.
 
-Upgrade: a host that overrides `partials/bulk_picker.html` keeps `id="bulk-picker"` and `data-bulk-picker` on the picker form. One that overrides `partials/bulk_confirmation_form.html` copies the new attributes onto its form and wraps the hidden picker copies in `{% if page_url and form.is_bound %}`. Left as they were, the copies take precedence over the live fields and the typed text is still lost.
+Upgrade: a host that overrides `partials/bulk_picker.html` keeps `id="bulk-picker"` and `data-bulk-picker` on the picker form. One that overrides `partials/bulk_confirmation_form.html` copies `novalidate`, `hx-include="#bulk-picker"` and `data-bulk-confirm` onto its form and wraps the hidden picker copies in `{% if page_url and form.is_bound %}`. Left as they were, the copies take precedence over the live fields and the typed text is still lost.
 
 ## [0.29.1] - 2026-12-20
 

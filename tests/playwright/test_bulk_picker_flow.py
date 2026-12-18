@@ -65,6 +65,15 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
     taking focus out of Reason."""
     host = make_stub("Host")
     url = f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/bulk_picker"
+    # Confirming while a refresh is on its way must not make htmx log an
+    # error, as an aborted request does.
+    htmx_errors: list[str] = []
+    page.on(
+        "console",
+        lambda message: htmx_errors.append(message.text)
+        if message.type == "error" and "htmx:" in message.text
+        else None,
+    )
 
     for viewport in QA_VIEWPORTS:
         StubExtendBulkAction.reasons.clear()
@@ -134,3 +143,38 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
         page.wait_for_load_state("networkidle")
         expect(dialog).to_be_hidden()
         assert StubExtendBulkAction.reasons == []
+
+        _change_days_while_a_refresh_is_held(page, url)
+
+    assert htmx_errors == []
+
+
+def _change_days_while_a_refresh_is_held(page: Page, url: str) -> None:
+    """Days changes while a refresh that carries the old Days is held. Once
+    the refreshes settle, the title is worded from the Days on screen, the
+    one Confirm sends."""
+    dialog = _open_extend(page, url)
+    days = dialog.get_by_label("Days")
+    reason = dialog.get_by_label("Reason")
+    days.fill("2")
+    with page.expect_response(ACTION_URL):
+        days.press("Tab")
+    expect(dialog.get_by_role("heading", name="Extend by 2 days?")).to_be_visible()
+    reason.press_sequentially("Late")
+
+    held = HeldRoutes(page, ACTION_URL, fetch=True, only=_is_refresh)
+    # Leaving Reason refreshes with Days 2. Days then changes to 1, and
+    # leaving it asks for a second refresh while the first is held.
+    days.click()
+    held.wait_for_count(1)
+    days.fill("1")
+    days.press("Tab")
+    held.release_all_and_stop_holding()
+
+    expect(days).to_have_value("1")
+    expect(reason).to_have_value("Late")
+    expect(dialog.get_by_role("heading", name="Extend by 1 days?")).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    expect(dialog.get_by_role("heading", name="Extend by 1 days?")).to_be_visible()
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(dialog).to_be_hidden()
