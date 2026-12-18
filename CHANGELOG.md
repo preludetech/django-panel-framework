@@ -20,7 +20,7 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
-- Pressing Enter in a `refresh_on_change` field of a dialog opened over htmx refreshed the region and never submitted the form. htmx parses the field's `<noscript>` refresh submit as a live button, and it came before the hidden default submit in tree order, so Enter pressed it instead. `modal/form.html` now renders the hidden default submit before the fields.
+- Pressing Enter in a `refresh_on_change` field of a dialog opened over htmx refreshed the region and never submitted the form. htmx parses the field's `<noscript>` refresh submit as a live button, and it came before the hidden default submit in tree order, so Enter pressed it instead. `modal/form.html` now renders the hidden default submit before the fields. The refresh field also inherited the form's `hx-disabled-elt`, so its own request disabled every submit button just as Enter looked for the default one; the field now sets `hx-disabled-elt="unset"`.
 - A `refresh_on_change` field's refresh waits for the pointer to be released when the change came from pressing a button. The refreshed region could change height between the press and the release and move the button, losing the click so the form needed a second one. A refresh field carries `data-refresh-field`; a refresh whose form or dialog the click replaced or closed is dropped.
 
 ### Added

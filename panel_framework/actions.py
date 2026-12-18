@@ -560,6 +560,10 @@ class FormPanelAction(ModalPanelAction):
                     "hx-params": "not csrfmiddlewaretoken",
                     "hx-trigger": "change",
                     "data-refresh-field": "",
+                    # The form disables its submit buttons while it posts; the
+                    # field's own request must not, or Enter finds the default
+                    # button disabled and submits nothing.
+                    "hx-disabled-elt": "unset",
                     **target,
                 }
             )

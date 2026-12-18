@@ -262,6 +262,18 @@ def test_the_first_submit_button_in_the_form_is_the_hidden_enter_default(
     assert first.get("name") is None
 
 
+def test_a_refresh_field_does_not_inherit_the_forms_disabling_of_its_submit_buttons(
+    mock_site_context: Site,
+) -> None:
+    """The form disables its submit buttons while it posts. A refresh field inherited
+    that, so the buttons were disabled by the time Enter looked for the default
+    button and Enter submitted nothing."""
+    _, fragment = _post(ORDER_PATH, {REFRESH_SUBMIT_NAME: "1"}, htmx=True)
+
+    (field,) = fragment.cssselect("form select[name='item']")
+    assert field.get("hx-disabled-elt") == "unset"
+
+
 def test_a_form_without_refresh_fields_has_no_noscript_submit(
     mock_site_context: Site,
 ) -> None:
