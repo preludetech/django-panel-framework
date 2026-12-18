@@ -432,13 +432,17 @@ class _StubExtendForm(forms.Form):
 
 class StubExtendBulkAction(StubBulkAction):
     """A bulk action whose picker holds a number and a free-text reason, the
-    shape where text typed during a refresh can be lost. It records each
-    reason it applies."""
+    shape where text typed during a refresh can be lost. Its title names the
+    days, so a stale preview shows. It records each reason it applies."""
 
     label = "Extend"
     action_name = "stub_extend_bulk"
     form_class = _StubExtendForm
     reasons: ClassVar[list[object]] = []
+
+    def confirmation_title(self, count: int, cleaned_data: dict[str, object]) -> str:
+        days = cleaned_data.get("days")
+        return f"Extend by {days} days?" if days else f"{self.label}?"
 
     def apply(
         self,

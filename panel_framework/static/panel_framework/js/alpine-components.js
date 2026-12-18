@@ -413,6 +413,9 @@ document.addEventListener("alpine:init", () => {
             return elt instanceof HTMLFormElement && elt.hasAttribute("data-bulk-picker");
         },
         _pickerEdits: null,
+        // The bulk confirm under way, if any: a picker refresh that answers
+        // while it is must not put a confirm back over the run.
+        _confirmXhr: null,
         init() {
             this._dialog = this.$el;
             this._body = document.getElementById("app-modal-body");
@@ -446,6 +449,15 @@ document.addEventListener("alpine:init", () => {
                 this._runXhr = null;
                 this.running = false;
             });
+            trackListener(this._handlers, document, "htmx:beforeRequest", (event) => {
+                const elt = event.detail.elt;
+                if (elt.matches?.("form[data-bulk-confirm]") && this._body.contains(elt)) {
+                    this._confirmXhr = event.detail.xhr;
+                }
+            });
+            trackListener(this._handlers, document, "htmx:afterRequest", (event) => {
+                if (event.detail.xhr === this._confirmXhr) this._confirmXhr = null;
+            });
 
             // A picker refresh answers with the fields as they were when it
             // left. What the user has changed since is noted before the swap
@@ -454,13 +466,15 @@ document.addEventListener("alpine:init", () => {
                 if (event.detail.target !== this._body) return;
                 this._pickerEdits = null;
                 if (!this._isPickerRefresh(event)) return;
-                // Leaving a field for Cancel fires one last refresh; landing
-                // after the dialog closed, it would open the dialog again.
-                if (!this._dialog.open) {
+                // Leaving a field for Cancel or Confirm fires one last refresh.
+                // Landing after the dialog closed, it would open it again;
+                // landing while the confirm runs, or after its answer replaced
+                // the picker, it would put the confirm back over the result.
+                const form = event.detail.requestConfig.elt;
+                if (!this._dialog.open || this._confirmXhr || !form.isConnected) {
                     event.detail.shouldSwap = false;
                     return;
                 }
-                const form = event.detail.requestConfig.elt;
                 const active = document.activeElement;
                 this._pickerEdits = {
                     edits: pickerEditsSince(form, event.detail.requestConfig.formData),
@@ -710,6 +724,12 @@ document.addEventListener("alpine:init", () => {
             if (field && field === document.activeElement && form.contains(field)) {
                 field.setSelectionRange(caret.start, caret.end);
             }
+            // The preview just swapped in was worded from older values, and a
+            // refresh asked for meanwhile left from the form this swap
+            // replaced, so htmx dropped it. One more refresh words the title,
+            // preview and errors from what is on screen; it settles once a
+            // refresh lands with nothing changed since it left.
+            if (!this._confirmXhr) htmx.trigger(form, "change");
         },
         _afterMainContentSwap() {
             // htmx handles HX-Trigger before HX-Location: closeModal already

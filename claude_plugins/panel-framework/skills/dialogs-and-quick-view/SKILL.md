@@ -93,12 +93,15 @@ rule that no two buttons in a row share a bare verb.
   the field, as any form does. A picker value that fails validation is kept: the refresh returns
   422 with the typed value and its error, and a confirm answers with that real error. Only a
   picker whose fields are all empty renders unbound.
-- What the user types into a picker is never discarded. The confirm form posts the picker's live
-  fields (`hx-include="#bulk-picker"`, `novalidate`) and cancels a refresh still on its way
-  (`hx-sync`); only the JavaScript-off render (`page_url` set) carries hidden copies of them. A
-  refresh (`form[data-bulk-picker]`) still swaps the whole body, but `appModal` puts back each
-  field the user changed after the refresh left, keeps the caret, and leaves focus in the field
-  the user is in, on a 422 too. A refresh that lands after the dialog closed is dropped.
+- What the user types into a picker is never discarded, and the preview ends up worded from it.
+  The confirm form (`form[data-bulk-confirm]`) posts the picker's live fields
+  (`hx-include="#bulk-picker"`, `novalidate`); only the JavaScript-off render (`page_url` set)
+  carries hidden copies of them. A refresh (`form[data-bulk-picker]`) still swaps the whole body,
+  but `appModal` puts back each field the user changed after the refresh left, keeps the caret,
+  leaves focus in the field the user is in (on a 422 too), and then sends one more refresh so the
+  title and preview catch up; it stops once a refresh lands with nothing changed. A refresh that
+  answers after the dialog closed, while a confirm is under way or after the picker was replaced
+  is dropped, never aborted: an htmx abort logs a console error.
 - A confirm that would change nothing is disabled, and its reason is a
   `<c-panel-callout tone="warning">` in the body, which the confirm names with `aria-describedby`.
   A disabled confirm's reason is never in the footer.

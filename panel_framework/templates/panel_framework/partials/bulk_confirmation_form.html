@@ -1,9 +1,11 @@
 {% comment %}
 The bulk confirm. With JavaScript, it posts the picker's live fields
-(hx-include), never a copy taken at the last refresh, and cancels a refresh
-still on its way. It is novalidate like the picker, so a field the browser
-would refuse reaches the server and comes back with its own error. Without JavaScript (page_url set) the two forms post
-apart, so this one carries the picker's values as hidden inputs.
+(hx-include), never a copy taken at the last refresh. appModal finds it by
+data-bulk-confirm and drops a refresh that answers after it was sent. It is
+novalidate like the picker, so a field the browser would refuse reaches the
+server and comes back with its own error. Without JavaScript (page_url set)
+the two forms post apart, so this one carries the picker's values as hidden
+inputs.
 {% endcomment %}
 {% querystring request.GET as qs %}
     <form method="post"
@@ -11,7 +13,8 @@ apart, so this one carries the picker's values as hidden inputs.
           hx-post="{{ action_url }}{{ qs }}"
           hx-target="#app-modal-body"
           hx-swap="innerHTML"
-          {% if form %}novalidate hx-include="#bulk-picker" hx-sync="#bulk-picker:replace"{% endif %}
+          {% if form %}novalidate hx-include="#bulk-picker"{% endif %}
+          data-bulk-confirm
           {% if runs_in_request %}data-runs-in-request{% endif %}
           hx-disabled-elt="find button[type='submit']">
         {% csrf_token %}
