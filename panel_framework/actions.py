@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 from urllib.parse import urlsplit
 
 from django import forms
@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "ADD_ANOTHER_BUTTON",
+    "AFTER_FIELDS_ID",
     "CHOOSE_AGAIN_MESSAGE",
     "INLINE_FORM_TEMPLATE",
     "REFRESH_SUBMIT_NAME",
@@ -87,6 +88,10 @@ ADD_ANOTHER_BUTTON: dict[str, str] = {
 #: carries it, standing in for the change event JavaScript listens for. It is
 #: prefixed so no form field can share it.
 REFRESH_SUBMIT_NAME = "__refresh"
+
+#: The id of the region a `FormPanelAction` renders after its fields when it has an
+#: `after_fields_template`. A `refresh_scope` of `"after_fields"` swaps this element alone.
+AFTER_FIELDS_ID = "app-modal-after-fields"
 
 
 def _model_capability(model: type[Model] | Model, verb: str) -> str:
@@ -443,6 +448,15 @@ class FormPanelAction(ModalPanelAction):
     autofocus_first_field: bool = True
     #: Fields whose change re-renders the dialog, so later fields can depend on them.
     refresh_on_change: tuple[str, ...] = ()
+    #: What a `refresh_on_change` field's change re-renders. `"dialog"` replaces
+    #: the whole dialog body. `"after_fields"` replaces only the region after the
+    #: fields, so the fields keep their values and the focus; it needs an
+    #: `after_fields_template`.
+    refresh_scope: Literal["dialog", "after_fields"] = "dialog"
+    #: A template rendered in the dialog body after the fields, in a region with the
+    #: id `AFTER_FIELDS_ID` and `aria-live="polite"`. It renders with the dialog's
+    #: context plus `get_after_fields_context`.
+    after_fields_template: str | None = None
     #: The id of the `<form>` when the action renders inline in a `FormPanel`
     #: (`renders_in_footer = False`, with `INLINE_FORM_TEMPLATE` as its
     #: template). The panel's footer submit names the form by it.
@@ -466,22 +480,37 @@ class FormPanelAction(ModalPanelAction):
         field renders the form bound to the query when the query is valid, so
         the dialog can react to the choice; a stale choice is not a
         submission and earns no error. A GET carries no files, so a file
-        field's error does not count against the query."""
+        field's error does not count against the query. With a
+        `refresh_scope` of `"after_fields"` the form is bound to the query
+        whether valid or not and its errors cleared, so
+        `get_after_fields_context` reads every typed value and no error
+        shows."""
         kwargs = self.get_form_kwargs(ctx)
         form = self.form_class(**kwargs)
         if ctx.request.method != "POST" and any(
             name in ctx.request.GET for name in self.refresh_on_change
         ):
             queried = self.form_class(**{**kwargs, "data": ctx.request.GET})
-            for name in list(queried.errors):
-                if isinstance(queried.fields.get(name), forms.FileField):
-                    del queried.errors[name]
-            if not queried.errors:
+            if self.refresh_scope == "after_fields":
+                queried.errors.clear()
                 form = queried
+            else:
+                for name in list(queried.errors):
+                    if isinstance(queried.fields.get(name), forms.FileField):
+                        del queried.errors[name]
+                if not queried.errors:
+                    form = queried
         self._mark_refresh_fields(ctx, form)
         self._mark_search_fields(ctx, form)
         self._use_framework_file_widgets(form)
         return form
+
+    def get_after_fields_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        """Extra context for `after_fields_template`. It reads the form as it
+        stands, so a refresh GET gives it every value typed so far."""
+        return {}
 
     def get_unbound_form(self, ctx: PanelContext) -> forms.BaseForm:
         """A form with no data, for the dialog after a save that stays open."""
@@ -507,9 +536,20 @@ class FormPanelAction(ModalPanelAction):
 
     def _mark_refresh_fields(self, ctx: PanelContext, form: forms.BaseForm) -> None:
         """Make a change to each `refresh_on_change` field re-render the dialog
-        from the action URL with the form's values. Without JavaScript the
-        dialog keeps its generic form and the submit still works."""
+        from the action URL with the form's values, or with a `refresh_scope`
+        of `"after_fields"` only the region after the fields. Without
+        JavaScript the dialog keeps its generic form and the submit still
+        works."""
         url = self.get_action_url(ctx)
+        if self.refresh_scope == "after_fields":
+            selector = f"#{AFTER_FIELDS_ID}"
+            target = {
+                "hx-target": selector,
+                "hx-select": selector,
+                "hx-swap": "outerHTML",
+            }
+        else:
+            target = {"hx-target": "#app-modal-body", "hx-swap": "innerHTML"}
         for name in self.refresh_on_change:
             form.fields[name].widget.attrs.update(
                 {
@@ -519,8 +559,7 @@ class FormPanelAction(ModalPanelAction):
                     # it would be written to access logs.
                     "hx-params": "not csrfmiddlewaretoken",
                     "hx-trigger": "change",
-                    "hx-target": "#app-modal-body",
-                    "hx-swap": "innerHTML",
+                    **target,
                 }
             )
 
@@ -585,7 +624,15 @@ class FormPanelAction(ModalPanelAction):
         # renders the message.
         if form.is_bound and form.errors:
             self._add_choose_again_errors(ctx, form)
+        after_fields: dict[str, object] = {}
+        if self.after_fields_template is not None:
+            after_fields = {
+                **self.get_after_fields_context(ctx, form),
+                "after_fields_template": self.after_fields_template,
+                "after_fields_id": AFTER_FIELDS_ID,
+            }
         return {
+            **after_fields,
             **form_fragment_context(
                 form,
                 form_title=self.get_form_title(ctx, form),

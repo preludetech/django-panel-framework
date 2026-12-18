@@ -304,6 +304,17 @@ that opens a dialog, `{% url_with_return_url url as trigger_url %}` appends the 
 what changes" button; a form that includes `partials/form.html` itself passes `refresh_fields` and
 `refresh_name` (the value of `REFRESH_SUBMIT_NAME`, from `panel_framework.actions`) to get it.
 
+A form dialog can show a region after its fields that a field's change refreshes alone. Set
+`after_fields_template` on the `FormPanelAction` and `modal/form.html` renders it after the fields,
+in `<div id="app-modal-after-fields" aria-live="polite">` (`AFTER_FIELDS_ID`), with the dialog's
+context plus whatever `get_after_fields_context(ctx, form)` returns. Set `refresh_scope =
+"after_fields"` and a `refresh_on_change` field targets and selects that region with an `outerHTML`
+swap, so the fields keep their values and the focus. The refresh GET binds the form to the query
+whether valid or not and clears its errors, so the hook reads every typed value and no error shows.
+The noscript refresh submit still re-renders the whole dialog. A host that overrides
+`modal/form.html` renders `<div id="{{ after_fields_id }}" aria-live="polite">{% include
+after_fields_template %}</div>` after `partials/form.html`.
+
 Run `template_rules.dialog_forms_that_cannot_post_plainly` over your dialog templates in an
 invariant test (see `testing-panels`). It reports each `<form hx-post>` that lacks `method="post"`,
 an `action` or `{% csrf_token %}`. It does not check for `next`.

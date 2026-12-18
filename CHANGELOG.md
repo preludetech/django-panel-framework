@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/modal/form.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `FormPanelAction.after_fields_template` renders a template in the dialog body after the fields, in `<div id="app-modal-after-fields" aria-live="polite">` (`AFTER_FIELDS_ID` in `panel_framework.actions`), with the dialog's context plus `FormPanelAction.get_after_fields_context(ctx, form)`. `FormPanelAction.refresh_scope = "after_fields"` makes a `refresh_on_change` field refresh only that region: the field's `hx-target` and `hx-select` are the region and `hx-swap` is `outerHTML`, so the other fields keep their values and the focus. The refresh GET binds the form to the query whether valid or not and clears its errors. The default, `"dialog"`, and an action without `after_fields_template` behave as before; the noscript refresh submit still re-renders the whole dialog. A host that overrides `panel_framework/modal/form.html` renders the region after `partials/form.html` to get it.
+
 ## [0.27.0] - 2026-12-19
 
 ```yaml

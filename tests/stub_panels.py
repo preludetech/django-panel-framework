@@ -1103,6 +1103,49 @@ class StubPickPanel(Panel):
         return [StubPickAction()]
 
 
+class _StubCountForm(forms.Form):
+    name = forms.CharField()
+    note = forms.CharField(required=False)
+
+
+class StubCountAction(FormPanelAction):
+    """A dialog form whose name field refreshes only a region after the
+    fields, which counts the stubs whose name contains what was typed."""
+
+    label = "Count"
+    action_name = "count"
+    form_class = _StubCountForm
+    form_title = "Count stubs"
+    refresh_on_change = ("name",)
+    refresh_scope = "after_fields"
+    after_fields_template = "panel_framework/test_after_fields.html"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_after_fields_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        typed = str(form["name"].value() or "")
+        stub_model = apps.get_model("panel_framework", "StubModel")
+        return {
+            "typed": typed,
+            "match_count": stub_model.objects.filter(name__icontains=typed).count(),
+        }
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return changed_response({})
+
+
+class StubCountPanel(Panel):
+    """A panel holding the dialog whose refresh swaps only its after-fields region."""
+
+    title = "Count"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubCountAction()]
+
+
 class StubHiddenPanel(Panel):
     title = "Hidden"
 
@@ -1319,6 +1362,7 @@ class StubTabSet(TabSet):
         "people": StubPersonTablePanel,
         "upload": StubUploadPanel,
         "pick": StubPickPanel,
+        "count": StubCountPanel,
         "entries": StubEditableListPanel,
         "entries_capped": StubCappedEditableListPanel,
         "entries_add_another": StubAddAnotherEditableListPanel,
