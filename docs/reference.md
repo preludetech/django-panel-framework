@@ -138,7 +138,10 @@ must be `None` or a positive integer (`panel_framework.E012`).
 - The `panelPoller` Alpine component sits on the panel's `<section>`. `visibilityPoller` drives it,
   so it pauses while the tab is hidden and polls once on return. It skips a tick while a modal
   dialog is open or a request from the panel is running. It stops for good on a 401, an
-  `HX-Redirect` or a redirect to another path, so a login page is never swapped into the panel.
+  `HX-Redirect` or a redirect to another path. The poller cancels `htmx:beforeOnLoad` for its own
+  request, so htmx never acts on the `HX-Redirect`: the tab stays on its page, an open dialog keeps
+  its input, and a login page is never swapped into the panel. Other requests keep htmx's normal
+  `HX-Redirect` handling.
 - The region carries the marker as `data-poll-marker`. A panel with its own region template that
   does not render the `c-data-table` must set it on the region's root element.
 - A panel that keeps `panel_attrs` for its own `x-data` cannot also poll: both would need the

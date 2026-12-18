@@ -1368,6 +1368,7 @@ document.addEventListener("alpine:init", () => {
             const on = (type, handler) =>
                 trackListener(this._handlers, this.$root, type, handler);
             on("refresh", () => this.poll());
+            on("htmx:beforeOnLoad", (event) => this.onBeforeOnLoad(event));
             on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
             on("htmx:afterRequest", (event) => this.onAfterRequest(event));
             this.poller = visibilityPoller(
@@ -1466,6 +1467,15 @@ document.addEventListener("alpine:init", () => {
         stop() {
             this.stopped = true;
             this.poller.destroy();
+        },
+        // htmx acts on HX-Redirect before htmx:beforeSwap fires, which would
+        // navigate the whole tab to the login page. Cancelling beforeOnLoad
+        // drops the response before htmx looks at any header.
+        onBeforeOnLoad(event) {
+            if (!this.isPoll(event) || !this.sessionEnded(event.detail.xhr)) return;
+            event.preventDefault();
+            this.$root.classList.remove("htmx-request");
+            this.stop();
         },
         onBeforeSwap(event) {
             if (!this.isPoll(event) || !this.sessionEnded(event.detail.xhr)) return;

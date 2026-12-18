@@ -67,8 +67,13 @@ def _poll_view(
     request: HttpRequest, path_string: str = ""
 ) -> HttpResponse | StreamingHttpResponse:
     """The polled stub panel behind a login: a signed-out request is sent to
-    the login URL, as a host's login-required middleware does."""
+    the login URL, as a host's login-required middleware does: an htmx
+    request gets a 401 that carries an HX-Redirect header."""
     if not request.user.is_authenticated:
+        if request.headers.get("HX-Request"):
+            response = HttpResponse(status=401)
+            response["HX-Redirect"] = "/test-panel/login/"
+            return response
         return redirect("/test-panel/login/")
     return panel_framework_view(
         config=POLL_CONFIG,

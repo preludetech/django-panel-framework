@@ -178,6 +178,9 @@ def _check_one_announcement(
 
 
 def _check_polling_stops_after_logout(page: Page, polls: _PollCounter) -> None:
+    """A poll answered 401 with HX-Redirect used to send the whole tab to the
+    login page before the poller could drop the response."""
+    url = page.url
     page.context.clear_cookies()
     page.wait_for_timeout(_QUIET_MS)
     sent = polls.count
@@ -185,6 +188,7 @@ def _check_polling_stops_after_logout(page: Page, polls: _PollCounter) -> None:
     page.wait_for_timeout(_QUIET_MS)
 
     assert polls.count == sent, "check 6: the page kept polling after logout"
+    assert page.url == url, "check 6: the tab navigated away after logout"
     expect(
         page.locator("#polled-table"),
         "check 6: the login page was swapped into the panel",

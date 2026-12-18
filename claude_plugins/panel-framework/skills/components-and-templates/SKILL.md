@@ -218,7 +218,8 @@ mounts each:
   `visibilityPoller`, sending the marker it last saw. It swaps the region in place, reopening the row
   details named by `data-row-key`, or fills the `#<region>-poll-prompt` slot with a button that loads
   the first page, and writes `poll_prompt_label` into the panel's `role="status"` element. It stops
-  on a 401, an `HX-Redirect` or a redirect to another path. Mounted on the `<section>` by
+  on a 401, an `HX-Redirect` or a redirect to another path, dropping that response through a cancelled
+  `htmx:beforeOnLoad` so the tab never navigates to the login page. Mounted on the `<section>` by
   `panel_framework/panels/_panel_base.html`.
 - `refocusAfterRequest`: after an htmx request, focuses the element whose id `data-refocus-id`
   names, so a submit button disabled for its request does not drop focus to `<body>`. Mounted by

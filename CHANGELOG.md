@@ -30,6 +30,10 @@ requires_tailwind_rebuild: false
 - `PanelAction.row_model` limits a row action to one model of such a list: its row parameter carries a `RowKey`, and a key for any other model, or a bare pk, is a 404. `get_hidden_fields` posts the key, and `get_success_events` names the row by it.
 - The `row_key` template filter (`{{ row.object|row_key }}`) and the `{row_key}` placeholder of `Column.url_path_template` write a row's key.
 
+### Fixed
+
+- A `panelPoller` poll answered after the session ended no longer navigates the tab. A 401 with an `HX-Redirect` header (a host's login-required middleware) used to send the whole page to the login page, because htmx acts on `HX-Redirect` before `htmx:beforeSwap`. The poller now cancels `htmx:beforeOnLoad` for its own request, drops the response and stops, so the page and any open dialog's input stay as they were. Other requests keep htmx's `HX-Redirect` handling.
+
 ## [0.26.0] - 2026-12-19
 
 ```yaml
