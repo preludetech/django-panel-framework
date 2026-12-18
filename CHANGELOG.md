@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/modal/confirm.html
+```
+
+### Changed
+
+- A disabled confirm's `confirm_disabled_reason` renders as a warning `<c-panel-callout>` with
+  `id="confirm-disabled-reason"` instead of a muted paragraph. The confirm button still names it
+  with `aria-describedby`.
+
 ## [0.28.1] - 2026-12-19
 
 ```yaml

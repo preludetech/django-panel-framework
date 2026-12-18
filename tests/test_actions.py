@@ -1768,10 +1768,20 @@ def test_a_disabled_confirm_is_named_by_a_visible_reason_in_the_body(
     (confirm,) = document.cssselect("footer button[type='submit']")
     assert confirm.get("disabled") is not None
     reason = document.get_element_by_id(confirm.get("aria-describedby"))
-    assert reason.text_content() == "Pick one first."
+    assert reason.text_content().strip() == "Pick one first."
     assert "sr-only" not in (reason.get("class") or "")
     assert document.cssselect("[data-modal-scroll] #confirm-disabled-reason")
     assert not document.cssselect("footer #confirm-disabled-reason")
+
+
+@pytest.mark.django_db
+def test_a_disabled_confirm_reason_is_a_warning_callout(
+    mock_site_context: Site,
+) -> None:
+    document = _render_confirm(StubConfirmAction(), disabled="Pick one first.")
+
+    (reason,) = document.cssselect("#confirm-disabled-reason")
+    assert "bg-warning/10" in reason.get("class")
 
 
 @pytest.mark.django_db

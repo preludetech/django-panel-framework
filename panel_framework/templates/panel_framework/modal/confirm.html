@@ -5,7 +5,7 @@ action_url, title_id (the heading's id, app-modal-title unless a page shows
 several dialogs at once), hidden_fields (name to value), confirm_label, confirm_variant,
 loading_text, reason_form (a ReasonForm, set by ReasonMixin), refusal (a
 sentence for a re-render after a refused submit) and confirm_disabled_reason
-(text that disables the confirm button and is shown at the end of the body).
+(text that disables the confirm button and is shown at the end of the body as a warning callout the button names with aria-describedby).
 With JavaScript off the server renders the dialog open over its page and the
 request carries the page it came from (see `panel_return_url`): the close
 control and Cancel then link back to it, the form posts it back as `next`, and
@@ -34,7 +34,7 @@ Blocks: title, hidden_fields, body, reason and confirm_button.
         {% block body %}{% endblock body %}
         {% if return_url and reason_form.errors and not refusal %}{% include "panel_framework/partials/error_summary.html" with form=reason_form field_error_count=reason_form.errors|length autofocus_summary=True %}{% endif %}
         {% block reason %}{% if reason_form %}{% include "panel_framework/partials/reason_field.html" %}{% endif %}{% endblock reason %}
-        {% if confirm_disabled_reason %}<p id="confirm-disabled-reason" class="text-muted">{{ confirm_disabled_reason }}</p>{% endif %}
+        {% if confirm_disabled_reason %}<c-panel-callout tone="warning" id="confirm-disabled-reason">{{ confirm_disabled_reason }}</c-panel-callout>{% endif %}
     </c-modal-body>
 
     <c-modal-footer focus_cancel="{% if not return_url or not refusal and not reason_form.errors %}true{% endif %}" cancel_href="{{ return_url }}">
