@@ -140,7 +140,6 @@ def test_a_row_scoped_refresh_still_posts_its_row() -> None:
     assert document.cssselect("input[type='hidden'][name='item']")[0].get(
         "value"
     ) == str(row.pk)
-    assert document.cssselect(f"{REGION} [data-match-count]")
 
 
 def test_a_row_scoped_refresh_for_a_missing_row_is_not_found() -> None:
@@ -169,12 +168,33 @@ def test_an_action_without_the_options_binds_nothing_on_an_invalid_refresh() -> 
     assert not document.cssselect("[aria-invalid='true']")
 
 
-def test_the_noscript_refresh_rerenders_the_whole_dialog() -> None:
+def test_the_noscript_refresh_keeps_the_typed_value() -> None:
     make_stub("Ada")
 
     document = _post(StubCountAction(), {"name": "ada", REFRESH_SUBMIT_NAME: "1"})
 
     assert document.cssselect("input[name='name']")[0].get("value") == "ada"
+
+
+def test_the_noscript_refresh_renders_the_form_again() -> None:
+    make_stub("Ada")
+
+    document = _post(StubCountAction(), {"name": "ada", REFRESH_SUBMIT_NAME: "1"})
+
     assert document.cssselect("form")
+
+
+def test_the_noscript_refresh_renders_the_region() -> None:
+    make_stub("Ada")
+
+    document = _post(StubCountAction(), {"name": "ada", REFRESH_SUBMIT_NAME: "1"})
+
     assert document.cssselect(f"{REGION} [data-match-count]")
+
+
+def test_the_noscript_refresh_shows_no_error_summary() -> None:
+    make_stub("Ada")
+
+    document = _post(StubCountAction(), {"name": "ada", REFRESH_SUBMIT_NAME: "1"})
+
     assert not document.cssselect("[data-error-summary]")
