@@ -91,8 +91,14 @@ rule that no two buttons in a row share a bare verb.
 - A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its
   confirm enabled. Submitting without a value returns the dialog with the field's own error under
   the field, as any form does. A picker value that fails validation is kept: the refresh returns
-  422 with the typed value and its error, and the confirm form carries the value so a confirm
-  answers with that real error. Only a picker whose fields are all empty renders unbound.
+  422 with the typed value and its error, and a confirm answers with that real error. Only a
+  picker whose fields are all empty renders unbound.
+- What the user types into a picker is never discarded. The confirm form posts the picker's live
+  fields (`hx-include="#bulk-picker"`, `novalidate`) and cancels a refresh still on its way
+  (`hx-sync`); only the JavaScript-off render (`page_url` set) carries hidden copies of them. A
+  refresh (`form[data-bulk-picker]`) still swaps the whole body, but `appModal` puts back each
+  field the user changed after the refresh left, keeps the caret, and leaves focus in the field
+  the user is in, on a 422 too. A refresh that lands after the dialog closed is dropped.
 - A confirm that would change nothing is disabled, and its reason is a
   `<c-panel-callout tone="warning">` in the body, which the confirm names with `aria-describedby`.
   A disabled confirm's reason is never in the footer.
@@ -162,8 +168,9 @@ the height, the scrolling and the sticky header stay the shared rule's.
 A validation error returns HTTP 422 with the form re-rendered, and htmx swaps it into the body. A
 dialog never closes on 422. `appModal` takes a fresh dirty baseline for every fragment that lands
 (first open, "Add and add another", a 422), then focuses the fragment's `[data-error-summary]`, or
-else its first `[aria-invalid="true"]` field, once the swap has settled. Every other re-render
-focuses the fragment's `[autofocus]` element. A confirm or message dialog's Cancel carries `autofocus`
+else its first `[aria-invalid="true"]` field, once the swap has settled. A bulk picker's refresh
+moves no focus, whatever its status. Every other re-render focuses the fragment's `[autofocus]`
+element. A confirm or message dialog's Cancel carries `autofocus`
 (`focus_cancel`); a form dialog's first field does, and its Cancel does not. `appModal` owns initial
 focus: it applies it once as the fragment lands and then removes the fragment's `autofocus`
 attributes, so htmx's `[autofocus]` focus at settle finds nothing and never takes focus back from a

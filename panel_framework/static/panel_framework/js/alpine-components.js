@@ -479,6 +479,46 @@ function dirtyTracker(container, ignore = "") {
     };
 }
 
+// The fields of a bulk picker the user can change: what a refresh must not
+// overwrite. Hidden inputs, buttons and file inputs are the server's or
+// cannot be set back.
+function pickerFields(form) {
+    return Array.from(form.elements).filter(
+        (field) =>
+            field.name &&
+            !["hidden", "submit", "button", "reset", "file"].includes(field.type),
+    );
+}
+
+// The picker fields whose value now differs from what a request carried,
+// each with its value now: the edits made while the request was on its way.
+function pickerEditsSince(form, sent) {
+    const now = new FormData(form);
+    const edits = new Map();
+    new Set(pickerFields(form).map((field) => field.name)).forEach((name) => {
+        const was = sent.getAll(name).map(String);
+        const is = now.getAll(name).map(String);
+        if (was.join("\u0000") !== is.join("\u0000")) edits.set(name, is);
+    });
+    return edits;
+}
+
+function applyPickerEdits(form, edits) {
+    pickerFields(form).forEach((field) => {
+        if (!edits.has(field.name)) return;
+        const values = edits.get(field.name);
+        if (field.type === "checkbox" || field.type === "radio") {
+            field.checked = values.includes(field.value);
+        } else if (field instanceof HTMLSelectElement) {
+            Array.from(field.options).forEach((option) => {
+                option.selected = values.includes(option.value);
+            });
+        } else {
+            field.value = values[0] ?? "";
+        }
+    });
+}
+
 document.addEventListener("alpine:init", () => {
     // The one shared modal <dialog> (partials/modal_host.html) every panel
     // action's fragment loads into. It sits inside sidePanel's x-data scope
@@ -506,6 +546,13 @@ document.addEventListener("alpine:init", () => {
         _isInRequestRun(elt) {
             return Boolean(elt.matches?.("form[data-runs-in-request]")) && this._body.contains(elt);
         },
+        // After the swap htmx still reports the old, detached form as the
+        // requester, so match on the attribute, not on the element.
+        _isPickerRefresh(event) {
+            const elt = event.detail.requestConfig?.elt;
+            return elt instanceof HTMLFormElement && elt.hasAttribute("data-bulk-picker");
+        },
+        _pickerEdits: null,
         init() {
             this._dialog = this.$el;
             this._body = document.getElementById("app-modal-body");
@@ -538,6 +585,31 @@ document.addEventListener("alpine:init", () => {
                 if (event.detail.xhr !== this._runXhr) return;
                 this._runXhr = null;
                 this.running = false;
+            });
+
+            // A picker refresh answers with the fields as they were when it
+            // left. What the user has changed since is noted before the swap
+            // replaces it, with the caret of the field they are in.
+            trackListener(this._handlers, document, "htmx:beforeSwap", (event) => {
+                if (event.detail.target !== this._body) return;
+                this._pickerEdits = null;
+                if (!this._isPickerRefresh(event)) return;
+                // Leaving a field for Cancel fires one last refresh; landing
+                // after the dialog closed, it would open the dialog again.
+                if (!this._dialog.open) {
+                    event.detail.shouldSwap = false;
+                    return;
+                }
+                const form = event.detail.requestConfig.elt;
+                const active = document.activeElement;
+                this._pickerEdits = {
+                    edits: pickerEditsSince(form, event.detail.requestConfig.formData),
+                    caret:
+                        active && form.contains(active) && active.id &&
+                        typeof active.selectionStart === "number"
+                            ? { id: active.id, start: active.selectionStart, end: active.selectionEnd }
+                            : null,
+                };
             });
 
             // A history restore's swap carries no target in its detail.
@@ -732,6 +804,14 @@ document.addEventListener("alpine:init", () => {
                 this._retireAutofocus();
                 return;
             }
+            if (this._isPickerRefresh(event)) {
+                // A refresh only updates the preview, whatever its status: the
+                // fields keep what was typed since it left, and focus stays in
+                // the field the user is in, where htmx has put it back.
+                this._restorePickerEdits();
+                this._retireAutofocus();
+                return;
+            }
             if (event.detail.xhr.status === 422) {
                 // The error target is focused once the swap has settled.
                 this._retireAutofocus();
@@ -764,6 +844,21 @@ document.addEventListener("alpine:init", () => {
             this._body
                 .querySelectorAll("[autofocus]")
                 .forEach((el) => el.removeAttribute("autofocus"));
+        },
+        _restorePickerEdits() {
+            const noted = this._pickerEdits;
+            this._pickerEdits = null;
+            const form = this._body.querySelector("form[data-bulk-picker]");
+            if (!noted || !form || noted.edits.size === 0) return;
+            applyPickerEdits(form, noted.edits);
+            // The baseline is the server's render, so the kept edits read as
+            // edits to the dirty-form guard.
+            this._checkDirty();
+            const caret = noted.caret;
+            const field = caret && document.getElementById(caret.id);
+            if (field && field === document.activeElement && form.contains(field)) {
+                field.setSelectionRange(caret.start, caret.end);
+            }
         },
         _afterMainContentSwap() {
             // htmx handles HX-Trigger before HX-Location: closeModal already
