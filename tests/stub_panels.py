@@ -539,6 +539,25 @@ class StubPollConfig(RecordingCapabilityConfig, BaseViewConfig):
 POLL_CONFIG = [NavGroup("Poll", [StubPollConfig])]
 
 
+class StubCountedConfig(RecordingCapabilityConfig, BaseViewConfig):
+    """A section whose menu count is a polled fragment, polled every second."""
+
+    url_name = "stub-counted"
+    menu_label = "Stub counted"
+    panel = StubDataTablePanel
+
+    @classmethod
+    def get_menu_count_url(cls, request: HttpRequest) -> str | None:
+        return "/test-panel/counted-count/"
+
+    @classmethod
+    def get_menu_count_poll_seconds(cls) -> int:
+        return 1
+
+
+COUNTED_CONFIG = [NavGroup("Counted", [StubCountedConfig])]
+
+
 class StubBTablePanel(DataTablePanel):
     title = "B"
     data_table = StubPlainDataTable

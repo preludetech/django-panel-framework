@@ -24,6 +24,7 @@ from panel_framework.views import (
     scope_root_view,
 )
 from tests.stub_panels import (
+    COUNTED_CONFIG,
     POLL_CONFIG,
     STUB_CONFIG,
     TABBED_CONFIG,
@@ -81,6 +82,31 @@ def _poll_view(
         path_string=path_string,
         url_name="panel_framework_test:poll",
     )
+
+
+def _counted_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    """A page whose sidebar polls a menu count behind a login."""
+    if not request.user.is_authenticated:
+        return redirect("/test-panel/login/")
+    return panel_framework_view(
+        config=COUNTED_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:counted",
+    )
+
+
+def _count_view(request: HttpRequest) -> HttpResponse:
+    """The menu count fragment. A signed-out htmx request gets a 401 that
+    carries an HX-Redirect header, as a host's login-required middleware
+    answers."""
+    if not request.user.is_authenticated:
+        response = HttpResponse(status=401)
+        response["HX-Redirect"] = "/test-panel/login/"
+        return response
+    return HttpResponse("3")
 
 
 def _workspaces_for(user: AbstractBaseUser) -> QuerySet:
@@ -320,6 +346,8 @@ urlpatterns = [
     re_path(r"^framework/(?P<path_string>.*)$", _framework_view, name="framework"),
     re_path(r"^tabbed/(?P<path_string>.*)$", _tabbed_view, name="tabbed"),
     re_path(r"^poll/(?P<path_string>.*)$", _poll_view, name="poll"),
+    re_path(r"^counted/(?P<path_string>.*)$", _counted_view, name="counted"),
+    path("counted-count/", _count_view, name="counted_count"),
     re_path(
         r"^workspaces/(?P<workspace_slug>[\w-]+)/(?P<path_string>.*)$",
         _scoped_framework_view,

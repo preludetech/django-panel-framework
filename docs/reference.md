@@ -139,7 +139,7 @@ must be `None` or a positive integer (`panel_framework.E012`).
   so it pauses while the tab is hidden and polls once on return. It skips a tick while a modal
   dialog is open or a request from the panel is running. It stops for good on a 401, an
   `HX-Redirect` or a redirect to another path. The poller cancels `htmx:beforeOnLoad` for its own
-  request, so htmx never acts on the `HX-Redirect`: the tab stays on its page, an open dialog keeps
+  request, through the `stopPollOnSessionEnd` helper that `refreshTimer` uses too, so htmx never acts on the `HX-Redirect`: the tab stays on its page, an open dialog keeps
   its input, and a login page is never swapped into the panel. Other requests keep htmx's normal
   `HX-Redirect` handling.
 - The region carries the marker as `data-poll-marker`. A panel with its own region template that
@@ -873,7 +873,7 @@ that names an unregistered `x-data` stays inert.
 | --- | --- | --- |
 | `panelDropdownMenu` | opens, closes and positions a dropdown menu; closes on Esc, outside click and scroll | `cotton/panel-dropdown-menu.html` |
 | `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
-| `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible | the menu count in `panel_framework/partials/sidebar_nav.html` |
+| `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible; stops, without navigating the tab, when the session has ended (a 401, an `HX-Redirect` or a redirect to another path) | the menu count in `panel_framework/partials/sidebar_nav.html` |
 | `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, and keeps open row details open | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |
 | `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |

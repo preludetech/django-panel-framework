@@ -38,6 +38,47 @@ function visibilityPoller(seconds, target) {
     };
 }
 
+/**
+ * Keeps a background poll from navigating the tab after the session ended.
+ *
+ * A host's login-required middleware answers an htmx request from an ended
+ * session with a 401 and an HX-Redirect header, or redirects it to the login
+ * page. htmx acts on HX-Redirect before htmx:beforeSwap fires, so the only
+ * place to drop that response is htmx:beforeOnLoad. This cancels it for the
+ * poll's own request, calls `onEnded` (the caller stops its timer) and
+ * cancels every later request of the poll, whatever triggers it. Requests the
+ * user starts are not `isOwn`, so they keep htmx's HX-Redirect handling.
+ *
+ * `isOwn(event)` says whether an htmx event belongs to the poll, and
+ * `requestedPath()` is the path the poll asked for, to spot a redirect.
+ */
+function stopPollOnSessionEnd(root, { isOwn, requestedPath, onEnded }) {
+    let ended = false;
+    const sessionEnded = (xhr) => {
+        if (xhr.status === 401 || xhr.getResponseHeader("HX-Redirect")) return true;
+        const answered = new URL(xhr.responseURL, window.location.href).pathname;
+        return answered !== new URL(requestedPath(), window.location.href).pathname;
+    };
+    const onBeforeOnLoad = (event) => {
+        if (!isOwn(event) || !sessionEnded(event.detail.xhr)) return;
+        event.preventDefault();
+        ended = true;
+        root.classList.remove("htmx-request");
+        onEnded();
+    };
+    const onBeforeRequest = (event) => {
+        if (ended && isOwn(event)) event.preventDefault();
+    };
+    root.addEventListener("htmx:beforeOnLoad", onBeforeOnLoad);
+    root.addEventListener("htmx:beforeRequest", onBeforeRequest);
+    return {
+        destroy() {
+            root.removeEventListener("htmx:beforeOnLoad", onBeforeOnLoad);
+            root.removeEventListener("htmx:beforeRequest", onBeforeRequest);
+        },
+    };
+}
+
 document.addEventListener("alpine:init", () => {
     // Unified side panel (shell/navigation.html).
     //
@@ -362,16 +403,26 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // Polls its own hx-get while the tab is visible (a menu count, a header badge).
+    // After the session ends it drops the response and stops, whichever of its
+    // triggers (load, timer, refresh event) made the request.
     Alpine.data("refreshTimer", () => {
         let poller = null;
+        let guard = null;
         return {
             init() {
+                const el = this.$el;
                 poller = visibilityPoller(
-                    Number(this.$el.dataset.pollSeconds),
-                    this.$refs.target || this.$el,
+                    Number(el.dataset.pollSeconds),
+                    this.$refs.target || el,
                 );
+                guard = stopPollOnSessionEnd(el, {
+                    isOwn: (event) => event.detail.elt === el,
+                    requestedPath: () => el.getAttribute("hx-get"),
+                    onEnded: () => poller.destroy(),
+                });
             },
             destroy() {
+                guard.destroy();
                 poller.destroy();
             },
         };

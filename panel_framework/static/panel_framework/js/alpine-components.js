@@ -1368,15 +1368,18 @@ document.addEventListener("alpine:init", () => {
             const on = (type, handler) =>
                 trackListener(this._handlers, this.$root, type, handler);
             on("refresh", () => this.poll());
-            on("htmx:beforeOnLoad", (event) => this.onBeforeOnLoad(event));
-            on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
-            on("htmx:afterRequest", (event) => this.onAfterRequest(event));
             this.poller = visibilityPoller(
                 Number(this.$root.dataset.pollSeconds),
                 this.$root,
             );
+            this.guard = stopPollOnSessionEnd(this.$root, {
+                isOwn: (event) => this.isPoll(event),
+                requestedPath: () => this.requestedPath,
+                onEnded: () => this.stop(),
+            });
         },
         destroy() {
+            this.guard.destroy();
             this._handlers.forEach(([target, type, handler]) =>
                 target.removeEventListener(type, handler));
             this.poller.destroy();
@@ -1457,33 +1460,9 @@ document.addEventListener("alpine:init", () => {
                 "X-Panel-Poll-Marker" in event.detail.requestConfig.headers
             );
         },
-        // A session that has ended answers 401, or redirects to the login
-        // page, which htmx follows and would swap in as a 200.
-        sessionEnded(xhr) {
-            if (xhr.status === 401 || xhr.getResponseHeader("HX-Redirect")) return true;
-            const answered = new URL(xhr.responseURL, window.location.href).pathname;
-            return answered !== new URL(this.requestedPath, window.location.href).pathname;
-        },
         stop() {
             this.stopped = true;
             this.poller.destroy();
-        },
-        // htmx acts on HX-Redirect before htmx:beforeSwap fires, which would
-        // navigate the whole tab to the login page. Cancelling beforeOnLoad
-        // drops the response before htmx looks at any header.
-        onBeforeOnLoad(event) {
-            if (!this.isPoll(event) || !this.sessionEnded(event.detail.xhr)) return;
-            event.preventDefault();
-            this.$root.classList.remove("htmx-request");
-            this.stop();
-        },
-        onBeforeSwap(event) {
-            if (!this.isPoll(event) || !this.sessionEnded(event.detail.xhr)) return;
-            event.detail.shouldSwap = false;
-            this.stop();
-        },
-        onAfterRequest(event) {
-            if (this.isPoll(event) && this.sessionEnded(event.detail.xhr)) this.stop();
         },
         // The prompt loads the first page with the filters kept.
         loadFirstPage() {

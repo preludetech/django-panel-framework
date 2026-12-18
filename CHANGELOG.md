@@ -32,7 +32,7 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
-- A `panelPoller` poll answered after the session ended no longer navigates the tab. A 401 with an `HX-Redirect` header (a host's login-required middleware) used to send the whole page to the login page, because htmx acts on `HX-Redirect` before `htmx:beforeSwap`. The poller now cancels `htmx:beforeOnLoad` for its own request, drops the response and stops, so the page and any open dialog's input stay as they were. Other requests keep htmx's `HX-Redirect` handling.
+- A `panelPoller` poll or a `refreshTimer` poll (the sidebar menu count) answered after the session ended no longer navigates the tab. A 401 with an `HX-Redirect` header (a host's login-required middleware) used to send the whole page to the login page, because htmx acts on `HX-Redirect` before `htmx:beforeSwap`. Both components now share one helper, `stopPollOnSessionEnd` in `shell-components.js`, that cancels `htmx:beforeOnLoad` for the poll's own request (whether the load, the timer or a refresh event sent it), drops the response, stops the poll and cancels its later requests, so the page and any open dialog's input stay as they were. Other requests keep htmx's `HX-Redirect` handling.
 
 ## [0.26.0] - 2026-12-19
 

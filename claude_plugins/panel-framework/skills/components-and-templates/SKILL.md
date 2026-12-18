@@ -208,7 +208,11 @@ mounts each:
   declares `running` (always false) for the shared close control. Mounted by the shell wrapper in
   `panel_framework/shell/base.html`, and by `cotton/panel-toolbar.html` when `sheet_key` is set.
 - `refreshTimer`: polls its own `hx-get` while the browser tab is visible, every
-  `data-poll-seconds`, through the global `visibilityPoller` helper in `shell-components.js`.
+  `data-poll-seconds`, through the global `visibilityPoller` helper in `shell-components.js`. When
+  the session has ended (a 401, an `HX-Redirect` or a redirect to another path) it drops the
+  response through a cancelled `htmx:beforeOnLoad`, so the tab never navigates to the login page,
+  and stops polling on every trigger. `panelPoller` shares that check through
+  `stopPollOnSessionEnd`.
   Mounted by the menu count in `panel_framework/partials/sidebar_nav.html`.
 - `eventRefresh`: refetches its region when a domain event named in `data-refresh-events` fires on
   `<body>`, keeping the current query string; `data-url`, `data-target`, `data-select` and
