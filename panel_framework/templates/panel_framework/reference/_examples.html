@@ -593,6 +593,15 @@ somewhere on the page to land.
     </section>
 
     <section class="space-y-6">
+        <h2>After-fields region</h2>
+
+        <div id="after-fields-dialog">
+            <p class="text-sm text-muted">Use <code>after_fields_template</code> with <code>refresh_scope = "after_fields"</code> when a field's value changes something shown below the fields. Change Topic and move on: only the region after the fields is replaced, so the typed value stays and focus lands on the next field.</p>
+            <div class="max-w-lg overflow-hidden rounded-lg border border-border [&_[data-modal-scroll]]:px-6">{{ after_fields_dialog }}</div>
+        </div>
+    </section>
+
+    <section class="space-y-6">
         <h2>Modal footer</h2>
 
         <div id="modal-footer-stepping">

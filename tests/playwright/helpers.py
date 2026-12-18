@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import pytest_django.live_server_helper
 from playwright.sync_api import Page, ViewportSize
+
+from django.conf import settings
+from django.test import Client
+
+from tests.helpers import make_staff_user
 
 # Phone, tablet and desktop widths a flow's layout checks run at.
 QA_VIEWPORTS: tuple[ViewportSize, ...] = (
@@ -19,6 +25,24 @@ LAYOUT_VIEWPORTS: tuple[ViewportSize, ...] = (
     {"width": 1440, "height": 900},
     {"width": 1920, "height": 1080},
 )
+
+
+def sign_in_as_staff(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    """Sign a staff user in server-side and add the session cookie to this
+    page's browser context only. The isolated test URLconf carries no login page."""
+    staff_client = Client()
+    staff_client.force_login(make_staff_user())
+    page.context.add_cookies(
+        [
+            {
+                "name": settings.SESSION_COOKIE_NAME,
+                "value": staff_client.cookies[settings.SESSION_COOKIE_NAME].value,
+                "url": live_server.url,
+            }
+        ]
+    )
 
 
 def assert_no_horizontal_overflow(page: Page) -> None:

@@ -1,8 +1,9 @@
 """The component reference page: every panel_framework component, every state.
 
 Static example data only, so the page carries no model access and no query
-cost of its own. The table, lazy-panel and reason-dialog examples are drawn by
-the framework's own classes and templates from that static data. `component_reference` is the one view; `config/urls.py`
+cost of its own. The table, lazy-panel, reason-dialog and after-fields dialog
+examples are drawn by the framework's own classes and templates from that static
+data. `component_reference` is the one view; `config/urls.py`
 includes it only under `if settings.DEBUG:`, and the isolated test URLconf
 (`tests/urls.py`) exposes the same view unconditionally so it can be tested
 without a real dev server.
@@ -26,9 +27,11 @@ from django.utils.safestring import SafeString
 
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
+    FormPanelAction,
     count_phrase,
     field_error_count,
 )
+from panel_framework.context import PanelContext
 from panel_framework.filters import (
     DateRangeFilter,
     NumberRangeFilter,
@@ -47,6 +50,7 @@ from panel_framework.panels import (
     table_region_context,
 )
 from panel_framework.tables import Column, DataTable, TableQuery
+from panel_framework.views import SectionConfigBase
 from panel_framework.widgets import PanelClearableFileInput, SearchChoiceInput
 
 __all__ = [
@@ -349,6 +353,76 @@ def _render_reason_dialog(
     return render_to_string("panel_framework/reference/_reason_dialog.html", context)
 
 
+class _AfterFieldsForm(forms.Form):
+    topic = forms.CharField(label="Topic")
+    note = forms.CharField(label="Note", required=False)
+
+
+class _AfterFieldsExampleAction(FormPanelAction):
+    """A dialog whose Topic field refreshes only the region after the fields,
+    which counts the example items whose name contains what was typed."""
+
+    label = "Count"
+    action_name = "after-fields"
+    form_class = _AfterFieldsForm
+    form_title = "Count matching items"
+    submit_buttons = [{"label": "Count", "variant": "primary"}]
+    refresh_on_change = ("topic",)
+    refresh_scope = "after_fields"
+    after_fields_template = "panel_framework/reference/_after_fields.html"
+    # The dialog sits in the page, which must not move focus as it loads.
+    autofocus_first_field = False
+
+    def get_action_url(self, ctx: PanelContext) -> str:
+        return ctx.base_url
+
+    def get_after_fields_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        typed = str(form["topic"].value() or "")
+        matches = [item for item in EXAMPLE_ITEMS if typed.lower() in item.name.lower()]
+        return {
+            "typed": typed,
+            "match_count": len(matches),
+            "total": len(EXAMPLE_ITEMS),
+        }
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return HttpResponse(status=204)
+
+
+class _ReferenceConfig(SectionConfigBase):
+    """The section the example action's context names; the page is no section."""
+
+
+def _after_fields_context(request: HttpRequest) -> PanelContext:
+    return PanelContext(
+        request=request,
+        instance=None,
+        base_url=request.path,
+        name="",
+        config=_ReferenceConfig,
+    )
+
+
+def _render_after_fields_dialog(request: HttpRequest) -> SafeString:
+    """The dialog a `FormPanelAction` with an after-fields region opens,
+    drawn by the action itself and live: changing Topic asks this page for the
+    region again."""
+    action = _AfterFieldsExampleAction()
+    ctx = _after_fields_context(request)
+    return render_to_string(
+        action.get_fragment_template_name(),
+        {**action.get_context_data(ctx), "csrf_token": get_token(request)},
+    )
+
+
+def _is_after_fields_request(request: HttpRequest) -> bool:
+    return request.headers.get("HX-Request") == "true" and (
+        request.method == "POST" or "topic" in request.GET
+    )
+
+
 def _editable_list_entries(
     people: Sequence[tuple[str, str]], *, editable: bool = True
 ) -> list[dict[str, object]]:
@@ -538,6 +612,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "editor_layout": _render_editor_layout(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,
+        "after_fields_dialog": _render_after_fields_dialog(request),
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,
     }
@@ -548,6 +623,12 @@ def component_reference(
     request: HttpRequest,
     template_name: str = "panel_framework/reference/component_reference.html",
 ) -> HttpResponse:
+    if _is_after_fields_request(request):
+        action = _AfterFieldsExampleAction()
+        ctx = _after_fields_context(request)
+        if request.method == "POST":
+            return action.handle_submit(ctx)
+        return action.render_fragment(ctx)
     if request.headers.get("HX-Request"):
         # A filter in the free-input example swaps its own region, so the
         # answer is that region and not the whole page.

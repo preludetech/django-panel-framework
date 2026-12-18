@@ -15,12 +15,13 @@ import pytest_django.live_server_helper
 from PIL import Image
 from playwright.sync_api import Page, expect
 
-from django.conf import settings
 from django.contrib.sites.models import Site
-from django.test import Client
 
-from tests.helpers import make_staff_user
-from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+    sign_in_as_staff,
+)
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -56,36 +57,20 @@ _MEASURE_BUTTON_HEIGHTS = """() => {
 }"""
 
 
-def _sign_in_as_staff(
-    page: Page, live_server: pytest_django.live_server_helper.LiveServer
-) -> None:
-    staff_client = Client()
-    staff_client.force_login(make_staff_user())
-    page.context.add_cookies(
-        [
-            {
-                "name": settings.SESSION_COOKIE_NAME,
-                "value": staff_client.cookies[settings.SESSION_COOKIE_NAME].value,
-                "url": live_server.url,
-            }
-        ]
-    )
-
-
 def test_component_reference_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
-    _sign_in_as_staff(page, live_server)
+    sign_in_as_staff(page, live_server)
 
     page.goto(f"{live_server.url}/test-panel/components/")
 
     # A rejected cookie would land on the admin login instead.
     expect(page).to_have_url(re.compile(r"/test-panel/components/$"))
     # `> h2` excludes the card examples' own titles, which are nested in cards.
-    expect(page.locator("section > h2")).to_have_count(24)
+    expect(page.locator("section > h2")).to_have_count(25)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an

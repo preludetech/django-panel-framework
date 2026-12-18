@@ -57,6 +57,7 @@ COMPONENT_NAMES = [
     "search-choice",
     "callout",
     "reason-dialog",
+    "after-fields",
     "lazy-panel",
     "editable-list",
     "editor-layout",

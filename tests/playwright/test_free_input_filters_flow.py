@@ -11,34 +11,19 @@ import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Page, ViewportSize, expect
 
-from django.conf import settings
 from django.contrib.sites.models import Site
-from django.test import Client
 
-from tests.helpers import make_staff_user
-from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+    sign_in_as_staff,
+)
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 # From `md` the toolbar shows the filters; below it a Filter button opens the sheet.
 _TOOLBAR_MIN_WIDTH = 768
 _REGION = "#data-table-free-input-filters-region"
-
-
-def _sign_in_as_staff(
-    page: Page, live_server: pytest_django.live_server_helper.LiveServer
-) -> None:
-    staff_client = Client()
-    staff_client.force_login(make_staff_user())
-    page.context.add_cookies(
-        [
-            {
-                "name": settings.SESSION_COOKIE_NAME,
-                "value": staff_client.cookies[settings.SESSION_COOKIE_NAME].value,
-                "url": live_server.url,
-            }
-        ]
-    )
 
 
 def _apply_range(
@@ -71,7 +56,7 @@ def test_a_number_range_and_a_date_range_apply_at_each_viewport(
     mock_site_context: Site,
     viewport: ViewportSize,
 ) -> None:
-    _sign_in_as_staff(page, live_server)
+    sign_in_as_staff(page, live_server)
     page.set_viewport_size(viewport)
     page.goto(f"{live_server.url}/test-panel/components/")
     region = page.locator(_REGION)
