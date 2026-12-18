@@ -249,6 +249,19 @@ def test_the_noscript_submit_follows_its_field(mock_site_context: Site) -> None:
     assert form_html.index(REFRESH_SUBMIT_NAME) < form_html.index('name="size"')
 
 
+def test_the_first_submit_button_in_the_form_is_the_hidden_enter_default(
+    mock_site_context: Site,
+) -> None:
+    """A dialog loaded over htmx parses its `<noscript>` content as live
+    elements, so the refresh submit in front of the footer became the button Enter
+    triggered and Enter never submitted the form."""
+    _, fragment = _post(ORDER_PATH, {REFRESH_SUBMIT_NAME: "1"}, htmx=True)
+
+    first = fragment.cssselect("form button[type='submit']")[0]
+    assert first.get("hidden") is not None
+    assert first.get("name") is None
+
+
 def test_a_form_without_refresh_fields_has_no_noscript_submit(
     mock_site_context: Site,
 ) -> None:

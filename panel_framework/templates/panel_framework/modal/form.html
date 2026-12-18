@@ -29,6 +29,8 @@ and the field are absent.
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {# The first submit button in tree order is what Enter triggers, so it comes before the fields: a refresh field's <noscript> submit becomes a live button when htmx swaps the dialog in, and would otherwise be the default. #}
+    <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
     <c-modal-body>
 {% include "panel_framework/partials/request_error.html" only %}
 {% if status_message %}
@@ -43,8 +45,6 @@ and the field are absent.
     </c-modal-body>
 
     <c-modal-footer cancel_href="{{ return_url }}">
-        {# The first submit button in tree order is what Enter triggers; this one acts as the primary Save. #}
-        <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
         {% for btn in submit_buttons %}
             {% if btn.name %}
                 <c-panel-button type="submit"

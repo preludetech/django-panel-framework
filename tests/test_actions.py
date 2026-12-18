@@ -1204,7 +1204,7 @@ def test_the_form_fragment_has_a_header_with_close_before_a_form_with_cancel_the
         for el in document.iter("button")
     ]
     assert labels.index("Close") < labels.index("Cancel")
-    form_buttons = document.cssselect("form button")
+    form_buttons = document.cssselect("form button:not([hidden])")
     assert form_buttons[0].text_content().strip() == "Cancel"
     assert form_buttons[-1].get("type") == "submit"
 
