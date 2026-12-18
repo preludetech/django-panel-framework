@@ -384,6 +384,7 @@ class _AfterFieldsExampleAction(FormPanelAction):
         return {
             "typed": typed,
             "match_count": len(matches),
+            "matches": [item.name for item in matches] if typed else [],
             "total": len(EXAMPLE_ITEMS),
         }
 

@@ -559,6 +559,7 @@ class FormPanelAction(ModalPanelAction):
                     # it would be written to access logs.
                     "hx-params": "not csrfmiddlewaretoken",
                     "hx-trigger": "change",
+                    "data-refresh-field": "",
                     **target,
                 }
             )

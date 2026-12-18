@@ -2,3 +2,4 @@
 The region an after-fields dialog shows below its fields in the reference page's example: how many example items match what was typed.
 {% endcomment %}
 <p data-match-count>{{ match_count }} of {{ total }} items match "{{ typed }}".</p>
+{% if matches %}<ul data-match-names class="mt-2 text-sm text-muted">{% for name in matches %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}

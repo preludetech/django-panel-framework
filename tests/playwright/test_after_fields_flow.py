@@ -35,3 +35,50 @@ def test_tabbing_out_of_the_field_updates_the_region_and_keeps_value_and_focus(
     expect(topic).to_have_value("report")
     expect(example.get_by_label("Note")).to_be_focused()
     expect(example.locator("[data-error-summary]")).to_have_count(0)
+
+
+def test_submit_button_pressed_while_the_field_is_focused_still_posts(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    """Pressing the submit button straight from the field let the refreshed region
+    grow and move the button before the release, so the click was lost and the form
+    needed a second one."""
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}/test-panel/components/")
+    example = page.locator("#after-fields-dialog")
+    topic = example.get_by_label("Topic")
+    expect(example.locator("#app-modal-after-fields")).to_contain_text("3 of 3")
+
+    topic.press_sequentially("report")
+    button = example.get_by_role("button", name="Count", exact=True)
+    box = button.bounding_box()
+    assert box is not None
+    with page.expect_request(lambda r: r.method == "POST", timeout=3000):
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        # Long enough for the refresh to answer and grow the region while the
+        # button is still held down.
+        page.wait_for_timeout(500)
+        page.mouse.up()
+
+
+def test_enter_in_the_field_posts_the_form(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    """Pressing Enter in the refreshing field sent only the region refresh and
+    swallowed the submit."""
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}/test-panel/components/")
+    example = page.locator("#after-fields-dialog")
+    topic = example.get_by_label("Topic")
+    expect(example.locator("#app-modal-after-fields")).to_contain_text("3 of 3")
+
+    topic.press_sequentially("report")
+    with page.expect_request(lambda r: r.method == "POST", timeout=3000):
+        topic.press("Enter")

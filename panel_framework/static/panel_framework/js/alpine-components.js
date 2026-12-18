@@ -118,6 +118,37 @@ document.addEventListener("htmx:responseError", showRequestError);
 document.addEventListener("htmx:sendError", showRequestError);
 document.addEventListener("htmx:timeout", showRequestError);
 
+// Leaving a refresh field by pressing a button fires the field's change on
+// the press, and the refreshed region can change height before the release,
+// moving the button out from under the pointer so the click is lost. A
+// refresh asked for while the pointer is down waits until the click has
+// happened, and is dropped when that click replaced or closed the form.
+let pointerIsDown = false;
+document.addEventListener(
+    "pointerdown",
+    (event) => {
+        pointerIsDown = event.button === 0;
+    },
+    true,
+);
+for (const type of ["pointerup", "pointercancel"]) {
+    document.addEventListener(type, () => (pointerIsDown = false), true);
+}
+document.addEventListener("htmx:confirm", (event) => {
+    const field = event.detail.elt;
+    if (!pointerIsDown || !field.hasAttribute || !field.hasAttribute("data-refresh-field"))
+        return;
+    event.preventDefault();
+    document.addEventListener(
+        "pointerup",
+        () =>
+            setTimeout(() => {
+                if (field.isConnected) event.detail.issueRequest(true);
+            }, 0),
+        { once: true, capture: true },
+    );
+});
+
 // htmx swaps no 4xx response by default. The panels answer a validation
 // error with a 422 form, and a role change or a vanished object with a 403 or
 // 404 fragment marked data-htmx-swap-error, and all three have to land in the

@@ -18,6 +18,10 @@ requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
 
+### Fixed
+
+- A `refresh_on_change` field's refresh waits for the pointer to be released when the change came from pressing a button. The refreshed region could change height between the press and the release and move the button, losing the click so the form needed a second one. A refresh field carries `data-refresh-field`; a refresh whose form or dialog the click replaced or closed is dropped.
+
 ### Added
 
 - `FormPanelAction.after_fields_template` renders a template in the dialog body after the fields, in `<div id="app-modal-after-fields" aria-live="polite">` (`AFTER_FIELDS_ID` in `panel_framework.actions`), with the dialog's context plus `FormPanelAction.get_after_fields_context(ctx, form)`. `FormPanelAction.refresh_scope = "after_fields"` makes a `refresh_on_change` field refresh only that region: the field's `hx-target` and `hx-select` are the region and `hx-swap` is `outerHTML`, so the other fields keep their values and the focus. The refresh GET binds the form to the query whether valid or not and clears its errors. The default, `"dialog"`, and an action without `after_fields_template` behave as before; the noscript refresh submit still re-renders the whole dialog. A host that overrides `panel_framework/modal/form.html` renders the region after `partials/form.html` to get it.
