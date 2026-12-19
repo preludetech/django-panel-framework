@@ -134,10 +134,19 @@ document.addEventListener(
 for (const type of ["pointerup", "pointercancel"]) {
     document.addEventListener(type, () => (pointerIsDown = false), true);
 }
+// The form's last refresh. A refresh field's hx-sync drops a request made
+// while another is out, so a newer refresh cancels the older one first.
+const refreshRequests = new WeakMap();
+document.addEventListener("htmx:beforeSend", (event) => {
+    const field = event.detail.elt;
+    if (field.matches("[data-refresh-field]"))
+        refreshRequests.set(field.form, event.detail.xhr);
+});
 document.addEventListener("htmx:confirm", (event) => {
     const field = event.detail.elt;
-    if (!pointerIsDown || !field.hasAttribute || !field.hasAttribute("data-refresh-field"))
-        return;
+    if (!field.matches || !field.matches("[data-refresh-field]")) return;
+    refreshRequests.get(field.form)?.abort();
+    if (!pointerIsDown) return;
     event.preventDefault();
     document.addEventListener(
         "pointerup",

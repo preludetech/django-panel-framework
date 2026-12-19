@@ -564,6 +564,9 @@ class FormPanelAction(ModalPanelAction):
                     # field's own request must not, or Enter finds the default
                     # button disabled and submits nothing.
                     "hx-disabled-elt": "unset",
+                    # A submit cancels a refresh still out: its answer would
+                    # replace the form, and the save's answer with it.
+                    "hx-sync": "closest form:abort",
                     **target,
                 }
             )
