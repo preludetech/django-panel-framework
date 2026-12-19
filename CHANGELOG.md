@@ -7,7 +7,7 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## Unreleased
+## [0.27.0] - 2026-12-19
 
 ```yaml
 requires_migrations: false
@@ -17,6 +17,7 @@ changed_template_paths:
   - cotton/data-table-card.html
   - panel_framework/panels/_data_table_region_base.html
   - panel_framework/panels/_panel_base.html
+  - panel_framework/partials/sidebar_nav.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
