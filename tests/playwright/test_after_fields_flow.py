@@ -82,3 +82,26 @@ def test_enter_in_the_field_posts_the_form(
     topic.press_sequentially("report")
     with page.expect_request(lambda r: r.method == "POST", timeout=3000):
         topic.press("Enter")
+
+
+def test_an_invalid_submit_shows_its_error_on_a_page_without_the_modal_host(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    """A host's own reference shell need not hold #app-modal. The example's form
+    targeted it, so htmx found no target and sent nothing."""
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}/test-panel/components/")
+    page.evaluate("document.querySelector('#app-modal').remove()")
+    example = page.locator("#after-fields-dialog")
+    topic = example.get_by_label("Topic")
+    expect(example.locator("#app-modal-after-fields")).to_contain_text("3 of 3")
+
+    # Spaces satisfy the browser's required check and fail the form's own.
+    topic.fill("   ")
+    example.get_by_role("button", name="Count", exact=True).click()
+
+    expect(example.locator("[data-error-summary]")).to_be_visible()
+    expect(example.locator("form")).to_have_count(1)

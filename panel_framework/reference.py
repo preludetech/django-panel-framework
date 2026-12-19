@@ -388,6 +388,15 @@ class _AfterFieldsExampleAction(FormPanelAction):
             "total": len(EXAMPLE_ITEMS),
         }
 
+    def get_fragment_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        # The dialog sits in the page, whose shell may hold no #app-modal.
+        return {
+            **super().get_fragment_context(ctx, form),
+            "dialog_body_id": "after-fields-dialog-body",
+        }
+
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         return HttpResponse(status=204)
 

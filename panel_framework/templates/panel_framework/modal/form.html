@@ -7,7 +7,8 @@ submit did (an "add another" re-render). empty_message, when set,
 replaces the form with that sentence and a Close button.
 after_fields_template, when set, renders in a region after the fields (id
 after_fields_id, aria-live="polite") with the context the action's
-get_after_fields_context added.
+get_after_fields_context added. dialog_body_id is the id of the element the
+form swaps into, app-modal-body unless a page shows the dialog in itself.
 With JavaScript off the dialog opens over its page and the form posts plainly
 (see `panel_return_url`): it carries a method, an action and a CSRF token, and
 the close control and Cancel link back to the page the request came from, which
@@ -23,9 +24,9 @@ and the field are absent.
 <form method="post"
       action="{{ action_url }}"
       hx-post="{{ action_url }}"
-      hx-target="#app-modal-body"
+      hx-target="#{{ dialog_body_id|default:'app-modal-body' }}"
       hx-swap="innerHTML"
-      hx-disabled-elt="#app-modal-body button[type='submit']"{% if form.is_multipart %} hx-encoding="multipart/form-data" enctype="multipart/form-data"{% endif %}>
+      hx-disabled-elt="#{{ dialog_body_id|default:'app-modal-body' }} button[type='submit']"{% if form.is_multipart %} hx-encoding="multipart/form-data" enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
