@@ -53,6 +53,12 @@ A table keeps its own state through an event refresh (`refresh_events`): the sam
 page and filters, the address bar's query unchanged and no history entry added. Only the table's
 own links change its state; "Clear filters" still returns it to the default.
 
+Content above the table that describes its rows (totals, a warning) goes in the panel's
+`header_template_name`. It renders inside the card, above the toolbar, with the panel's
+`get_context_data()`, and every response that replaces the table replaces it too. The card is
+flush, so the template pads itself. Never override `region_template_name` to add an out-of-band
+element for this.
+
 A table's rows per page are its `page_size`, else the project setting `PANEL_TABLE_PAGE_SIZE`
 (default 10). Set `page_size` only for a table that needs another count. Settings are declared in
 `panel-framework:host-contract`.

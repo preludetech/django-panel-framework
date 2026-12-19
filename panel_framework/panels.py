@@ -548,6 +548,11 @@ class DataTablePanel(Panel):
     #: must set one; two DataTablePanels sharing a container must set
     #: different ones.
     table_key: str
+    #: Content above the toolbar that belongs to the rows, such as their
+    #: totals. It renders with the panel's context, and every response that
+    #: replaces the table replaces it too. The card is flush, so the template
+    #: pads itself.
+    header_template_name: str | None = None
     card_flush = True
 
     @property
@@ -740,6 +745,7 @@ class DataTablePanel(Panel):
                 bulk_entries=entries,
             )
         )
+        context["header_template_name"] = self.header_template_name
         # An empty page with every filter at its default is "nothing yet"
         # only when the scope itself is empty; otherwise the defaults are
         # hiding rows, and the empty state must say so and offer them.

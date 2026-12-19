@@ -14,7 +14,16 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - panel_framework/modal/confirm.html
+  - panel_framework/panels/_data_table_base.html
+  - panel_framework/table_response.html
 ```
+
+### Added
+
+- `DataTablePanel.header_template_name` names a template rendered above the table's toolbar, inside
+  the card, with the panel's context. An event refresh, search, sort, filter or page change replaces
+  it along with the table. Use it for content that describes the rows, such as totals or a warning,
+  in place of a `region_template_name` that adds an out-of-band element.
 
 ### Changed
 

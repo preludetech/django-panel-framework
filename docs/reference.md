@@ -477,6 +477,14 @@ prefixed with the `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`), so two ta
 never read each other's parameters. The search term arrives without surrounding spaces or NUL
 characters. Build a link to another state of a table from the query's `*_changes` methods.
 
+### Content above the table
+
+`DataTablePanel.header_template_name` names a template for content that describes the rows, such as
+their totals or a warning. It renders inside the card, above the toolbar, with everything
+`get_context_data()` returns. An event refresh, search, sort, filter or page change replaces it
+along with the table. The card is flush, so the template sets its own padding. With no
+`header_template_name` (the default) nothing renders there.
+
 ### Row detail, child rows and computed rows
 
 - `row_detail_template_name` renders a template under each row behind a toggle.

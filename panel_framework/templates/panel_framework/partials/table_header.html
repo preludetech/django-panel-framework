@@ -1,0 +1,6 @@
+{% comment %}
+A table panel's header (DataTablePanel.header_template_name), with the panel's whole context.
+It sits outside the region, so a region response carries it again, marked out-of-band. A page
+render holds it in place unmarked: it would have no target while the page is still arriving.
+{% endcomment %}
+<div id="{{ region_id }}-header"{% if table_header_oob %} hx-swap-oob="true"{% endif %}>{% include header_template_name %}</div>

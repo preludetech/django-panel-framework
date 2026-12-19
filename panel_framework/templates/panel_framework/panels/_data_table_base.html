@@ -3,9 +3,10 @@
 {% comment %}
 A list page's intro (ListViewConfig.intro_template_name) renders here, inside
 the card and above the toolbar, so it never sits on the canvas. The card is
-flush, so the intro template pads itself.
+flush, so the intro template pads itself. The panel's own header
+(DataTablePanel.header_template_name) follows it and pads itself too.
 {% endcomment %}
-{% block panel_header %}{% if intro_template_name %}{% include intro_template_name with intro=intro request=request only %}{% endif %}{% endblock panel_header %}
+{% block panel_header %}{% if intro_template_name %}{% include intro_template_name with intro=intro request=request only %}{% endif %}{% if header_template_name %}{% include "panel_framework/partials/table_header.html" %}{% endif %}{% endblock panel_header %}
 
 {% block panel_body %}
     {% include region_template_name %}

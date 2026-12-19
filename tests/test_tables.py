@@ -195,6 +195,75 @@ def test_the_frame_refetches_its_own_region_on_the_stubs_declared_event(
     assert f'hx-get="/test-panel/framework/{_panel_path(stub.pk)}"' in html
 
 
+@pytest.fixture
+def table_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        StubDataTablePanel,
+        "header_template_name",
+        "panel_framework/test_table_header.html",
+    )
+
+
+_HEADER_SELECTOR = f"#{_region_id()}-header"
+
+
+@pytest.mark.usefixtures("table_header")
+def test_a_table_header_renders_above_the_region(mock_site_context: Site) -> None:
+    stub = make_stub(name="row-x")
+
+    html = fetch(_panel_path(stub.pk)).content.decode()
+
+    assert html.index("stub-table-header") < html.index(f'id="{_region_id()}"')
+
+
+@pytest.mark.usefixtures("table_header")
+def test_a_table_header_in_a_page_render_is_not_out_of_band(
+    mock_site_context: Site,
+) -> None:
+    """Out-of-band content in a page that htmx is swapping in has no target yet."""
+    stub = make_stub(name="row-x")
+
+    html = fetch(_panel_path(stub.pk), htmx=True, hx_target="main-content")
+
+    (header,) = lxml.html.fromstring(html.content.decode()).cssselect(_HEADER_SELECTOR)
+    assert "hx-swap-oob" not in header.attrib
+
+
+@pytest.mark.usefixtures("table_header")
+def test_a_region_response_replaces_the_table_header_out_of_band(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="row-x")
+
+    html = fetch(_panel_path(stub.pk), htmx=True, hx_target=_region_id())
+
+    (header,) = lxml.html.fromstring(html.content.decode()).cssselect(_HEADER_SELECTOR)
+    assert header.get("hx-swap-oob") == "true"
+
+
+@pytest.mark.usefixtures("table_header")
+def test_a_region_response_renders_the_table_header_from_the_panels_context(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="row-x")
+    make_stub(name="row-y")
+
+    html = fetch(_panel_path(stub.pk), htmx=True, hx_target=_region_id())
+
+    (header,) = lxml.html.fromstring(html.content.decode()).cssselect(_HEADER_SELECTOR)
+    assert header.text_content().strip() == "2 in the header"
+
+
+def test_a_region_response_without_a_table_header_has_none(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="row-x")
+
+    html = fetch(_panel_path(stub.pk), htmx=True, hx_target=_region_id())
+
+    assert f"{_region_id()}-header" not in html.content.decode()
+
+
 def test_two_tables_page_independently(mock_site_context: Site) -> None:
     stubs = [make_stub(name=f"row-{i:02d}") for i in range(_ROWS)]
 

@@ -1,6 +1,8 @@
 {% comment %}
 A table region swap, plus an announcement for screen-reader users, who would
-otherwise not hear that the rows below changed.
+otherwise not hear that the rows below changed. A panel's header sits outside the
+region, so it travels with the swap out-of-band.
 {% endcomment %}
 {% include region_template_name %}
+{% if header_template_name %}{% include "panel_framework/partials/table_header.html" with table_header_oob=True %}{% endif %}
 {% include "panel_framework/partials/announcer.html" with message=announcement oob=True only %}
