@@ -922,6 +922,36 @@ class StubChildRowsTablePanel(DataTablePanel):
         return STUB_CHILD_ROWS
 
 
+class StubNarrowGroupsDataTable(StubCollapsedChildRowsDataTable):
+    """A grouped table that swaps to cards on the width of its own container."""
+
+    cards_when_narrow = True
+
+
+class StubNarrowGroupsTablePanel(DataTablePanel):
+    title = "Narrow groups"
+    data_table = StubNarrowGroupsDataTable
+    table_key = "narrowgroups"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return STUB_CHILD_ROWS
+
+
+class StubNarrowSelectDataTable(StubDataTable):
+    """A selectable table that swaps to cards on the width of its own container."""
+
+    cards_when_narrow = True
+
+
+class StubNarrowSelectTablePanel(DataTablePanel):
+    title = "Narrow select"
+    data_table = StubNarrowSelectDataTable
+    table_key = "narrowselect"
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+
 class StubLeadingColumnChildRowsDataTable(StubChildRowsDataTable):
     """The child rows table with a narrow marker column before the name and a kind column after it."""
 
@@ -1398,6 +1428,8 @@ class StubTabSet(TabSet):
         "detail": StubDetailTablePanel,
         "childrows": StubChildRowsTablePanel,
         "compact": StubCompactTablePanel,
+        "narrowgroups": StubNarrowGroupsTablePanel,
+        "narrowselect": StubNarrowSelectTablePanel,
         "people": StubPersonTablePanel,
         "upload": StubUploadPanel,
         "pick": StubPickPanel,

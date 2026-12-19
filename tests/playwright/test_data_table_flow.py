@@ -189,7 +189,7 @@ def _check_bar_takes_toolbar_place(page: Page, list_url: str) -> None:
 
     page.set_viewport_size(QA_VIEWPORTS[1])
     page.goto(list_url)
-    page.locator("#stubs-table input[name='keys']:visible").first.check()
+    page.locator("#stubs-table input[data-key]:visible").first.check()
     expect(bar, "bar hidden at 768px with a row selected").to_be_visible()
     expect(search, "toolbar shown beside the bar at 768px").to_be_hidden()
 
@@ -216,7 +216,7 @@ def _check_bar_folds_promoted_actions_at_tablet_width(
     page.set_viewport_size(QA_VIEWPORTS[1])
     page.goto(list_url)
     expected = search.evaluate(toolbar_height)
-    table.locator("tbody input[name='keys']:visible").first.check()
+    table.locator("tbody input[data-key]:visible").first.check()
     expect(bar).to_be_visible()
     bar_box = bar.bounding_box()
     assert bar_box is not None
@@ -236,7 +236,7 @@ def _check_bar_folds_promoted_actions_at_tablet_width(
 
     page.set_viewport_size(QA_VIEWPORTS[2])
     page.goto(list_url)
-    table.locator("tbody input[name='keys']:visible").first.check()
+    table.locator("tbody input[data-key]:visible").first.check()
     for index in range(4):
         expect(promoted.nth(index), "promoted action hidden at 1920px").to_be_visible()
     more.click()
@@ -246,7 +246,7 @@ def _check_bar_folds_promoted_actions_at_tablet_width(
 
     page.set_viewport_size(QA_VIEWPORTS[0])
     page.goto(list_url)
-    table.locator("ul li input[name='keys']").first.check()
+    table.locator("ul li input[data-key]").first.check()
     expect(more).to_be_hidden()
     phone_actions = bar.locator("fieldset button:visible")
     expect(phone_actions, "a phone lists every action, once").to_have_count(5)
@@ -286,7 +286,7 @@ def _check_clearing_bar_returns_focus(page: Page, list_url: str) -> None:
     card_checkbox = table.locator(".md\\:hidden").get_by_label(
         "Select all on this page"
     )
-    cards = table.locator("ul li input[name='keys']")
+    cards = table.locator("ul li input[data-key]")
     cards.first.check()
     clear.click()
     expect(card_checkbox, "card checkbox unfocused after Clear").to_be_focused()
@@ -677,7 +677,7 @@ def test_data_table_flow(
             expect(page.locator("#stubs-table table")).to_be_hidden()
             expect(page.locator("#stubs-table ul li").first).to_be_visible()
 
-            card_checkboxes = page.locator("#stubs-table ul li input[name='keys']")
+            card_checkboxes = page.locator("#stubs-table ul li input[data-key]")
             expect(card_checkboxes).to_have_count(PAGE_SIZE)
             card_checkboxes.first.check()
             expect(
@@ -732,7 +732,7 @@ def test_data_table_flow(
             assert icon_width == 16
 
         page.goto(list_url)
-        checkboxes = page.locator("#stubs-table input[name='keys']:visible")
+        checkboxes = page.locator("#stubs-table input[data-key]:visible")
         checkboxes.first.check()
         bar = page.locator("[data-total-count]")
         expect(bar, f"selection bar hidden at {width}px").to_be_visible()
@@ -1235,6 +1235,9 @@ def test_data_table_row_expansion_flow(
     assert abs(group_box["height"] - leaf_box["height"]) <= 1
 
     page.set_viewport_size(QA_VIEWPORTS[0])
+    page.goto(
+        f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stubs[0].pk}/__tabs/childrows"
+    )
     cards = page.locator("#childrows-table ul")
     card_outer = cards.get_by_role("button", name="group", exact=True)
     card_leaf = cards.get_by_text("leaf-one")
@@ -1268,3 +1271,61 @@ def test_data_table_row_expansion_flow(
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)
+
+
+def test_data_table_state_survives_the_layout_switch_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """Expanded groups and ticked rows carry over from the table to the cards.
+
+    Proves a group opened in the table is still open in the cards once the
+    container narrows, two ticked rows are two ticked cards counted as
+    "2 selected", and the bulk form submits each ticked key once.
+    """
+    stubs = [make_stub(name=f"swap-{i}", kind="a") for i in range(3)]
+    wide = QA_VIEWPORTS[2]
+    tab_url = f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stubs[0].pk}/__tabs"
+
+    page.set_viewport_size(wide)
+    page.goto(f"{tab_url}/narrowgroups")
+    table = page.locator("#narrowgroups-table table")
+    cards = page.locator("#narrowgroups-table ul")
+    expect(table.get_by_text("middle-leaf")).to_be_hidden()
+    table.get_by_role("button", name="group", exact=True).click()
+    expect(table.get_by_text("middle-leaf")).to_be_visible()
+    page.set_viewport_size(_PHONE_VIEWPORT)
+    expect(cards.get_by_text("middle-leaf")).to_be_visible()
+    expect(cards.get_by_role("button", name="group", exact=True)).to_have_attribute(
+        "aria-expanded", "true"
+    )
+    expect(cards.get_by_text("leaf-one")).to_be_hidden()
+
+    page.set_viewport_size(wide)
+    page.goto(f"{tab_url}/narrowselect")
+    region = page.locator("#narrowselect-table")
+    status = region.get_by_role("status")
+    table_boxes = region.locator("tbody input[name='keys']")
+    table_boxes.nth(0).check()
+    table_boxes.nth(1).check()
+    expect(status).to_have_text("2 selected")
+    page.set_viewport_size(_PHONE_VIEWPORT)
+    card_boxes = region.locator("ul input[type='checkbox']")
+    expect(card_boxes.nth(0)).to_be_checked()
+    expect(card_boxes.nth(1)).to_be_checked()
+    expect(card_boxes.nth(2)).not_to_be_checked()
+    expect(status).to_have_text("2 selected")
+
+    card_boxes.nth(2).check()
+    expect(status).to_have_text("3 selected")
+    card_boxes.nth(0).uncheck()
+    expect(status).to_have_text("2 selected")
+    submitted = region.locator("form[method=post]").evaluate(
+        "form => new FormData(form).getAll('keys')"
+    )
+    assert sorted(submitted) == sorted([str(stubs[1].pk), str(stubs[2].pk)]), submitted
+    page.set_viewport_size(wide)
+    expect(table_boxes.nth(0)).not_to_be_checked()
+    expect(table_boxes.nth(2)).to_be_checked()

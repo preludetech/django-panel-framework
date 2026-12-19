@@ -67,7 +67,7 @@
     well as on a narrow screen. 58rem is what a row of four columns with
     buttons needs.
     {% endcomment %}
-    <div{% if cards_when_narrow %} class="@container"{% endif %} data-table-layout>
+    <div{% if cards_when_narrow %} class="@container"{% endif %}{% if has_child_rows and not row_detail_template_name %} x-data="childRows"{% if child_rows_collapsed %} data-child-rows-collapsed{% endif %}{% endif %} data-table-layout>
     {% if bulk_actions %}
         {% comment %}
         The header checkbox lives in the desktop <table>, which is hidden
@@ -102,7 +102,7 @@
         leading cell empty, which indents the detail in line with the first
         column and reads it as part of the row above.
         {% endcomment %}
-        <table{% if row_detail_template_name %} x-data="rowDetail"{% elif has_child_rows %} x-data="childRows"{% if child_rows_collapsed %} data-child-rows-collapsed{% endif %}{% endif %} aria-labelledby="{{ region_id }}-caption">
+        <table{% if row_detail_template_name %} x-data="rowDetail"{% endif %} aria-labelledby="{{ region_id }}-caption">
                 <caption id="{{ region_id }}-caption" class="sr-only">{{ noun|default:"Data"|capfirst }}</caption>
                 <thead class="border-b border-border bg-transparent">
                     <tr>
@@ -163,6 +163,7 @@
                                     <td>
                                         <input type="checkbox"
                                                name="keys"
+                                               data-key="{{ row.object.pk }}"
                                                value="{{ row.object.pk }}"
                                                aria-label="Select {{ row.label }}"
                                                x-on:change="update"
@@ -229,7 +230,7 @@
             </table>
     </div>
 
-    <ul class="list-none ml-0 space-y-0 divide-y divide-border {% if cards_when_narrow %}@min-[58rem]:hidden{% else %}md:hidden{% endif %}"{% if row_detail_template_name %} x-data="rowDetail"{% elif has_child_rows %} x-data="childRows"{% if child_rows_collapsed %} data-child-rows-collapsed{% endif %}{% endif %}>
+    <ul class="list-none ml-0 space-y-0 divide-y divide-border {% if cards_when_narrow %}@min-[58rem]:hidden{% else %}md:hidden{% endif %}"{% if row_detail_template_name %} x-data="rowDetail"{% endif %}>
         {% if rows %}
             {% for row in rows %}
                 <c-data-table-card :row="row"

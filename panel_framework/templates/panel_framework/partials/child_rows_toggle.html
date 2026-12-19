@@ -8,7 +8,7 @@ table's) and size_class (the button's size and margins).
         aria-expanded="true"
         aria-controls="{% for child_id in row.child_row_ids %}{{ child_id }}{{ suffix }}{% if not forloop.last %} {% endif %}{% endfor %}"
         aria-label="{{ row.label }}"
-        data-row="{{ row.row_id }}{{ suffix }}"
+        data-row="{{ row.row_id }}"
         x-bind:aria-expanded="expandedAttr"
         x-on:click="toggle">
     <span aria-hidden="true" class="inline-flex motion-safe:transition-[rotate] group-aria-expanded:rotate-180">
