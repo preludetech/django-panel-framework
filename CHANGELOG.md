@@ -7,6 +7,22 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.28.1] - 2026-12-19
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/modal/form.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- Submitting a dialog while a `refresh_on_change` field's refresh was still out could leave the dialog open over a finished save. 0.28.0 stopped a refresh disabling the submit buttons, so the submit posted at once, the refresh then replaced the form, and the save's `closeModal` was lost. A submit, or a newer refresh of the same form, now cancels a refresh still out, and no refresh starts while the submit is out (`hx-sync="closest form:abort"` on the field).
+- The component reference page's after-fields example sent nothing on submit when the host's `panel_framework/reference/base.html` holds no `#app-modal`, because its form targeted `#app-modal-body`. `modal/form.html` takes an optional `dialog_body_id`, the id of the element the form swaps into (`app-modal-body` when unset), and the example names its own wrapper.
+
 ## [0.28.0] - 2026-12-19
 
 ```yaml
