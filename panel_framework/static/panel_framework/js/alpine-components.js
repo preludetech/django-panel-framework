@@ -134,8 +134,10 @@ document.addEventListener(
 for (const type of ["pointerup", "pointercancel"]) {
     document.addEventListener(type, () => (pointerIsDown = false), true);
 }
-// The form's last refresh. A refresh field's hx-sync drops a request made
-// while another is out, so a newer refresh cancels the older one first.
+// The form's last refresh, which a newer refresh or a submit cancels: its
+// answer is stale, and would replace a form whose save is still out. hx-sync
+// alone misses a refresh sent before the dialog settled, because htmx then
+// forgets the form's request.
 const refreshRequests = new WeakMap();
 document.addEventListener("htmx:beforeSend", (event) => {
     const field = event.detail.elt;
@@ -144,7 +146,9 @@ document.addEventListener("htmx:beforeSend", (event) => {
 });
 document.addEventListener("htmx:confirm", (event) => {
     const field = event.detail.elt;
-    if (!field.matches || !field.matches("[data-refresh-field]")) return;
+    if (!field.matches) return;
+    if (field.matches("form")) refreshRequests.get(field)?.abort();
+    if (!field.matches("[data-refresh-field]")) return;
     refreshRequests.get(field.form)?.abort();
     if (!pointerIsDown) return;
     event.preventDefault();

@@ -6,6 +6,8 @@ The stub views have no authentication, so the flow needs no login.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, Route, expect
@@ -19,27 +21,33 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
 def _open_count_dialog(
-    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    settle_delay: int = 20,
 ) -> Locator:
     stub = make_stub("Ada Lovelace")
     page.goto(f"{live_server.url}/test-panel/framework/stubs/{stub.pk}/__tabs/count")
+    page.evaluate("delay => (htmx.config.defaultSettleDelay = delay)", settle_delay)
     page.get_by_role("link", name="Count", exact=True).last.click()
     modal = page.locator("#app-modal")
     expect(modal.get_by_label("Name")).to_be_focused()
     return modal
 
 
+@pytest.mark.parametrize("settle_delay", [20, 600], ids=["settled", "settling"])
 def test_a_submit_during_a_dialog_refresh_still_closes_the_dialog(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: Site,
     monkeypatch: pytest.MonkeyPatch,
+    settle_delay: int,
 ) -> None:
     """The refresh answered while the save was out and replaced the form, so the
-    save's close event was lost and the dialog stayed open over a finished save."""
+    save's close event was lost and the dialog stayed open over a finished save.
+    htmx forgets a request sent before the dialog settled, so that one is a case."""
     monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
-    modal = _open_count_dialog(page, live_server)
+    modal = _open_count_dialog(page, live_server, settle_delay)
     held: dict[str, Route] = {}
 
     def hold(route: Route) -> None:
@@ -50,6 +58,9 @@ def test_a_submit_during_a_dialog_refresh_still_closes_the_dialog(
     name.fill("ada")
     with page.expect_request(lambda r: r.method == "GET" and "name=ada" in r.url):
         name.press("Tab")
+    expect(page.locator("#app-modal-body")).not_to_have_class(
+        re.compile(r"htmx-settling")
+    )
     # How the refresh ended: cancelled by the submit, or swapped over the form.
     page.evaluate(
         """() => {
