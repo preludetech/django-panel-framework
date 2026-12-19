@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import tempfile
+from os import getpid
+from pathlib import Path
+
 SECRET_KEY = "panel-framework-standalone-tests"  # noqa: S105  # pragma: allowlist secret
 DEBUG = False
 TIME_ZONE = "UTC"
@@ -11,7 +15,17 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 STATIC_URL = "/static/"
 
 DATABASES = {
-    "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"},
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+        # A file, so each live server thread has its own connection. An in-memory
+        # database is one connection shared by every thread, and two requests at
+        # once could read nothing from it and answer 404 for a row that exists.
+        "TEST": {
+            "NAME": Path(tempfile.gettempdir())
+            / f"panel_framework_test_{getpid()}.sqlite3"
+        },
+    },
 }
 
 INSTALLED_APPS = [
