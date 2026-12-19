@@ -21,6 +21,9 @@ A panel with poll_seconds carries the panelPoller component on the section.
 The prompt slot and the status line sit beside the card, which a region swap
 leaves alone, so the status line is in the page from load and a poll's
 announcement is never torn down with the content it announces.
+The polling attributes are read from the panel, never from bare context names: a
+panel may put a poll_seconds of its own in its context for a region it polls
+itself.
 
 panel_attrs is a hook inside the <section> tag, for a subclass template that
 needs an attribute on the element holding both the body and the footer (a
@@ -35,14 +38,14 @@ and status lines.
 {% endcomment %}
 <section data-panel="{{ name }}"
          {% if not region_template_name %}id="{{ region_id }}"{% endif %}
-         {% if poll_seconds %}
+         {% if panel.poll_seconds %}
          x-data="panelPoller"
-         data-poll-seconds="{{ poll_seconds }}"
+         data-poll-seconds="{{ panel.poll_seconds }}"
          data-poll-url="{{ base_url }}"
          data-poll-region="{{ region_id }}"
-         data-poll-label="{{ poll_prompt_label }}"
-         data-poll-page-param="{{ poll_page_param }}"
-         {% if not region_template_name %}data-poll-marker="{{ poll_marker }}"{% endif %}
+         data-poll-label="{{ panel.poll_prompt_label }}"
+         data-poll-page-param="{{ panel.poll_page_param }}"
+         {% if not region_template_name %}data-poll-marker="{{ panel.poll_marker }}"{% endif %}
          {% endif %}
          {% if refresh_events %}
          hx-get="{{ base_url }}"
@@ -54,7 +57,7 @@ and status lines.
          hx-disinherit="hx-sync"
          {% endif %}
          {% block panel_attrs %}{% endblock panel_attrs %}>
-    {% if poll_seconds %}
+    {% if panel.poll_seconds %}
     <div id="{{ region_id }}-poll-prompt" data-poll-prompt></div>
     <div role="status" aria-live="polite" class="sr-only" x-text="announcement"></div>
     {% endif %}

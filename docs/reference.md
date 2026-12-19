@@ -143,7 +143,9 @@ must be `None` or a positive integer (`panel_framework.E012`).
   its input, and a login page is never swapped into the panel. Other requests keep htmx's normal
   `HX-Redirect` handling.
 - The region carries the marker as `data-poll-marker`. A panel with its own region template that
-  does not render the `c-data-table` must set it on the region's root element.
+  does not render the `c-data-table` must set it on the region's root element, from
+  `{{ panel.poll_marker }}`. The templates read every polling attribute from `panel`, so a context
+  key of the panel's own named `poll_seconds` does not start the poller.
 - A panel that keeps `panel_attrs` for its own `x-data` cannot also poll: both would need the
   `<section>`'s `x-data`.
 

@@ -539,6 +539,31 @@ class StubPollConfig(RecordingCapabilityConfig, BaseViewConfig):
 POLL_CONFIG = [NavGroup("Poll", [StubPollConfig])]
 
 
+class StubOwnPollContextPanel(DataTablePanel):
+    """Does not poll, but adds context keys of its own whose names match the
+    panel's polling attributes, as a host with its own poller may."""
+
+    title = "Own poll context"
+    data_table = StubPollDataTable
+    table_key = "ownpoll"
+
+    def get_context_data(self) -> dict[str, object]:
+        return {
+            **super().get_context_data(),
+            "poll_seconds": 3,
+            "poll_marker": "host-marker",
+        }
+
+
+class StubOwnPollContextConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "stub-own-poll-context"
+    menu_label = "Stub own poll context"
+    panel = StubOwnPollContextPanel
+
+
+OWN_POLL_CONTEXT_CONFIG = [NavGroup("Own poll context", [StubOwnPollContextConfig])]
+
+
 class StubCountedConfig(RecordingCapabilityConfig, BaseViewConfig):
     """A section whose menu count is a polled fragment, polled every second."""
 

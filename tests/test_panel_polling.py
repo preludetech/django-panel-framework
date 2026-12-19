@@ -12,6 +12,7 @@ from panel_framework.checks import poll_seconds_errors
 from panel_framework.panels import Panel
 from tests.helpers import make_stub
 from tests.stub_panels import (
+    OWN_POLL_CONTEXT_CONFIG,
     POLL_CONFIG,
     POLL_SEQUENCE_CONFIG,
     CountingRows,
@@ -226,6 +227,29 @@ def test_a_panel_without_poll_seconds_renders_no_poller(
     response = call_view(make_request("stubs"), "stubs")
 
     assert "panelPoller" not in response.content.decode()
+
+
+def _own_poll_context_page() -> lxml.html.HtmlElement:
+    request = make_request("stub-own-poll-context")
+    return _page(
+        call_view(request, "stub-own-poll-context", config=OWN_POLL_CONTEXT_CONFIG)
+    )
+
+
+def test_a_panels_own_poll_seconds_context_key_does_not_start_the_poller(
+    mock_site_context: Site,
+) -> None:
+    page = _own_poll_context_page()
+
+    assert page.cssselect('[x-data="panelPoller"], [data-poll-prompt]') == []
+
+
+def test_a_panels_own_poll_marker_context_key_is_not_the_regions_marker(
+    mock_site_context: Site,
+) -> None:
+    page = _own_poll_context_page()
+
+    assert page.cssselect("[data-poll-marker]") == []
 
 
 @pytest.mark.parametrize("seconds", [0, -5, 1.5, True, "5"])

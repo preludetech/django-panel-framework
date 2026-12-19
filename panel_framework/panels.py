@@ -290,8 +290,9 @@ class Panel:
 
     @cached_property
     def poll_marker(self) -> str:
-        """`get_poll_marker()`, computed once per request."""
-        return self.get_poll_marker()
+        """`get_poll_marker()`, computed once per request. Empty for a panel
+        that does not poll, which then never pays for the marker's queries."""
+        return self.get_poll_marker() if self.poll_seconds else ""
 
     @property
     def region_id(self) -> str:
@@ -345,10 +346,6 @@ class Panel:
             "region_id": self.region_id,
             "region_template_name": self.region_template_name,
             "refresh_events": self.refresh_events,
-            "poll_seconds": self.poll_seconds,
-            "poll_prompt_label": self.poll_prompt_label,
-            "poll_page_param": self.poll_page_param,
-            "poll_marker": self.poll_marker if self.poll_seconds else "",
         }
 
 
