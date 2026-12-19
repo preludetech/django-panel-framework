@@ -621,22 +621,24 @@ def test_a_child_rows_data_parents_lists_its_ancestors(
     assert leaf_one.get("x-show") == "shown"
 
 
-def test_the_table_and_the_card_list_each_run_their_own_child_rows_state(
+def test_the_table_and_the_card_list_share_one_child_rows_state(
     mock_site_context: Site,
 ) -> None:
     document = _render(StubChildRowsTablePanel)
 
-    assert len(document.cssselect('[x-data="childRows"]')) == 2
-    assert len(document.cssselect('table[x-data="childRows"]')) == 1
+    (scope,) = document.cssselect('[x-data="childRows"]')
+    assert scope.get("data-table-layout") is not None
+    assert scope.cssselect("table")
+    assert scope.cssselect("ul")
 
 
-def test_a_collapsed_child_rows_table_flags_the_table_and_the_card_list(
+def test_a_collapsed_child_rows_table_flags_the_shared_scope(
     mock_site_context: Site,
 ) -> None:
     document = _render(StubCollapsedChildRowsTablePanel)
 
-    assert len(document.cssselect("table[data-child-rows-collapsed]")) == 1
-    assert len(document.cssselect("ul[data-child-rows-collapsed]")) == 1
+    (scope,) = document.cssselect("[data-child-rows-collapsed]")
+    assert scope.get("x-data") == "childRows"
     # Without JavaScript every row shows, so the toggle still reads expanded.
     assert document.cssselect("tbody tr button")[0].get("aria-expanded") == "true"
 

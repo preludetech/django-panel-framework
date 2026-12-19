@@ -1080,24 +1080,45 @@ document.addEventListener("alpine:init", () => {
             return this.hasSelection && !this.running;
         },
 
-        // Below md every row has two checkboxes — one in the desktop <table>,
-        // one on its card — with only one ever visible at a time. Counting
-        // and "select all" both need just the reachable set, or checking
-        // every visible row would never look "all checked" against the
-        // hidden half. offsetParent is null exactly for a display:none
-        // ancestor, which is how both the table and the card list hide.
-        _visibleRowBoxes(form) {
-            return Array.from(form.querySelectorAll('input[name="keys"]')).filter(
-                (box) => box.offsetParent !== null,
+        // Every row has two checkboxes: one in the <table>, which carries the
+        // name that submits the key, and one on its card. The table's boxes
+        // are the selection, whichever layout shows, so the count and the
+        // submitted keys never depend on which of the two is visible. The
+        // card's box has no name and only mirrors the table's.
+        _rowBoxes(form) {
+            return Array.from(form.querySelectorAll('input[name="keys"]'));
+        },
+
+        // Both boxes of every row, or of the one row named by `rowKey`.
+        _boxesFor(form, rowKey) {
+            return Array.from(form.querySelectorAll("input[data-key]")).filter(
+                (box) => rowKey === undefined || box.dataset.key === rowKey,
             );
         },
 
-        // Recount the visible row boxes and sync every page checkbox:
+        _setChecked(form, checked, rowKey) {
+            this._boxesFor(form, rowKey).forEach((box) => {
+                box.checked = checked;
+            });
+        },
+
+        // A row checkbox changed: its twin in the other layout follows it,
+        // then the count and the page checkboxes are recomputed.
+        update(event) {
+            const form = this._form();
+            const box = event && event.target;
+            if (box && box.dataset && box.dataset.key !== undefined) {
+                this._setChecked(form, box.checked, box.dataset.key);
+            }
+            this._recount();
+        },
+
+        // Recount the table's row boxes and sync every page checkbox:
         // unchecked when none are ticked, indeterminate when some are,
         // checked when all are.
-        update() {
+        _recount() {
             const form = this._form();
-            const rowBoxes = this._visibleRowBoxes(form);
+            const rowBoxes = this._rowBoxes(form);
             const checkedBoxes = rowBoxes.filter((box) => box.checked);
             const allChecked =
                 rowBoxes.length > 0 && checkedBoxes.length === rowBoxes.length;
@@ -1166,9 +1187,7 @@ document.addEventListener("alpine:init", () => {
             this.excluded = [];
             this._syncExcludedInputs();
             const form = this._form();
-            this._visibleRowBoxes(form).forEach((box) => {
-                box.checked = false;
-            });
+            this._setChecked(form, false);
             this.count = 0;
             this.allChecked = false;
             form.querySelectorAll("[data-select-all]").forEach((box) => {
@@ -1180,10 +1199,8 @@ document.addEventListener("alpine:init", () => {
 
         toggleAll(event) {
             const checked = event.target.checked;
-            this._visibleRowBoxes(this._form()).forEach((box) => {
-                box.checked = checked;
-            });
-            this.update();
+            this._setChecked(this._form(), checked);
+            this._recount();
             if (!this.hasSelection) this._returnFocus(event);
         },
 
@@ -1214,10 +1231,8 @@ document.addEventListener("alpine:init", () => {
                 this.clearSelection(event);
                 return;
             }
-            this._visibleRowBoxes(this._form()).forEach((box) => {
-                box.checked = true;
-            });
-            this.update();
+            this._setChecked(this._form(), true);
+            this._recount();
             if (this.total > this.page) this.selectAllMatching();
         },
     }));
@@ -1707,8 +1722,10 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    // Child rows (cotton/data-table.html). x-data sits on the <table> and on the
-    // card list, and the two share nothing. A group row's chevron names its own
+    // Child rows (cotton/data-table.html). x-data sits on one element that
+    // wraps the <table> and the card list, so both layouts read and write the
+    // same collapsed map and a group stays as it was left when the layout
+    // switches. A group row's chevron names its own
     // row in data-row; a child row names every group above it in data-parents,
     // so closing a group hides all of its descendants and reopening it shows
     // each one as its own group left it. Groups start open unless the table opts

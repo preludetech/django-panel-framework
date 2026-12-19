@@ -107,7 +107,9 @@ def test_a_selectable_card_has_a_labelled_checkbox_for_its_row() -> None:
         primary=_name_column(),
     )
 
-    (box,) = card.cssselect("input[type=checkbox][name=keys]")
+    (box,) = card.cssselect("input[type=checkbox]")
+    assert box.get("name") is None
+    assert box.get("data-key") == "7"
     assert box.get("value") == "7"
     assert box.get("aria-label") == "Select Alpha"
 
@@ -217,7 +219,7 @@ def test_a_group_card_has_a_chevron_naming_its_children_with_the_card_suffix() -
     assert button.get("aria-expanded") == "true"
     assert button.get("aria-controls") == "region-row-4-card region-row-5-card"
     assert button.get("aria-label") == "Alpha"
-    assert button.get("data-row") == "region-row-3-card"
+    assert button.get("data-row") == "region-row-3"
 
 
 def test_a_leaf_card_has_no_chevron() -> None:
@@ -232,12 +234,12 @@ def test_a_card_id_ends_in_the_card_suffix() -> None:
     assert card.get("id") == "region-row-3-card"
 
 
-def test_a_child_card_lists_its_ancestors_with_the_card_suffix() -> None:
+def test_a_child_card_lists_its_ancestors_by_row_id() -> None:
     card = _child_rows_card(
         _child_row(depth=2, parent_ids=("region-row-1", "region-row-2"))
     )
 
-    assert card.get("data-parents") == "region-row-1-card region-row-2-card"
+    assert card.get("data-parents") == "region-row-1 region-row-2"
     assert card.get("x-show") == "shown"
 
 

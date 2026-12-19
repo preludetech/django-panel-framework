@@ -7,6 +7,23 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table-card.html
+  - cotton/data-table.html
+  - panel_framework/partials/child_rows_toggle.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A table that switches between its table and its cards (below `md`, or on its container's width with `cards_when_narrow`) lost the state of the layout it left. A group opened or closed in one layout read as its starting state in the other, and rows ticked in one showed unticked in the other with the selection bar counting only the visible layout. Both layouts now share one `childRows` instance and one selection: `cotton/data-table.html` puts `x-data="childRows"` (and `data-child-rows-collapsed`) on the `data-table-layout` wrapper around the `<table>` and the card list, the chevron's `data-row` and the card's `data-parents` no longer carry the `-card` suffix, and a row's two checkboxes carry `data-key`. Only the table's checkbox is named `keys`, so a submit posts each key once; the card's checkbox mirrors it, and the count and "select all" read the table's boxes. A host that overrides `data-table.html`, `data-table-card.html` or `child_rows_toggle.html` makes the same changes.
+
 ## [0.25.0] - 2026-12-17
 
 ```yaml
