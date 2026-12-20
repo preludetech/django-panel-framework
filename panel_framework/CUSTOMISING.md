@@ -303,6 +303,10 @@ that opens a dialog, `{% url_with_return_url url as trigger_url %}` appends the 
 `next`. A field that refreshes the form on change (`refresh_on_change`) shows a `<noscript>` "Show
 what changes" button; a form that includes `partials/form.html` itself passes `refresh_fields` and
 `refresh_name` (the value of `REFRESH_SUBMIT_NAME`, from `panel_framework.actions`) to get it.
+With the default `refresh_scope = "dialog"` the refresh replaces the dialog body, and the dialog
+puts back whatever was typed while the refresh was out: each field edited since the request was
+sent keeps its new value when the refreshed form still has the field (and, for a choice, the
+option). The focus and the caret stay on the field the user was in, not the first field.
 
 A form dialog can show a region after its fields that a field's change refreshes alone. Set
 `after_fields_template` on the `FormPanelAction` and `modal/form.html` renders it after the fields,

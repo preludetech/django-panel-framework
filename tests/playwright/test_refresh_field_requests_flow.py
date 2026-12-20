@@ -79,6 +79,42 @@ def test_a_submit_during_a_dialog_refresh_still_closes_the_dialog(
     expect(modal).to_be_hidden()
 
 
+def test_typing_during_a_dialog_refresh_survives_the_refresh(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The refresh replaces the whole dialog body with the values it was sent,
+    so a field typed in while it was out went back to its old value, and the
+    caret was lost with the replaced field."""
+    monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
+    modal = _open_count_dialog(page, live_server)
+    held: list[Route] = []
+    page.route("**/__actions/count?*", lambda route: held.append(route))
+    name = modal.get_by_label("Name")
+    name.fill("ada")
+    with page.expect_request(lambda r: r.method == "GET" and "name=ada" in r.url):
+        name.press("Tab")
+    note = modal.get_by_label("Note")
+    expect(note).to_be_focused()
+    note.press_sequentially("call")
+    page.evaluate(
+        """() => document.addEventListener(
+            "htmx:afterSettle", () => (window.refreshSettled = true), { once: true })"""
+    )
+
+    held[0].continue_()
+    page.wait_for_function("window.refreshSettled")
+
+    expect(note).to_have_value("call")
+    expect(name).to_have_value("ada")
+    expect(note).to_be_focused()
+    note.press_sequentially(" back")
+    expect(note).to_have_value("call back")
+
+
 def test_a_second_change_during_a_refresh_is_the_one_that_shows(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,

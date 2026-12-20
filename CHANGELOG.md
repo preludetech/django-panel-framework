@@ -7,6 +7,22 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+```
+
+### Fixed
+
+- A dialog refreshed by a `refresh_on_change` field (the default `refresh_scope = "dialog"`) no
+  longer loses what was typed while the refresh was out. A field edited since the request was sent
+  keeps its new value when the refreshed form still has it, and the focus and caret stay on the
+  field the user was in. Before, those fields went back to the values the refresh was sent, and the
+  focus moved to the first field.
+
 ## [0.29.0] - 2026-12-19
 
 ```yaml

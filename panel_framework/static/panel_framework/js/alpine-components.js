@@ -141,9 +141,105 @@ for (const type of ["pointerup", "pointercancel"]) {
 const refreshRequests = new WeakMap();
 document.addEventListener("htmx:beforeSend", (event) => {
     const field = event.detail.elt;
-    if (field.matches("[data-refresh-field]"))
-        refreshRequests.set(field.form, event.detail.xhr);
+    if (!field.matches("[data-refresh-field]")) return;
+    refreshRequests.set(field.form, event.detail.xhr);
+    refreshSentValues.set(event.detail.xhr, readFormValues(field.form));
 });
+
+// A refresh that replaces the whole dialog body renders the values it was
+// sent, so anything typed while it was out would be lost, along with the
+// field holding the caret. The values each refresh sent are kept here; when
+// its answer is about to land, the fields edited since and the focused field
+// go on the request as `panelRefreshKept`, and the dialog puts them back on
+// the new form (keepRefreshInput).
+const refreshSentValues = new WeakMap();
+
+// Each named control's value as a JSON array, so a checkbox group or a
+// multiple select compares as one value. A file can't be set from a script
+// and the CSRF token is the server's, so neither is read.
+function readFormValues(form) {
+    const values = new Map();
+    for (const el of form.elements) {
+        if (!el.name || el.name === "csrfmiddlewaretoken") continue;
+        if (["file", "submit", "button", "reset"].includes(el.type)) continue;
+        const list = values.get(el.name) || [];
+        if (el.type === "checkbox" || el.type === "radio") {
+            if (el.checked) list.push(el.value);
+        } else if (el.tagName === "SELECT") {
+            for (const option of el.selectedOptions) list.push(option.value);
+        } else {
+            list.push(el.value);
+        }
+        values.set(el.name, list);
+    }
+    return new Map([...values].map(([name, list]) => [name, JSON.stringify(list)]));
+}
+
+document.addEventListener("htmx:beforeSwap", (event) => {
+    const field = event.detail.requestConfig?.elt;
+    if (!event.detail.shouldSwap || !field?.matches?.("[data-refresh-field]")) return;
+    const sent = refreshSentValues.get(event.detail.xhr);
+    const form = field.form;
+    if (!sent || !form || !event.detail.target.contains(form)) return;
+    const edited = new Map();
+    for (const [name, value] of readFormValues(form)) {
+        if (sent.get(name) !== value) edited.set(name, JSON.parse(value));
+    }
+    const active = document.activeElement;
+    const focus =
+        active && active.form === form && active.name
+            ? {
+                  name: active.name,
+                  value: active.value,
+                  start: active.selectionStart,
+                  end: active.selectionEnd,
+              }
+            : null;
+    event.detail.requestConfig.panelRefreshKept = { edited, focus };
+});
+
+// Puts a refresh's kept input on the form now in `container`: each edited
+// field's values, where the new form still has the field and, for a choice,
+// the option. Returns an object whose focus() puts the focus and the caret
+// back on the field the refresh replaced, or null when there is none.
+function keepRefreshInput(container, kept) {
+    const form = container.querySelector("form");
+    if (!form) return null;
+    const named = (name) =>
+        Array.from(form.elements).filter((el) => el.name === name && el.type !== "file");
+    for (const [name, values] of kept.edited) {
+        named(name).forEach((el, index) => {
+            if (el.type === "checkbox" || el.type === "radio") {
+                el.checked = values.includes(el.value);
+            } else if (el.tagName === "SELECT") {
+                for (const option of el.options) option.selected = values.includes(option.value);
+            } else if (index < values.length) {
+                el.value = values[index];
+            }
+        });
+    }
+    const focus = kept.focus;
+    if (!focus) return null;
+    const controls = named(focus.name);
+    const target =
+        controls.find((el) => (el.type === "checkbox" || el.type === "radio") && el.value === focus.value) ||
+        controls.find((el) => el.type !== "checkbox" && el.type !== "radio") ||
+        null;
+    if (!target) return null;
+    return {
+        focus() {
+            target.focus();
+            // Only text-like inputs have a caret; a number input or a select
+            // throws on setSelectionRange.
+            if (focus.start === null) return;
+            try {
+                target.setSelectionRange(focus.start, focus.end);
+            } catch (error) {
+                if (!(error instanceof DOMException)) throw error;
+            }
+        },
+    };
+}
 document.addEventListener("htmx:confirm", (event) => {
     const field = event.detail.elt;
     if (!field.matches) return;
@@ -612,6 +708,10 @@ document.addEventListener("alpine:init", () => {
             this._dialog.close();
         },
         _afterBodySwap(event) {
+            // A refresh's answer gets back what was typed while it was out,
+            // before the snapshot below, as input typed before it is.
+            const kept = event.detail.requestConfig?.panelRefreshKept;
+            const keptFocus = kept ? keepRefreshInput(this._body, kept) : null;
             // A fresh snapshot for every fragment that lands in the body,
             // whether this is the initial open, a "save and add another"
             // re-render or a 422: the guard always compares against what is
@@ -646,8 +746,13 @@ document.addEventListener("alpine:init", () => {
                 });
                 return;
             }
-            const field = this._body.querySelector("[autofocus]");
-            if (field) field.focus();
+            // A refresh leaves the focus on the field the user was in.
+            if (keptFocus) {
+                keptFocus.focus();
+            } else {
+                const field = this._body.querySelector("[autofocus]");
+                if (field) field.focus();
+            }
             this._retireAutofocus();
         },
         // The dialog applies a fragment's initial focus itself, once, as it
