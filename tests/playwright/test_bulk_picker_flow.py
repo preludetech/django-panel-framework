@@ -36,7 +36,7 @@ def _is_refresh(request: Request) -> bool:
 
 def _open_extend(page: Page, url: str) -> Locator:
     page.goto(url)
-    page.locator("#bulkpicker-table input[name='keys']:visible").first.check()
+    page.locator("#bulkpicker-table input[data-key]:visible").first.check()
     expect(page.get_by_role("status").filter(has_text="1 selected")).to_be_visible()
     # Where the bar has no room for it, the action sits under More.
     extend = page.get_by_role("button", name="Extend")
