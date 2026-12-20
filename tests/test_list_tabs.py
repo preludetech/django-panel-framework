@@ -218,3 +218,28 @@ class TestUntabbedSectionUnchanged:
         response = client.get(url)
 
         assert response.status_code == 404
+
+
+class TestTabIntro:
+    def test_a_tab_without_an_intro_shows_the_sections_intro(
+        self, mock_site_context: Site
+    ) -> None:
+        html = _get("tabbed").content.decode()
+
+        assert "stub-intro" in html
+        assert "stub-tab-intro" not in html
+
+    def test_a_tab_with_an_intro_shows_it_in_place_of_the_sections(
+        self, mock_site_context: Site
+    ) -> None:
+        html = _get("tabbed/__tab/active").content.decode()
+
+        assert "stub-tab-intro" in html
+        assert 'class="stub-intro"' not in html
+
+    def test_a_tabs_intro_renders_inside_the_tabs_card(
+        self, mock_site_context: Site
+    ) -> None:
+        page = lxml.html.fromstring(_get("tabbed/__tab/active").content.decode())
+
+        assert page.cssselect("[data-panel-box] .stub-tab-intro")

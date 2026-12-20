@@ -954,6 +954,7 @@ A `ListViewConfig` whose `get_tabs(request)` returns `ListTab`s shows one table 
 | `table_key` | namespaces the tab's query parameters, so tabs never share search, filter, sort or page state |
 | `actions` | a callable from the request to that tab's action instances; a header action shows only on the tab that returns it |
 | `refresh_events` | the events that make the tab's table fetch itself again |
+| `intro_template_name` | a template shown inside the tab's card, above its toolbar, in place of the section's `intro_template_name`; it renders with the section's `get_intro_context`. `None` keeps the section's intro |
 
 The first tab is served at the section's own URL and the others at `<section>/__tab/<name>`; an
 unknown name is a 404, and so is `__tab` on a section without tabs. The tab row sits at the foot
