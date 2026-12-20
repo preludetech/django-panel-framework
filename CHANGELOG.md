@@ -7,7 +7,7 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
-## [Unreleased]
+## [0.29.4] - 2026-12-20
 
 ```yaml
 requires_migrations: false
