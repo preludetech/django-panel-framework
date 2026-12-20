@@ -1721,6 +1721,15 @@ def _is_current_url(request: HttpRequest, url: str) -> bool:
     )
 
 
+def _is_action_url(request: HttpRequest) -> bool:
+    """Whether the address bar holds an action's URL, as it does while the
+    server rendered that action's dialog open over its page. A refresh behind
+    the dialog leaves history alone: pushing the page's URL would close the
+    dialog and carry the action's `next` parameter onto the page."""
+    path = urlsplit(request.headers.get("HX-Current-URL", "")).path
+    return "/__actions/" in path
+
+
 def _history_url(panel: DataTablePanel, request: HttpRequest) -> str:
     """The URL a table region's response pushes into the address bar: the
     page this panel's tab owns, carrying the request's full query string."""
@@ -1840,7 +1849,7 @@ def _respond(
         )
         history_url = _history_url(panel, request)
         is_search = request.headers.get("HX-Trigger") == f"{panel.table_key}-search"
-        if _is_current_url(request, history_url):
+        if _is_current_url(request, history_url) or _is_action_url(request):
             # "false" skips htmx's history update, and with it the
             # beforeHistorySave that closes an open modal or quick view.
             response["HX-Replace-Url"] = "false"

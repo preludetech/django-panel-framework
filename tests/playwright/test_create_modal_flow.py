@@ -338,3 +338,31 @@ def test_create_modal_flow(
         "double-clicking Add created more than one row"
     )
     page.unroute("**/__actions/create_item")
+
+
+def test_add_another_keeps_a_server_rendered_dialog_open(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """"Add and add another" in a dialog the server rendered open keeps it open.
+
+    The page behind the dialog refreshed to a URL other than the action URL in
+    the address bar, which pushed history and closed the dialog, and the pushed
+    URL gained the action's `next` parameter.
+    """
+    list_url = f"{live_server.url}{_LIST_PATH}"
+    action_url = f"{list_url}__actions/create_item?next={_LIST_PATH}"
+    page.goto(action_url)
+    modal = page.locator("#app-modal")
+    expect(modal).to_be_visible()
+    modal.get_by_label("Name").fill("Server open")
+
+    page.get_by_role("button", name="Add and add another").click()
+
+    expect(modal.get_by_text("Added Server open.")).to_be_visible()
+    expect(modal.get_by_label("Name")).to_have_value("")
+    expect(_name_cells(page).filter(has_text="Server open")).to_have_count(1)
+    assert page.url == action_url, f"the refresh behind the dialog moved the URL to {page.url}"
+    assert StubModel.objects.filter(name="Server open").count() == 1
