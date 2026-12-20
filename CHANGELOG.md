@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- A list section can poll. `ListViewConfig.poll_seconds` and `ListViewConfig.poll_prompt_label` work as `Panel.poll_seconds` and `Panel.poll_prompt_label` do, for tabbed and untabbed lists alike. `ListViewConfig.get_poll_marker(rows, count)` builds the marker; by default it covers the first page's row keys and the row count, and a section whose rows show more than their key overrides it. `poll_marker_digest(parts)` is the shared hash and is public. `panel_framework.E012` now also checks a `ListViewConfig`'s `poll_seconds`.
+
 ## [0.29.5] - 2026-12-21
 
 ```yaml

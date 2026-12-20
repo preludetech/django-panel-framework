@@ -70,7 +70,7 @@ reports each one that is missing. `manage.py check` runs them. An id in
 | `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
-| `panel_framework.E012` | error | a panel's `poll_seconds` is not `None` or a positive integer |
+| `panel_framework.E012` | error | a panel's or a list section's `poll_seconds` is not `None` or a positive integer |
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
@@ -120,6 +120,13 @@ which returns an `EditableListSummary(title, detail)`.
 tab is visible. `Panel.poll_prompt_label` (default `"New items"`) labels the button a poll can
 show, and the announcement a poll makes. Both are independent of `refresh_events`. `poll_seconds`
 must be `None` or a positive integer (`panel_framework.E012`).
+
+A list section polls through the same mechanism: `ListViewConfig.poll_seconds` and
+`ListViewConfig.poll_prompt_label` are set on the section's table, tabbed or not, and
+`ListViewConfig.get_poll_marker(rows, count)` builds its marker. The default hashes the first
+page's row keys and the row count. A section whose rows show more than their key (a count, a
+badge) overrides it and builds the string with `poll_marker_digest(parts)`, which hashes the
+strings joined by newlines and returns 16 hex characters.
 
 - `Panel.get_poll_marker()` returns a string that changes whenever there is something new. A
   `DataTablePanel` hashes the first page's row keys under the current search, sort and filters,

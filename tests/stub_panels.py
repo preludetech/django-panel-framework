@@ -68,6 +68,7 @@ from panel_framework.panels import (
     Panel,
     PanelStack,
     TabSet,
+    poll_marker_digest,
 )
 from panel_framework.quick_view import QuickView
 from panel_framework.scoping import ScopeDenied
@@ -576,6 +577,38 @@ class StubPollConfig(RecordingCapabilityConfig, BaseViewConfig):
 
 
 POLL_CONFIG = [NavGroup("Poll", [StubPollConfig])]
+
+
+class StubPollListConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list section that polls, with the default marker."""
+
+    url_name = "stub-poll-list"
+    menu_label = "Stub poll list"
+    list_view = StubPollDataTable
+    table_key = "polledlist"
+    poll_seconds = 1
+    poll_prompt_label = "New listed stubs"
+
+
+class StubPollNamesListConfig(StubPollListConfig):
+    """A polling list whose marker also covers each row's name."""
+
+    url_name = "stub-poll-names-list"
+    menu_label = "Stub poll names list"
+
+    @classmethod
+    def get_poll_marker(cls, rows: Sequence[Model], count: int) -> str:
+        return poll_marker_digest(
+            [
+                *(f"{row.pk}:{cast(str, cast(Model, row).name)}" for row in rows),
+                str(count),
+            ]
+        )
+
+
+POLL_LIST_CONFIG = [
+    NavGroup("Poll list", [StubPollListConfig, StubPollNamesListConfig])
+]
 
 
 class StubOwnPollContextPanel(DataTablePanel):

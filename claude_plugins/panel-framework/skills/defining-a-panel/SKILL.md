@@ -72,13 +72,16 @@ is a preview of what the form edits.
 
 ## Polling a panel
 
-Set `poll_seconds` (`None` or a positive integer, `panel_framework.E012`) to poll the panel's region
+Set `poll_seconds` (`None` or a positive integer, `panel_framework.E012`) on a panel or a `ListViewConfig` to poll its region
 while the tab is visible, and `poll_prompt_label` (default "New items") for its button and
 announcement. It is independent of `refresh_events`.
 
 - `get_poll_marker()` returns a string that changes when there is something new. A `DataTablePanel`
   hashes the first page's row keys under the current filters, plus the count. A poll sends the
   marker it last saw, and an unchanged one gets a 204.
+- A list section sets `poll_seconds` and `poll_prompt_label` on its `ListViewConfig`. Its
+  `get_poll_marker(rows, count)` defaults to the first page's row keys and the count; override it
+  when a row shows something its key does not, and build the string with `poll_marker_digest(parts)`.
 - On the first page with no search and no filter (`swaps_poll_in_place()`) the region swaps in place,
   as for a `refresh_events` refresh, out-of-band parts included, and open row details stay open.
   Anywhere else the panel shows a `poll_prompt_label` button above the card, and clicking it loads

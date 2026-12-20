@@ -74,7 +74,13 @@ from panel_framework.events import (
     build_hx_trigger,
 )
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
-from panel_framework.panels import DataTablePanel, Panel, TabSet, _check_sequence_table
+from panel_framework.panels import (
+    DataTablePanel,
+    Panel,
+    TabSet,
+    _check_sequence_table,
+    poll_marker_digest,
+)
 from panel_framework.quick_view import QuickView
 from panel_framework.return_url import FRAGMENT_SEGMENTS, validated_return_url
 from panel_framework.scoping import (
@@ -85,7 +91,7 @@ from panel_framework.scoping import (
     resolve_scope,
     scope_url,
 )
-from panel_framework.row_keys import RowKey
+from panel_framework.row_keys import RowKey, row_key_of
 from panel_framework.sites import resolve_site
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
@@ -392,6 +398,12 @@ class ListViewConfig(SectionConfigBase):
     table_key: str
     #: Domain events that make the list's table region re-fetch itself.
     refresh_events: tuple[str, ...] = ()
+    #: Seconds between polls of the list's table while the tab is visible, or
+    #: None to never poll.
+    poll_seconds: int | None = None
+    #: The label of the button a poll shows when the new rows cannot be
+    #: swapped in place.
+    poll_prompt_label: str = "New items"
     #: The drawer a row's quick-view trigger opens. None means rows have no
     #: quick view and the __quick-view route 404s.
     quick_view: type[QuickView] | None = None
@@ -400,6 +412,13 @@ class ListViewConfig(SectionConfigBase):
     #: supplies the rows and `get_model_queryset` scopes each model's lookup.
     #: `model` is then unused. Empty for a list over one model.
     models: tuple[type[Model], ...] = ()
+
+    @classmethod
+    def get_poll_marker(cls, rows: Sequence[Model], count: int) -> str:
+        """A string that changes when the list has something new: by default
+        the first page's row keys and the row count. Override to include what
+        a row shows that its key does not."""
+        return poll_marker_digest([*(row_key_of(row) for row in rows), str(count)])
 
     @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
@@ -604,6 +623,11 @@ class ListViewPanel(DataTablePanel):
 
     def get_export_scope_slug(self, request: HttpRequest) -> str:
         return self.config.get_export_scope_slug(request)
+
+    def get_poll_marker(self) -> str:
+        return self.config.get_poll_marker(
+            list(self._first_page.object_list), self._first_page.paginator.count
+        )
 
     def get_actions(self) -> list[PanelAction]:
         return self.actions
@@ -813,6 +837,8 @@ def _bind_root(
                 table.data_table = section.list_view
                 table.table_key = section.table_key
                 table.actions = section.get_actions(request)
+            table.poll_seconds = section.poll_seconds
+            table.poll_prompt_label = section.poll_prompt_label
             table.bulk_actions = section.get_bulk_actions(request)
             table.cell_context = section.get_cell_context(request)
             table.config = section

@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Literal, TypedDict, cast
@@ -55,6 +55,7 @@ __all__ = [
     "TabCount",
     "TabSet",
     "entry_count_text",
+    "poll_marker_digest",
     "region_id_for",
 ]
 
@@ -70,6 +71,11 @@ class TabCount:
 
     count: int
     label: str = ""
+
+
+def poll_marker_digest(parts: Iterable[str]) -> str:
+    """A short, stable digest of the strings a poll marker is built from."""
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 
 def region_id_for(panel_url: str) -> str:
@@ -628,8 +634,7 @@ class DataTablePanel(Panel):
         sort and filters, plus the number of rows."""
         page = self._first_page
         keys = [row_key_of(row) for row in page.object_list]
-        digest = hashlib.sha256("\n".join([*keys, str(page.paginator.count)]).encode())
-        return digest.hexdigest()[:16]
+        return poll_marker_digest([*keys, str(page.paginator.count)])
 
     def swaps_poll_in_place(self) -> bool:
         """True on the first page with no search and no filter set."""

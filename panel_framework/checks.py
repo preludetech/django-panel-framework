@@ -272,6 +272,7 @@ def check_panels(
     for layout_class in _all_subclasses(EditorLayout):
         errors.extend(editor_layout_errors(layout_class))
     for config_class in _all_subclasses(ListViewConfig):
+        errors.extend(poll_seconds_errors(config_class))
         errors.extend(table_key_errors(config_class))
         errors.extend(filter_key_errors(config_class))
         errors.extend(default_sort_errors(config_class))
@@ -337,8 +338,10 @@ def panel_errors(panel_class: type[Panel]) -> list[CheckMessage]:
     return errors
 
 
-def poll_seconds_errors(panel_class: type[Panel]) -> list[CheckMessage]:
-    """Validate `poll_seconds` on one Panel subclass: None, or a positive
+def poll_seconds_errors(
+    panel_class: type[Panel] | type[ListViewConfig],
+) -> list[CheckMessage]:
+    """Validate `poll_seconds` on one Panel or ListViewConfig subclass: None, or a positive
     integer. A zero, a negative number or a float would poll in a tight loop
     or never."""
     seconds = panel_class.poll_seconds
