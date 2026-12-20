@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.29.3] - 2026-12-20
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- "Add and add another" closed a dialog the server rendered open (a page loaded at an action's URL, such as `/people/__actions/add_person?next=...`). The list refresh behind the dialog pushed the page's URL, which closed the dialog and put the action's `next` parameter on the list URL. A table refresh answered while the address bar holds an action's URL now leaves history alone, so the dialog stays open with a blank form and the "Added ..." notice.
+
 ## [0.29.2] - 2026-12-20
 
 ```yaml
@@ -21,7 +35,6 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
-- "Add and add another" closed a dialog the server rendered open (a page loaded at an action's URL, such as `/people/__actions/add_person?next=...`). The list refresh behind the dialog pushed the page's URL, which closed the dialog and put the action's `next` parameter on the list URL. A table refresh answered while the address bar holds an action's URL now leaves history alone, so the dialog stays open with a blank form and the "Added ..." notice.
 - A bulk action's picker lost what the user typed. Confirm posted hidden copies of the picker's fields as of its last refresh, so text typed after that refresh (a reason typed just before Confirm) was sent empty. A refresh that answered while the user was typing overwrote the field with what had been posted, then moved focus to Cancel. Now:
   - With JavaScript, the confirm form in `partials/bulk_confirmation_form.html` posts the picker's live fields (`hx-include="#bulk-picker"`). It is `novalidate`, so a value the browser would refuse still reaches the server and comes back with its own error. It carries `data-bulk-confirm`, and renders the hidden copies only for the JavaScript-off page (`page_url` set).
   - `partials/bulk_picker.html` gives the picker form `id="bulk-picker"` and `data-bulk-picker`.
