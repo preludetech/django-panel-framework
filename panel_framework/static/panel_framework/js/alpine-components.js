@@ -263,8 +263,8 @@ function keepRefreshInput(container, kept) {
         focus() {
             target.focus();
             // Only text-like inputs have a caret; a number input or a select
-            // throws on setSelectionRange.
-            if (focus.start === null) return;
+            // throws on setSelectionRange. A select reports no selectionStart at all.
+            if (typeof focus.start !== "number") return;
             try {
                 target.setSelectionRange(focus.start, focus.end);
             } catch (error) {

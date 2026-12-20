@@ -21,6 +21,10 @@ requires_tailwind_rebuild: false
 
 - `DataTablePanel.get_poll_row_marker(row)`, default `""`. A polling table's marker hashed only the first page's row keys and the row count, so a row that changed in place (a status, say) did not move it. A panel returns a value from the hook that changes when such a row changes, and the marker then hashes `key:value` for that row. A panel that does not override it keeps its markers.
 
+### Fixed
+
+- Changing a select listed in a form action's `refresh_on_change` threw a `TypeError` in the dialog refresh, because the kept-focus step called `setSelectionRange` on a select. The step now sets a caret only on a control that reports one, and the rest of the swap handling runs.
+
 ## [0.30.0] - 2026-12-21
 
 ```yaml

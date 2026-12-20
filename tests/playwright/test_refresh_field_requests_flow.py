@@ -134,3 +134,30 @@ def test_a_second_change_during_a_refresh_is_the_one_that_shows(
     name.press("Tab")
 
     expect(modal.locator("[data-match-count]")).to_have_text('0 stubs match "grace".')
+
+
+def test_changing_a_select_that_refreshes_the_dialog_raises_no_script_error(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Restoring focus after the refresh called setSelectionRange on the
+    select, which has none, so a TypeError escaped and the rest of the swap
+    handling did not run."""
+    monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    modal = _open_count_dialog(page, live_server)
+    kind = modal.get_by_label("Kind")
+    kind.focus()
+    page.evaluate("window.oldKind = document.getElementById('id_kind')")
+    kind.select_option("b")
+    page.wait_for_function(
+        "document.getElementById('id_kind') !== window.oldKind"
+    )
+
+    page.evaluate("0")
+    assert errors == []
+    expect(modal.get_by_label("Kind")).to_be_focused()
