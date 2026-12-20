@@ -27,6 +27,7 @@ class PanelFrameworkConfig(AppSettings):
     PANEL_TABLE_PAGE_SIZE: int
     PANEL_FRAMEWORK_SITE_RESOLVER: str
     PANEL_FRAMEWORK_SHELL_PARENT: str
+    PANEL_FRAMEWORK_SHELL_NOTICES: str | None
 
     declared_settings = {
         # A bulk action over more objects than this runs in a background task
@@ -47,6 +48,10 @@ class PanelFrameworkConfig(AppSettings):
         "PANEL_FRAMEWORK_SHELL_PARENT": Setting(
             default="panel_framework/shell/document.html"
         ),
+        # Dotted path of a callable that takes the request and returns a sequence
+        # of panel_framework.shell_notices.ShellNotice, drawn as banners above the
+        # page title. None draws nothing.
+        "PANEL_FRAMEWORK_SHELL_NOTICES": Setting(default=None),
     }
 
 

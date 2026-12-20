@@ -1,0 +1,18 @@
+{% load panel_tags %}
+{% comment %}
+The host's shell notices: banners above the page title, from the callable named
+by PANEL_FRAMEWORK_SHELL_NOTICES. The wrapper keeps a stable id and a status
+role so the navigation response can swap it out of band, and renders empty when
+there are no notices. Pass oob=True on those fragment responses.
+{% endcomment %}
+<div id="shell-notices" role="status"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% shell_notices request as notices %}
+    {% for notice in notices %}
+        <c-panel-callout :tone="notice.tone" class="mt-3">
+            <p>{{ notice.text }}</p>
+            {% if notice.link_url and notice.link_label %}
+                <c-panel-button variant="secondary" size="sm" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
+            {% endif %}
+        </c-panel-callout>
+    {% endfor %}
+</div>

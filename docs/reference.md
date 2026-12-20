@@ -9,6 +9,7 @@ All optional.
 | `BULK_BACKGROUND_THRESHOLD` | `250` | A bulk action over more objects than this runs in a background task. |
 | `PANEL_TABLE_PAGE_SIZE` | `10` | Rows per page for a table with no `page_size` of its own. |
 | `PANEL_FRAMEWORK_SITE_RESOLVER` | `panel_framework.sites.current_site_or_none` | Dotted path of a callable that takes the request and returns its `Site`, or `None`. A project serving several sites from one process must set its own. |
+| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a callout banner above the page title on every shell page, and is redrawn with the page content on htmx navigation. Unset draws nothing. |
 
 ## Host requirements
 
@@ -32,7 +33,7 @@ reports each one that is missing. `manage.py check` runs them. An id in
   Alpine's CSP build last.
 - **Element ids.** The framework's scripts find elements by id. A project does not reuse
   `#interface-main`, `#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`,
-  `#page-title`, `#app-modal`, `#app-modal-body`, `#scope-announcer`, `#toast-region-polite`,
+  `#page-title`, `#shell-notices`, `#app-modal`, `#app-modal-body`, `#scope-announcer`, `#toast-region-polite`,
   `#toast-region-assertive` or any id starting `quick-view`.
 - **Stylesheet.** A project that builds its own Tailwind stylesheet runs
   `manage.py write_panel_framework_css` before each build and imports the file it writes.
@@ -42,6 +43,10 @@ reports each one that is missing. `manage.py check` runs them. An id in
   `None`. An unimportable or non-callable path, or a return value of any other type, raises
   `ImproperlyConfigured`. The default honours `settings.SITE_ID` over the host name, so a project
   serving several sites from one process sets its own resolver.
+- **Shell notices.** `PANEL_FRAMEWORK_SHELL_NOTICES` names a callable that takes the request and
+  returns the `ShellNotice`s to show above the page title. They sit in `#shell-notices`, which the
+  navigation response swaps out of band. An unimportable or non-callable path raises
+  `ImproperlyConfigured` when the notices are resolved.
 - **A durable task backend.** A bulk action over `BULK_BACKGROUND_THRESHOLD` rows runs as a
   background task. Set `TASKS["default"]["BACKEND"]` to a durable backend and run a worker.
 - **Housekeeping.** The framework schedules nothing. `panel_framework.housekeeping` holds the

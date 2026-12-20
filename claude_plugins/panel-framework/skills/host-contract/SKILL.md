@@ -44,7 +44,7 @@ gives. Three things in it are not optional:
   htmx swap of the page.
 
 The framework's scripts find elements by id, so a host does not reuse `#interface-main`,
-`#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`, `#page-title`, `#app-modal`,
+`#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`, `#page-title`, `#shell-notices`, `#app-modal`,
 `#app-modal-body`, `#quick-view*`, `#scope-announcer`, `#scope-switcher`, `#toast-region-polite` or
 `#toast-region-assertive`.
 
@@ -77,6 +77,16 @@ The host's base template loads, in this order:
 
 A host that already loads htmx and Alpine leaves out `scripts.html` and `alpine.html` and loads the
 two framework scripts itself.
+
+## Shell notices
+
+`PANEL_FRAMEWORK_SHELL_NOTICES` is the dotted path of a callable that takes the request and returns
+a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None,
+link_url=None)`. The default is `None`: nothing renders. The shell draws each notice as a callout
+banner inside `#shell-notices` (`role="status"`), above `#page-title`, and the navigation response
+swaps that region out of band so a notice appears or goes away with the page content. The callable
+runs on every shell page and navigation, so it keeps to one cheap query. A path that cannot be
+imported or is not callable raises `ImproperlyConfigured` when resolved; no system check covers it.
 
 ## Sites
 

@@ -18,6 +18,7 @@ from panel_framework.initials import name_initials
 from panel_framework.panels import Panel
 from panel_framework.row_keys import RowKey
 from panel_framework.scoping import ScopeSwitcher, scope_switcher
+from panel_framework.shell_notices import ShellNotice, resolve_shell_notices
 from panel_framework.time_since import seconds_since as _seconds_since
 from panel_framework.time_since import time_since_text as _time_since_text
 
@@ -238,3 +239,9 @@ def person_display(user: object) -> PersonDisplay:
 def scope_switcher_tag(request: HttpRequest) -> ScopeSwitcher:
     """What the scope switcher partial draws for `request`'s resolved scope."""
     return scope_switcher(request)
+
+
+@register.simple_tag
+def shell_notices(request: HttpRequest | None) -> list[ShellNotice]:
+    """The shell notices for the request; none without a request."""
+    return resolve_shell_notices(request) if request is not None else []
