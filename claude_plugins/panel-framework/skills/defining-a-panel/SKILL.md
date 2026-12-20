@@ -79,6 +79,9 @@ announcement. It is independent of `refresh_events`.
 - `get_poll_marker()` returns a string that changes when there is something new. A `DataTablePanel`
   hashes the first page's row keys under the current filters, plus the count. A poll sends the
   marker it last saw, and an unchanged one gets a 204.
+- `get_poll_row_marker(row)` on a `DataTablePanel` returns a value that changes when a row on the first
+  page changes in place, for example a status. It is empty by default, so the marker follows the row
+  keys and the count alone.
 - A list section sets `poll_seconds` and `poll_prompt_label` on its `ListViewConfig`. Its
   `get_poll_marker(rows, count)` defaults to the first page's row keys and the count; override it
   when a row shows something its key does not, and build the string with `poll_marker_digest(parts)`.

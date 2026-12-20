@@ -17,6 +17,7 @@ from tests.stub_panels import (
     POLL_CONFIG,
     POLL_LIST_CONFIG,
     POLL_SEQUENCE_CONFIG,
+    ROW_MARKER_POLL_CONFIG,
     CountingRows,
     StubPollTablePanel,
 )
@@ -92,6 +93,47 @@ def test_the_marker_changes_under_a_filter(mock_site_context: Site) -> None:
     filtered = _page(_poll(None, **{"polled-kind": "b"})).cssselect(f"#{REGION_ID}")[0]
 
     assert filtered.get("data-poll-marker") != unfiltered
+
+
+def _row_marker_region_marker() -> str:
+    request = make_request("stub-poll-row-marker", hx_target=REGION_ID)
+    response = call_view(request, "stub-poll-row-marker", config=ROW_MARKER_POLL_CONFIG)
+    region = _page(response).cssselect(f"#{REGION_ID}")[0]
+    return region.get("data-poll-marker")
+
+
+def test_a_row_marker_leaves_the_poll_marker_unchanged_when_no_row_changed(
+    mock_site_context: Site,
+) -> None:
+    _make_stubs(3)
+
+    assert _row_marker_region_marker() == _row_marker_region_marker()
+
+
+def test_the_poll_marker_changes_when_a_first_page_row_changes_in_place(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"Stub {number}") for number in range(3)]
+    before = _row_marker_region_marker()
+
+    newest = stubs[-1]
+    newest.kind = "b"
+    newest.save()
+
+    assert _row_marker_region_marker() != before
+
+
+def test_the_default_row_marker_leaves_the_poll_marker_unchanged_by_an_in_place_change(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"Stub {number}") for number in range(3)]
+    before = _region_marker()
+
+    newest = stubs[-1]
+    newest.kind = "b"
+    newest.save()
+
+    assert _region_marker() == before
 
 
 def test_an_unchanged_marker_gets_204(mock_site_context: Site) -> None:

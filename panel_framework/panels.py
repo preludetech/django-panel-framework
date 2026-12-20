@@ -629,12 +629,25 @@ class DataTablePanel(Panel):
             return self._page_obj
         return self.data_table.get_rows(self.request, rows, replace(query, page="1"))
 
+    def get_poll_row_marker(self, row: object) -> str:
+        """A value that changes when a row on the first page changes in
+        place, for example a status. A row's key says only that the row is
+        there, so a change to one of its fields moves the poll marker only
+        through this value. Empty by default: the marker then follows the
+        row keys and the count alone."""
+        return ""
+
     def get_poll_marker(self) -> str:
         """A hash of the first page's row keys under the current search,
-        sort and filters, plus the number of rows."""
+        sort and filters, each followed by its `get_poll_row_marker()` when
+        that is not empty, plus the number of rows."""
         page = self._first_page
-        keys = [row_key_of(row) for row in page.object_list]
-        return poll_marker_digest([*keys, str(page.paginator.count)])
+        parts = []
+        for row in page.object_list:
+            key = row_key_of(row)
+            marker = self.get_poll_row_marker(row)
+            parts.append(f"{key}:{marker}" if marker else key)
+        return poll_marker_digest([*parts, str(page.paginator.count)])
 
     def swaps_poll_in_place(self) -> bool:
         """True on the first page with no search and no filter set."""

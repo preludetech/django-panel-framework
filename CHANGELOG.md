@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `DataTablePanel.get_poll_row_marker(row)`, default `""`. A polling table's marker hashed only the first page's row keys and the row count, so a row that changed in place (a status, say) did not move it. A panel returns a value from the hook that changes when such a row changes, and the marker then hashes `key:value` for that row. A panel that does not override it keeps its markers.
+
 ## [0.30.0] - 2026-12-21
 
 ```yaml

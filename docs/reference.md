@@ -132,6 +132,10 @@ strings joined by newlines and returns 16 hex characters.
   `DataTablePanel` hashes the first page's row keys under the current search, sort and filters,
   plus the row count. The default on `Panel` is `""`, which never matches, so such a panel renders
   on every poll.
+- `DataTablePanel.get_poll_row_marker(row)` returns a value that changes when a row on the first
+  page changes in place, for example a status. It is empty by default. When it is not empty, the
+  row's contribution to the marker is its key followed by `:` and the value, so a panel that does
+  not override it keeps the same markers.
 - A poll sends the marker it last saw in `X-Panel-Poll-Marker`, the page's query string and
   `HX-Target`. An unchanged marker gets a 204 and nothing on the page changes.
 - Otherwise `Panel.swaps_poll_in_place()` decides. A `DataTablePanel` answers true on the first

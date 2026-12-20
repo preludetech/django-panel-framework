@@ -611,6 +611,24 @@ POLL_LIST_CONFIG = [
 ]
 
 
+class StubRowMarkerPollTablePanel(StubPollTablePanel):
+    """Polls, and marks each first-page row with its kind."""
+
+    table_key = "polled"
+
+    def get_poll_row_marker(self, row: object) -> str:
+        return cast(str, cast(Model, row).kind)
+
+
+class StubRowMarkerPollConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "stub-poll-row-marker"
+    menu_label = "Stub poll row marker"
+    panel = StubRowMarkerPollTablePanel
+
+
+ROW_MARKER_POLL_CONFIG = [NavGroup("Poll", [StubRowMarkerPollConfig])]
+
+
 class StubOwnPollContextPanel(DataTablePanel):
     """Does not poll, but adds context keys of its own whose names match the
     panel's polling attributes, as a host with its own poller may."""
@@ -726,7 +744,9 @@ class CountingRows(Sequence[StubSequenceRow]):
     @overload
     def __getitem__(self, index: slice) -> list[StubSequenceRow]: ...
 
-    def __getitem__(self, index: int | slice) -> StubSequenceRow | list[StubSequenceRow]:
+    def __getitem__(
+        self, index: int | slice
+    ) -> StubSequenceRow | list[StubSequenceRow]:
         if isinstance(index, slice):
             type(self).slices.append(index)
         return self._rows[index]
