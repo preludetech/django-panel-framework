@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.29.5] - 2026-12-21
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Fixed
+
+- Scrolled to the bottom of a long page with a footer, the docked navigation sidebar was pushed up by the footer's height and slid under a sticky site header. `sidePanel` now keeps `--sidebar-bottom-gap` at how far the grid's bottom sits above the viewport's, and `side_panel.css` takes that from the docked panel's height, so the panel keeps its top at `--sidebar-top` and ends where the footer starts. Rebuild the host stylesheet to pick up the new rule.
+- `PermittedBulkAction.not_permitted_reason()` returned a noun phrase, so the skip lines read "1 is learners you don't have permission to change and will be skipped." It is now the predicate "not yours to change", like every other skip reason: "1 is not yours to change and will be skipped." and "1 was not yours to change." A host test that asserts the old reason text changes with it.
+
 ## [0.29.4] - 2026-12-20
 
 ```yaml
