@@ -9,7 +9,7 @@ All optional.
 | `BULK_BACKGROUND_THRESHOLD` | `250` | A bulk action over more objects than this runs in a background task. |
 | `PANEL_TABLE_PAGE_SIZE` | `10` | Rows per page for a table with no `page_size` of its own. |
 | `PANEL_FRAMEWORK_SITE_RESOLVER` | `panel_framework.sites.current_site_or_none` | Dotted path of a callable that takes the request and returns its `Site`, or `None`. A project serving several sites from one process must set its own. |
-| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a callout banner above the page title on every shell page, and is redrawn with the page content on htmx navigation. Unset draws nothing. |
+| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a callout banner, announced as a status, above the page title on every shell page, and is redrawn with the page content on htmx navigation. Unset draws nothing. |
 
 ## Host requirements
 

@@ -15,7 +15,7 @@ PLAIN = "tests.shell_notice_providers.plain_notice"
 PATH = "stubs"
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
-OOB_WRAPPER = 'id="shell-notices" role="status" hx-swap-oob="true"'
+OOB_WRAPPER = 'hx-swap-oob="true"'
 
 
 def _html(**kwargs: object) -> str:
@@ -81,3 +81,31 @@ def test_bad_path_raises_improperly_configured(
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = path
     with pytest.raises(ImproperlyConfigured):
         resolve_shell_notices(make_request(PATH))
+
+
+def test_error_notice_is_announced_as_status_not_alert(
+    settings: SettingsWrapper,
+) -> None:
+    """An error banner used to carry role="alert" inside the status wrapper."""
+    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
+    html = _html()
+    banner = html[html.index('id="shell-notices"') : html.index('id="page-title"')]
+    assert 'role="alert"' not in banner
+    assert banner.count('role="status"') == 2
+
+
+def test_notice_link_button_is_small(settings: SettingsWrapper) -> None:
+    """The banner's link button used to render full size (size="sm" is unknown)."""
+    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
+    html = _html()
+    banner = html[html.index('id="shell-notices"') : html.index('id="page-title"')]
+    assert "panel-btn-sm" in banner
+
+
+def test_notice_wrapper_shares_the_page_content_inset(
+    settings: SettingsWrapper,
+) -> None:
+    """The banner wrapper used to have no horizontal inset, so it ran wider than the title."""
+    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
+    html = _html()
+    assert 'id="shell-notices" role="status" class="px-4 sm:px-6 lg:px-8"' in html
