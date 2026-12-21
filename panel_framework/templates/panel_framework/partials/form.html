@@ -5,7 +5,7 @@
             {% if heading %}<c-panel-heading tag="h3">{{ heading }}</c-panel-heading>{% endif %}
         {% endwith %}
         <c-panel-form-field :field="field">
-            {% if field.name in refresh_fields %}<noscript><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Show what changes</c-panel-button></noscript>{% endif %}
+            {% if field.name in refresh_fields and not field.is_hidden %}<noscript><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Show what changes</c-panel-button></noscript>{% endif %}
         </c-panel-form-field>
     {% endfor %}
 

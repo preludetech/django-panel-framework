@@ -3,7 +3,8 @@
 {% comment %}
 One form field: its label, control, help text and error. A checkbox sits on
 one row before its label ("[ ] Verified"); every other control has its label
-above it. A hidden field renders its input alone.
+above it. A hidden field renders its input alone, in a wrapper that takes
+no space unless the field has an error to show.
 
 Attributes:
   field  The bound field.
@@ -11,7 +12,7 @@ Attributes:
 The slot renders last, inside the field's block, for content that belongs to
 the field, such as a notice that loads under it.
 {% endcomment %}
-<div class="form-field">
+<div class="form-field"{% if field.is_hidden and not field.errors %} hidden{% endif %}>
     {% if field.is_hidden %}
         {{ field }}
     {% elif field.widget_type == "checkbox" %}
