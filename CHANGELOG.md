@@ -24,6 +24,7 @@ requires_tailwind_rebuild: false
 - `ListTab.row_sequence`, a tab's own computed rows, over a sequence table.
 - `ListTab.bulk_actions`, a tab's own bulk actions in place of the section's `get_bulk_actions`.
 - `ListTab.intro_template_name`, a tab's own intro in place of the section's.
+- `PanelAction.find_row(ctx, key)` and `PanelAction.get_row(ctx)`, a row action over rows that are not model instances. `find_row` defaults to the `get_row_queryset` lookup, and `get_row_object` is the model-typed form of `get_row`.
 
 ### Fixed
 

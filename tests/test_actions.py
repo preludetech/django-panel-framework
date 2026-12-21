@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import cast
 
 import lxml.html
@@ -297,6 +297,55 @@ def test_get_row_object_is_a_404_for_a_row_outside_the_queryset(
 def test_get_row_object_without_a_row_param_is_misconfigured() -> None:
     with pytest.raises(ImproperlyConfigured):
         StubRowAction().get_row_object(_row_ctx("GET", {"item": "1"}))
+
+
+@dataclass(frozen=True)
+class _ComputedRow:
+    """A row that is not a model: two numbers, named by a key holding both."""
+
+    pk: str
+
+
+class _ComputedRowAction(StubRowAction):
+    row_param = "item"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lookups: list[str] = []
+
+    def find_row(self, ctx: PanelContext, key: str) -> object:
+        self.lookups.append(key)
+        if key != "1-2":
+            raise Http404
+        return _ComputedRow(key)
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_get_row_returns_what_find_row_makes_of_the_key(method: str) -> None:
+    row = _ComputedRowAction().get_row(_row_ctx(method, {"item": "1-2"}))
+
+    assert row == _ComputedRow("1-2")
+
+
+def test_get_row_asks_find_row_once_per_request() -> None:
+    action = _ComputedRowAction()
+    ctx = _row_ctx("GET", {"item": "1-2"})
+    action.get_row(ctx)
+
+    action.get_row(ctx)
+
+    assert action.lookups == ["1-2"]
+
+
+def test_get_row_passes_on_the_404_of_find_row() -> None:
+    with pytest.raises(Http404):
+        _ComputedRowAction().get_row(_row_ctx("GET", {"item": "2-3"}))
+
+
+def test_the_hidden_fields_post_the_pk_of_a_row_that_is_not_a_model() -> None:
+    fields = _ComputedRowAction().get_hidden_fields(_row_ctx("GET", {"item": "1-2"}))
+
+    assert fields == {"item": "1-2"}
 
 
 def test_get_row_queryset_has_no_default() -> None:

@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 from urllib.parse import urlsplit
 
 from django import forms
@@ -164,6 +164,13 @@ def join_prose(parts: list[str]) -> str:
     return f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+class _Row(Protocol):
+    """What a row action needs of a row, a model instance or not."""
+
+    @property
+    def pk(self) -> object: ...
+
+
 class PanelAction:
     """A button on a panel, list or instance view, and what submitting it does.
 
@@ -210,9 +217,10 @@ class PanelAction:
         scope, so the lookup never runs against an unscoped manager."""
         raise NotImplementedError
 
-    def get_row_object(self, ctx: PanelContext) -> Model:
-        """The row `row_param` names, from `get_row_queryset`, read once per
-        request, from the body of a POST or else the query string. A missing, malformed or out-of-scope value is a 404."""
+    def get_row(self, ctx: PanelContext) -> object:
+        """The row `row_param` names, from `find_row`, asked once per request.
+        The parameter is read from the body of a POST or else the query
+        string."""
         if self.row_param is None:
             raise ImproperlyConfigured(f"{type(self).__name__} sets no row_param.")
         # A post-on-click button posts to the row URL with an empty body, so
@@ -222,17 +230,29 @@ class PanelAction:
         if ctx.request.method == "POST":
             value = ctx.request.POST.get(self.row_param, "")
         value = value or ctx.request.GET.get(self.row_param, "")
+        return ctx.once(
+            (type(self), ctx.base_url, self.row_param, value),
+            lambda: self.find_row(ctx, value),
+        )
 
-        def load() -> Model:
-            pk = self._row_pk(value)
-            # A value the pk field cannot parse is the same miss as an
-            # unknown one.
-            try:
-                return get_object_or_404(self.get_row_queryset(ctx), pk=pk)
-            except (ValueError, ValidationError):
-                raise Http404 from None
+    def find_row(self, ctx: PanelContext, key: str) -> object:
+        """The row `key`, the row parameter's value, names. By default the row
+        of `get_row_queryset` with that pk, and a missing, malformed or
+        out-of-scope value is a 404. An action over rows that are not model
+        instances, the computed rows of a sequence table, overrides it: it
+        answers with any object that has a `pk`, raises `Http404` for a key
+        that names no row the request may reach, and narrows to that reach
+        itself. `key` is request input, and empty when none was sent."""
+        pk = self._row_pk(key)
+        # A value the pk field cannot parse is the same miss as an unknown one.
+        try:
+            return get_object_or_404(self.get_row_queryset(ctx), pk=pk)
+        except (ValueError, ValidationError):
+            raise Http404 from None
 
-        return ctx.once((type(self), ctx.base_url, self.row_param, value), load)
+    def get_row_object(self, ctx: PanelContext) -> Model:
+        """`get_row`, typed for an action whose rows are model instances."""
+        return cast(Model, self.get_row(ctx))
 
     def _row_pk(self, value: str) -> str:
         """The pk the row parameter's `value` names. The value itself for a
@@ -252,8 +272,10 @@ class PanelAction:
         `row_param` names, for a row-scoped action."""
         if self.row_param is None:
             return {}
-        row = self.get_row_object(ctx)
-        return {self.row_param: str(RowKey.of(row)) if self.row_model else str(row.pk)}
+        row = self.get_row(ctx)
+        if self.row_model:
+            return {self.row_param: str(RowKey.of(cast(Model, row)))}
+        return {self.row_param: str(cast(_Row, row).pk)}
 
     def get_capability(self, ctx: PanelContext) -> str | None:
         return self.capability
@@ -600,7 +622,7 @@ class FormPanelAction(ModalPanelAction):
         if not any(key.endswith(SEARCH_SUFFIX) for key in ctx.request.GET):
             return super().render_fragment(ctx)
         if self.row_param:
-            self.get_row_object(ctx)
+            self.get_row(ctx)
         form = self.get_unbound_form(ctx)
         for name, field in form.fields.items():
             key = f"{form.add_prefix(name)}{SEARCH_SUFFIX}"

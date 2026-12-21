@@ -309,6 +309,29 @@ def test_a_search_get_to_a_row_action_with_an_in_scope_row_answers_options(
     assert _option_labels(response) == ["Ada Lovelace"]
 
 
+class _ComputedRowPickAction(_PickAction):
+    """A row action whose row is computed rather than read from a queryset."""
+
+    row_param = "item"
+    renders_in_footer = False
+
+    def find_row(self, ctx: PanelContext, key: str) -> object:
+        if key != "1-2":
+            raise Http404
+        return object()
+
+
+@pytest.mark.django_db
+def test_a_search_get_to_a_row_action_over_computed_rows_answers_options(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+
+    response = _get(_ComputedRowPickAction(), {"parent__search": "ada", "item": "1-2"})
+
+    assert _option_labels(response) == ["Ada Lovelace"]
+
+
 @pytest.mark.django_db
 def test_a_get_without_a_search_term_renders_the_dialog(
     mock_site_context: Site,

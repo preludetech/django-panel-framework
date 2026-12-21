@@ -604,12 +604,32 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 | `renders_in_footer` | draw it in the panel footer, or per row when `False` |
 | `submit_buttons` | a form's buttons |
 | `row_param` | the parameter a row-scoped action reads |
-| `get_row_object(ctx)` | the row `row_param` names, looked up in `get_row_queryset(ctx)` (404 when absent), once per request |
+| `get_row(ctx)` | the row `row_param` names, from `find_row`, once per request |
+| `find_row(ctx, key)` | the row `key` names: by default looked up in `get_row_queryset(ctx)` (404 when absent) |
+| `get_row_object(ctx)` | `get_row`, typed as a model instance |
 | `row_model` | the one model a row action acts on in a list over several models: `row_param` then carries a `RowKey`, and a key for another model, or a bare pk, is a 404 |
 | `get_hidden_fields(ctx)` | the name-to-value pairs the submit posts back as hidden inputs |
 
 A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every
 fragment.
+
+A row action over computed rows, the rows of a sequence table, overrides `find_row`. It returns any
+object with a `pk`, which the dialog posts back as `row_param`, and raises `Http404` for a key that
+names no row. `key` is request input: parse it, and look up only what the request may reach.
+
+```python
+class SwapAction(FormPanelAction):
+    row_param = "pair"
+    renders_in_footer = False
+
+    def find_row(self, ctx: PanelContext, key: str) -> Pair:
+        pair = find_pair(ctx.request, key)
+        if pair is None:
+            raise Http404
+        return pair
+```
+
+Read such a row with `get_row`, not `get_row_object`.
 
 `PostOnClickAction` is a row action with no dialog. Set `row_param`, `get_row_queryset` and
 `success_events`, and override `perform(ctx)`, which returns the changed row; the action answers with `success_events` and has no template, so a GET is 405. Its
