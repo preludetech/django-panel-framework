@@ -9,6 +9,7 @@ from typing import Literal
 import lxml.html
 
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 from panel_framework.tables import (
     BadgeColumn,
@@ -174,6 +175,24 @@ def test_datetime_cell_without_a_value_shows_a_dash() -> None:
     column = Column(header="When", template_name="x", attr="when")
 
     assert _render("datetime.html", _Named(), column).strip() == "-"
+
+
+def test_time_since_cell_renders_the_value_through_the_time_since_component() -> None:
+    column = Column(header="Waiting", template_name="x", attr="when")
+    row = _Named(when=timezone.now() - datetime.timedelta(hours=3))
+
+    root = lxml.html.fromstring(_render("time_since.html", row, column))
+
+    assert root.get("x-data") == "panelTimeSince"
+    assert root.text_content() == "3\xa0hours"
+
+
+def test_time_since_cell_without_a_value_shows_the_columns_empty_text() -> None:
+    column = Column(
+        header="Waiting", template_name="x", attr="when", empty_text="Never"
+    )
+
+    assert _render("time_since.html", _Named(), column).strip() == "Never"
 
 
 def test_text_cell_renders_the_attribute() -> None:

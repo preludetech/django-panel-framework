@@ -34,6 +34,7 @@ PRIMITIVES = {
     "panel-icon",
     "panel-page",
     "panel-pagination",
+    "panel-time-since",
 }
 
 

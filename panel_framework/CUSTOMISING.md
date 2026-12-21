@@ -419,6 +419,7 @@ framework's JavaScript and stylesheet select on them.
 | `panel-page` (`panel-page.html`) | `width` `flush` `class` | default | none | `<c-page :width="width" :flush="flush" :class="class">{{ slot }}</c-page>` |
 | `panel-date` (`panel-date.html`) | `value` `short` | none | `<time datetime>` | `<c-date :value="value" :short="short" />` |
 | `panel-datetime` (`panel-datetime.html`) | `value` | none | `<time datetime>` and the two `whitespace-nowrap` spans | `<c-datetime :value="value" />` |
+| `panel-time-since` (`panel-time-since.html`) | `value` | none | `<time datetime>` with `x-data="panelTimeSince"` and `data-seconds`, the seconds from `value` to when the page rendered | `<c-time-since :value="value" />` |
 
 Notes that do not fit a row:
 
@@ -486,6 +487,10 @@ Notes that do not fit a row:
 - `panel-date` with `short` always renders the day and month ("3 Nov") and no year. `panel-date` and
   `panel-datetime` format with Django's `date` filter (`j M Y`, and `H:i` for the time) in the current
   time zone.
+- `panel-time-since` words the time since `value` as Django's `timesince` does, two adjacent
+  units at most ("3 hours, 5 minutes"), with a month of 30 days and a year of 365. `panelTimeSince`
+  rewords it every half minute while the page stays open, counting on from `data-seconds`. The
+  units and wording live in `panel_framework/time_since.py` and again in `alpine-components.js`.
 
 
 ## Reference page

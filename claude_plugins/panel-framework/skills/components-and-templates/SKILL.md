@@ -75,7 +75,7 @@ template never includes a host component or template: it draws every control wit
 
 Framework templates draw their buttons, chips, callouts, dates, pagination and dropdown menus with
 the package's primitives: `panel-button`, `panel-button-group`, `panel-chip`, `panel-callout`,
-`panel-back-link`, `panel-date`, `panel-datetime`, `panel-pagination`, `panel-dropdown-menu`,
+`panel-back-link`, `panel-date`, `panel-datetime`, `panel-time-since`, `panel-pagination`, `panel-dropdown-menu`,
 `panel-dropdown-menu-separator`, `panel-icon` and `panel-page`. The framework's own styles
 (`.panel-surface`, `.panel-canvas`, `.panel-heading`, `.panel-btn`, the modal host, the selection
 bar and the compact table) live in the package's compiled stylesheet, not in a host's component
@@ -199,6 +199,11 @@ mounts each:
   (pk to the hidden input, label to the text box), Esc and an outside click close, and typing clears
   the pk. Reads `data-min-term-length` from its root. Mounted by
   `panel_framework/widgets/search_choice_input.html`.
+- `panelTimeSince`: rewords the time since a moment every half minute while the page stays open,
+  counting on from the seconds the server rendered in `data-seconds`, so the words stay true on a
+  page that is not re-rendered. Mounted by `cotton/panel-time-since.html`, used as
+  `<c-panel-time-since :value="moment" />` for how long something has waited. Never re-render a
+  list, or put the elapsed time in a poll marker, to keep a time since current.
 - `panelCopyValue`: copies the value of a read-only input with `navigator.clipboard.writeText`
   and announces "Copied" in a polite live region; when the clipboard is unavailable it selects the
   input so the user can copy by hand. Mounted by `cotton/panel-copy-value.html`, used as

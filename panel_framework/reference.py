@@ -23,6 +23,7 @@ from django.http import HttpRequest, HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.template.loader import render_to_string
+from django.utils import timezone
 from django.utils.safestring import SafeString
 
 from panel_framework.actions import (
@@ -625,6 +626,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "after_fields_dialog": _render_after_fields_dialog(request),
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,
+        "time_since_example": timezone.now() - datetime.timedelta(hours=3),
     }
 
 

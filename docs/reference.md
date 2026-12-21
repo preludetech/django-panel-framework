@@ -476,6 +476,11 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 A link column whose `text_attr` is a date or date-time shows it through `<c-panel-date>` or
 `<c-panel-datetime>`.
 
+A column with `template_name="cotton/data-table-cells/time_since.html"` shows the time since its
+`attr`, a moment, through `<c-panel-time-since>`, such as "3 hours, 5 minutes". The words keep
+counting in the browser while the page stays open, so a table that is not re-rendered, such as a
+polled one whose marker has not changed, still reads true. A row with no value shows `empty_text`.
+
 A column sorts only when `sortable = True`. Its `sort_field` defaults to `text_attr` or `attr`,
 and a sort naming a field no sortable column owns is dropped.
 
@@ -859,7 +864,7 @@ every primitive, the shell pieces and the hooks an override keeps.
 
 Framework templates draw controls with the package's primitives: `panel-button`,
 `panel-button-group`, `panel-chip`, `panel-callout`, `panel-back-link`, `panel-date`,
-`panel-datetime`, `panel-pagination`, `panel-dropdown-menu`, `panel-icon` and `panel-page`.
+`panel-datetime`, `panel-time-since`, `panel-pagination`, `panel-dropdown-menu`, `panel-icon` and `panel-page`.
 Every anchor is a control: `c-panel-person-link` links a person, `c-panel-back-link` goes back, and
 `c-panel-button` with `variant="link"` is a text action.
 
@@ -893,6 +898,7 @@ that names an unregistered `x-data` stays inert.
 | `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible; stops, without navigating the tab, when the session has ended (a 401, an `HX-Redirect` or a redirect to another path) | the menu count in `panel_framework/partials/sidebar_nav.html` |
 | `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, and keeps open row details open | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |
 | `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
+| `panelTimeSince` | rewords the time since a moment every half minute while the page stays open, counting on from the seconds the server rendered in `data-seconds` | `cotton/panel-time-since.html` |
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
 | `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |

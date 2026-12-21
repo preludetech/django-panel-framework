@@ -20,6 +20,7 @@ requires_tailwind_rebuild: false
 ### Added
 
 - A list section can poll. `ListViewConfig.poll_seconds` and `ListViewConfig.poll_prompt_label` work as `Panel.poll_seconds` and `Panel.poll_prompt_label` do, for tabbed and untabbed lists alike. `ListViewConfig.get_poll_marker(rows, count)` builds the marker; by default it covers the first page's row keys and the row count, and a section whose rows show more than their key overrides it. `poll_marker_digest(parts)` is the shared hash and is public. `panel_framework.E012` now also checks a `ListViewConfig`'s `poll_seconds`.
+- `<c-panel-time-since :value="moment" />` shows the time since a moment in words, as Django's `timesince` does ("3 hours, 5 minutes"), and its `panelTimeSince` Alpine component keeps the words counting while the page stays open, so a list that is not re-rendered still reads true. A table column shows it with `template_name="cotton/data-table-cells/time_since.html"`.
 
 ## [0.29.5] - 2026-12-21
 

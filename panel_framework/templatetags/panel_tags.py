@@ -1,3 +1,4 @@
+import datetime
 import math
 import re
 import uuid
@@ -17,6 +18,8 @@ from panel_framework.initials import name_initials
 from panel_framework.panels import Panel
 from panel_framework.row_keys import RowKey
 from panel_framework.scoping import ScopeSwitcher, scope_switcher
+from panel_framework.time_since import seconds_since as _seconds_since
+from panel_framework.time_since import time_since_text as _time_since_text
 
 register = template.Library()
 
@@ -110,6 +113,18 @@ def times(value: int | str | None) -> range:
         return range(int(value))
     except ValueError:
         return range(0)
+
+
+@register.filter
+def seconds_since(value: datetime.datetime) -> int:
+    """Whole seconds from `value` to now, for `<c-panel-time-since>`."""
+    return _seconds_since(value)
+
+
+@register.filter
+def time_since_text(seconds: int) -> str:
+    """An elapsed time in words, for `<c-panel-time-since>`."""
+    return _time_since_text(seconds)
 
 
 @register.simple_tag

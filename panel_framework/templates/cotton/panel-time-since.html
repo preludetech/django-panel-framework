@@ -1,0 +1,7 @@
+<c-vars value="" />{% comment %}
+The time since `value` in words, such as "3 hours, 5 minutes", that keeps counting while the page
+stays open: `panelTimeSince` rewords it from the seconds the server counted, so a list that is not
+re-rendered still reads true. Renders "-" without a value.
+
+Usage: <c-panel-time-since :value="object.waiting_since" />
+{% endcomment %}{% load panel_tags %}{% if value %}{% with seconds=value|seconds_since %}<time datetime="{{ value|date:'c' }}" x-data="panelTimeSince" data-seconds="{{ seconds }}">{{ seconds|time_since_text }}</time>{% endwith %}{% else %}-{% endif %}

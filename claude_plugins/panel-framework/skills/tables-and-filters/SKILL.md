@@ -33,6 +33,9 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   `ImproperlyConfigured`.
 - A link column whose `text_attr` is a date or date-time shows it through `<c-panel-date>` or
   `<c-panel-datetime>`; never rebuild the link cell to format one.
+- A time-since column is `template_name="cotton/data-table-cells/time_since.html"` with `attr`
+  naming a moment. It renders `<c-panel-time-since>`, which keeps counting in the browser, so a
+  polled table's marker never needs the elapsed time. A row with no value shows `empty_text`.
 - `get_filters()`, `get_export_columns()` and `get_row_label(row)`. An empty export list turns the
   export off. `get_row_label` is the accessible name of a row's selection checkbox.
 - `prepare_export_rows(cls, request, rows: list[Model]) -> None`: a classmethod called once per export

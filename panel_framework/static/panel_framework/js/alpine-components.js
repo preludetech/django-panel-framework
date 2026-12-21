@@ -83,6 +83,39 @@ const LIVE_SAVED_TEXT = "Saved";
 const LIVE_INVALID_TEXT = "Not saved. Fix the highlighted field.";
 const LIVE_FAILED_TEXT = "Not saved. Check your connection.";
 const LIVE_LEAVE_TEXT = "Your last change was not saved. Leave anyway?";
+// The units and wording of panel_framework/time_since.py, which renders the
+// first text: a change to either is made in both.
+const TIME_SINCE_UNITS = [
+    [365 * 86400, "year", "years"],
+    [30 * 86400, "month", "months"],
+    [7 * 86400, "week", "weeks"],
+    [86400, "day", "days"],
+    [3600, "hour", "hours"],
+    [60, "minute", "minutes"],
+];
+const TIME_SINCE_DEPTH = 2;
+// The text counts in minutes, so a check every half minute is never more than
+// half a minute behind.
+const TIME_SINCE_TICK_MS = 30000;
+
+function timeSinceText(seconds) {
+    let remaining = seconds;
+    const counts = TIME_SINCE_UNITS.map(([unitSeconds]) => {
+        const count = Math.floor(remaining / unitSeconds);
+        remaining -= count * unitSeconds;
+        return count;
+    });
+    const first = counts.findIndex((count) => count > 0);
+    if (first === -1) return "0\u00a0minutes";
+    const parts = [];
+    const last = Math.min(first + TIME_SINCE_DEPTH, TIME_SINCE_UNITS.length);
+    for (let index = first; index < last && counts[index] > 0; index += 1) {
+        const [, singular, plural] = TIME_SINCE_UNITS[index];
+        parts.push(`${counts[index]}\u00a0${counts[index] === 1 ? singular : plural}`);
+    }
+    return parts.join(", ");
+}
+
 // The input types whose edits save after a pause; every other control saves
 // on its change event.
 const LIVE_TEXT_INPUT_TYPES = new Set([
@@ -2244,6 +2277,24 @@ document.addEventListener("alpine:init", () => {
             this.$refs.value.value = option.dataset.value;
             this.$refs.text.value = option.dataset.label;
             this.close();
+        },
+    }));
+
+    // Time since a moment (cotton/panel-time-since.html). The server renders
+    // the words and the seconds it counted; this counts on from those seconds,
+    // not from the browser's clock, so a clock set wrong cannot skew it.
+    Alpine.data("panelTimeSince", () => ({
+        timer: null,
+        init() {
+            const renderedSeconds = Number(this.$el.dataset.seconds);
+            const renderedAt = Date.now();
+            this.timer = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - renderedAt) / 1000);
+                this.$el.textContent = timeSinceText(renderedSeconds + elapsed);
+            }, TIME_SINCE_TICK_MS);
+        },
+        destroy() {
+            clearInterval(this.timer);
         },
     }));
 

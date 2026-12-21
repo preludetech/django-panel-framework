@@ -179,6 +179,11 @@ PRIMITIVE_OVERRIDES = [
         "panel-datetime", '<c-panel-datetime :value="moment" />', id="panel-datetime"
     ),
     pytest.param("panel-icon", '<c-panel-icon name="close" />', id="panel-icon"),
+    pytest.param(
+        "panel-time-since",
+        '<c-panel-time-since :value="moment" />',
+        id="panel-time-since",
+    ),
 ]
 
 
