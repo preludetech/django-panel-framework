@@ -98,7 +98,10 @@ def test_docked_sidebar_height_is_capped_by_its_grid_row() -> None:
     """
     css = (CSS_DIR / "side_panel.css").read_text()
     uncapped = "height: calc(100vh - var(--sidebar-top, 0px));"
-    capped = "height: min(calc(100vh - var(--sidebar-top, 0px)), 100%);"
+    capped = (
+        "height: min(calc(100vh - var(--sidebar-top, 0px)"
+        " - var(--sidebar-bottom-gap, 0px)), 100%);"
+    )
     assert uncapped not in css
     assert capped in css
     assert "height: min(100vh, 100%);" in css

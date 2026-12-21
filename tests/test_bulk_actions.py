@@ -1856,8 +1856,11 @@ def test_the_sentence_title_and_consequences_word_the_confirmation(
     assert wording.consequences == ["They stay retired."]
     assert wording.skip_lines == [
         "1 is already retired and will be skipped.",
-        f"1 is {action.not_permitted_reason()} and will be skipped.",
+        "1 is not yours to change and will be skipped.",
     ]
+    assert action.result_line(
+        BulkCount(status="skipped", reason=action.not_permitted_reason(), count=1)
+    ) == ("1 was not yours to change.")
 
 
 def test_a_skip_reason_is_worded_in_both_tenses() -> None:

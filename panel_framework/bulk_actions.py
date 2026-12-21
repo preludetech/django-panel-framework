@@ -465,10 +465,10 @@ class PermittedBulkAction[ActorT: AbstractBaseUser](RecordedBulkAction):
         raise NotImplementedError
 
     def not_permitted_reason(self) -> str:
-        return (
-            f"{self.noun_model._meta.verbose_name_plural} "
-            "you don't have permission to change"
-        )
+        """The skip reason for an object the user may not act on: a predicate,
+        like every skip reason, so it reads "1 is not yours to change and will
+        be skipped." and "1 was not yours to change."."""
+        return "not yours to change"
 
     def classify_all(
         self,

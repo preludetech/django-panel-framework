@@ -120,10 +120,15 @@
         .side-panel-grid:has(> .side-panel-dialog[open]) {
             grid-template-columns: var(--sidebar-width, 16rem) minmax(0, 1fr);
         }
+        /* A sticky box never leaves its grid row, so near the page bottom,
+         * with a footer in view, a full-height panel would be pushed up under
+         * the header. --sidebar-bottom-gap (set by sidePanel) is how far the
+         * row's bottom sits above the viewport's: the panel gives up that
+         * much height instead and keeps its top. */
         .side-panel-dialog {
             position: sticky;
             top: var(--sidebar-top, 0px);
-            height: min(calc(100vh - var(--sidebar-top, 0px)), 100%);
+            height: min(calc(100vh - var(--sidebar-top, 0px) - var(--sidebar-bottom-gap, 0px)), 100%);
             width: 100%;
         }
     }

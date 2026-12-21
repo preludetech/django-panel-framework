@@ -128,6 +128,7 @@ document.addEventListener("alpine:init", () => {
         _closingForHtmxNav: false,
         _refocusAfterHtmxNav: false,
         _afterSwapHandler: null,
+        _bottomGapHandler: null,
         triggerEl: null,
         init() {
             // Only this panel's own dialog, never an enclosing panel's. $refs
@@ -150,6 +151,7 @@ document.addEventListener("alpine:init", () => {
             this.isMobile = !this._mq.matches;
 
             this._captureSidebarTop();
+            if (!this._mobileOnly) this._watchSidebarBottom();
 
             // Single point every dismiss route (Escape, scrim, programmatic,
             // Back) funnels through. Unwind the pushed history entry here unless
@@ -296,7 +298,34 @@ document.addEventListener("alpine:init", () => {
             const top = this.$el.getBoundingClientRect().top + window.scrollY;
             this.$el.style.setProperty("--sidebar-top", top + "px");
         },
+        // Keep --sidebar-bottom-gap at how far the grid's bottom sits above
+        // the viewport's, so the docked panel shrinks as a footer scrolls
+        // into view instead of being pushed up under the header.
+        _watchSidebarBottom() {
+            const grid = this.dialog.parentElement;
+            let queued = false;
+            const sync = () => {
+                queued = false;
+                const gap = Math.max(
+                    0,
+                    window.innerHeight - grid.getBoundingClientRect().bottom,
+                );
+                this.$el.style.setProperty("--sidebar-bottom-gap", gap + "px");
+            };
+            this._bottomGapHandler = () => {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(sync);
+            };
+            window.addEventListener("scroll", this._bottomGapHandler, { passive: true });
+            window.addEventListener("resize", this._bottomGapHandler);
+            sync();
+        },
         destroy() {
+            if (this._bottomGapHandler) {
+                window.removeEventListener("scroll", this._bottomGapHandler);
+                window.removeEventListener("resize", this._bottomGapHandler);
+            }
             if (this._mq && this._mqHandler) {
                 this._mq.removeEventListener("change", this._mqHandler);
             }

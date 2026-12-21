@@ -55,7 +55,7 @@ roles and `focus-ring` follow the role they are mixed from unless you set them.
 --color-sidepanel
 ```
 
-`--panel-table-head`, `--sidebar-top` and the `--modal-*` variables are internal to the framework.
+`--panel-table-head`, `--sidebar-top`, `--sidebar-bottom-gap` and the `--modal-*` variables are internal to the framework.
 
 ## Templates
 
