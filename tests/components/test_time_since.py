@@ -6,6 +6,7 @@ import datetime
 
 import lxml.html
 
+from django.test import override_settings
 from django.utils import timezone
 
 from tests.cotton_helpers import render_cotton
@@ -37,3 +38,12 @@ def test_the_server_words_the_time_since_and_the_browser_keeps_counting() -> Non
 
 def test_without_a_value_the_time_since_shows_a_dash() -> None:
     assert _render(None).strip() == "-"
+
+
+def test_the_seconds_stay_a_plain_number_with_thousand_separators_on() -> None:
+    moment = timezone.now() - datetime.timedelta(hours=3)
+
+    with override_settings(USE_THOUSAND_SEPARATOR=True):
+        root = lxml.html.fromstring(_render(moment))
+
+    assert root.get("data-seconds").isdigit()
