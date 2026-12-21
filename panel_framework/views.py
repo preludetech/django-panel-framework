@@ -377,9 +377,7 @@ class ListTab:
     state. `actions` is called once per request and returns that tab's
     action instances, so one action class can serve two tabs with different
     constructor arguments; a header action shows only on the tab that
-    returns it. `intro_template_name` is rendered on this tab in place of the
-    section's own intro, with the section's `get_intro_context`; None keeps
-    the section's intro.
+    returns it.
     """
 
     name: str
@@ -388,7 +386,6 @@ class ListTab:
     table_key: str
     actions: Callable[[HttpRequest], list[PanelAction]] = _no_actions
     refresh_events: tuple[str, ...] = ()
-    intro_template_name: str | None = None
 
 
 class ListViewConfig(SectionConfigBase):
@@ -1604,9 +1601,6 @@ def _main_for(
         ]
         tab = root.tab if isinstance(root, ListViewPanel) else None
         refresh_events = tab.refresh_events if tab else section.refresh_events
-        intro_template_name = section.intro_template_name
-        if tab is not None and tab.intro_template_name is not None:
-            intro_template_name = tab.intro_template_name
         return (
             "panel_framework/views/list_view.html",
             {
@@ -1619,7 +1613,7 @@ def _main_for(
                 "refresh_events": " ".join(refresh_events),
                 "refresh_url": root.ctx.base_url,
                 "tabs": root.tabs if isinstance(root, ListViewPanel) else [],
-                "intro_template_name": intro_template_name,
+                "intro_template_name": section.intro_template_name,
                 "intro": section.get_intro_context(request),
             },
             section.menu_label,

@@ -130,8 +130,7 @@ mounted through `panel_framework_view`.
   A list section with several tables overrides `get_tabs(request)` to return `ListTab`s, in
   order, and leaves `list_view` unset. A `ListTab` holds `name` (the URL segment, unique in the
   section), `label`, `list_view`, `table_key`, `actions` (a callable from the request to that
-  tab's action instances), `refresh_events` and `intro_template_name` (a template shown on that
-  tab, in its empty state too, in place of the section's intro; None keeps the section's). The first tab is served at the section's own URL,
+  tab's action instances) and `refresh_events`. The first tab is served at the section's own URL,
   the others at `<section>/__tab/<name>`; an unknown name is a 404. Give each tab its own
   `table_key`, so search, filter, sort and page state are never shared. A header action shows
   only on the tab whose `actions` returns it. The tab row sits at the foot of the page header
