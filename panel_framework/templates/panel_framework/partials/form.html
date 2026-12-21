@@ -1,5 +1,5 @@
 {% load panel_tags %}
-<div class="space-y-4     text-left">
+<div class="space-y-4     text-left"{% if not form.visible_fields and not form.field_headings and not form.errors %} hidden{% endif %}>
     {% for field in form %}
         {% with heading=form|field_heading:field.name %}
             {% if heading %}<c-panel-heading tag="h3">{{ heading }}</c-panel-heading>{% endif %}

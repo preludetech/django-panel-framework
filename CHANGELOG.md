@@ -25,7 +25,7 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
-- A hidden form field left a dead gap at the top of a dialog form. Its empty wrapper still took the stack's spacing, so the first visible field sat lower than in a form with no hidden field. The wrapper is now `hidden` (the input still submits), unless the field has an error, which still shows. A hidden field listed in `refresh_on_change` no longer gets the noscript "Show what changes" button. A host that shadows either template makes the same change.
+- A hidden form field left a dead gap at the top of a dialog form. Its empty wrapper still took the stack's spacing, so the first visible field sat lower than in a form with no hidden field. The wrapper is now `hidden` (the input still submits), unless the field has an error, which still shows. A form with no visible field, no field heading and no error also hides its stack, so the content after the fields starts at the dialog body's own padding. A hidden field listed in `refresh_on_change` no longer gets the noscript "Show what changes" button. A host that shadows either template makes the same change.
 - Changing a select listed in a form action's `refresh_on_change` threw a `TypeError` in the dialog refresh, because the kept-focus step called `setSelectionRange` on a select. The step now sets a caret only on a control that reports one, and the rest of the swap handling runs.
 
 ## [0.30.0] - 2026-12-21
