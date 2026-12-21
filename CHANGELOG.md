@@ -21,6 +21,9 @@ requires_tailwind_rebuild: false
 ### Added
 
 - `ListViewConfig.get_instance_redirect(request, pk)`, default `None`. A GET or HEAD for an instance that is not there is sent to the pk it returns: a 302 to the same path and query string, or `HX-Redirect` to the replacement's instance page for an htmx request. Other methods stay a 404.
+- `ListTab.row_sequence`, a tab's own computed rows, over a sequence table.
+- `ListTab.bulk_actions`, a tab's own bulk actions in place of the section's `get_bulk_actions`.
+- `ListTab.intro_template_name`, a tab's own intro in place of the section's.
 
 ### Fixed
 

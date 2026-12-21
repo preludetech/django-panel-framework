@@ -954,13 +954,17 @@ A `ListViewConfig` whose `get_tabs(request)` returns `ListTab`s shows one table 
 | `table_key` | namespaces the tab's query parameters, so tabs never share search, filter, sort or page state |
 | `actions` | a callable from the request to that tab's action instances; a header action shows only on the tab that returns it |
 | `refresh_events` | the events that make the tab's table fetch itself again |
+| `row_sequence` | a callable from the request to the tab's rows, when they are computed rather than a queryset; the tab's table is then a sequence table (no search, sort, export or bulk actions; `noun` and `noun_singular` set) |
+| `bulk_actions` | a callable from the request to the tab's bulk actions, used instead of the section's `get_bulk_actions`; `None` (the default) keeps the section's |
 | `intro_template_name` | a template shown inside the tab's card, above its toolbar, in place of the section's `intro_template_name`; it renders with the section's `get_intro_context`. `None` keeps the section's intro |
 
 The first tab is served at the section's own URL and the others at `<section>/__tab/<name>`; an
 unknown name is a 404, and so is `__tab` on a section without tabs. The tab row sits at the foot
 of the page header band and a click swaps the whole `#main-content`. With no tabs, or one, the
 section is the single table from `list_view`, `table_key`, `get_actions` and `refresh_events`.
-`get_bulk_actions` and `get_cell_context` apply to every tab.
+`get_cell_context` applies to every tab, and `get_bulk_actions` to every tab without its own
+`bulk_actions`. A sequence tab in a section with bulk actions therefore returns an empty list from
+`bulk_actions`.
 
 ## Form field headings
 

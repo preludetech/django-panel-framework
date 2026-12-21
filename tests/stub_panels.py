@@ -1763,7 +1763,73 @@ class StubTabbedConfig(RecordingCapabilityConfig, ListViewConfig):
         ]
 
 
-TABBED_CONFIG = [NavGroup("Tabbed", [StubTabbedConfig])]
+class StubRowSourceTabsConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list section whose tabs differ in where their rows come from and in
+    their bulk actions: the section's, the tab's own, or a computed tab with
+    none."""
+
+    url_name = "row-sources"
+    menu_label = "Row sources"
+    in_menu = False
+
+    @classmethod
+    def get_bulk_actions(cls, request: HttpRequest) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+    @classmethod
+    def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
+        return [
+            ListTab(
+                name="shared",
+                label="Shared",
+                list_view=StubTabbedDataTable,
+                table_key="shared_items",
+            ),
+            ListTab(
+                name="own",
+                label="Own",
+                list_view=StubTabbedActiveDataTable,
+                table_key="own_items",
+                bulk_actions=lambda request: [StubExtendBulkAction()],
+            ),
+            ListTab(
+                name="computed",
+                label="Computed",
+                list_view=StubSequenceDataTable,
+                table_key="computed_items",
+                row_sequence=lambda request: STUB_SEQUENCE_ROWS,
+                bulk_actions=lambda request: [],
+            ),
+        ]
+
+
+class StubSearchedSequenceTabConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A tab of computed rows over a table with search fields, which a sequence
+    of rows cannot serve."""
+
+    url_name = "searched-sequence"
+    menu_label = "Searched sequence"
+    in_menu = False
+
+    @classmethod
+    def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
+        return [
+            ListTab(
+                name="computed",
+                label="Computed",
+                list_view=StubTabbedDataTable,
+                table_key="searched_items",
+                row_sequence=lambda request: STUB_SEQUENCE_ROWS,
+            ),
+        ]
+
+
+TABBED_CONFIG = [
+    NavGroup(
+        "Tabbed",
+        [StubTabbedConfig, StubRowSourceTabsConfig, StubSearchedSequenceTabConfig],
+    )
+]
 
 MENULESS_CONFIG = [NavGroup("Menuless", [StubMenulessConfig, StubListConfig])]
 

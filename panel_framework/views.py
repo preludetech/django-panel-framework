@@ -380,6 +380,13 @@ class ListTab:
     returns it. `intro_template_name` is rendered on this tab in place of the
     section's own intro, with the section's `get_intro_context`; None keeps
     the section's intro.
+
+    `row_sequence` supplies this tab's rows when they are computed rather
+    than a queryset. The tab's table is then a sequence table, with no
+    search, sort, export or bulk actions. `bulk_actions` returns this tab's
+    bulk actions in place of the section's `get_bulk_actions`; None keeps the
+    section's, so a sequence tab of a section that has some must return an
+    empty list.
     """
 
     name: str
@@ -389,6 +396,8 @@ class ListTab:
     actions: Callable[[HttpRequest], list[PanelAction]] = _no_actions
     refresh_events: tuple[str, ...] = ()
     intro_template_name: str | None = None
+    row_sequence: Callable[[HttpRequest], Sequence[object]] | None = None
+    bulk_actions: Callable[[HttpRequest], list[BulkAction]] | None = None
 
 
 class ListViewConfig(SectionConfigBase):
@@ -432,7 +441,8 @@ class ListViewConfig(SectionConfigBase):
         """The section's tabs, in order. Empty means one table, from
         `list_view`, `table_key`, `get_actions` and `refresh_events`. With
         tabs, each tab's own table, key, actions and refresh events replace
-        those, and `list_view` may stay unset."""
+        those, and `list_view` may stay unset. A tab may also give its own
+        rows and bulk actions."""
         return []
 
     @classmethod
@@ -617,6 +627,8 @@ class ListViewPanel(DataTablePanel):
     tabs: list[dict[str, object]] = []
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object] | None:
+        if self.tab is not None and self.tab.row_sequence is not None:
+            return self.tab.row_sequence(request)
         if not self.config.models:
             return None
         rows = self.config.get_row_sequence(request)
@@ -897,6 +909,8 @@ def _bind_root(
                     }
                     for each in tabs
                 ]
+                if tab.row_sequence is not None:
+                    _check_sequence_table(tab.list_view)
                 table.data_table = tab.list_view
                 table.table_key = tab.table_key
                 table.actions = tab.actions(request)
@@ -908,7 +922,11 @@ def _bind_root(
                 table.actions = section.get_actions(request)
             table.poll_seconds = section.poll_seconds
             table.poll_prompt_label = section.poll_prompt_label
-            table.bulk_actions = section.get_bulk_actions(request)
+            table.bulk_actions = (
+                tab.bulk_actions(request)
+                if tab is not None and tab.bulk_actions is not None
+                else section.get_bulk_actions(request)
+            )
             table.cell_context = section.get_cell_context(request)
             table.config = section
             return table, None, consumed

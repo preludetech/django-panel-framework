@@ -140,8 +140,9 @@ mounted through `panel_framework_view`.
   only on the tab whose `actions` returns it. The tab row sits at the foot of the page header
   band, and a click swaps the whole `#main-content`, since the header's actions change with the
   tab. With no tabs, or one, the section is the single table from `list_view`, `table_key`,
-  `get_actions` and `refresh_events`. `get_bulk_actions` and `get_cell_context` are shared by
-  every tab. A section's own `get_action` does not resolve on a tab: a tab's actions come from
+  `get_actions` and `refresh_events`. `get_cell_context` is shared by every tab. A tab's
+  `bulk_actions` (a callable from the request) replaces the section's `get_bulk_actions` on that
+  tab, and `row_sequence` gives the tab computed rows (see `panel-framework:tables-and-filters`). A section's own `get_action` does not resolve on a tab: a tab's actions come from
   its `actions` callable.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`,
   usually a `PanelStack` or `TabSet`, bound to the instance on every request.

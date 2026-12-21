@@ -8,6 +8,7 @@ import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
@@ -243,3 +244,56 @@ class TestTabIntro:
         page = lxml.html.fromstring(_get("tabbed/__tab/active").content.decode())
 
         assert page.cssselect("[data-panel-box] .stub-tab-intro")
+
+
+def _bulk_action_names(path_string: str) -> list[str]:
+    panel = _get(path_string).context["panel"]
+    return [action.action_name for action in panel.get_bulk_actions()]
+
+
+class TestTabRowSequence:
+    def test_a_tab_with_a_row_sequence_shows_those_rows(
+        self, mock_site_context: Site
+    ) -> None:
+        response = _get("row-sources/__tab/computed")
+
+        assert "sequence-0" in response.content.decode()
+
+    def test_a_tabs_row_sequence_pages(self, mock_site_context: Site) -> None:
+        response = _get("row-sources/__tab/computed", {"computed_items-page": "2"})
+
+        assert "sequence-5" in response.content.decode()
+
+    def test_a_row_sequence_is_only_its_own_tabs(self, mock_site_context: Site) -> None:
+        response = _get("row-sources")
+
+        assert "sequence-0" not in response.content.decode()
+
+    def test_a_table_a_sequence_cannot_serve_is_refused(
+        self, mock_site_context: Site
+    ) -> None:
+        with pytest.raises(ImproperlyConfigured, match="search_fields"):
+            _get("searched-sequence")
+
+
+class TestTabBulkActions:
+    def test_a_tab_without_its_own_bulk_actions_has_the_sections(
+        self, mock_site_context: Site
+    ) -> None:
+        names = _bulk_action_names("row-sources")
+
+        assert names == ["stub_bulk"]
+
+    def test_a_tabs_bulk_actions_replace_the_sections(
+        self, mock_site_context: Site
+    ) -> None:
+        names = _bulk_action_names("row-sources/__tab/own")
+
+        assert names == ["stub_extend_bulk"]
+
+    def test_the_sections_bulk_action_does_not_resolve_on_a_tab_with_its_own(
+        self, mock_site_context: Site
+    ) -> None:
+        response = _post("row-sources/__tab/own/__actions/stub_bulk")
+
+        assert response.status_code == 404

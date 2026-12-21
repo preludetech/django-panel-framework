@@ -117,7 +117,8 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
 ### Sequence-backed tables
 
 A table whose rows are computed, not stored, has its panel override `get_row_sequence(request)` to
-return a list of row objects. `get_queryset` stays a `QuerySet` for every other table. Such a
+return a list of row objects. A list section's tab sets `ListTab.row_sequence` instead, and returns
+`[]` from `ListTab.bulk_actions` when the section has bulk actions. `get_queryset` stays a `QuerySet` for every other table. Such a
 table pages, shows its empty state and may declare filters, nothing more: no `search_fields`, no
 sortable column and no export columns, and `noun` and `noun_singular` must be set because there is
 no model to name them. The panel class checks this when it is defined. A sequence table has no
