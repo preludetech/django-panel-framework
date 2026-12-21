@@ -2375,6 +2375,9 @@ document.addEventListener("alpine:init", () => {
             this.$refs.value.value = option.dataset.value;
             this.$refs.text.value = option.dataset.label;
             this.close();
+            // Setting a value from a script fires nothing, and the dialog may
+            // depend on the pick (refresh_on_change).
+            this.$refs.value.dispatchEvent(new Event("change", { bubbles: true }));
         },
     }));
 

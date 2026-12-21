@@ -550,26 +550,36 @@ class FormPanelAction(ModalPanelAction):
             }
         else:
             target = {"hx-target": "#app-modal-body", "hx-swap": "innerHTML"}
+        # The form's CSRF token is for its POST; in a GET query it would be
+        # written to access logs. A search box's term makes the GET a search,
+        # which is answered with options rather than the dialog.
+        left_out = ["csrfmiddlewaretoken"] + [
+            f"{form.add_prefix(name)}{SEARCH_SUFFIX}"
+            for name, field in form.fields.items()
+            if isinstance(field, SearchChoiceField)
+        ]
         for name in self.refresh_on_change:
-            form.fields[name].widget.attrs.update(
-                {
-                    "hx-get": url,
-                    "hx-include": "closest form",
-                    # The form's CSRF token is for its POST; in a GET query
-                    # it would be written to access logs.
-                    "hx-params": "not csrfmiddlewaretoken",
-                    "hx-trigger": "change",
-                    "data-refresh-field": "",
-                    # The form disables its submit buttons while it posts; the
-                    # field's own request must not, or Enter finds the default
-                    # button disabled and submits nothing.
-                    "hx-disabled-elt": "unset",
-                    # No refresh starts while the form's submit is out: its
-                    # answer would replace the form, and the save's answer with it.
-                    "hx-sync": "closest form:abort",
-                    **target,
-                }
-            )
+            widget = form.fields[name].widget
+            attrs: dict[str, str] = {
+                "hx-get": url,
+                "hx-include": "closest form",
+                "hx-params": f"not {','.join(left_out)}",
+                "hx-trigger": "change",
+                "data-refresh-field": "",
+                # The form disables its submit buttons while it posts; the
+                # field's own request must not, or Enter finds the default
+                # button disabled and submits nothing.
+                "hx-disabled-elt": "unset",
+                # No refresh starts while the form's submit is out: its
+                # answer would replace the form, and the save's answer with it.
+                "hx-sync": "closest form:abort",
+                **target,
+            }
+            # A search box's value, and so its change, is on the hidden input.
+            if isinstance(widget, SearchChoiceInput):
+                widget.value_attrs = attrs
+            else:
+                widget.attrs.update(attrs)
 
     def _mark_search_fields(self, ctx: PanelContext, form: forms.BaseForm) -> None:
         """Point each search field's text box at this action's URL, with the

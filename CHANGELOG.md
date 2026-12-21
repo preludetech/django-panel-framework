@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/widgets/search_choice_input.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A `SearchChoiceField` named in `refresh_on_change` could not be searched: the refresh attributes landed on its text box and replaced the search request. They are now on the hidden input (`SearchChoiceInput.value_attrs`), which fires `change` when an option is picked, and the refresh leaves the typed search term off its query. A host that shadows `search_choice_input.html` renders `widget.value_attrs` on the hidden input.
+
 ## [0.33.1] - 2026-12-23
 
 ```yaml

@@ -418,3 +418,32 @@ def test_an_action_points_the_text_box_at_its_own_url_with_the_row(
     assert text_box.get("hx-trigger") == "input changed delay:300ms"
     assert text_box.get("hx-include") == "#app-modal-body [name='item']"
     assert text_box.get("hx-swap") == "innerHTML"
+
+
+class _RefreshingPickAction(_PickAction):
+    refresh_on_change = ("parent",)
+
+
+@pytest.mark.django_db
+def test_a_refresh_on_change_search_field_refreshes_from_the_picked_value(
+    mock_site_context: Site,
+) -> None:
+    dialog = _root(_get(_RefreshingPickAction(), {}))
+
+    (value,) = dialog.xpath("//input[@name='parent']")
+    (text_box,) = dialog.xpath("//input[@name='parent__search']")
+    assert value.get("hx-trigger") == "change"
+    assert value.get("hx-target") == "#app-modal-body"
+    assert text_box.get("hx-trigger") == "input changed delay:300ms"
+    assert text_box.get("data-refresh-field") is None
+
+
+@pytest.mark.django_db
+def test_a_refresh_leaves_the_typed_search_term_off_its_query(
+    mock_site_context: Site,
+) -> None:
+    """A GET carrying a search term is answered with options, not the dialog."""
+    dialog = _root(_get(_RefreshingPickAction(), {}))
+
+    (value,) = dialog.xpath("//input[@name='parent']")
+    assert value.get("hx-params") == "not csrfmiddlewaretoken,parent__search"

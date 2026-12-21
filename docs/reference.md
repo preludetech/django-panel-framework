@@ -674,6 +674,9 @@ after that answers no options; `no_results_message` words the empty answer.
 On a `FormPanelAction` the text box asks the action's own URL for options with `<field>__search=<term>`.
 A GET without that parameter, or naming a field that is not a `SearchChoiceField`, renders the dialog.
 A row-scoped action resolves its row first, so a search for a missing or out-of-scope row is a 404.
+A `SearchChoiceField` can be named in `refresh_on_change`: picking an option fires `change` on the
+hidden input, which carries the refresh, and the text box keeps searching. The refresh leaves the
+typed term off its query. Typing clears the pick without a refresh.
 The widget is `panel_framework.widgets.SearchChoiceInput`: a hidden input with the pk and a text box
 showing the chosen label. The label is read from the form's own copy of the field, so a queryset the
 form scopes in `__init__` labels the value.

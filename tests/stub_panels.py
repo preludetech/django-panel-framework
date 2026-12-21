@@ -1217,13 +1217,30 @@ class StubPickAction(FormPanelAction):
         return changed_response({})
 
 
+class StubRefreshingPickAction(StubPickAction):
+    """The pick dialog, re-rendered when a stub is picked, with a line naming
+    the pick."""
+
+    label = "Pick and preview"
+    action_name = "pick_and_preview"
+    refresh_on_change = ("parent",)
+    after_fields_template = "panel_framework/test_picked.html"
+
+    def get_after_fields_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        if not (form.is_bound and form.is_valid()):
+            return {}
+        return {"picked": form.cleaned_data["parent"]}
+
+
 class StubPickPanel(Panel):
-    """A panel holding the search-to-pick dialog action."""
+    """A panel holding the search-to-pick dialog actions."""
 
     title = "Pick"
 
     def get_actions(self) -> list[PanelAction]:
-        return [StubPickAction()]
+        return [StubPickAction(), StubRefreshingPickAction()]
 
 
 class _StubCountForm(forms.Form):

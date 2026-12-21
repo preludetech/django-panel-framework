@@ -67,6 +67,10 @@ class SearchChoiceInput(forms.Widget):
     #: The shortest term the search answers, set by the field; the text box
     #: skips a request for anything shorter.
     min_term_length = 2
+    #: Attributes for the hidden input, which holds the field's value and so is
+    #: what fires `change` when a row is picked. `attrs` go on the text box.
+    #: Assigned whole, never mutated: copies of the widget share the dict.
+    value_attrs: dict[str, str] = {}
 
     @classmethod
     def listbox_id(cls, name: str) -> str:
@@ -82,4 +86,5 @@ class SearchChoiceInput(forms.Widget):
         context["widget"]["search_url"] = self.search_url
         context["widget"]["search_include"] = self.search_include
         context["widget"]["min_term_length"] = self.min_term_length
+        context["widget"]["value_attrs"] = self.value_attrs
         return context

@@ -82,3 +82,31 @@ def test_search_choice_is_picked_with_the_keyboard_only(
             box.press("Enter")
         assert f"parent={picked.pk}" in (submitted.value.post_data or "")
         expect(dialog).to_be_hidden()
+
+
+def test_picking_a_refresh_field_re_renders_the_dialog(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """A search field in refresh_on_change still searches as the user types, and
+    picking an option re-renders the dialog with the pick kept."""
+    host = make_stub("Host")
+    picked = make_stub("Ada Lovelace")
+    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
+    page.get_by_role("link", name="Pick and preview").and_(
+        page.locator("[aria-haspopup='dialog']")
+    ).click()
+    dialog = page.locator("#app-modal")
+    box = dialog.get_by_role("combobox")
+
+    box.press_sequentially("ada")
+    expect(dialog.get_by_role("option")).to_have_count(1)
+    box.press("ArrowDown")
+    box.press("Enter")
+
+    expect(dialog.locator("[data-picked]")).to_have_text("Picked Ada Lovelace")
+    expect(box).to_have_value("Ada Lovelace")
+    expect(box).to_be_focused()
+    expect(dialog.locator("input[name=parent]")).to_have_value(str(picked.pk))
