@@ -108,7 +108,7 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
   as its own group left it. The ids travel in data attributes because the CSP build of Alpine
   passes no arguments. There is no transition: a table row's display cannot animate. One instance wraps the
   table and the card list, so both read the same map. A swap of the region starts a fresh instance,
-  which puts back the groups the reader toggled, remembered per region id for the life of the page;
+  which puts back the groups the reader toggled, remembered per region id until the page is left through htmx;
   a row id the new region lacks is dropped, and an untoggled group takes the table's starting state.
 - The worked examples are `StubChildRowsDataTable` and `StubCollapsedChildRowsDataTable` in
   `tests/stub_panels.py`, with `compact = True` in `StubCompactDataTable`.

@@ -2219,10 +2219,16 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // The groups a reader toggled, by table region id and then row id, kept
-    // for the life of the page so a refresh of the region does not close what
+    // until the page is left, so a refresh of the region does not close what
     // they opened. Only toggled rows are kept: the rest follow the table's own
     // starting state.
     const childRowsMemory = {};
+
+    // Leaving the page for another through htmx drops it, so a page reached
+    // again starts in the table's own state, as a fresh load does.
+    document.addEventListener("htmx:beforeHistorySave", () => {
+        for (const regionId of Object.keys(childRowsMemory)) delete childRowsMemory[regionId];
+    });
 
     // Child rows (cotton/data-table.html). x-data sits on one element that
     // wraps the <table> and the card list, so both layouts read and write the
