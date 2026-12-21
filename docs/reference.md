@@ -757,7 +757,9 @@ fragment opts in to the wide size with `data-modal-size="wide"` on its root.
 - A request whose target is `#app-modal-body` clears the previous fragment and records its
   trigger. When the fragment lands, `appModal` calls `showModal()`. A `closeModal` event on
   `<body>` closes it, which is how a 204 success is seen.
-- Closing returns focus to the trigger, or to `#main-content` when a swap removed it. The dialog
+- Closing returns focus to the trigger, or to `#main-content` when a swap removed it. When the
+  save also refreshes the region that held the trigger, focus goes to the same row's new trigger,
+  matched by its `href`, before the region's anchor. The dialog
   closes before htmx saves history.
 - After each fragment lands, its form's values are the baseline for the dirty-form guard. A dirty
   form held by Esc or `requestClose()` shows the discard prompt.

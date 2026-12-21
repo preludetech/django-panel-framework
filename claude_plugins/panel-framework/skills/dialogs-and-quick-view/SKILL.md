@@ -155,7 +155,9 @@ the height, the scrolling and the sticky header stay the shared rule's.
   native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A 204 never
   swaps, so that event is how a success is seen.
 - Closing returns focus to the recorded trigger, or to `#main-content` when a swap removed the
-  trigger. The dialog also closes before htmx saves history, so Back never reopens it.
+  trigger. When the save also refreshes a table region that replaces the trigger, focus goes to
+  the same row's new trigger (matched by its `href`, within three seconds of the close) before it
+  falls back to the table's anchor. The dialog also closes before htmx saves history, so Back never reopens it.
 - Dirty-form guard. After each fragment lands, the form's values are the baseline, so a field
   edited and changed back reads clean. A dirty form held by Esc or `requestClose()` shows the
   discard prompt in the fragment's place; "Keep editing" brings the form back with everything

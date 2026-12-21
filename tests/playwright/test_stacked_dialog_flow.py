@@ -182,3 +182,36 @@ def test_child_row_groups_the_reader_toggled_survive_a_refresh_of_the_table(
         "aria-expanded", "false"
     )
     expect(table.get_by_text("leaf-one")).to_be_hidden()
+
+
+def test_focus_returns_to_the_row_trigger_after_a_save_refreshes_the_table(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """A save closes the dialog and refreshes the table, which replaces the
+    trigger that opened it; focus lands on the same row's new trigger."""
+    first = make_stub(name="row-a")
+    make_stub(name="row-b")
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+
+    note = _open_notes(page, first)
+    note.fill("kept")
+    page.evaluate(
+        """() => {
+            window.tableSwapped = false;
+            document.body.addEventListener("htmx:afterSettle", (event) => {
+                if (event.detail.target.hasAttribute("data-table-region")) {
+                    window.tableSwapped = true;
+                }
+            });
+        }"""
+    )
+    page.locator("#app-modal").get_by_role("button", name="Save").click()
+
+    expect(page.locator("#app-modal")).to_be_hidden()
+    page.wait_for_function("window.tableSwapped")
+    expect(
+        page.get_by_role("link", name=f"Notes {first.name}").locator("visible=true")
+    ).to_be_focused()

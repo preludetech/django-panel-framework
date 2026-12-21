@@ -388,6 +388,32 @@ function showUnavailableInModal(event) {
     event.detail.swapOverride = "innerHTML";
 }
 
+// The link that opened the dialog a saved change has just closed, by its
+// address, for the refresh that follows. That refresh swaps the link out with
+// its row, and focus goes back to the row's own link in the new region, not to
+// the top of the table. Good for a few seconds only, so a later swap never
+// claims it.
+const RETURN_TRIGGER_WINDOW_MS = 3000;
+let returnTrigger = null;
+
+function rememberReturnTrigger(trigger) {
+    const href = trigger && trigger.getAttribute ? trigger.getAttribute("href") : null;
+    returnTrigger = href ? { href, at: Date.now() } : null;
+}
+
+// The shown link in `region` with the remembered address, once.
+function takeReturnTrigger(region) {
+    const wanted = returnTrigger;
+    returnTrigger = null;
+    if (!wanted || Date.now() - wanted.at > RETURN_TRIGGER_WINDOW_MS) return null;
+    const links = Array.from(region.querySelectorAll("a[href]"));
+    return (
+        links.find(
+            (link) => link.getAttribute("href") === wanted.href && link.offsetParent !== null,
+        ) || null
+    );
+}
+
 // Whether a dialog host (#app-modal or #app-modal-stacked) is open.
 function openModalHost() {
     return Array.from(document.querySelectorAll("#app-modal, #app-modal-stacked")).some(
@@ -704,6 +730,7 @@ document.addEventListener("alpine:init", () => {
                 this._dialog.close();
                 const target = focusableReturnTarget(this._trigger);
                 if (target) target.focus({ preventScroll: true });
+                rememberReturnTrigger(this._trigger);
             });
 
             trackListener(this._handlers, this._dialog, "close", () => {
@@ -2929,6 +2956,11 @@ document.addEventListener("htmx:afterSwap", (event) => {
     if (marked) {
         marked.removeAttribute("data-focus-target");
         marked.focus();
+        return;
+    }
+    const returned = takeReturnTrigger(region);
+    if (returned) {
+        returned.focus();
         return;
     }
     let fallback = region.querySelector("[data-table-anchor]");

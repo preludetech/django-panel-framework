@@ -28,6 +28,7 @@ requires_tailwind_rebuild: false
 
 - A second dialog, `#app-modal-stacked`, that opens over `#app-modal` and leaves it open. `ModalPanelAction.stacked = True` (and `stacked="true"` on `<c-modal-trigger>` and the `c-panel-button-*` wrappers) loads a trigger's fragment into it. Every fragment renders right in either dialog: the server reads the host from the request's `HX-Target` (`panel_framework.modal_host.modal_host_id`, the `{% modal_host %}` tag in `panel_tags`), and the title, after-fields and swap-target ids follow it. `panel_framework.actions.after_fields_id(request)` gives the region id for a host; `AFTER_FIELDS_ID` stays the `#app-modal` value.
 - `partials/modal_dialog.html`, one dialog host that takes `host_id` and `server_html`. `partials/modal_host.html` renders it twice. A host that shadows `modal_host.html` renders it for `app-modal-stacked` as well, or a stacked trigger finds nothing to open.
+- After a dialog's save closes it and refreshes the table region that held its trigger, focus goes to the same row's new trigger (matched by `href`, for up to three seconds after the close) instead of the table's anchor. A trigger the new region lacks falls back to the anchor as before.
 - `childRows` remembers the groups a reader opened or closed, per table region, for the life of the page, and restores them when a refresh swaps the region. A row the new region lacks is forgotten.
 
 ### Changed

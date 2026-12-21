@@ -1602,6 +1602,7 @@ class StubNotesAction(FormPanelAction):
     form_title = "Notes"
     renders_in_footer = False
     after_fields_template = "panel_framework/test_stacked_triggers.html"
+    success_events = ("itemChanged",)
 
     def has_permission(self, ctx: PanelContext) -> bool:
         return True
@@ -1619,7 +1620,7 @@ class StubNotesAction(FormPanelAction):
         }
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
-        return changed_response({})
+        return changed_response(self.get_success_events(self.get_row_object(ctx)))
 
 
 class StubStackedDataTable(StubDataTable):
@@ -1641,6 +1642,7 @@ class StubStackedConfig(RecordingCapabilityConfig, ListViewConfig):
     """The stub list whose rows open a dialog that holds stacked triggers."""
 
     url_name = "stacked-stubs"
+    refresh_events = ("itemChanged",)
     menu_label = "Stacked stubs"
     in_menu = False
     list_view = StubStackedDataTable
