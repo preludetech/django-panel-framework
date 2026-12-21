@@ -201,6 +201,8 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   `get_tabs(request)` to return `ListTab`s and leaves `list_view` unset; see "List section tabs"
   below. `get_back_link(request, instance)` returns the
   `(label, url)` an instance page's back link goes to, or `None` for the section's own list.
+  `get_instance_redirect(request, pk)` handles a row that another one replaced; see "Redirecting
+  a replaced instance" below.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`.
 - `InstanceView`: `get_actions()` returns the actions that belong to the instance as a whole.
   `get_header_actions()` picks which of them the page header draws, all by default.
@@ -227,6 +229,18 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   muted text. Any other value raises `ImproperlyConfigured`.
 - A section with `list_view = None` has no list page: its bare list path is a 404 when
   `in_menu = False`, and raises `ImproperlyConfigured` when the section is still in the menu.
+
+### Redirecting a replaced instance
+
+When `get_instance_view` raises `Http404` on a GET or HEAD, the framework calls
+`ListViewConfig.get_instance_redirect(request, pk)`, which returns the pk to send the request to,
+or `None` (the default) for the 404. It runs after `check_request`. `pk` is the raw URL segment,
+and the host scopes its lookup to what the request may reach.
+
+- The answer is a 302 to the same path with the pk segment replaced, so a tab stays a tab, and the
+  query string is kept. A history restore gets the same 302.
+- Any other htmx request gets a 204 with `HX-Redirect` to the replacement's instance page.
+- Any other method is a 404, as is an unknown tab or action on an instance that exists.
 
 ### Layout inside a panel
 

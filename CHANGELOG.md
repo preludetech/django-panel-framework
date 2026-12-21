@@ -18,6 +18,10 @@ requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
 
+### Added
+
+- `ListViewConfig.get_instance_redirect(request, pk)`, default `None`. A GET or HEAD for an instance that is not there is sent to the pk it returns: a 302 to the same path and query string, or `HX-Redirect` to the replacement's instance page for an htmx request. Other methods stay a 404.
+
 ### Fixed
 
 - A `SearchChoiceField` named in `refresh_on_change` could not be searched: the refresh attributes landed on its text box and replaced the search request. They are now on the hidden input (`SearchChoiceInput.value_attrs`), which fires `change` when an option is picked, and the refresh leaves the typed search term off its query. A host that shadows `search_choice_input.html` renders `widget.value_attrs` on the hidden input.

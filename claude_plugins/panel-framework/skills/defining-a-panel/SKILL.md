@@ -149,6 +149,11 @@ mounted through `panel_framework_view`.
   default), so a view can keep an action reachable while a Settings panel offers it instead.
   `header_refresh_events` names the domain events that make the header (stats and tab counts)
   fetch itself again.
+- `ListViewConfig.get_instance_redirect(request, pk)` returns the pk of the row that replaced a
+  missing one, or `None` for a 404. A GET or HEAD of any path under the old instance then lands on
+  the replacement. Scope the lookup to what the request may reach: `pk` is the raw URL segment.
+  Don't override `get_instance` to serve another row under the old URL. `docs/reference.md`,
+  "Redirecting a replaced instance", has the responses.
 - `StatusBadge` and `HeaderStat`, from `get_status_badge()` and `get_stats()`, feed the header;
   `get_subtitle()` returns one muted line under the heading. `get_document_heading()` returns the
   first segment of the browser tab title: the instance label by default. When it differs from the

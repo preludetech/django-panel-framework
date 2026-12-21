@@ -502,6 +502,17 @@ class ListViewConfig(SectionConfigBase):
         return cls.instance_view(cls.get_instance(request, pk))
 
     @classmethod
+    def get_instance_redirect(cls, request: HttpRequest, pk: str) -> str | None:
+        """The pk of the row that replaced the one `pk` names, or None.
+
+        Asked when `get_instance_view` raises Http404 on a GET or HEAD, after
+        `check_request` has passed. `pk` is the raw, visitor-supplied URL
+        segment, and the host scopes the lookup to what this request may reach:
+        answering for a row outside that reach would disclose it.
+        """
+        return None
+
+    @classmethod
     def get_instance(cls, request: HttpRequest, pk: str) -> Model:
         """The row `pk` names, once check_access has passed it. The instance
         page and, for a section with no instance pages, the quick view both
@@ -772,6 +783,61 @@ def _pick_tab(tabs: list[ListTab], parts: list[str]) -> tuple[ListTab, int]:
     raise Http404(f"Unknown tab '{parts[2]}'")
 
 
+class _InstanceMoved(Exception):
+    """The instance a GET asked for has a replacement. Not an Http404, so it
+    passes the handling of missing pages on its way to the view."""
+
+    def __init__(self, pk: str) -> None:
+        super().__init__(pk)
+        self.pk = pk
+
+
+def _find_instance_view(
+    request: HttpRequest, section: type[ListViewConfig], pk: str
+) -> InstanceView:
+    """The instance view for `pk`. A missing instance that has a replacement
+    raises _InstanceMoved."""
+    try:
+        return section.get_instance_view(request, pk)
+    except Http404:
+        if request.method in ("GET", "HEAD"):
+            # Nothing is looked up for a request the section would turn away.
+            section.check_request(request)
+            moved_to = section.get_instance_redirect(request, pk)
+            if moved_to is not None:
+                raise _InstanceMoved(moved_to) from None
+        raise
+
+
+def _moved_response(
+    request: HttpRequest, url_name: str, parts: list[str], pk: str
+) -> HttpResponse:
+    """Send a request for `parts` to the same place on the instance `pk`."""
+    extra_url_kwargs: dict[str, str] = getattr(request, "panel_url_kwargs", {})
+
+    def url_of(path_parts: list[str]) -> str:
+        return reverse(
+            url_name,
+            kwargs={"path_string": "/".join(path_parts), **extra_url_kwargs},
+        )
+
+    # htmx ignores HX-Redirect while restoring history, where it asks for a page.
+    if (
+        request.headers.get("HX-Request") == "true"
+        and request.headers.get("HX-History-Restore-Request") != "true"
+    ):
+        # A fragment of the old page has nowhere to go on the new one, so the
+        # whole instance page loads.
+        response = HttpResponse(status=204)
+        response["HX-Redirect"] = url_of([parts[0], pk])
+        return response
+    url = url_of([parts[0], pk, *parts[2:]])
+    if query := request.META.get("QUERY_STRING"):
+        url = f"{url}?{query}"
+    # A 302, not a 301: the replacement can itself be replaced later.
+    return HttpResponseRedirect(url)
+
+
 def _bind_root(
     request: HttpRequest,
     section: SectionConfig,
@@ -843,7 +909,7 @@ def _bind_root(
             table.cell_context = section.get_cell_context(request)
             table.config = section
             return table, None, consumed
-        instance_view = section.get_instance_view(request, parts[1])
+        instance_view = _find_instance_view(request, section, parts[1])
         instance_view.section = section
         instance_base_url = f"{section_url}/{parts[1]}"
         return (
@@ -2374,6 +2440,8 @@ def _panel_view(
                         request, resolved.panel.ctx.page_url
                     )
                 result = _handle_action(request, resolved.action, resolved.panel)
+        except _InstanceMoved as moved:
+            return _vary_on_htmx(_moved_response(request, url_name, parts, moved.pk))
         except Http404:
             # htmx drops a bare 404, so a fragment the page offered would
             # silently do nothing once its object left the user's scope, or
