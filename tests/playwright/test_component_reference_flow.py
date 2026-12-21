@@ -93,6 +93,16 @@ def test_component_reference_flow(
     assert box is not None
     assert box["width"] > 50
 
+    # In a narrow container the file card's button wraps below the name, which keeps
+    # a readable width.
+    narrow_card = page.locator("#file-card-default .w-60 [data-file-card]")
+    name_box = narrow_card.locator("p").first.bounding_box()
+    button_box = narrow_card.locator("a").bounding_box()
+    assert name_box is not None
+    assert button_box is not None
+    assert name_box["width"] > 120
+    assert button_box["y"] >= name_box["y"] + name_box["height"]
+
     # Buttons of one size are one height whatever their variant: the secondary
     # outline is drawn inside its box instead of adding to it.
     page.set_viewport_size({"width": 1920, "height": 1080})

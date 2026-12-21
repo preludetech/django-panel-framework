@@ -5,7 +5,8 @@ one line each, with its link button at the end. views/_main_base.html draws them
 header band, at the top of the canvas, inside #main-content, so every swap of the page
 content redraws them. Each is announced as a status, never an alert, so a notice is not
 re-announced assertively on every navigation. With no notices nothing renders, so
-the canvas keeps its own spacing. data-panel-box marks the group as a box on the canvas.
+the canvas keeps its own spacing. The button's negative margin keeps a notice one text
+line tall, so the callout's icon sits level with the text. data-panel-box marks the group as a box on the canvas.
 {% endcomment %}
 {% shell_notices request as notices %}
 {% if notices %}
@@ -15,7 +16,7 @@ the canvas keeps its own spacing. data-panel-box marks the group as a box on the
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 <p class="min-w-0 wrap-anywhere">{{ notice.text }}</p>
                 {% if notice.link_url and notice.link_label %}
-                    <c-panel-button variant="secondary" size="small" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
+                    <c-panel-button variant="secondary" size="small" class="-my-1" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
                 {% endif %}
             </div>
         </c-panel-callout>
