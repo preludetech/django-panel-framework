@@ -88,3 +88,11 @@ def test_the_docked_sidebar_fills_its_row_after_the_content_grows(
     assert box is not None
     assert grid_bottom < 800, "the page must stay shorter than the viewport"
     assert box["y"] + box["height"] == pytest.approx(grid_bottom, abs=0.5)
+    # A page that fits needs no gap: one worked out while its content was
+    # still loading left the sidebar short of its row for a frame.
+    assert (
+        sidebar.evaluate(
+            "el => getComputedStyle(el).getPropertyValue('--sidebar-bottom-gap')"
+        )
+        == "0px"
+    )

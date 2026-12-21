@@ -301,19 +301,25 @@ document.addEventListener("alpine:init", () => {
         },
         // Keep --sidebar-bottom-gap at how far the grid's bottom sits above
         // the viewport's, so the docked panel shrinks as a footer scrolls
-        // into view instead of being pushed up under the header. Content
-        // that loads after init moves the grid's bottom without a scroll or
-        // resize, and a stale gap would leave the panel short of its row, so
-        // a resize of the grid or the page syncs at once, before paint.
+        // into view instead of being pushed up under the header. A grid
+        // that fits below --sidebar-top needs no gap, since the panel's 100%
+        // cap already ends it with its row; leaving it at 0 there means a
+        // short page whose content is still loading never shrinks the panel
+        // and scrolls its body. Content that loads after init moves the
+        // grid's bottom without a scroll or resize, so a resize of the grid
+        // or the page syncs at once, before paint.
         _watchSidebarBottom() {
             const grid = this.dialog.parentElement;
             let queued = false;
             const sync = () => {
                 queued = false;
-                const gap = Math.max(
-                    0,
-                    window.innerHeight - grid.getBoundingClientRect().bottom,
-                );
+                const rect = grid.getBoundingClientRect();
+                const top =
+                    parseFloat(getComputedStyle(this.$el).getPropertyValue("--sidebar-top")) || 0;
+                const gap =
+                    rect.height > window.innerHeight - top
+                        ? Math.max(0, window.innerHeight - rect.bottom)
+                        : 0;
                 this.$el.style.setProperty("--sidebar-bottom-gap", gap + "px");
             };
             this._bottomGapHandler = () => {
