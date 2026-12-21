@@ -56,3 +56,35 @@ def test_the_docked_sidebar_stays_below_its_top_at_the_page_bottom(
     assert box["y"] + box["height"] <= footer_box["y"] + 0.5, (
         "the sidebar overlaps the footer"
     )
+
+
+def test_the_docked_sidebar_fills_its_row_after_the_content_grows(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> None:
+    """Content that loaded after the page grew the grid without a scroll, so
+    the sidebar kept the height it had worked out from the shorter grid and
+    ended short of its row, scrolling its own body."""
+    make_stub(name="row-00")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(live_server.url + _LIST_PATH)
+    sidebar = page.locator("dialog[data-shell-navigation]")
+    expect(sidebar).to_be_visible()
+
+    page.evaluate(
+        "() => {"
+        " const block = document.createElement('div');"
+        " block.style.height = '100px';"
+        " document.getElementById('interface-main').append(block);"
+        "}"
+    )
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+
+    grid_bottom = sidebar.evaluate(
+        "el => el.parentElement.getBoundingClientRect().bottom"
+    )
+    box = sidebar.bounding_box()
+    assert box is not None
+    assert grid_bottom < 800, "the page must stay shorter than the viewport"
+    assert box["y"] + box["height"] == pytest.approx(grid_bottom, abs=0.5)

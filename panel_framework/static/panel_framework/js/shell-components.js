@@ -129,6 +129,7 @@ document.addEventListener("alpine:init", () => {
         _refocusAfterHtmxNav: false,
         _afterSwapHandler: null,
         _bottomGapHandler: null,
+        _bottomGapObserver: null,
         triggerEl: null,
         init() {
             // Only this panel's own dialog, never an enclosing panel's. $refs
@@ -300,7 +301,10 @@ document.addEventListener("alpine:init", () => {
         },
         // Keep --sidebar-bottom-gap at how far the grid's bottom sits above
         // the viewport's, so the docked panel shrinks as a footer scrolls
-        // into view instead of being pushed up under the header.
+        // into view instead of being pushed up under the header. Content
+        // that loads after init moves the grid's bottom without a scroll or
+        // resize, and a stale gap would leave the panel short of its row, so
+        // a resize of the grid or the page syncs at once, before paint.
         _watchSidebarBottom() {
             const grid = this.dialog.parentElement;
             let queued = false;
@@ -319,12 +323,16 @@ document.addEventListener("alpine:init", () => {
             };
             window.addEventListener("scroll", this._bottomGapHandler, { passive: true });
             window.addEventListener("resize", this._bottomGapHandler);
+            this._bottomGapObserver = new ResizeObserver(sync);
+            this._bottomGapObserver.observe(grid);
+            this._bottomGapObserver.observe(document.documentElement);
             sync();
         },
         destroy() {
             if (this._bottomGapHandler) {
                 window.removeEventListener("scroll", this._bottomGapHandler);
                 window.removeEventListener("resize", this._bottomGapHandler);
+                this._bottomGapObserver.disconnect();
             }
             if (this._mq && this._mqHandler) {
                 this._mq.removeEventListener("change", this._mqHandler);
