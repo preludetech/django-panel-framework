@@ -15,6 +15,7 @@ from django.utils.safestring import SafeString
 from panel_framework.actions import PanelAction
 from panel_framework.context import PanelContext
 from panel_framework.initials import name_initials
+from panel_framework.modal_host import modal_host_id
 from panel_framework.panels import Panel
 from panel_framework.row_keys import RowKey
 from panel_framework.scoping import ScopeSwitcher, scope_switcher
@@ -27,6 +28,13 @@ register = template.Library()
 TONES = frozenset({"success", "warning", "error", "info", "muted"})
 HEADING_LEVELS = frozenset({"1", "2", "3", "4", "5", "6"})
 OFF_FLAG_STRINGS = frozenset({"", "false", "0", "none"})
+
+
+@register.simple_tag(takes_context=True)
+def modal_host(context: template.Context) -> str:
+    """The id of the dialog the fragment being rendered lands in: `app-modal`,
+    or `app-modal-stacked` when the request came from that dialog."""
+    return modal_host_id(context.get("request"))
 
 
 @register.filter

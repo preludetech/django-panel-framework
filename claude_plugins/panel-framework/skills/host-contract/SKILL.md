@@ -44,8 +44,8 @@ gives. Three things in it are not optional:
   htmx swap of the page.
 
 The framework's scripts find elements by id, so a host does not reuse `#interface-main`,
-`#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`, `#page-title`, `#shell-notices`, `#app-modal`,
-`#app-modal-body`, `#quick-view*`, `#scope-announcer`, `#scope-switcher`, `#toast-region-polite` or
+`#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`, `#page-title`, `#shell-notices`, `#app-modal*`,
+`#quick-view*`, `#scope-announcer`, `#scope-switcher`, `#toast-region-polite` or
 `#toast-region-assertive`.
 
 A host with its own base document sets `PANEL_FRAMEWORK_SHELL_PARENT` to that template (for example

@@ -7,6 +7,34 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/modal-header.html
+  - cotton/modal-trigger.html
+  - panel_framework/modal/confirm.html
+  - panel_framework/modal/form.html
+  - panel_framework/partials/modal_host.html
+  - panel_framework/partials/modal_dialog.html
+  - panel_framework/partials/modal_trigger.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- A second dialog, `#app-modal-stacked`, that opens over `#app-modal` and leaves it open. `ModalPanelAction.stacked = True` (and `stacked="true"` on `<c-modal-trigger>` and the `c-panel-button-*` wrappers) loads a trigger's fragment into it. Every fragment renders right in either dialog: the server reads the host from the request's `HX-Target` (`panel_framework.modal_host.modal_host_id`, the `{% modal_host %}` tag in `panel_tags`), and the title, after-fields and swap-target ids follow it. `panel_framework.actions.after_fields_id(request)` gives the region id for a host; `AFTER_FIELDS_ID` stays the `#app-modal` value.
+- `partials/modal_dialog.html`, one dialog host that takes `host_id` and `server_html`. `partials/modal_host.html` renders it twice. A host that shadows `modal_host.html` renders it for `app-modal-stacked` as well, or a stacked trigger finds nothing to open.
+- `childRows` remembers the groups a reader opened or closed, per table region, for the life of the page, and restores them when a refresh swaps the region. A row the new region lacks is forgotten.
+
+### Changed
+
+- `appModal` runs one instance per dialog and reads every id from its own element. A `closeModal` from inside a dialog closes that one, and one from outside both closes `#app-modal`. Esc acts on the dialog on top, and a dirty `#app-modal` under a clean stacked one shows no discard prompt. A hand-written dialog template that names `app-modal-body` or `app-modal-title` in an id or an `hx-target` builds it from `{% modal_host %}` to render in the stacked dialog; one that does not keeps working in `#app-modal`.
+- `<c-modal-header>`'s `title_id` defaults to `<host>-title`, which is `app-modal-title` outside the stacked dialog. A 404 "unavailable" fragment in either dialog swaps into that dialog. The bulk-run poll waits while either is open.
+
 ## [0.32.0] - 2026-12-22
 
 ```yaml

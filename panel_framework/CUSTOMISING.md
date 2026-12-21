@@ -191,7 +191,7 @@ What each part is for:
 
 The framework's scripts and fragments find these elements by id. Don't reuse one in your markup:
 `#interface-main`, `#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`,
-`#page-title`, `#app-modal`, `#app-modal-body`, `#quick-view*`, `#scope-announcer`,
+`#page-title`, `#app-modal*`, `#quick-view*`, `#scope-announcer`,
 `#toast-region-polite`, `#toast-region-assertive`.
 
 ### Use your own base document
@@ -272,6 +272,17 @@ The side-panel layout rules live in `css/side_panel.css`. `css/shell.css` import
 `write_panel_framework_css` imports it into your own build (see below), so the navigation lays out
 the same either way.
 
+## The stacked dialog
+
+The modal host renders two dialogs, `#app-modal` and `#app-modal-stacked`, from
+`partials/modal_dialog.html` (which takes `host_id`). A trigger opens its fragment in the stacked
+one, over the dialog that holds it and leaving that open, when `ModalPanelAction.stacked = True` or
+the trigger carries `stacked="true"` (`<c-modal-trigger>`, and the `c-panel-button-*` wrappers
+forward it). The stacked dialog is for one level; it never opens a third. A shell that includes
+`modal_host.html` gets both. A project that shadows it renders the partial twice, with `host_id`
+`app-modal` (and `server_html`, the fragment the server renders open when JavaScript is off) and
+`app-modal-stacked`.
+
 ## Dialogs without JavaScript
 
 With JavaScript off, a dialog's URL renders the page it opened over with the dialog open, and its
@@ -289,14 +300,19 @@ status. An htmx POST is unchanged.
 A hand-written dialog template loads `return_url_tags`:
 
 ```django
-{% load return_url_tags %}{% panel_return_url as return_url %}
+{% load return_url_tags panel_tags %}{% panel_return_url as return_url %}
 <c-modal-header close_href="{{ return_url }}">Rename</c-modal-header>
-<form method="post" action="{{ action_url }}" hx-post="{{ action_url }}" hx-target="#app-modal-body">
+<form method="post" action="{{ action_url }}" hx-post="{{ action_url }}" hx-target="#{% modal_host %}-body">
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     ...
 </form>
 ```
+
+`{% modal_host %}` (from `panel_tags`) is the id of the dialog the response lands in, `app-modal` or
+`app-modal-stacked`, read from the request's `HX-Target`. A template that names the dialog's body
+or title in an id or a target builds it from the tag, so the same fragment renders right in either
+dialog. `<c-modal-header>` already does.
 
 `panel_return_url` is empty for an htmx render, so the links and the field vanish there. For a link
 that opens a dialog, `{% url_with_return_url url as trigger_url %}` appends the current page as
@@ -310,7 +326,7 @@ option). The focus and the caret stay on the field the user was in, not the firs
 
 A form dialog can show a region after its fields that a field's change refreshes alone. Set
 `after_fields_template` on the `FormPanelAction` and `modal/form.html` renders it after the fields,
-in `<div id="app-modal-after-fields" aria-live="polite">` (`AFTER_FIELDS_ID`), with the dialog's
+in `<div id="app-modal-after-fields" aria-live="polite">` (`AFTER_FIELDS_ID`; `app-modal-stacked-after-fields` in the stacked dialog), with the dialog's
 context plus whatever `get_after_fields_context(ctx, form)` returns. Set `refresh_scope =
 "after_fields"` and a `refresh_on_change` field targets and selects that region with an `outerHTML`
 swap, so the fields keep their values and the focus. The refresh GET binds the form to the query

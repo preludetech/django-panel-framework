@@ -30,6 +30,7 @@ from django.template.loader import render_to_string
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
+from panel_framework.modal_host import modal_host_id
 from panel_framework.return_url import validated_return_url
 from panel_framework.row_keys import RowKey
 from panel_framework.widgets import (
@@ -92,6 +93,12 @@ REFRESH_SUBMIT_NAME = "__refresh"
 #: The id of the region a `FormPanelAction` renders after its fields when it has an
 #: `after_fields_template`. A `refresh_scope` of `"after_fields"` swaps this element alone.
 AFTER_FIELDS_ID = "app-modal-after-fields"
+
+
+def after_fields_id(request: HttpRequest | None) -> str:
+    """The after-fields region's id in the dialog the request lands in.
+    `AFTER_FIELDS_ID` is the `#app-modal` value."""
+    return f"{modal_host_id(request)}-after-fields"
 
 
 def _model_capability(model: type[Model] | Model, verb: str) -> str:
@@ -408,6 +415,13 @@ class ModalPanelAction(PanelAction):
     """An action whose button opens its fragment in the app modal."""
 
     trigger_template_name = "panel_framework/partials/modal_trigger.html"
+    #: Opens the fragment in the dialog stacked above `#app-modal` instead of in
+    #: it, so a trigger inside an open dialog leaves that dialog open under the
+    #: new one. Every fragment renders right in either dialog.
+    stacked: bool = False
+
+    def get_trigger_context(self, ctx: PanelContext) -> dict[str, object]:
+        return {**super().get_trigger_context(ctx), "stacked": self.stacked}
 
 
 def _page_redirect(ctx: PanelContext) -> HttpResponse:
@@ -542,14 +556,17 @@ class FormPanelAction(ModalPanelAction):
         works."""
         url = self.get_action_url(ctx)
         if self.refresh_scope == "after_fields":
-            selector = f"#{AFTER_FIELDS_ID}"
+            selector = f"#{after_fields_id(ctx.request)}"
             target = {
                 "hx-target": selector,
                 "hx-select": selector,
                 "hx-swap": "outerHTML",
             }
         else:
-            target = {"hx-target": "#app-modal-body", "hx-swap": "innerHTML"}
+            target = {
+                "hx-target": f"#{modal_host_id(ctx.request)}-body",
+                "hx-swap": "innerHTML",
+            }
         for name in self.refresh_on_change:
             form.fields[name].widget.attrs.update(
                 {
@@ -576,7 +593,8 @@ class FormPanelAction(ModalPanelAction):
         row a row-scoped action acts on, so a search is answered by the action
         that holds the dialog."""
         url = self.get_action_url(ctx)
-        include = f"#app-modal-body [name='{self.row_param}']" if self.row_param else ""
+        body = f"#{modal_host_id(ctx.request)}-body"
+        include = f"{body} [name='{self.row_param}']" if self.row_param else ""
         for field in form.fields.values():
             if isinstance(field, SearchChoiceField):
                 widget = cast(SearchChoiceInput, field.widget)
@@ -637,7 +655,7 @@ class FormPanelAction(ModalPanelAction):
             after_fields = {
                 **self.get_after_fields_context(ctx, form),
                 "after_fields_template": self.after_fields_template,
-                "after_fields_id": AFTER_FIELDS_ID,
+                "after_fields_id": after_fields_id(ctx.request),
             }
         return {
             **after_fields,

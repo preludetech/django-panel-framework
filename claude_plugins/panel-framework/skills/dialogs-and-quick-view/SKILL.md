@@ -172,6 +172,29 @@ the height, the scrolling and the sticky header stay the shared rule's.
 - `#app-modal-status` is a polite live region inside the dialog, outside the body, where a result
   that replaces the body is announced. A host that shadows the modal host keeps it.
 
+### The stacked dialog
+
+`#app-modal-stacked` is a second `<dialog>` beside `#app-modal`, from the same partial
+(`partials/modal_dialog.html`), with `-body`, `-status`, `-title` and `-discard-title` ids of its own.
+A trigger with `stacked` set (`ModalPanelAction.stacked = True`, or `stacked="true"` on
+`<c-modal-trigger>` and the `c-panel-button-*` wrappers) loads its fragment into
+`#app-modal-stacked-body`, over the dialog that holds the trigger, which stays open. Use it for a
+dialog opened from inside another that must not lose it, such as a form over a preview. It is for
+one level: nothing opens a third.
+
+- The server reads which host a response lands in from the request's `HX-Target`
+  (`panel_framework.modal_host.modal_host_id`, the `{% modal_host %}` tag). Every fragment (form,
+  confirm, 422, denied, unavailable) renders right in either host with ids that never repeat, and an
+  action URL opened as a page with JavaScript off still renders into `#app-modal`.
+- One `appModal` instance runs per dialog and reads every id from its own element. A `closeModal`
+  from inside a dialog closes that dialog; one from outside both closes `#app-modal`. Esc, the close
+  control and a backdrop click act on the stacked dialog when it is open, and the dialog under it
+  ignores them. A dirty parent under a clean stacked dialog shows no prompt.
+- Focus returns to the trigger that opened the stacked dialog, which sits in the parent.
+- A 404 "unavailable" fragment in the stacked dialog swaps into it and leaves the parent as it was.
+- A host that shadows `modal_host.html` renders `partials/modal_dialog.html` twice, with
+  `host_id` `app-modal` and `app-modal-stacked`.
+
 ### The 422 re-render and focus
 
 A validation error returns HTTP 422 with the form re-rendered, and htmx swaps it into the body. A

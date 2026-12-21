@@ -1,0 +1,23 @@
+{% comment %}
+One dialog host. Context: host_id (`app-modal` or `app-modal-stacked`) and
+server_html, the fragment the server renders into it already open, for an
+action URL opened as a page with JavaScript off. The body, status region,
+title and discard-prompt title ids all derive from host_id, so two hosts on a
+page never share an id.
+{% endcomment %}
+<dialog id="{{ host_id }}"
+        {% if server_html %}open data-server-open aria-modal="true"{% endif %}
+        x-data="appModal"
+        aria-labelledby="{{ host_id }}-title"
+        class="modal-backdrop-host panel-surface rounded-t-2xl border border-border text-on-surface shadow-xl max-sm:border-b-0 sm:rounded-lg">
+    {% include "panel_framework/partials/discard_prompt.html" with title_id=host_id|add:"-discard-title" %}
+    {% comment %}
+    A fragment that replaces the body while the dialog is open (a bulk
+    result) announces through this region. It sits inside the dialog because
+    a modal dialog makes the rest of the page inert, live regions included,
+    and outside the body so the swap updates its contents rather than
+    rebuilding it, which some screen readers never announce.
+    {% endcomment %}
+    <div id="{{ host_id }}-status" role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+    <div id="{{ host_id }}-body">{% if server_html %}{{ server_html }}{% endif %}</div>
+</dialog>

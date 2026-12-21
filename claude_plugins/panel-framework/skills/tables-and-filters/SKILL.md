@@ -106,9 +106,10 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
   group's chevron names its own row in `data-row`, and a child row names every group above it in
   `data-parents`, so closing a group hides all its descendants and reopening it restores each one
   as its own group left it. The ids travel in data attributes because the CSP build of Alpine
-  passes no arguments. There is no transition: a table row's display cannot animate. A swap of the
-  region starts a fresh instance in the starting state. The table and the card list below `md` each
-  carry their own `x-data` and share nothing.
+  passes no arguments. There is no transition: a table row's display cannot animate. One instance wraps the
+  table and the card list, so both read the same map. A swap of the region starts a fresh instance,
+  which puts back the groups the reader toggled, remembered per region id for the life of the page;
+  a row id the new region lacks is dropped, and an untoggled group takes the table's starting state.
 - The worked examples are `StubChildRowsDataTable` and `StubCollapsedChildRowsDataTable` in
   `tests/stub_panels.py`, with `compact = True` in `StubCompactDataTable`.
 

@@ -278,7 +278,7 @@ rule that no two buttons in a row share a bare verb.
   answer a POST carrying it with the dialog re-rendered, bound, no errors, status 200. A form that
   includes `partials/form.html` itself passes `refresh_fields` and `refresh_name`.
 - A form dialog shows a region after its fields with `after_fields_template`, rendered in
-  `#app-modal-after-fields` (`panel_framework.actions.AFTER_FIELDS_ID`, `aria-live="polite"`) with the dialog's context plus
+  `#app-modal-after-fields` (`panel_framework.actions.AFTER_FIELDS_ID`; `#app-modal-stacked-after-fields` in the stacked dialog, `aria-live="polite"`) with the dialog's context plus
   `get_after_fields_context(ctx, form)`. With `refresh_scope = "after_fields"` a `refresh_on_change`
   field refreshes only that region (`hx-target` and `hx-select` the region, `hx-swap="outerHTML"`):
   the fields, their values and the focus stay. The refresh GET binds the form to the query valid or
