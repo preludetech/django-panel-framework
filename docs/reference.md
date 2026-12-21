@@ -9,7 +9,7 @@ All optional.
 | `BULK_BACKGROUND_THRESHOLD` | `250` | A bulk action over more objects than this runs in a background task. |
 | `PANEL_TABLE_PAGE_SIZE` | `10` | Rows per page for a table with no `page_size` of its own. |
 | `PANEL_FRAMEWORK_SITE_RESOLVER` | `panel_framework.sites.current_site_or_none` | Dotted path of a callable that takes the request and returns its `Site`, or `None`. A project serving several sites from one process must set its own. |
-| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a callout banner, announced as a status, above the page title on every shell page, and is redrawn with the page content on htmx navigation. Unset draws nothing. |
+| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a one-line callout, announced as a status, under the page title at the top of the canvas on every shell page, and is redrawn with the page content. Unset draws nothing. |
 
 ## Host requirements
 
@@ -876,6 +876,10 @@ Framework templates draw controls with the package's primitives: `panel-button`,
 `panel-datetime`, `panel-time-since`, `panel-pagination`, `panel-dropdown-menu`, `panel-icon` and `panel-page`.
 Every anchor is a control: `c-panel-person-link` links a person, `c-panel-back-link` goes back, and
 `c-panel-button` with `variant="link"` is a text action.
+
+`c-panel-file-card` shows one file a record carries: `name`, `file_format` ("PDF"), `size` ("24 KB")
+and `href`, which adds the Download button. Without `href`, `note` says why the file cannot be
+downloaded.
 
 `c-panel-page` takes `width`: `wide` (the default) is `max-w-7xl` and `narrow` is `max-w-4xl`. `full`
 sets no maximum width, for a page whose content sets its own widths, such as one holding an

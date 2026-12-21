@@ -1,0 +1,28 @@
+<c-vars name="" file_format="" size="" href="" note="" />
+
+{% comment %}
+File card — one file a record carries: its format, name and size, and the button
+that downloads it.
+
+Attributes:
+  name         The file's name (required).
+  file_format  A short label for the kind of file, such as "PDF" (default "File").
+  size         The size in words, such as "24 KB" (default none).
+  href         Where the file downloads from. Given: a Download button at the end.
+               The view answers with Content-Disposition: attachment, so the page stays.
+  note         A few words on why the file cannot be downloaded, shown under the
+               name when there is no href, such as "No longer available".
+
+Several cards sit in a <div class="flex flex-wrap gap-3">. A card fills a narrow
+container and stops at max-w-sm in a wide one.
+{% endcomment %}
+
+<div class="flex w-full max-w-sm items-center gap-3 rounded-md border border-border bg-surface p-3" data-file-card {{ attrs }}>
+    <span class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2 text-xs font-semibold text-muted">{{ file_format|default:"File" }}</span>
+    <div class="min-w-0 grow">
+        <p class="font-medium wrap-anywhere">{{ name }}</p>
+        {% if size %}<p class="text-sm text-muted">{{ size }}</p>{% endif %}
+        {% if note and not href %}<p class="text-sm text-muted">{{ note }}</p>{% endif %}
+    </div>
+    {% if href %}<c-panel-button variant="secondary" size="small" icon_left="download" class="shrink-0" :href="href" aria_label="Download {{ name }}">Download</c-panel-button>{% endif %}
+</div>

@@ -82,9 +82,11 @@ two framework scripts itself.
 
 `PANEL_FRAMEWORK_SHELL_NOTICES` is the dotted path of a callable that takes the request and returns
 a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None,
-link_url=None)`. The default is `None`: nothing renders. The shell draws each notice as a callout
-banner (each announced as `role="status"`, even an error one) inside `#shell-notices`, which has the page content's horizontal inset, above `#page-title`, and the navigation response
-swaps that region out of band so a notice appears or goes away with the page content. The callable
+link_url=None)`. The default is `None`: nothing renders. Each notice is a one-line callout
+(announced as `role="status"`, even an error one) in `#shell-notices`, under the header band at the
+top of the canvas. It is part of `#main-content`, so it appears or goes away with the page content.
+Keep the text to one short sentence, and return nothing for a page that already shows the same fact
+beside the thing it is about. The callable
 runs on every shell page and navigation, so it keeps to one cheap query. A path that cannot be
 imported or is not callable raises `ImproperlyConfigured` when resolved; no system check covers it.
 

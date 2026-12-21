@@ -1,7 +1,8 @@
-"""The shell notices a host supplies: banners above the page title."""
+"""The shell notices a host supplies: callouts under the page title."""
 
 from __future__ import annotations
 
+import lxml.html
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
@@ -15,50 +16,47 @@ PLAIN = "tests.shell_notice_providers.plain_notice"
 PATH = "stubs"
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
-OOB_WRAPPER = 'hx-swap-oob="true"'
+NOTICES = '//*[@id="main-content"]//*[@id="shell-notices"]'
 
 
 def _html(**kwargs: object) -> str:
     return str(fetch(PATH, **kwargs).content, "utf-8")
 
 
+def _notices(**kwargs: object) -> list[lxml.html.HtmlElement]:
+    return lxml.html.fromstring(_html(**kwargs)).xpath(NOTICES)
+
+
 def test_unset_setting_renders_no_notice() -> None:
-    assert "Mailbox needs reconnecting." not in _html()
+    assert _notices() == []
 
 
-def test_full_page_shows_the_notice_with_its_link(settings: SettingsWrapper) -> None:
-    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    html = _html()
-    assert 'id="shell-notices" role="status"' in html
-    assert "Mailbox needs reconnecting." in html
-    assert 'href="/test-panel/tabbed/tabbed"' in html
-
-
-def test_notice_sits_above_the_page_title(settings: SettingsWrapper) -> None:
-    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    html = _html()
-    assert html.index('id="shell-notices"') < html.index('id="page-title"')
-
-
-def test_navigation_response_swaps_the_notice_out_of_band(
-    settings: SettingsWrapper,
+@pytest.mark.parametrize(
+    "request_kwargs",
+    [{}, {"htmx": True, "hx_target": "main-content"}],
+    ids=["full-page", "navigation"],
+)
+def test_the_notice_shows_once_in_the_page_content(
+    settings: SettingsWrapper, request_kwargs: dict[str, object]
 ) -> None:
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    html = _html(htmx=True, hx_target="main-content")
-    assert OOB_WRAPPER in html
-    assert "Mailbox needs reconnecting." in html
+    [notices] = _notices(**request_kwargs)
+    assert notices.xpath("string(.//p)").strip() == "Mailbox needs reconnecting."
+    assert notices.xpath(".//a/@href") == ["/test-panel/tabbed/tabbed"]
 
 
-def test_navigation_response_clears_the_notice_when_none_apply() -> None:
-    html = _html(htmx=True, hx_target="main-content")
-    assert OOB_WRAPPER in html
+def test_the_notice_sits_under_the_page_heading(settings: SettingsWrapper) -> None:
+    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
+    [notices] = _notices()
+    assert notices.xpath("preceding::h1")
+    assert "panel-canvas" in notices.getparent().get("class").split()
 
 
 def test_notice_without_a_link_renders_text_only(settings: SettingsWrapper) -> None:
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = PLAIN
-    html = _html()
-    assert "Maintenance tonight." in html
-    assert "Reconnect" not in html
+    [notices] = _notices()
+    assert notices.text_content().strip() == "Maintenance tonight."
+    assert notices.xpath(".//a") == []
 
 
 def test_resolves_the_callable_to_notices(settings: SettingsWrapper) -> None:
@@ -86,26 +84,13 @@ def test_bad_path_raises_improperly_configured(
 def test_error_notice_is_announced_as_status_not_alert(
     settings: SettingsWrapper,
 ) -> None:
-    """An error banner used to carry role="alert" inside the status wrapper."""
+    """An error callout is an alert by default, which would interrupt on every navigation."""
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    html = _html()
-    banner = html[html.index('id="shell-notices"') : html.index('id="page-title"')]
-    assert 'role="alert"' not in banner
-    assert banner.count('role="status"') == 2
+    [notices] = _notices()
+    assert notices.xpath(".//@role") == ["status"]
 
 
 def test_notice_link_button_is_small(settings: SettingsWrapper) -> None:
-    """The banner's link button used to render full size (size="sm" is unknown)."""
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    html = _html()
-    banner = html[html.index('id="shell-notices"') : html.index('id="page-title"')]
-    assert "panel-btn-sm" in banner
-
-
-def test_notice_wrapper_shares_the_page_content_inset(
-    settings: SettingsWrapper,
-) -> None:
-    """The banner wrapper used to have no horizontal inset, so it ran wider than the title."""
-    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    html = _html()
-    assert 'id="shell-notices" role="status" class="px-4 sm:px-6 lg:px-8"' in html
+    [notices] = _notices()
+    assert "panel-btn-sm" in notices.xpath("string(.//a/@class)").split()

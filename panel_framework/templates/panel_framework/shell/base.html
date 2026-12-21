@@ -61,7 +61,6 @@ so a host changes it four ways:
 
             <main id="interface-main"{% if main.server_modal_html %} inert{% endif %} class="flex-1 min-w-0 {% block main_class %}{% endblock main_class %}">
                 {% block content_header %}
-                    {% include "panel_framework/partials/shell_notices.html" with request=request only %}
                     {% include "panel_framework/partials/page_title.html" %}
                 {% endblock content_header %}
                 {% block content %}

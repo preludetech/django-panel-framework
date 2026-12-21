@@ -87,7 +87,11 @@ rule that no two buttons in a row share a bare verb.
   both.
 - A callout sits inside a card, a dialog body, a sheet or the quick view, never on the canvas.
   The one exception is a shell notice: `PANEL_FRAMEWORK_SHELL_NOTICES` draws the host's page-wide
-  banners as callouts in `#shell-notices` above the page title, with an optional link button.
+  notices as one-line callouts in `#shell-notices`, under the page title and tabs at the top of the
+  canvas, with an optional link button. Nothing sits above the page title.
+- A callout says something that is still true (a connection is down). A toast says what just
+  happened (saved, sent) and goes away. A notice about one record goes in that record's row or
+  card, and a shell notice is not repeated on the page that already shows it there.
 - A sentence that stands in for panel content the viewer may not see ("Question detail is hidden:
   …") is a plain `<p>` in the panel body, not a callout.
 - A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its

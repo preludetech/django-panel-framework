@@ -49,8 +49,8 @@ class PanelFrameworkConfig(AppSettings):
             default="panel_framework/shell/document.html"
         ),
         # Dotted path of a callable that takes the request and returns a sequence
-        # of panel_framework.shell_notices.ShellNotice, drawn as banners above the
-        # page title. None draws nothing.
+        # of panel_framework.shell_notices.ShellNotice, drawn as callouts under
+        # the page title. None draws nothing.
         "PANEL_FRAMEWORK_SHELL_NOTICES": Setting(default=None),
     }
 

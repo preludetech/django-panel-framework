@@ -12,6 +12,9 @@ The back link (#breadcrumbs) is the first thing in the band, so it shares the
 heading's left edge and, on a phone, the band the navigation toggle sits in.
 It swaps with #main-content, so navigation needs no out-of-band copy of it.
 
+The host's shell notices are the first thing on the canvas, under the title and
+any tabs, on every page. They swap with #main-content too.
+
 The mobile navigation toggle lives inside the page heading's row, so a page
 that fills in no heading (the empty path renders this template bare) draws
 the toggle on its own, or a phone has no way into the navigation.
@@ -22,6 +25,7 @@ the toggle on its own, or a phone has no way into the navigation.
         {% block page_header %}<div class="flex items-center gap-3">{% include "panel_framework/partials/panel_toggle.html" %}</div>{% endblock page_header %}
     </div>
     <div class="panel-canvas flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {% include "panel_framework/partials/shell_notices.html" with request=request only %}
         {% block main %}{% endblock main %}
     </div>
 </div>

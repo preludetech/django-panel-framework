@@ -15,7 +15,7 @@ directory, which is always current.
 - `panel_framework/templates/cotton/`: the cotton components. `data-table`, `data-table-card`,
   `data-table-actions` and `data-table-cells/` draw tables; `modal-header`, `modal-body`,
   `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs; the `panel-*` set draws
-  everything else (page, header, toolbar, card, list, callout, button, chip, badge, date,
+  everything else (page, header, toolbar, card, file card, list, callout, button, chip, badge, date,
   pagination, dropdown menu, skeleton, stat tiles, definition lists).
 - `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
   selection bar, empty state, modal host, quick view host, discard prompt, error summary,

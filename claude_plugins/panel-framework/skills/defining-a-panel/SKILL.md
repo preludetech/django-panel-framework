@@ -228,7 +228,7 @@ offered.
 ## Layout inside a panel
 
 - Everything on the canvas sits inside a box: a `<c-panel-card>`, a boxed `<c-panel-stat-tile>` or
-  a table panel. The canvas holds boxes and nothing else. A callout, a date line ("Figures as
+  a table panel. The canvas holds boxes and nothing else. A callout (other than a shell notice), a date line ("Figures as
   of..."), a paragraph, a button, an empty state or a stepper is never a sibling of the cards. It
   goes inside the card it is about:
   - a notice at the top of that card's body;

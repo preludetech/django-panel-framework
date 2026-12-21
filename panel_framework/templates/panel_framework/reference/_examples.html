@@ -503,6 +503,12 @@ somewhere on the page to land.
             </c-panel-list>
         </div>
 
+        <div id="file-card-default" class="space-y-3">
+            <p class="text-sm text-muted">A file a record carries: its format, name and size. With <code>href</code> it has a Download button; without one, <code>note</code> says why.</p>
+            <c-panel-file-card name="programme.pdf" file_format="PDF" size="24 KB" href="#" />
+            <c-panel-file-card name="budget.xlsx" file_format="XLSX" size="1.2 MB" note="No longer available" />
+        </div>
+
         <div id="heading-default">
             <p class="text-sm text-muted">The heading of a section inside a panel or quick view.</p>
             <c-panel-heading>Staff</c-panel-heading>

@@ -1,4 +1,4 @@
-"""Notices the host shows above the page title on every shell page."""
+"""Notices the host shows under the page title on every shell page."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ SETTING_NAME = "PANEL_FRAMEWORK_SHELL_NOTICES"
 
 @dataclass(frozen=True)
 class ShellNotice:
-    """One banner: a callout tone (`info`, `warning`, `error` or `success`),
+    """One line under the page title: a callout tone (`info`, `warning`, `error` or `success`),
     its text, and optionally a link with its label."""
 
     tone: str

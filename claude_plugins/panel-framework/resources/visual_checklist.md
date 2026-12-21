@@ -42,6 +42,10 @@ what the host's own templates, content and configuration decide.
 - A tab row with tabs past an edge fades that edge, and the page never scrolls sideways at 375px:
   only the tab row scrolls. Tab labels stay on one line.
 - A quick view's body has no link to the record's full page; the header icon is the only one.
+- Nothing sits above the page title. A page-wide notice is a one-line callout under the title and
+  tabs, and is absent from a page whose own rows already show the same fact.
+- A file a record carries is a file card with its format, name, size and a Download button, never a
+  line of text.
 - A page header states each fact once and shows a state badge only for a state that differs from
   the default. A list page starts at its heading and toolbar, with help in a dialog or the docs,
   not an intro paragraph above the list.
