@@ -1205,7 +1205,10 @@ def bulk_result_fragment(
 
 def _table_refresh_events(panel: DataTablePanel) -> tuple[str, ...]:
     """The events that refresh `panel`'s table. A list page's table is
-    refreshed by its section's events rather than the panel's own."""
+    refreshed by its tab's events, or its section's on an untabbed one, rather
+    than the panel's own."""
+    if isinstance(panel, ListViewPanel) and panel.tab is not None:
+        return panel.tab.refresh_events
     config = panel.ctx.config
     if issubclass(config, ListViewConfig):
         return config.refresh_events

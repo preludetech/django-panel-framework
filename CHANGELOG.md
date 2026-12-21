@@ -27,6 +27,7 @@ requires_tailwind_rebuild: false
 
 ### Fixed
 
+- A bulk action on a tabbed list section fired the section's `refresh_events`, not the tab's, so the tab's table did not refresh.
 - A `SearchChoiceField` named in `refresh_on_change` could not be searched: the refresh attributes landed on its text box and replaced the search request. They are now on the hidden input (`SearchChoiceInput.value_attrs`), which fires `change` when an option is picked, and the refresh leaves the typed search term off its query. A host that shadows `search_choice_input.html` renders `widget.value_attrs` on the hidden input.
 
 ## [0.33.1] - 2026-12-23

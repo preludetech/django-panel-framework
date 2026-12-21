@@ -4,6 +4,8 @@ unchanged."""
 
 from __future__ import annotations
 
+import json
+
 import lxml.html
 import pytest
 
@@ -297,3 +299,26 @@ class TestTabBulkActions:
         response = _post("row-sources/__tab/own/__actions/stub_bulk")
 
         assert response.status_code == 404
+
+
+class TestTabRefreshAfterBulkAction:
+    def test_a_finished_bulk_action_fires_the_tabs_refresh_events(
+        self, mock_site_context: Site
+    ) -> None:
+        stub = make_stub(name="Quartz", is_active=True)
+        client = Client()
+        client.force_login(make_staff_user())
+        url = reverse(TABBED, kwargs={"path_string": "row-sources/__actions/stub_bulk"})
+
+        response = client.post(
+            url,
+            {
+                "mode": "keys",
+                "keys": [str(stub.pk)],
+                "confirmed": "1",
+                "expected_count": "1",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+
+        assert list(json.loads(response["HX-Trigger"])) == ["sharedChanged"]

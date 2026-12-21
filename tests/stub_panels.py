@@ -1784,6 +1784,7 @@ class StubRowSourceTabsConfig(RecordingCapabilityConfig, ListViewConfig):
                 label="Shared",
                 list_view=StubTabbedDataTable,
                 table_key="shared_items",
+                refresh_events=("sharedChanged",),
             ),
             ListTab(
                 name="own",
