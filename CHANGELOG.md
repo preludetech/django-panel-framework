@@ -16,7 +16,7 @@ changed_template_paths:
   - panel_framework/widgets/search_choice_input.html
   - panel_framework/partials/modal_host.html
 requires_settings_change: false
-requires_tailwind_rebuild: false
+requires_tailwind_rebuild: true
 ```
 
 ### Added
@@ -33,6 +33,7 @@ requires_tailwind_rebuild: false
 - A `SearchChoiceField` named in `refresh_on_change` could not be searched: the refresh attributes landed on its text box and replaced the search request. They are now on the hidden input (`SearchChoiceInput.value_attrs`), which fires `change` when an option is picked, and the refresh leaves the typed search term off its query. A host that shadows `search_choice_input.html` renders `widget.value_attrs` on the hidden input.
 - Emptying a picked `SearchChoiceField`, or typing over its pick, sent no refresh, so what depended on the old pick stayed on screen. The hidden input now fires `change` when the text box is left with the pick dropped. A host that shadows `search_choice_input.html` adds `x-on:blur="onBlur"` to the text box.
 - The fade at the bottom of a scrolling dialog body sat the body's bottom padding above the footer, so the last visible line showed unfaded below it. `appModal` now measures that padding into `--modal-pad-bottom` and the fade's sticky offset takes it back. A host that shadows `modal_host.html` sets `bottom: calc(-1 * var(--modal-pad-bottom, 0px))` on the fade.
+- A dialog's scrolling body clipped the result list of a `SearchChoiceField`, so a short dialog showed about one result. Inside a `<dialog>` the list now takes space in the flow, the dialog grows while it is open, and `searchChoice` scrolls it into view; elsewhere it still overlays the page. A host that shadows `search_choice_input.html` adds `in-[dialog]:static in-[dialog]:scroll-mb-12` to the listbox. Rebuild the host stylesheet to pick up the new classes.
 
 ## [0.33.1] - 2026-12-23
 

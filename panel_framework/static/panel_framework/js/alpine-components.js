@@ -2335,6 +2335,16 @@ document.addEventListener("alpine:init", () => {
             } else {
                 this.announcement = count === 1 ? "1 result" : `${count} results`;
             }
+            if (this.open) this.reveal();
+        },
+        // In a dialog the list is in the flow and can open below the fold of
+        // the scrolling body. x-show displays it a frame after `open` changes.
+        reveal() {
+            this.$nextTick(() => {
+                requestAnimationFrame(() => {
+                    this.$refs.listbox.scrollIntoView({ block: "nearest" });
+                });
+            });
         },
         // A changed term no longer names the row that was picked.
         onInput() {

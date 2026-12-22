@@ -1234,13 +1234,32 @@ class StubRefreshingPickAction(StubPickAction):
         return {"picked": form.cleaned_data["parent"]}
 
 
+class _StubLongPickForm(_StubPickForm):
+    """The pick field after enough others that the dialog is at its height cap."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        earlier = [f"note_{number}" for number in range(1, 9)]
+        for name in earlier:
+            self.fields[name] = forms.CharField(required=False)
+        self.order_fields(earlier)
+
+
+class StubLongPickAction(StubPickAction):
+    """The pick dialog with the search field last of several."""
+
+    label = "Pick after notes"
+    action_name = "pick_after_notes"
+    form_class = _StubLongPickForm
+
+
 class StubPickPanel(Panel):
     """A panel holding the search-to-pick dialog actions."""
 
     title = "Pick"
 
     def get_actions(self) -> list[PanelAction]:
-        return [StubPickAction(), StubRefreshingPickAction()]
+        return [StubPickAction(), StubRefreshingPickAction(), StubLongPickAction()]
 
 
 class _StubCountForm(forms.Form):

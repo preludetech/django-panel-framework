@@ -309,7 +309,8 @@ the pick at once; the dialog re-renders when the text box is left with nothing p
 and `no_results_message` shape the answer, and a "More
 matches, keep typing" line follows a capped list. The widget is a keyboard combobox (APG list
 autocomplete): `searchChoice` in `alpine-components.js` moves `aria-activedescendant` with Up and
-Down, Enter picks, Esc closes. Typing clears the hidden pk. `StubPickAction` in
+Down, Enter picks, Esc closes. Typing clears the hidden pk. The list overlays the page, and inside
+a `<dialog>` takes space in the flow, so a short dialog grows instead of clipping it. `StubPickAction` in
 `tests/stub_panels.py` is the worked example.
 
 ## Forms with a file field

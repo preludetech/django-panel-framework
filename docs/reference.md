@@ -724,6 +724,9 @@ the highlight, Enter picks it (with none highlighted, Enter submits the form), E
 a click picks and a click outside closes. Typing clears the hidden pk, so a half-edited label never
 submits the old row. A term shorter than `min_term_length` sends no request.
 
+The list overlays the page. Inside a `<dialog>`, whose scrolling body would clip it, it takes space
+in the flow instead: the dialog grows while the list is open, and the body scrolls to show it.
+
 ### Bulk actions
 
 `panel_framework.bulk_actions` holds row selection and the action that runs once over the

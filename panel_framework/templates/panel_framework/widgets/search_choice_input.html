@@ -1,12 +1,14 @@
 {% comment %}
 A search box that picks one row. The hidden input holds the pk; the text box
 holds the typed term, then the chosen label. The listbox is filled by the
-search request and shown by searchChoice. Behaviour lives in
+search request and shown by searchChoice. It overlays the page, except in a
+dialog, whose scrolling body would clip an overlay: there it takes space in the
+flow. The scroll margin keeps its end clear of the body's fade. Behaviour lives in
 Alpine.data("searchChoice").
 {% endcomment %}
 <div class="relative" x-data="searchChoice" data-min-term-length="{{ widget.min_term_length }}" x-on:click.away="close">
     <input type="hidden" name="{{ widget.name }}"{% if widget.value != None %} value="{{ widget.value }}"{% endif %} x-ref="value"{% for attr, attr_value in widget.value_attrs.items %} {{ attr }}="{{ attr_value }}"{% endfor %}>
     <input type="text" name="{{ widget.search_name }}" value="{{ widget.label }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="{{ widget.listbox_id }}" aria-expanded="false" x-bind:aria-expanded="expanded" x-bind:aria-activedescendant="activeId" x-ref="text" x-on:input="onInput" x-on:blur="onBlur" x-on:keydown.arrow-down="onArrowDown" x-on:keydown.arrow-up="onArrowUp" x-on:keydown.enter="onEnter" x-on:keydown.escape="onEscape" x-on:htmx:before-request="onBeforeRequest"{% include "django/forms/widgets/attrs.html" %}{% if widget.search_url %} hx-get="{{ widget.search_url }}" hx-trigger="input changed delay:300ms" hx-target="#{{ widget.listbox_id }}" hx-swap="innerHTML"{% if widget.search_include %} hx-include="{{ widget.search_include }}"{% endif %}{% endif %}>
-    <div id="{{ widget.listbox_id }}" role="listbox" x-ref="listbox" x-show="open" x-cloak x-transition x-on:mousedown.prevent x-on:click="onListClick" x-on:htmx:after-swap="onResults" class="absolute left-0 right-0 z-10 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-surface shadow-lg" style="display: none"></div>
+    <div id="{{ widget.listbox_id }}" role="listbox" x-ref="listbox" x-show="open" x-cloak x-transition x-on:mousedown.prevent x-on:click="onListClick" x-on:htmx:after-swap="onResults" class="absolute left-0 right-0 z-10 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-surface shadow-lg in-[dialog]:static in-[dialog]:scroll-mb-12" style="display: none"></div>
     <span role="status" class="sr-only" x-text="announcement"></span>
 </div>

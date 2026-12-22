@@ -182,3 +182,48 @@ def test_leaving_an_emptied_refresh_field_re_renders_the_dialog_once(
     expect(picked_line).to_have_count(0)
     expect(box).to_have_value("")
     assert len(refreshes) == 1, f"leaving with unpicked text: {refreshes}"
+
+
+def test_search_results_are_readable_in_a_dialog(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """The open list used to be clipped at the footer of a short dialog, which
+    left about one result in view. Every result is in view, with the field
+    alone in the dialog and with it last under enough fields that the dialog
+    scrolls, and the footer's buttons stay in view."""
+    host = make_stub("Host")
+    for number in range(1, 6):
+        make_stub(f"Ada Lovelace {number}")
+    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
+
+    for viewport in ({"width": 1280, "height": 720}, {"width": 375, "height": 812}):
+        resize_viewport(page, viewport)
+        for trigger in ("Pick", "Pick after notes"):
+            where = f"{trigger} at {viewport['width']}px"
+            page.get_by_role("link", name=trigger, exact=True).and_(
+                page.locator("[aria-haspopup='dialog']")
+            ).click()
+            dialog = page.locator("#app-modal")
+            box = dialog.get_by_role("combobox")
+            options = dialog.get_by_role("option")
+
+            box.press_sequentially("ada")
+            expect(options).to_have_count(5)
+            for option in options.all():
+                expect(option, where).to_be_in_viewport(ratio=1)
+            for name in ("Cancel", "Save"):
+                expect(
+                    dialog.get_by_role("button", name=name, exact=True), where
+                ).to_be_in_viewport(ratio=1)
+            assert_no_horizontal_overflow(page)
+
+            dialog.locator("#app-modal-title").click()
+            expect(dialog.get_by_role("listbox"), where).to_be_hidden()
+            dialog.get_by_role("button", name="Cancel", exact=True).click()
+            discard = dialog.get_by_role("button", name="Discard")
+            if discard.is_visible():
+                discard.click()
+            expect(dialog, where).to_be_hidden()
