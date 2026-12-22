@@ -7,6 +7,28 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.32.0] - 2026-12-22
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-callout.html
+  - panel_framework/views/_main_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- Shell notices: page-wide notices a host shows on every shell page. `PANEL_FRAMEWORK_SHELL_NOTICES` is the dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a one-line callout with an optional link button in `#shell-notices`, under the page title and tabs, and swaps with `#main-content`. Every one is announced as a status, an error included. The default, `None`, draws nothing. A path that cannot be imported or is not callable raises `ImproperlyConfigured`. A host that shadows `panel_framework/views/_main_base.html` adds the include of `panel_framework/partials/shell_notices.html`, and a host does not reuse the `#shell-notices` id.
+- `<c-panel-file-card>` shows one file a record carries: `name`, `file_format`, `size` and `href`, which adds a Download button. Without `href`, `note` says why the file cannot be downloaded.
+- `<c-panel-callout>` takes `role`, which overrides the role its tone implies. A host that shadows the component adds the prop, or its shell notices keep the tone's role.
+
+### Changed
+
+- A callout's content fills the callout's width, so a control in it can sit at the far end.
+
 ## [0.31.0] - 2026-12-21
 
 ```yaml
