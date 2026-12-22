@@ -143,8 +143,9 @@ shell navigation, not a framework sheet.
 images); no other dialog widens. A fragment opts in by putting `data-modal-size="wide"` on its
 root. It changes the width (about `min(92vw, 64rem)` from 640px up) and the max-height (95dvh);
 the height, the scrolling and the sticky header stay the shared rule's.
-`data-modal-size="xwide"` is for a preview with a second column beside the reading column, such as
-comments on it: about `min(94vw, 80rem)`, the rest as wide.
+`data-modal-size="full"` is for a document with a second column beside it, such as comments on it. It
+fills the screen but for a 1rem margin from 640px up, at any content length, so stepping from a long
+document to a short one keeps the dialog still. On a phone it is the wide size's sheet.
 `dialogs_declaring_the_wide_size` lists the dialogs that declare it.
 
 ## The modal host: `appModal`

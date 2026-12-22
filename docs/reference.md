@@ -747,8 +747,8 @@ reversible state is `primary`. The action's `confirm_variant` sets it. A notice 
 (`info`, `warning`, `error` or `success`) and a `title`, and a message a script fills in goes in
 `partials/request_error.html`. A confirm that would change nothing is disabled, with its reason in
 a warning callout the confirm names with `aria-describedby`. Only a dialog's body scrolls. A
-fragment opts in to the wide size with `data-modal-size="wide"` on its root, or to `"xwide"` for a second column beside the reading
-column.
+fragment opts in to the wide size with `data-modal-size="wide"` on its root, or to `"full"`, which fills the screen, for a document with a
+second column beside it.
 
 ### The modal host
 

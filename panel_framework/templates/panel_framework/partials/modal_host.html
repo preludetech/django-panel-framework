@@ -83,7 +83,9 @@ editing" brings the form back with everything typed into it.
     #app-modal [data-modal-scroll]::after {
         content: "";
         position: sticky;
-        bottom: 0;
+        /* Sticky stops at the body's bottom padding (py-5); this reaches the
+         * footer. */
+        bottom: -1.25rem;
         display: block;
         height: 3rem;
         margin: -3rem calc(-1 * var(--modal-pad-right)) 0 calc(-1 * var(--modal-pad-x));
@@ -104,9 +106,16 @@ editing" brings the form back with everything typed into it.
         #app-modal:has([data-modal-size="wide"]) {
             width: min(92vw, 64rem);
         }
-        /* The reading column and a second column beside it. */
-        #app-modal:has([data-modal-size="xwide"]) {
-            width: min(94vw, 80rem);
+        /* A document with a column beside it fills the screen, and keeps its
+         * size when the next one is shorter. Only while its body shows: the
+         * discard prompt in its place takes the standard dialog. */
+        #app-modal:has(#app-modal-body:not([hidden]) [data-modal-size="full"]) {
+            width: calc(100vw - 2rem);
+            height: calc(100dvh - 2rem);
+            max-height: none;
+        }
+        #app-modal:has([data-modal-size="full"]) :has([data-modal-scroll]):not([hidden]) {
+            flex: 1 1 auto;
         }
     }
     html:has(#app-modal:modal) {
@@ -132,7 +141,7 @@ editing" brings the form back with everything typed into it.
                         overlay 200ms ease allow-discrete,
                         display 200ms ease allow-discrete;
         }
-        #app-modal:has([data-modal-size="wide"], [data-modal-size="xwide"]) {
+        #app-modal:has([data-modal-size="wide"], [data-modal-size="full"]) {
             max-height: 95dvh;
         }
         #app-modal[open] {

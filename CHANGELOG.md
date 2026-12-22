@@ -20,12 +20,13 @@ requires_tailwind_rebuild: false
 
 ### Added
 
-- `data-modal-size="xwide"`, a dialog wide enough for a reading column with a second column beside it. `dialogs_declaring_the_wide_size` lists a dialog that declares either size.
+- `data-modal-size="full"`, a dialog that fills the screen but for a 1rem margin at any content length, for a document with a second column beside it. `dialogs_declaring_the_wide_size` lists a dialog that declares either size.
 - When a table region is refreshed while a dialog is open, or by the save that closes it, focus goes to the same row's new trigger (matched by `href`) instead of the table's anchor. A trigger the new region lacks falls back to the anchor as before.
 - `childRows` remembers the groups a reader opened or closed, per table region, until the page is left, and restores them when a refresh swaps the region. A row the new region lacks is forgotten.
 
 ### Changed
 
+- The fade at the bottom of a dialog's body reaches the footer; it stopped 1.25rem short.
 - The dirty-form guard covers every form in a fragment, not the first alone, and a swap that replaces a region holding a form takes a fresh baseline.
 
 ## [0.32.0] - 2026-12-22
