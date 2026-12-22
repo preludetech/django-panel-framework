@@ -1,6 +1,6 @@
 ---
 name: dialogs-and-quick-view
-description: "How django-panel-framework dialogs, sheets and the quick view look and behave: the three dialog parts and shapes, the footer, confirm tone and verbs, notices, the shared chrome, the quick view (QuickView, #quick-view), the modal host (#app-modal, appModal), the wide size, the 422 re-render and focus. Use when adding or changing a dialog, a confirm, a sheet or a quick view, when a dialog's footer, focus or close behaviour is wrong, and when capturing feedback on how one looks."
+description: "How django-panel-framework dialogs, sheets and the quick view look and behave: the three dialog parts and shapes, the footer, confirm tone and verbs, notices, the shared chrome, the quick view (QuickView, #quick-view), the modal host (#app-modal, appModal), the wide sizes, the 422 re-render and focus. Use when adding or changing a dialog, a confirm, a sheet or a quick view, when a dialog's footer, focus or close behaviour is wrong, and when capturing feedback on how one looks."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -137,12 +137,14 @@ close control (`aria-label="Close"`, `<c-panel-close-button>`), as `#quick-view`
 `<c-modal-header>` and the filter sheet have. A host's own navigation sheet is the host's: it is
 shell navigation, not a framework sheet.
 
-## The wide size
+## The wide sizes
 
 `#app-modal` has one wide size, for previews of content that needs reading width (tables, code,
 images); no other dialog widens. A fragment opts in by putting `data-modal-size="wide"` on its
 root. It changes the width (about `min(92vw, 64rem)` from 640px up) and the max-height (95dvh);
 the height, the scrolling and the sticky header stay the shared rule's.
+`data-modal-size="xwide"` is for a preview with a second column beside the reading column, such as
+comments on it: about `min(94vw, 80rem)`, the rest as wide.
 `dialogs_declaring_the_wide_size` lists the dialogs that declare it.
 
 ## The modal host: `appModal`
@@ -155,11 +157,12 @@ the height, the scrolling and the sticky header stay the shared rule's.
   native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A 204 never
   swaps, so that event is how a success is seen.
 - Closing returns focus to the recorded trigger, or to `#main-content` when a swap removed the
-  trigger. When the save also refreshes a table region that replaces the trigger, focus goes to
-  the same row's new trigger (matched by its `href`, within three seconds of the close) before it
+  trigger. When a table region that replaces the trigger is refreshed, while the dialog is open or by
+  the save that closes it, focus goes to the same row's new trigger (matched by its `href`) before it
   falls back to the table's anchor. The dialog also closes before htmx saves history, so Back never reopens it.
 - Dirty-form guard. After each fragment lands, the form's values are the baseline, so a field
-  edited and changed back reads clean. A dirty form held by Esc or `requestClose()` shows the
+  edited and changed back reads clean. Every form in the fragment counts, and a region of the
+  fragment that a swap replaces takes a fresh baseline with its forms. A dirty form held by Esc or `requestClose()` shows the
   discard prompt in the fragment's place; "Keep editing" brings the form back with everything
   typed into it, and Discard closes. A backdrop click closes only a fragment with no form.
 - `running` is true while a confirm that runs in the request (a bulk action on
@@ -173,29 +176,6 @@ the height, the scrolling and the sticky header stay the shared rule's.
   requests never set it.
 - `#app-modal-status` is a polite live region inside the dialog, outside the body, where a result
   that replaces the body is announced. A host that shadows the modal host keeps it.
-
-### The stacked dialog
-
-`#app-modal-stacked` is a second `<dialog>` beside `#app-modal`, from the same partial
-(`partials/modal_dialog.html`), with `-body`, `-status`, `-title` and `-discard-title` ids of its own.
-A trigger with `stacked` set (`ModalPanelAction.stacked = True`, or `stacked="true"` on
-`<c-modal-trigger>` and the `c-panel-button-*` wrappers) loads its fragment into
-`#app-modal-stacked-body`, over the dialog that holds the trigger, which stays open. Use it for a
-dialog opened from inside another that must not lose it, such as a form over a preview. It is for
-one level: nothing opens a third.
-
-- The server reads which host a response lands in from the request's `HX-Target`
-  (`panel_framework.modal_host.modal_host_id`, the `{% modal_host %}` tag). Every fragment (form,
-  confirm, 422, denied, unavailable) renders right in either host with ids that never repeat, and an
-  action URL opened as a page with JavaScript off still renders into `#app-modal`.
-- One `appModal` instance runs per dialog and reads every id from its own element. A `closeModal`
-  from inside a dialog closes that dialog; one from outside both closes `#app-modal`. Esc, the close
-  control and a backdrop click act on the stacked dialog when it is open, and the dialog under it
-  ignores them. A dirty parent under a clean stacked dialog shows no prompt.
-- Focus returns to the trigger that opened the stacked dialog, which sits in the parent.
-- A 404 "unavailable" fragment in the stacked dialog swaps into it and leaves the parent as it was.
-- A host that shadows `modal_host.html` renders `partials/modal_dialog.html` twice, with
-  `host_id` `app-modal` and `app-modal-stacked`.
 
 ### The 422 re-render and focus
 

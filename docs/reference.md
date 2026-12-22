@@ -33,7 +33,7 @@ reports each one that is missing. `manage.py check` runs them. An id in
   Alpine's CSP build last.
 - **Element ids.** The framework's scripts find elements by id. A project does not reuse
   `#interface-main`, `#main-content`, `#instance-header`, `#sidebar-nav`, `#breadcrumbs`,
-  `#page-title`, `#shell-notices`, `#app-modal*`, `#scope-announcer`, `#toast-region-polite`,
+  `#page-title`, `#shell-notices`, `#app-modal`, `#app-modal-body`, `#scope-announcer`, `#toast-region-polite`,
   `#toast-region-assertive` or any id starting `quick-view`.
 - **Stylesheet.** A project that builds its own Tailwind stylesheet runs
   `manage.py write_panel_framework_css` before each build and imports the file it writes.
@@ -720,9 +720,8 @@ the preview, and `execute` raises `PermissionDenied`.
 
 ## Dialogs and the quick view
 
-Two shared elements hold every fragment the framework loads, and a third opens above the first.
-`#app-modal` is the modal, driven by the `appModal` Alpine component; `#app-modal-stacked` is a
-second dialog that opens over it. `#quick-view` is the drawer a table row opens, driven by
+Two shared elements hold every fragment the framework loads. `#app-modal` is the modal, driven by
+the `appModal` Alpine component. `#quick-view` is the drawer a table row opens, driven by
 `quickView`. A project's shell includes both.
 
 ### Dialogs
@@ -748,7 +747,8 @@ reversible state is `primary`. The action's `confirm_variant` sets it. A notice 
 (`info`, `warning`, `error` or `success`) and a `title`, and a message a script fills in goes in
 `partials/request_error.html`. A confirm that would change nothing is disabled, with its reason in
 a warning callout the confirm names with `aria-describedby`. Only a dialog's body scrolls. A
-fragment opts in to the wide size with `data-modal-size="wide"` on its root.
+fragment opts in to the wide size with `data-modal-size="wide"` on its root, or to `"xwide"` for a second column beside the reading
+column.
 
 ### The modal host
 
@@ -757,11 +757,11 @@ fragment opts in to the wide size with `data-modal-size="wide"` on its root.
 - A request whose target is `#app-modal-body` clears the previous fragment and records its
   trigger. When the fragment lands, `appModal` calls `showModal()`. A `closeModal` event on
   `<body>` closes it, which is how a 204 success is seen.
-- Closing returns focus to the trigger, or to `#main-content` when a swap removed it. When the
-  save also refreshes the region that held the trigger, focus goes to the same row's new trigger,
-  matched by its `href`, before the region's anchor. The dialog
+- Closing returns focus to the trigger, or to `#main-content` when a swap removed it. When a refresh
+  replaced the region that held the trigger, focus goes to the same row's new trigger, matched by its
+  `href`. The dialog
   closes before htmx saves history.
-- After each fragment lands, its form's values are the baseline for the dirty-form guard. A dirty
+- After each fragment lands, the values of its forms are the baseline for the dirty-form guard. A dirty
   form held by Esc or `requestClose()` shows the discard prompt.
 - `running` is true while a confirm that runs in the request is under way. The footer Cancel and
   the header close control are disabled and Esc does nothing. Every host of those components
@@ -771,29 +771,6 @@ fragment opts in to the wide size with `data-modal-size="wide"` on its root.
 A validation error returns HTTP 422 with the form re-rendered, and the dialog never closes on it.
 `appModal` then focuses the fragment's `[data-error-summary]`, else its first
 `[aria-invalid="true"]` field. Every other re-render focuses the fragment's `[autofocus]` element.
-
-### The stacked dialog
-
-`#app-modal-stacked` is a second `<dialog>` beside `#app-modal`, from the same partial
-(`partials/modal_dialog.html`), with `-body`, `-status`, `-title` and `-discard-title` ids of its own.
-A trigger with `stacked` set (`ModalPanelAction.stacked = True`, or `stacked="true"` on
-`<c-modal-trigger>` and the `c-panel-button-*` wrappers) loads its fragment into
-`#app-modal-stacked-body`, over the dialog that holds the trigger, which stays open. Use it for a
-dialog opened from inside another that must not lose it, such as a form over a preview. It is for
-one level: nothing opens a third.
-
-- The server reads which host a response lands in from the request's `HX-Target`
-  (`panel_framework.modal_host.modal_host_id`, the `{% modal_host %}` tag). Every fragment (form,
-  confirm, 422, denied, unavailable) renders right in either host with ids that never repeat, and an
-  action URL opened as a page with JavaScript off still renders into `#app-modal`.
-- One `appModal` instance runs per dialog and reads every id from its own element. A `closeModal`
-  from inside a dialog closes that dialog; one from outside both closes `#app-modal`. Esc, the close
-  control and a backdrop click act on the stacked dialog when it is open, and the dialog under it
-  ignores them. A dirty parent under a clean stacked dialog shows no prompt.
-- Focus returns to the trigger that opened the stacked dialog, which sits in the parent.
-- A 404 "unavailable" fragment in the stacked dialog swaps into it and leaves the parent as it was.
-- A host that shadows `modal_host.html` renders `partials/modal_dialog.html` twice, with
-  `host_id` `app-modal` and `app-modal-stacked`.
 
 ### The quick view
 

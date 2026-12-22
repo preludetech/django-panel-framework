@@ -1,9 +1,6 @@
 {% comment %}
-The shared native <dialog> every panel action's fragment loads into, and the
-stacked one beside it that a trigger marked `stacked` opens above it, leaving
-the first open. Each has its own body, status region and title ids, derived
-from its host id. Behaviour lives in Alpine.data("appModal"), one instance per
-dialog
+The one shared native <dialog> every panel action's fragment loads into.
+Behaviour lives in Alpine.data("appModal")
 (panel_framework/static/panel_framework/js/alpine-components.js). A fragment
 supplies its own title through <c-modal-header>, which also holds the close
 control; this host never renders a title. Fragments pad themselves.
@@ -15,7 +12,7 @@ editing" brings the form back with everything typed into it.
 {% endcomment %}
 <style>
 @layer components {
-    :is(#app-modal, #app-modal-stacked) {
+    #app-modal {
         /* Preflight's `* { margin: 0 }` wipes the UA dialog stylesheet's
          * `margin: auto`, which is what centres a `position: fixed` dialog
          * in the viewport, so both are restored explicitly here. `position`
@@ -34,7 +31,7 @@ editing" brings the form back with everything typed into it.
         overflow: hidden;
     }
     /* Flex only while open: a closed dialog must keep the UA's display:none. */
-    :is(#app-modal, #app-modal-stacked)[open] {
+    #app-modal[open] {
         display: flex;
         flex-direction: column;
     }
@@ -42,7 +39,7 @@ editing" brings the form back with everything typed into it.
      * fragment's form, a preview's root) passes the dialog's height down, so
      * the body is what gives way when the content is taller than the cap.
      * The discard prompt is excluded while hidden. */
-    :is(#app-modal, #app-modal-stacked) :has([data-modal-scroll]):not([hidden]) {
+    #app-modal :has([data-modal-scroll]):not([hidden]) {
         display: flex;
         flex-direction: column;
         min-height: 0;
@@ -54,7 +51,7 @@ editing" brings the form back with everything typed into it.
      * and the right padding gives that much up, so the track sits inside the
      * 1.5rem of space on the right and the content has the same visible
      * space on both sides. */
-    :is(#app-modal, #app-modal-stacked) [data-modal-scroll] {
+    #app-modal [data-modal-scroll] {
         --modal-pad-x: 1.5rem;
         --modal-pad-right: max(0px, calc(var(--modal-pad-x) - var(--modal-track, 0px)));
         padding-left: var(--modal-pad-x);
@@ -69,7 +66,7 @@ editing" brings the form back with everything typed into it.
      * dialog is not modal, so it gets no ::backdrop and no fixed position
      * from the UA: both are drawn here, the scrim as an outline, since the
      * shadow-xl utility owns box-shadow. */
-    :is(#app-modal, #app-modal-stacked)[data-server-open] {
+    #app-modal[data-server-open] {
         position: fixed;
         inset: 0;
         z-index: 50;
@@ -83,7 +80,7 @@ editing" brings the form back with everything typed into it.
      * the body's bottom padding stays whole. appModal keeps data-more-below
      * current. The fade is the body's own background, inherited and masked,
      * so it matches whatever colour a theme gives .panel-surface. */
-    :is(#app-modal, #app-modal-stacked) [data-modal-scroll]::after {
+    #app-modal [data-modal-scroll]::after {
         content: "";
         position: sticky;
         bottom: 0;
@@ -96,7 +93,7 @@ editing" brings the form back with everything typed into it.
         opacity: 0;
         transition: opacity 150ms ease;
     }
-    :is(#app-modal, #app-modal-stacked) [data-modal-scroll][data-more-below="true"]::after {
+    #app-modal [data-modal-scroll][data-more-below="true"]::after {
         opacity: 1;
     }
     /* A content preview needs reading width for tables, code and images.
@@ -104,11 +101,15 @@ editing" brings the form back with everything typed into it.
      * rule reads the open dialog's body, so nothing else ever widens.
      * Height and scrolling stay the shared rule's. */
     @media (min-width: 640px) {
-        :is(#app-modal, #app-modal-stacked):has([data-modal-size="wide"]) {
+        #app-modal:has([data-modal-size="wide"]) {
             width: min(92vw, 64rem);
         }
+        /* The reading column and a second column beside it. */
+        #app-modal:has([data-modal-size="xwide"]) {
+            width: min(94vw, 80rem);
+        }
     }
-    html:has(:is(#app-modal, #app-modal-stacked):modal) {
+    html:has(#app-modal:modal) {
         /* No `scrollbar-gutter: stable` here (unlike #quick-view, which
          * isn't centred): reserving gutter space on one side only would
          * shift the initial containing block #app-modal centres itself
@@ -119,7 +120,7 @@ editing" brings the form back with everything typed into it.
      * motion as the navigation sheet. Gating the visible state on [open]
      * keeps the UA's `dialog:not([open]) { display: none }` in force. */
     @media (max-width: 639.98px) {
-        :is(#app-modal, #app-modal-stacked) {
+        #app-modal {
             margin: auto 0 0;
             width: 100%;
             /* Clears the UA's cap on a modal dialog, calc(100% - 6px - 2em). */
@@ -131,26 +132,40 @@ editing" brings the form back with everything typed into it.
                         overlay 200ms ease allow-discrete,
                         display 200ms ease allow-discrete;
         }
-        :is(#app-modal, #app-modal-stacked):has([data-modal-size="wide"]) {
+        #app-modal:has([data-modal-size="wide"], [data-modal-size="xwide"]) {
             max-height: 95dvh;
         }
-        :is(#app-modal, #app-modal-stacked)[open] {
+        #app-modal[open] {
             opacity: 1;
             transform: none;
         }
         @starting-style {
-            :is(#app-modal, #app-modal-stacked)[open] {
+            #app-modal[open] {
                 opacity: 0;
                 transform: translateY(100%);
             }
         }
         @media (prefers-reduced-motion: reduce) {
-            :is(#app-modal, #app-modal-stacked) {
+            #app-modal {
                 transition: none;
             }
         }
     }
 }
 </style>
-{% include "panel_framework/partials/modal_dialog.html" with host_id="app-modal" server_html=main.server_modal_html %}
-{% include "panel_framework/partials/modal_dialog.html" with host_id="app-modal-stacked" server_html="" %}
+<dialog id="app-modal"
+        {% if main.server_modal_html %}open data-server-open aria-modal="true"{% endif %}
+        x-data="appModal"
+        aria-labelledby="app-modal-title"
+        class="modal-backdrop-host panel-surface rounded-t-2xl border border-border text-on-surface shadow-xl max-sm:border-b-0 sm:rounded-lg">
+    {% include "panel_framework/partials/discard_prompt.html" with title_id="app-modal-discard-title" %}
+    {% comment %}
+    A fragment that replaces the body while the dialog is open (a bulk
+    result) announces through this region. It sits inside the dialog because
+    a modal dialog makes the rest of the page inert, live regions included,
+    and outside the body so the swap updates its contents rather than
+    rebuilding it, which some screen readers never announce.
+    {% endcomment %}
+    <div id="app-modal-status" role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+    <div id="app-modal-body">{% if main.server_modal_html %}{{ main.server_modal_html }}{% endif %}</div>
+</dialog>

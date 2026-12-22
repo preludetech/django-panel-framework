@@ -400,11 +400,12 @@ def dialogs_declaring_the_wide_size(
     paths: Iterable[Path], modal_host: Path
 ) -> set[str]:
     """The names of the dialogs, other than the host itself, that declare
-    `data-modal-size="wide"`."""
+    `data-modal-size="wide"` or `"xwide"`."""
     return {
         path.name
         for path in paths
-        if 'data-modal-size="wide"' in path.read_text() and path != modal_host
+        if re.search(r'data-modal-size="x?wide"', path.read_text())
+        and path != modal_host
     }
 
 

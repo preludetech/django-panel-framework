@@ -327,10 +327,8 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 // page stays as it is and the form's request-error callout says what failed.
 //
 // A 404 marked data-htmx-swap-error is the action-unavailable dialog. Inside
-// #app-modal or #app-modal-stacked it swaps in place (a run poll stops
-// polling once it lands), so one in the stacked dialog leaves the dialog
-// underneath alone. Elsewhere (a table region, the quick view) it opens in
-// #app-modal instead
+// #app-modal it swaps in place (a run poll stops polling once it lands).
+// Elsewhere (a table region, the quick view) it opens in #app-modal instead
 // of replacing the thing that asked, and like the reload it needs a real user
 // action: a table that refetched on a domain event stays as it is, rather
 // than a dialog opening with nothing to explain it.
@@ -344,7 +342,7 @@ document.addEventListener("htmx:beforeSwap", (event) => {
     const target = event.detail.target;
     if (body.includes("data-htmx-swap-error")) {
         if (config) config.panelErrorShown = true;
-        if (status === 404 && target && !target.closest("#app-modal, #app-modal-stacked")) {
+        if (status === 404 && target && !target.closest("#app-modal")) {
             if (userAction) showUnavailableInModal(event);
             else event.detail.shouldSwap = false;
         }
@@ -414,10 +412,16 @@ function takeReturnTrigger(region) {
     );
 }
 
-// Whether a dialog host (#app-modal or #app-modal-stacked) is open.
-function openModalHost() {
-    return Array.from(document.querySelectorAll("#app-modal, #app-modal-stacked")).some(
-        (host) => host.open,
+// The link that took the place of a dialog's trigger when a table region was
+// refreshed while the dialog was open, matched by its address, else null.
+function replacedTrigger(trigger) {
+    if (!trigger || trigger.isConnected) return null;
+    const href = trigger.getAttribute("href");
+    if (!href) return null;
+    return (
+        Array.from(document.querySelectorAll("a[href]")).find(
+            (link) => link.getAttribute("href") === href && link.offsetParent !== null,
+        ) || null
     );
 }
 
@@ -508,7 +512,7 @@ function fillDiscardPrompt(prompt, form) {
 // to record as empty: used when the server hands back text the user has not
 // sent, so that text still reads as an edit.
 function dirtyTracker(container, ignore = "") {
-    let baseline = null;
+    let baseline = [];
 
     function read(form) {
         const data = new FormData(form);
@@ -534,15 +538,24 @@ function dirtyTracker(container, ignore = "") {
             .join("&");
     }
 
+    // Every form counts, so a fragment with several is guarded as a whole.
+    function readAll() {
+        return Array.from(container.querySelectorAll("form"), read);
+    }
+
     return {
         snapshot(blankFields = []) {
-            const form = container.querySelector("form");
-            baseline = form ? read(form) : null;
-            if (baseline) blankFields.forEach((name) => baseline.set(name, ""));
+            baseline = readAll();
+            baseline.forEach((data) =>
+                blankFields.filter((name) => data.has(name)).forEach((name) => data.set(name, "")),
+            );
         },
         isDirty() {
-            const form = container.querySelector("form");
-            return form !== null && serialise(read(form)) !== serialise(baseline);
+            const forms = readAll();
+            return (
+                forms.length > 0 &&
+                forms.map(serialise).join("\n") !== baseline.map(serialise).join("\n")
+            );
         },
     };
 }
@@ -597,16 +610,7 @@ document.addEventListener("alpine:init", () => {
     // "dialog" or "body", which sidePanel and other components also use)
     // overwrites the ancestor's own property instead of shadowing it
     // locally, silently corrupting that component's state.
-    // Two instances run, one on #app-modal and one on #app-modal-stacked, and
-    // each reads every id from its own element. Their references are declared
-    // here, not assigned first in init(): Alpine writes an undeclared
-    // `this.x` to the enclosing scope, where both instances would overwrite
-    // each other's.
     Alpine.data("appModal", () => ({
-        _dialog: null,
-        _body: null,
-        _tracker: null,
-        _resizeObserver: null,
         _trigger: null,
         _handlers: [],
         dirty: false,
@@ -635,7 +639,7 @@ document.addEventListener("alpine:init", () => {
         _confirmXhr: null,
         init() {
             this._dialog = this.$el;
-            this._body = document.getElementById(`${this._dialog.id}-body`);
+            this._body = document.getElementById("app-modal-body");
             this._tracker = dirtyTracker(this._body);
 
             // hx-disabled-elt blurs the trigger before showModal() runs, so
@@ -709,6 +713,10 @@ document.addEventListener("alpine:init", () => {
                 if (!target) return;
                 if (target === this._body) {
                     this._afterBodySwap(event);
+                } else if (this._body.contains(target) && target.querySelector("form")) {
+                    // A region of the fragment came back with forms of its
+                    // own: they are as the server rendered them.
+                    this._snapshotForm();
                 } else if (target.id === "main-content") {
                     // The HX-Location swap is outerHTML, so the pre-swap
                     // target detail still names the now-detached old
@@ -725,8 +733,7 @@ document.addEventListener("alpine:init", () => {
             // before that. The refresh's focus keeper must find focus on the
             // trigger, inside the region it replaces, to move it into the
             // new region.
-            trackListener(this._handlers, document.body, "closeModal", (event) => {
-                if (!this._answersCloseModal(event)) return;
+            trackListener(this._handlers, document.body, "closeModal", () => {
                 this._dialog.close();
                 const target = focusableReturnTarget(this._trigger);
                 if (target) target.focus({ preventScroll: true });
@@ -741,7 +748,7 @@ document.addEventListener("alpine:init", () => {
                 this._runXhr = null;
                 // A result announced in this open is not re-read on the next.
                 // A host that shadows modal_host.html may lack the region.
-                const status = document.getElementById(`${this._dialog.id}-status`);
+                const status = document.getElementById("app-modal-status");
                 if (status) status.textContent = "";
                 // A refresh that swapped the trigger out before this event
                 // fired has already placed focus in its new region: keep it.
@@ -752,7 +759,7 @@ document.addEventListener("alpine:init", () => {
                     active.isConnected &&
                     !this._dialog.contains(active);
                 if (placed && !focusableReturnTarget(this._trigger)) return;
-                focusTriggerOrMain(this._trigger);
+                focusTriggerOrMain(replacedTrigger(this._trigger) || this._trigger);
             });
 
             // A dirty fragment is one whose form no longer matches the
@@ -767,10 +774,6 @@ document.addEventListener("alpine:init", () => {
             // listener below, because a second uncancelled Esc would close
             // the dialog despite this handler.
             trackListener(this._handlers, this._dialog, "cancel", (event) => {
-                if (!this._isTop()) {
-                    event.preventDefault();
-                    return;
-                }
                 if (this.running) {
                     event.preventDefault();
                     return;
@@ -788,7 +791,7 @@ document.addEventListener("alpine:init", () => {
             trackListener(this._handlers, document, "keydown", (event) => {
                 if (event.key !== "Escape" || event.defaultPrevented) return;
                 if (!this._dialog.open || !(this.dirty || this.running)) return;
-                if (!this._isTop() || !this._dialog.matches(":modal")) return;
+                if (document.querySelector("dialog[open]:modal") !== this._dialog) return;
                 event.preventDefault();
                 if (!this.running) this._showDiscardPrompt();
             });
@@ -835,24 +838,6 @@ document.addEventListener("alpine:init", () => {
                 target.removeEventListener(type, handler, options);
             });
             if (this._resizeObserver) this._resizeObserver.disconnect();
-        },
-        // Whether this host is the dialog on top: the stacked one whenever it is
-        // open, else #app-modal. querySelector would find the parent first.
-        _isTop() {
-            const stacked = document.getElementById("app-modal-stacked");
-            const top = stacked && stacked.open ? stacked : document.getElementById("app-modal");
-            return top === this._dialog;
-        },
-        // closeModal bubbles from the element whose request carried it. A host
-        // closes for one that came from inside it; one from outside both hosts
-        // (a page trigger, a table region) closes #app-modal only. Decided from
-        // the event's target, so the order the hosts' listeners run in cannot
-        // matter.
-        _answersCloseModal(event) {
-            if (this._dialog.contains(event.target)) return true;
-            if (this._dialog.id !== "app-modal") return false;
-            const stacked = document.getElementById("app-modal-stacked");
-            return !(stacked && stacked.contains(event.target));
         },
         _syncMoreBelow() {
             const dialog = this._dialog;
@@ -1005,7 +990,7 @@ document.addEventListener("alpine:init", () => {
             fillDiscardPrompt(prompt, this._body.querySelector("form"));
             this._body.hidden = true;
             prompt.hidden = false;
-            this._dialog.setAttribute("aria-labelledby", `${this._dialog.id}-discard-title`);
+            this._dialog.setAttribute("aria-labelledby", "app-modal-discard-title");
             const keepEditingButton = prompt.querySelector("[autofocus]");
             if (keepEditingButton) keepEditingButton.focus();
         },
@@ -1013,7 +998,7 @@ document.addEventListener("alpine:init", () => {
             const prompt = this._dialog.querySelector("[data-discard-prompt]");
             if (prompt) prompt.hidden = true;
             this._body.hidden = false;
-            this._dialog.setAttribute("aria-labelledby", `${this._dialog.id}-title`);
+            this._dialog.setAttribute("aria-labelledby", "app-modal-title");
         },
     }));
 
@@ -1645,7 +1630,7 @@ document.addEventListener("alpine:init", () => {
             }
             // Never replace a modal the reader has open, and don't poll a
             // hidden tab; the next tick tries again.
-            if (document.hidden || openModalHost()) return;
+            if (document.hidden || document.getElementById("app-modal").open) return;
             htmx.ajax("GET", this.runs[region].status_url, {
                 source: anchor,
                 target: "#app-modal-body",
@@ -2778,10 +2763,8 @@ document.addEventListener("htmx:afterSwap", (event) => {
 });
 
 // closeModal only ever follows a saved change.
-document.addEventListener("closeModal", (event) => {
+document.addEventListener("closeModal", () => {
     if (!pendingEntryAction) return;
-    // A save in the stacked dialog is not the entry action's save.
-    if (event.target.closest?.("#app-modal-stacked")) return;
     pendingEntryAction.confirmed = true;
     pendingEntryAction.confirmedSeq = pendingEntryAction.submitSeq;
 });

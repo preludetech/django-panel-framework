@@ -73,7 +73,6 @@ from panel_framework.events import (
     CLOSE_MODAL_EVENT,
     build_hx_trigger,
 )
-from panel_framework.modal_host import APP_MODAL_ID, STACKED_MODAL_ID
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
 from panel_framework.panels import (
     DataTablePanel,
@@ -84,7 +83,6 @@ from panel_framework.panels import (
 )
 from panel_framework.quick_view import QuickView
 from panel_framework.return_url import FRAGMENT_SEGMENTS, validated_return_url
-from panel_framework.row_keys import RowKey, row_key_of
 from panel_framework.scoping import (
     ScopeConfig,
     ScopeDenied,
@@ -93,6 +91,7 @@ from panel_framework.scoping import (
     resolve_scope,
     scope_url,
 )
+from panel_framework.row_keys import RowKey, row_key_of
 from panel_framework.sites import resolve_site
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
@@ -111,8 +110,8 @@ __all__ = [
     "StatusBadge",
     "build_breadcrumbs",
     "build_menu_items",
-    "first_visible_section",
     "menu_count_fragment",
+    "first_visible_section",
     "panel_framework_view",
     "scope_create_view",
     "scope_redirect_view",
@@ -1423,7 +1422,7 @@ def _is_htmx_fragment_request(request: HttpRequest, parts: list[str]) -> bool:
     return (
         not FRAGMENT_SEGMENTS.isdisjoint(parts)
         or hx_target.endswith("-table")
-        or hx_target in (f"{APP_MODAL_ID}-body", f"{STACKED_MODAL_ID}-body")
+        or hx_target == "app-modal-body"
     )
 
 

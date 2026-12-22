@@ -1,7 +1,7 @@
 {% comment %}
 The dialog every ConfirmAction renders: a title, a body, hidden inputs and one
 confirm button. A template extends it and fills the blocks. Context: title,
-action_url, title_id (the heading's id, `<host>-title` unless a page shows
+action_url, title_id (the heading's id, app-modal-title unless a page shows
 several dialogs at once), hidden_fields (name to value), confirm_label, confirm_variant,
 loading_text, reason_form (a ReasonForm, set by ReasonMixin), refusal (a
 sentence for a re-render after a refused submit) and confirm_disabled_reason
@@ -15,13 +15,13 @@ absent. A server-opened dialog takes focus itself, since no script does: the
 refusal or the reason's error summary when there is one, otherwise Cancel.
 Blocks: title, hidden_fields, body, reason and confirm_button.
 {% endcomment %}
-{% load return_url_tags panel_tags %}{% panel_return_url as return_url %}{% modal_host as host %}
-<c-modal-header close_href="{{ return_url }}" title_id="{% if title_id %}{{ title_id }}{% else %}{{ host }}-title{% endif %}">{% block title %}{{ title }}{% endblock title %}</c-modal-header>
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header close_href="{{ return_url }}" title_id="{{ title_id|default:'app-modal-title' }}">{% block title %}{{ title }}{% endblock title %}</c-modal-header>
 
 <form method="post"
       action="{{ action_url }}"
       hx-post="{{ action_url }}"
-      hx-target="#{{ host }}-body"
+      hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
     {% csrf_token %}

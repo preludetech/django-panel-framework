@@ -1592,8 +1592,7 @@ class _StubNotesForm(forms.Form):
 
 
 class StubNotesAction(FormPanelAction):
-    """A row action whose dialog form holds triggers that open other dialogs
-    above it, so the stacked dialog can be driven from inside an open one."""
+    """A row action whose dialog saves with no change to the row itself."""
 
     label = "Notes"
     action_name = "notes"
@@ -1601,7 +1600,6 @@ class StubNotesAction(FormPanelAction):
     form_class = _StubNotesForm
     form_title = "Notes"
     renders_in_footer = False
-    after_fields_template = "panel_framework/test_stacked_triggers.html"
     success_events = ("itemChanged",)
 
     def has_permission(self, ctx: PanelContext) -> bool:
@@ -1610,20 +1608,11 @@ class StubNotesAction(FormPanelAction):
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
         return _stub_model().objects.all()
 
-    def get_after_fields_context(
-        self, ctx: PanelContext, form: forms.BaseForm
-    ) -> dict[str, object]:
-        row = self.get_row_object(ctx)
-        return {
-            "rename_url": f"{ctx.base_url}/__actions/rename?item={row.pk}",
-            "info_url": f"{ctx.base_url}/__actions/view_info",
-        }
-
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         return changed_response(self.get_success_events(self.get_row_object(ctx)))
 
 
-class StubStackedDataTable(StubDataTable):
+class StubNotesDataTable(StubDataTable):
     """The stub table with a Notes button on each row."""
 
     @staticmethod
@@ -1638,25 +1627,25 @@ class StubStackedDataTable(StubDataTable):
         ]
 
 
-class StubStackedConfig(RecordingCapabilityConfig, ListViewConfig):
-    """The stub list whose rows open a dialog that holds stacked triggers."""
+class StubNotesConfig(RecordingCapabilityConfig, ListViewConfig):
+    """The stub list whose rows open a dialog and refresh when it saves."""
 
-    url_name = "stacked-stubs"
+    url_name = "notes-stubs"
     refresh_events = ("itemChanged",)
-    menu_label = "Stacked stubs"
+    menu_label = "Notes stubs"
     in_menu = False
-    list_view = StubStackedDataTable
-    table_key = "stacked_stubs"
+    list_view = StubNotesDataTable
+    table_key = "notes_stubs"
     instance_view = None
 
     @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
-        return [StubNotesAction(), StubRenameAction(), StubReadOnlyAction()]
+        return [StubNotesAction()]
 
 
 STUB_CONFIG = [
     NavGroup(
-        "Stubs", [StubListConfig, StubBaseConfig, StubRenameConfig, StubStackedConfig]
+        "Stubs", [StubListConfig, StubBaseConfig, StubRenameConfig, StubNotesConfig]
     )
 ]
 

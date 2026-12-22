@@ -30,7 +30,6 @@ OVERRIDES_DIR = TESTS_DIR / "template_overrides"
 COMPONENTS_DIR = TEMPLATES_DIR / "cotton"
 FRAMEWORK_CSS = FRAMEWORK_ROOT / "css" / "panel_framework.css"
 MODAL_HOST = TEMPLATES_DIR / "panel_framework" / "partials" / "modal_host.html"
-MODAL_DIALOG = TEMPLATES_DIR / "panel_framework" / "partials" / "modal_dialog.html"
 SIDE_PANEL_HOST = FRAMEWORK_ROOT / "css" / "side_panel.css"
 PARTIALS_DIR = TEMPLATES_DIR / "panel_framework" / "partials"
 FRAMEWORK_SCRIPT = (
@@ -42,7 +41,6 @@ PANELS_DIR = TEMPLATES_DIR / "panel_framework" / "panels"
 DIALOG_TEMPLATES = (
     *sorted((TEMPLATES_DIR / "panel_framework" / "modal").glob("*.html")),
     MODAL_HOST,
-    MODAL_DIALOG,
     PARTIALS_DIR / "table_sheet.html",
     PARTIALS_DIR / "bulk_confirmation.html",
     PARTIALS_DIR / "bulk_result.html",
@@ -52,7 +50,7 @@ DIALOG_TEMPLATES = (
 DIALOG_BODIES = tuple(
     path
     for path in DIALOG_TEMPLATES
-    if path.name not in ("modal_host.html", "modal_dialog.html", "table_sheet.html")
+    if path.name not in ("modal_host.html", "table_sheet.html")
 )
 
 RAW_HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b")
@@ -436,7 +434,7 @@ DIALOG_WIDTHS = ("min(92vw, 32rem)", "100%")
 
 def test_only_a_dialog_declaring_the_wide_size_widens_the_modal_host() -> None:
     """Any width other than the standard dialog's and the sheet's is set
-    only by a rule keyed on data-modal-size="wide"."""
+    only by a rule keyed on data-modal-size."""
     css = re.sub(r"/\*.*?\*/", "", MODAL_HOST.read_text(), flags=re.DOTALL)
     selectors = [
         css[: css.rfind("{", 0, match.start())].rsplit("}", 1)[-1]
@@ -444,7 +442,7 @@ def test_only_a_dialog_declaring_the_wide_size_widens_the_modal_host() -> None:
         if match.group(1).strip() not in DIALOG_WIDTHS
     ]
 
-    assert [s for s in selectors if 'data-modal-size="wide"' not in s] == []
+    assert [s for s in selectors if "data-modal-size=" not in s] == []
 
 
 def test_no_framework_dialog_declares_the_wide_size() -> None:
@@ -510,7 +508,6 @@ def test_a_dialog_with_a_hand_written_button_group_still_fails(tmp_path: Path) -
 # Dialogs that do not take the header, body and footer parts, each with its reason.
 DIALOG_PART_EXEMPTIONS: dict[str, str] = {
     "modal_host.html": "the host holds the parts only inside its discard prompt",
-    "modal_dialog.html": "a host dialog holds the parts only inside its discard prompt",
     "table_sheet.html": "the filter sheet is a bottom sheet with its own grouped body",
 }
 
