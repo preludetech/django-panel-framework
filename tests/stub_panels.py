@@ -1234,6 +1234,28 @@ class StubRefreshingPickAction(StubPickAction):
         return {"picked": form.cleaned_data["parent"]}
 
 
+class _StubPickKeepForm(_StubPickForm):
+    """The pick field and a choice offered only once a stub is picked. With
+    nothing picked the choice is a hidden input of the same name."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        keep = forms.ChoiceField(
+            choices=[("older", "Older"), ("newer", "Newer")], required=False
+        )
+        if not self.data.get("parent"):
+            keep.widget = forms.HiddenInput()
+        self.fields["keep"] = keep
+
+
+class StubPickKeepAction(StubRefreshingPickAction):
+    """The re-rendering pick dialog with a field that depends on the pick."""
+
+    label = "Pick and keep"
+    action_name = "pick_and_keep"
+    form_class = _StubPickKeepForm
+
+
 class _StubLongPickForm(_StubPickForm):
     """The pick field after enough others that the dialog is at its height cap."""
 
@@ -1259,7 +1281,12 @@ class StubPickPanel(Panel):
     title = "Pick"
 
     def get_actions(self) -> list[PanelAction]:
-        return [StubPickAction(), StubRefreshingPickAction(), StubLongPickAction()]
+        return [
+            StubPickAction(),
+            StubRefreshingPickAction(),
+            StubPickKeepAction(),
+            StubLongPickAction(),
+        ]
 
 
 class _StubCountForm(forms.Form):

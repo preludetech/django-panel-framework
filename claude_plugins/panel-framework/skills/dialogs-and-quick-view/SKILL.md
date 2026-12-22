@@ -185,7 +185,8 @@ dialog never closes on 422. `appModal` takes a fresh dirty baseline for every fr
 (first open, "Add and add another", a 422), then focuses the fragment's `[data-error-summary]`, or
 else its first `[aria-invalid="true"]` field, once the swap has settled. A bulk picker's refresh
 moves no focus, whatever its status. Every other re-render focuses the fragment's `[autofocus]`
-element. A confirm or message dialog's Cancel carries `autofocus`
+element, except a `refresh_on_change` re-render that still has the field the user was in, which
+keeps focus there (a field rendered as a hidden input counts as gone). A confirm or message dialog's Cancel carries `autofocus`
 (`focus_cancel`); a form dialog's first field does, and its Cancel does not. `appModal` owns initial
 focus: it applies it once as the fragment lands and then removes the fragment's `autofocus`
 attributes, so htmx's `[autofocus]` focus at settle finds nothing and never takes focus back from a

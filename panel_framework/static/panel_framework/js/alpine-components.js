@@ -253,7 +253,9 @@ function keepRefreshInput(container, kept) {
     }
     const focus = kept.focus;
     if (!focus) return null;
-    const controls = named(focus.name);
+    // The new form may carry the field as a hidden input, which takes no
+    // focus: the field is gone, and the dialog places focus itself.
+    const controls = named(focus.name).filter((el) => el.type !== "hidden");
     const target =
         controls.find((el) => (el.type === "checkbox" || el.type === "radio") && el.value === focus.value) ||
         controls.find((el) => el.type !== "checkbox" && el.type !== "radio") ||

@@ -815,7 +815,9 @@ second column beside it.
 
 A validation error returns HTTP 422 with the form re-rendered, and the dialog never closes on it.
 `appModal` then focuses the fragment's `[data-error-summary]`, else its first
-`[aria-invalid="true"]` field. Every other re-render focuses the fragment's `[autofocus]` element.
+`[aria-invalid="true"]` field. Every other re-render focuses the fragment's `[autofocus]` element, except a `refresh_on_change`
+re-render that still has the field the user was in, which keeps focus there. A field rendered as a
+hidden input counts as gone.
 
 ### The quick view
 

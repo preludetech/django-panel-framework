@@ -306,7 +306,9 @@ what changes" button; a form that includes `partials/form.html` itself passes `r
 With the default `refresh_scope = "dialog"` the refresh replaces the dialog body, and the dialog
 puts back whatever was typed while the refresh was out: each field edited since the request was
 sent keeps its new value when the refreshed form still has the field (and, for a choice, the
-option). The focus and the caret stay on the field the user was in, not the first field.
+option). The focus and the caret stay on the field the user was in, not the first field. When the
+refreshed form no longer has that field, or renders it as a hidden input, focus goes to the field
+the dialog autofocuses, which is the first one.
 
 A form dialog can show a region after its fields that a field's change refreshes alone. Set
 `after_fields_template` on the `FormPanelAction` and `modal/form.html` renders it after the fields,
