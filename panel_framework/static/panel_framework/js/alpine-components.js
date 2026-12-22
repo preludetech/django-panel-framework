@@ -2294,6 +2294,9 @@ document.addEventListener("alpine:init", () => {
         open: false,
         activeIndex: -1,
         announcement: "",
+        // Typing over a picked row empties the hidden value; the change that
+        // says so is still to be sent.
+        unpicked: false,
         get expanded() {
             return this.open;
         },
@@ -2331,6 +2334,7 @@ document.addEventListener("alpine:init", () => {
         },
         // A changed term no longer names the row that was picked.
         onInput() {
+            if (this.$refs.value.value !== "") this.unpicked = true;
             this.$refs.value.value = "";
         },
         onArrowDown(event) {
@@ -2375,8 +2379,19 @@ document.addEventListener("alpine:init", () => {
             this.$refs.value.value = option.dataset.value;
             this.$refs.text.value = option.dataset.label;
             this.close();
-            // Setting a value from a script fires nothing, and the dialog may
-            // depend on the pick (refresh_on_change).
+            this.sendChange();
+        },
+        // The dropped pick is reported on leaving the box, not while the user
+        // is in it: a dialog refresh would replace a search being typed.
+        onBlur() {
+            // A window losing focus blurs the box and leaves it the active element.
+            if (!this.unpicked || document.activeElement === this.$refs.text) return;
+            this.sendChange();
+        },
+        // Setting a value from a script fires nothing, and the dialog may
+        // depend on the pick (refresh_on_change).
+        sendChange() {
+            this.unpicked = false;
             this.$refs.value.dispatchEvent(new Event("change", { bubbles: true }));
         },
     }));

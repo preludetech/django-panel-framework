@@ -197,7 +197,7 @@ mounts each:
 - `searchChoice`: the keyboard combobox of `SearchChoiceField`: Up and Down move
   `aria-activedescendant` through the options htmx swaps into the listbox, Enter or a click picks
   (pk to the hidden input, which fires `change`; label to the text box), Esc and an outside click close, and typing clears
-  the pk. Reads `data-min-term-length` from its root. Mounted by
+  the pk, with the `change` for a dropped pick sent when the text box is left. Reads `data-min-term-length` from its root. Mounted by
   `panel_framework/widgets/search_choice_input.html`.
 - `panelTimeSince`: rewords the time since a moment every half minute while the page stays open,
   counting on from the seconds the server rendered in `data-seconds`, so the words stay true on a

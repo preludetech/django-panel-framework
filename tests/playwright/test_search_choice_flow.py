@@ -110,3 +110,75 @@ def test_picking_a_refresh_field_re_renders_the_dialog(
     expect(box).to_have_value("Ada Lovelace")
     expect(box).to_be_focused()
     expect(dialog.locator("input[name=parent]")).to_have_value(str(picked.pk))
+
+
+def test_leaving_an_emptied_refresh_field_re_renders_the_dialog_once(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """Emptying a picked search box used to send no refresh, so what depended on
+    the old pick stayed on screen. Typing over a pick refreshes only on leaving
+    the field, and a field with nothing picked never does."""
+    host = make_stub("Host")
+    make_stub("Ada Lovelace")
+    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
+    page.get_by_role("link", name="Pick and preview").and_(
+        page.locator("[aria-haspopup='dialog']")
+    ).click()
+    dialog = page.locator("#app-modal")
+    box = dialog.get_by_role("combobox")
+    options = dialog.get_by_role("option")
+    picked_line = dialog.locator("[data-picked]")
+    hidden_pk = dialog.locator("input[name=parent]")
+    refreshes: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            refreshes.append(request.url)
+            if "parent=" in request.url and "parent__search=" not in request.url
+            else None
+        ),
+    )
+
+    def pick() -> None:
+        box.press_sequentially("ada")
+        expect(options).to_have_count(1)
+        box.press("ArrowDown")
+        box.press("Enter")
+        expect(picked_line).to_have_text("Picked Ada Lovelace")
+
+    box.press_sequentially("zz")
+    box.press("Tab")
+    expect(box).not_to_be_focused()
+    assert refreshes == [], "a field with nothing picked refreshed"
+
+    box.fill("")
+    pick()
+    refreshes.clear()
+    box.press("ControlOrMeta+a")
+    box.press("Delete")
+    box.press("Tab")
+    expect(picked_line).to_have_count(0)
+    expect(box).to_have_value("")
+    expect(hidden_pk).to_have_value("")
+    assert len(refreshes) == 1, f"emptying the box: {refreshes}"
+
+    pick()
+    refreshes.clear()
+    box.press("ControlOrMeta+a")
+    box.press_sequentially("lov")
+    expect(options).to_have_count(1)
+    # A window losing focus blurs the box while it stays the active element.
+    box.dispatch_event("blur")
+    expect(box).to_be_focused()
+    expect(box).to_have_value("lov")
+    expect(options).to_be_visible()
+    assert box.evaluate("el => el.selectionStart") == 3
+    assert refreshes == [], "typing over a pick refreshed before leaving"
+
+    box.press("Tab")
+    expect(picked_line).to_have_count(0)
+    expect(box).to_have_value("")
+    assert len(refreshes) == 1, f"leaving with unpicked text: {refreshes}"
