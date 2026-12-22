@@ -42,7 +42,8 @@ def test_notice_shows_under_the_page_heading(
     )
     banner_box = banner.bounding_box()
     title_box = page.get_by_role("heading", level=1).bounding_box()
-    assert banner_box is not None and title_box is not None
+    assert banner_box is not None
+    assert title_box is not None
     assert banner_box["y"] >= title_box["y"] + title_box["height"]
     assert_no_horizontal_overflow(page)
     assert_canvas_holds_only_boxes(page)
