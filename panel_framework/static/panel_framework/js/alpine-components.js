@@ -503,10 +503,11 @@ function fillDiscardPrompt(prompt, form) {
     });
 }
 
-// Tracks whether the first form inside a container differs from what it held
-// at the last snapshot(), so a field edited and then changed back reads clean.
-// Both FormData objects come from the same form element, so their entries()
-// order is stable and the joined pairs are safe to compare as strings.
+// Tracks whether the forms inside a container differ from what they held at
+// the last snapshot(), so a field edited and then changed back reads clean.
+// A form's entries() order is stable, so the joined pairs are safe to compare
+// as strings. The order of the forms themselves is not an edit: a script may
+// move them about after the snapshot.
 // `ignore` is a selector for fields that never count as an edit (hidden
 // inputs a script rewrites on its own). snapshot() takes the names of fields
 // to record as empty: used when the server hands back text the user has not
@@ -543,6 +544,12 @@ function dirtyTracker(container, ignore = "") {
         return Array.from(container.querySelectorAll("form"), read);
     }
 
+    // One entry per form, so of two identical forms each still counts. JSON
+    // keeps the entries apart, whatever a value contains.
+    function fingerprint(formDataList) {
+        return JSON.stringify(formDataList.map(serialise).sort());
+    }
+
     return {
         snapshot(blankFields = []) {
             baseline = readAll();
@@ -552,10 +559,7 @@ function dirtyTracker(container, ignore = "") {
         },
         isDirty() {
             const forms = readAll();
-            return (
-                forms.length > 0 &&
-                forms.map(serialise).join("\n") !== baseline.map(serialise).join("\n")
-            );
+            return forms.length > 0 && fingerprint(forms) !== fingerprint(baseline);
         },
     };
 }

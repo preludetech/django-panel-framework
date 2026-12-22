@@ -29,6 +29,10 @@ requires_tailwind_rebuild: false
 - The fade at the bottom of a dialog's body reaches the footer; it stopped 1.25rem short.
 - The dirty-form guard covers every form in a fragment, not the first alone, and a swap that replaces a region holding a form takes a fresh baseline.
 
+### Fixed
+
+- A dialog or quick view whose forms a script reorders no longer asks to discard changes when nothing was edited. A form added, removed or edited still does.
+
 ## [0.32.0] - 2026-12-22
 
 ```yaml

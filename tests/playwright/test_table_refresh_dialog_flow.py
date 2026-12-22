@@ -156,3 +156,70 @@ def test_text_typed_in_any_form_of_the_dialog_is_guarded_until_its_region_is_rep
     expect(extra).to_have_value("")
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
+
+
+def test_reordering_the_forms_of_a_dialog_is_not_an_edit(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """Forms a script moves about used to read as edited, while a form added
+    or removed still counts, identical to another or not."""
+    stub = make_stub(name="row-a")
+    region = "".join(
+        f'<form><input name="extra" aria-label="{label}" value="{value}"></form>'
+        for label, value in [("First", "one"), ("Second", "two")]
+    )
+    page.route(
+        "**/fake-region",
+        lambda route: route.fulfill(body=region, content_type="text/html"),
+    )
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+    modal = page.locator("#app-modal")
+    keep = modal.get_by_role("button", name="Keep editing")
+
+    def open_with_three_forms() -> Locator:
+        """Open the dialog and give it two more forms; return its own field."""
+        note = _open_notes(page, stub)
+        page.evaluate(
+            """() => document.getElementById("app-modal-body")
+                .insertAdjacentHTML("beforeend", '<div id="region"></div>')"""
+        )
+        page.evaluate(
+            """() => htmx.ajax("GET", "/fake-region", {
+                target: "#region", swap: "innerHTML",
+            })"""
+        )
+        expect(modal.get_by_label("Second")).to_be_visible()
+        return note
+
+    # Move the last form to the front, then have the dialog look again.
+    note = open_with_three_forms()
+    page.evaluate(
+        """() => {
+            const region = document.getElementById("region");
+            region.prepend(region.lastElementChild);
+        }"""
+    )
+    note.dispatch_event("input")
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+
+    note = open_with_three_forms()
+    page.evaluate("""() => document.getElementById("region").lastChild.remove()""")
+    note.dispatch_event("input")
+    page.keyboard.press("Escape")
+    expect(keep).to_be_visible()
+    keep.click()
+    modal.get_by_role("button", name="Cancel").click()
+    expect(modal).to_be_hidden()
+
+    # A second copy of a form already there.
+    note = _open_notes(page, stub)
+    note.evaluate(
+        "(field) => field.form.after(field.form.cloneNode(true))",
+    )
+    note.dispatch_event("input")
+    page.keyboard.press("Escape")
+    expect(keep).to_be_visible()
