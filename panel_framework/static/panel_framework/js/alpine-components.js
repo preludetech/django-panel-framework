@@ -854,6 +854,10 @@ document.addEventListener("alpine:init", () => {
                     "--modal-track",
                     `${scroller.offsetWidth - scroller.clientWidth}px`,
                 );
+                scroller.style.setProperty(
+                    "--modal-pad-bottom",
+                    getComputedStyle(scroller).paddingBottom,
+                );
             });
         },
         requestClose() {

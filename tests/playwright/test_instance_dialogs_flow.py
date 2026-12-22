@@ -253,6 +253,7 @@ def _check_retire_dialog_layout(
         "getComputedStyle(document.querySelector('#app-modal-body [data-modal-scroll]'),"
         " '::after').opacity === '1'"
     )
+    _assert_fade_meets_the_footer(modal, width)
     body.evaluate("el => { el.scrollTop = el.scrollHeight; }")
     expect(body, f"more-below marker kept at the end at {width}px").to_have_attribute(
         "data-more-below", "false"
@@ -266,6 +267,58 @@ def _check_retire_dialog_layout(
         f"unequal side space after scrolling at {width}px",
         ended,
     )
+
+
+def _assert_fade_meets_the_footer(modal: Locator, width: int) -> None:
+    """The bottom fade ends at the footer's top edge, whatever the body's
+    bottom padding, and adds nothing to the scroll height. It used to sit the
+    body's bottom padding above the footer, leaving the last line unfaded.
+    """
+    body = modal.locator("#app-modal-body [data-modal-scroll]")
+    for offset, padding in enumerate(("", "40px"), start=1):
+        body.evaluate(
+            """(el, [padding, offset]) => {
+                el.style.paddingBottom = padding;
+                el.scrollTop = offset;
+            }""",
+            [padding, offset],
+        )
+        # Scroll events are delivered before the next frame's callbacks, so
+        # appModal has re-measured by the time the second frame runs.
+        measured = body.evaluate(
+            """el => new Promise((resolve) => requestAnimationFrame(
+                () => requestAnimationFrame(() => {
+                    const footer = el.parentElement.querySelector('footer');
+                    const box = el.getBoundingClientRect();
+                    const x = box.left + box.width / 2;
+                    const style = document.createElement('style');
+                    // A pseudo-element hit tests as its element, so the fade
+                    // is found by taking pointer events while it is probed.
+                    style.textContent = '#app-modal [data-modal-scroll]::after'
+                        + ' { pointer-events: auto !important; }';
+                    document.head.append(style);
+                    const hit = document.elementFromPoint(
+                        x, footer.getBoundingClientRect().top - 2);
+                    const withFade = el.scrollHeight;
+                    style.textContent = '#app-modal [data-modal-scroll]::after'
+                        + ' { display: none !important; }';
+                    const withoutFade = el.scrollHeight;
+                    style.remove();
+                    resolve({
+                        fadeAtFooter: hit === el,
+                        addedHeight: withFade - withoutFade,
+                    });
+                })))"""
+        )
+        assert measured["fadeAtFooter"], (
+            f"fade stops short of the footer at {width}px, padding {padding!r}",
+            measured,
+        )
+        assert measured["addedHeight"] == 0, (
+            f"fade changes the scroll height at {width}px, padding {padding!r}",
+            measured,
+        )
+    body.evaluate("el => { el.style.paddingBottom = ''; el.scrollTop = 0; }")
 
 
 def _measure_edges(modal: Locator) -> dict[str, float]:

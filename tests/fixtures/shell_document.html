@@ -1986,17 +1986,18 @@ x-on:click="retry"
     /* A fade over the body's bottom edge while content lies below the
      * fold, gone once the end is reached. The pseudo-element is the last
      * flow child of the scroll container, so sticky pins it to the visible
-     * bottom; the negative side margins make it span the body's padding and
-     * the negative top margin keeps it from adding to the scroll height, so
-     * the body's bottom padding stays whole. appModal keeps data-more-below
-     * current. The fade is the body's own background, inherited and masked,
-     * so it matches whatever colour a theme gives .panel-surface. */
+     * bottom. A sticky offset is measured from inside the padding, so it
+     * takes back the body's bottom padding, which appModal measures into
+     * --modal-pad-bottom (a body may set its own). The negative side margins
+     * make the fade span the body's padding and the negative top margin keeps
+     * it from adding to the scroll height, so the bottom padding stays whole.
+     * appModal keeps data-more-below current. The fade is the body's own
+     * background, inherited and masked, so it matches whatever colour a theme
+     * gives .panel-surface. */
     #app-modal [data-modal-scroll]::after {
         content: "";
         position: sticky;
-        /* Sticky stops at the body's bottom padding (py-5); this reaches the
-         * footer. */
-        bottom: -1.25rem;
+        bottom: calc(-1 * var(--modal-pad-bottom, 0px));
         display: block;
         height: 3rem;
         margin: -3rem calc(-1 * var(--modal-pad-right)) 0 calc(-1 * var(--modal-pad-x));
