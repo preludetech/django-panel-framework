@@ -1725,7 +1725,8 @@ document.addEventListener("alpine:init", () => {
     // saw: the region's own, or the prompt's while one is shown. An unchanged
     // marker gets a 204. A new one swaps the region in place, or fills the
     // prompt slot with a button when the region shows a later page or a
-    // filter. The CSP build passes no arguments, so every value travels in a
+    // filter. While audio or video plays in the region no poll is sent and no
+    // poll's answer is swapped in. The CSP build passes no arguments, so every value travels in a
     // data attribute. `$root`, not `$el`: the prompt's click handler runs with
     // `$el` on the button.
     Alpine.data("panelPoller", () => ({
@@ -1737,6 +1738,12 @@ document.addEventListener("alpine:init", () => {
             const on = (type, handler) =>
                 trackListener(this._handlers, this.$root, type, handler);
             on("refresh", () => this.poll());
+            // Playback can start after a poll has gone out. Dropping its
+            // answer leaves the region's marker as it was, so the next poll
+            // asks again.
+            on("htmx:beforeSwap", (event) => {
+                if (this.isPoll(event) && this.playing()) event.detail.shouldSwap = false;
+            });
             this.poller = visibilityPoller(
                 Number(this.$root.dataset.pollSeconds),
                 this.$root,
@@ -1768,6 +1775,12 @@ document.addEventListener("alpine:init", () => {
                 this.$root.querySelector(".htmx-request") !== null
             );
         },
+        // Media that is playing in the region would stop if the region were replaced.
+        playing() {
+            const region = this.region();
+            return region !== null && Array.from(region.querySelectorAll("audio, video"))
+                .some((media) => !media.paused && !media.ended);
+        },
         marker() {
             const prompt = this.slot().querySelector("[data-poll-marker]");
             return (prompt || this.region()).dataset.pollMarker || "";
@@ -1790,7 +1803,7 @@ document.addEventListener("alpine:init", () => {
                 });
         },
         poll() {
-            if (this.stopped || this.busy() || !this.region()) return;
+            if (this.stopped || this.busy() || this.playing() || !this.region()) return;
             const region = this.region();
             const prompt = this.slot().firstElementChild;
             const keys = this.openRowKeys();

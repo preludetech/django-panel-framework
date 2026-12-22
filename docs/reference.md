@@ -158,6 +158,10 @@ strings joined by newlines and returns 16 hex characters.
   request, through the `stopPollOnSessionEnd` helper that `refreshTimer` uses too, so htmx never acts on the `HX-Redirect`: the tab stays on its page, an open dialog keeps
   its input, and a login page is never swapped into the panel. Other requests keep htmx's normal
   `HX-Redirect` handling.
+- While audio or video plays in the region, no poll is sent, and the answer to a poll sent before
+  playback started is not swapped in, so the player is not replaced. The change shows on the first
+  poll after playback pauses or ends. Media that loops therefore holds off polling for as long as
+  it plays. The prompt's click and a `refresh_events` refresh replace the region as usual.
 - The region carries the marker as `data-poll-marker`. A panel with its own region template that
   does not render the `c-data-table` must set it on the region's root element, from
   `{{ panel.poll_marker }}`. The templates read every polling attribute from `panel`, so a context
@@ -912,7 +916,7 @@ that names an unregistered `x-data` stays inert.
 | `panelDropdownMenu` | opens, closes and positions a dropdown menu; closes on Esc, outside click and scroll | `cotton/panel-dropdown-menu.html` |
 | `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
 | `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible; stops, without navigating the tab, when the session has ended (a 401, an `HX-Redirect` or a redirect to another path) | the menu count in `panel_framework/partials/sidebar_nav.html` |
-| `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, and keeps open row details open | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |
+| `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, keeps open row details open, and waits while audio or video plays in the region | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |
 | `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
 | `panelTimeSince` | rewords the time since a moment every half minute while the page stays open, counting on from the seconds the server rendered in `data-seconds` | `cotton/panel-time-since.html` |
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |

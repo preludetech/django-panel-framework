@@ -1,0 +1,6 @@
+{% comment %}
+The polled table's row detail: it holds media, which a browser flow plays. The
+flow serves the clip itself.
+{% endcomment %}
+<p data-test-detail>Detail for {{ object.name }}</p>
+<audio controls preload="auto" src="/stub-clip.wav"></audio>

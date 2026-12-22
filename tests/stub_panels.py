@@ -548,11 +548,12 @@ class StubDetailTablePanel(DataTablePanel):
 
 
 class StubPollDataTable(StubDataTable):
-    """Newest rows first, two to a page, with a row detail on every row."""
+    """Newest rows first, two to a page, with a row detail holding media on every
+    row."""
 
     page_size = 2
     default_sort = ""
-    row_detail_template_name = "panel_framework/test_row_detail.html"
+    row_detail_template_name = "panel_framework/test_poll_row_detail.html"
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:

@@ -90,6 +90,9 @@ announcement. It is independent of `refresh_events`.
   Anywhere else the panel shows a `poll_prompt_label` button above the card, and clicking it loads
   the first page with the filters kept.
 - New items are announced once through a polite `role="status"` element rendered with the panel.
+- Audio or video playing in the region (a row detail's voice recording, say) is not cut off: no
+  poll is sent and no poll's answer is swapped in until playback pauses or ends. A `refresh_events`
+  refresh and the prompt's click still replace the region.
 - Polling stops when the session ends (401, `HX-Redirect`, or a redirect to another path), and
   pauses while the tab is hidden or a modal dialog is open. Write no polling code in a project.
 
