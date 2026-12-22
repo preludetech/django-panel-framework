@@ -44,8 +44,8 @@ reports each one that is missing. `manage.py check` runs them. An id in
   `ImproperlyConfigured`. The default honours `settings.SITE_ID` over the host name, so a project
   serving several sites from one process sets its own resolver.
 - **Shell notices.** `PANEL_FRAMEWORK_SHELL_NOTICES` names a callable that takes the request and
-  returns the `ShellNotice`s to show above the page title. They sit in `#shell-notices`, which the
-  navigation response swaps out of band. An unimportable or non-callable path raises
+  returns the `ShellNotice`s to show under the page title and tabs. They sit in `#shell-notices`,
+  inside `#main-content`, and swap with it. An unimportable or non-callable path raises
   `ImproperlyConfigured` when the notices are resolved.
 - **A durable task backend.** A bulk action over `BULK_BACKGROUND_THRESHOLD` rows runs as a
   background task. Set `TASKS["default"]["BACKEND"]` to a durable backend and run a worker.
