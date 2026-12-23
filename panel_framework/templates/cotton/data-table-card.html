@@ -1,5 +1,5 @@
 {% load data_table_tags %}
-<c-vars row="" primary_column="" secondary_columns="" action_columns="" selectable="" card_template_name="" row_detail_template_name="" detail_id="" has_child_rows="" />
+<c-vars row="" primary_column="" secondary_columns="" action_columns="" selectable="" card_template_name="" row_detail_template_name="" detail_id="" has_child_rows="" reorder="" is_first="" is_last="" region_id="" />
 
 {% comment %}
 One row of a table rendered as a card below md. `card_template_name`, when set on
@@ -32,8 +32,13 @@ A row with a row template replaces the whole card body with that template,
 ahead of card_template_name and the primary/secondary rendering. Its chevron
 slot, id and indent are unchanged; a note is not a record, so it keeps the
 checkbox's slot but not the checkbox.
+
+A reorderable table leads each card with the handle's slot, empty on a card
+that does not move, and ends a card that does with up and down arrows in its
+item footer, after whichever body the card drew.
 {% endcomment %}
-<li{% if has_child_rows %} id="{{ row.row_id }}-card"{% if row.parent_ids %} x-show="shown" data-parents="{{ row.parent_ids|join:' ' }}"{% endif %}{% endif %} class="panel-data-table-card flex items-start gap-3 px-4 py-4 sm:px-6{% if has_child_rows %} {% include "panel_framework/partials/row_indent.html" with depth=row.depth %}{% endif %}">
+<li{% if has_child_rows %} id="{{ row.row_id }}-card"{% if row.parent_ids %} x-show="shown" data-parents="{{ row.parent_ids|join:' ' }}"{% endif %}{% endif %} class="panel-data-table-card flex items-start gap-3 px-4 py-4 sm:px-6{% if has_child_rows %} {% include "panel_framework/partials/row_indent.html" with depth=row.depth %}{% endif %}{% if reorder %} data-sortable-dragging:relative data-sortable-dragging:z-10 data-sortable-dragging:translate-y-(--sortable-offset) data-sortable-dragging:bg-surface-2 data-sortable-dragging:shadow-lg{% endif %}"{% if reorder %} data-sortable-item="{{ row.reorder_key }}" data-sortable-label="{{ row.label }}"{% endif %}>{% if reorder %}
+    <div class="w-6 shrink-0 self-start pt-1">{% if row.reorderable %}{% include "panel_framework/partials/sortable_handle.html" with size_class="-m-2.5 size-11" %}{% endif %}</div>{% endif %}
     {% if selectable and row.row_template_name %}
         <span class="size-11 shrink-0"></span>
     {% elif selectable %}
@@ -94,12 +99,27 @@ checkbox's slot but not the checkbox.
                     {% endfor %}
                 </c-panel-definition-list>
             {% endif %}
-            {% if action_columns %}
+            {% if reorder and row.reorderable %}{% elif action_columns %}
                 <div data-item-footer class="mt-3 [&:not(:has(button,a))]:hidden">
                     {% for column in action_columns %}{% include column.template_name with object=row.object column=column %}{% endfor %}
                 </div>
             {% endif %}
-        {% endif %}
+        {% endif %}{% if reorder and row.reorderable %}
+            <div data-item-footer class="mt-3">
+                <c-data-table-actions>
+                    {% if not row.row_template_name and not card_template_name %}{% for column in action_columns %}{% include column.template_name with object=row.object column=column %}{% endfor %}{% endif %}
+                {% if is_first %}
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" disabled="disabled" x-cloak="true"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-4" /></span></c-panel-button-table-cell>
+                {% else %}
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-4" /></span></c-panel-button-table-cell>
+                {% endif %}
+                {% if is_last %}
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" disabled="disabled" x-cloak="true"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-4" /></span></c-panel-button-table-cell>
+                {% else %}
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-4" /></span></c-panel-button-table-cell>
+                {% endif %}
+                </c-data-table-actions>
+            </div>{% endif %}
         {% if row_detail_template_name and row.has_row_detail %}
             <div hidden data-row-detail id="{{ detail_id }}" class="mt-3">{% include row_detail_template_name with object=row.object %}</div>
         {% endif %}

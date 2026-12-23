@@ -990,6 +990,98 @@ def test_the_empty_row_of_a_reorderable_table_spans_the_handle_column(
     assert region.cssselect("tbody td")[0].get("colspan") == "2"
 
 
+def _cards(region: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return region.cssselect("[data-table-layout] ul > li")
+
+
+def _arrow_names(card: lxml.html.HtmlElement) -> list[str]:
+    return [arrow.get("aria-label") for arrow in card.cssselect("[data-direction]")]
+
+
+def test_a_reorderable_card_holds_a_handle_only_where_the_row_moves(
+    mock_site_context: Site,
+) -> None:
+    free = make_stub_sortable("free", 1)
+    pinned = make_stub_sortable("pinned", 2, is_pinned=True)
+
+    cards = _cards(_sortable_region(StubSortableTablePanel))
+
+    assert [card.get("data-sortable-item") for card in cards] == [
+        str(free.pk),
+        str(pinned.pk),
+    ]
+    assert [card.get("data-sortable-label") for card in cards] == ["free", "pinned"]
+    assert [len(card.cssselect("[data-sortable-handle]")) for card in cards] == [1, 0]
+
+
+def test_a_reorderable_card_names_its_arrows_after_the_row(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("free", 1)
+    make_stub_sortable("pinned", 2, is_pinned=True)
+
+    cards = _cards(_sortable_region(StubSortableTablePanel))
+
+    assert [_arrow_names(card) for card in cards] == [
+        ["Move free up", "Move free down"],
+        [],
+    ]
+
+
+def test_the_arrows_that_lead_off_the_list_are_disabled(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("first", 1)
+    make_stub_sortable("last", 2)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    arrows = region.cssselect("[data-direction]")
+    assert [arrow.get("disabled") is not None for arrow in arrows] == [
+        True,
+        False,
+        False,
+        True,
+    ]
+    assert [arrow.get("x-on:click") for arrow in arrows] == [
+        None,
+        "step",
+        "step",
+        None,
+    ]
+
+
+class _TemplatedSortableDataTable(StubSortableDataTable):
+    card_template_name = "panel_framework/test_stub_card.html"
+
+
+class _TemplatedSortableTablePanel(StubSortableTablePanel):
+    data_table = _TemplatedSortableDataTable
+
+
+def test_a_card_drawn_by_its_own_template_has_the_arrows(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    [card] = _cards(_sortable_region(_TemplatedSortableTablePanel))
+
+    assert _arrow_names(card) == ["Move only up", "Move only down"]
+
+
+def test_the_cards_of_a_reorderable_table_have_an_engine_of_their_own(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    [_, engine] = region.cssselect('[x-data="panelSortable"]')
+    assert len(engine.cssselect("ul > li[data-sortable-item]")) == 1
+    assert len(engine.cssselect("[data-sortable-marker]")) == 1
+    assert len(engine.cssselect("[data-sortable-status]")) == 1
+
+
 def test_a_table_the_request_may_not_reorder_renders_no_reorder_markup(
     mock_site_context: Site,
 ) -> None:
@@ -999,6 +1091,7 @@ def test_a_table_the_request_may_not_reorder_renders_no_reorder_markup(
     region = _sortable_region(StubSortableTablePanel)
 
     assert region.cssselect("[data-sortable-handle], [data-sortable-item]") == []
+    assert region.cssselect("[data-direction]") == []
     assert region.cssselect("[data-reorder-url], [data-sortable-marker]") == []
     assert region.cssselect("[data-request-error]") == []
     assert len(region.cssselect("thead th")) == 1
@@ -1020,6 +1113,7 @@ def test_a_table_without_a_reorder_action_renders_no_reorder_markup(
     region = _sortable_region(_PlainSortableTablePanel)
 
     assert region.cssselect("[data-sortable-handle], [data-sortable-item]") == []
+    assert region.cssselect("[data-direction]") == []
     assert region.cssselect("[data-reorder-url], [data-sortable-marker]") == []
     assert region.cssselect("[data-request-error]") == []
 

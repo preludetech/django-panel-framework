@@ -234,7 +234,8 @@
                 </tbody>
             </table>
     </div>
-
+{% if reorder %}
+    <div class="relative" x-data="panelSortable" data-item-selector="[data-sortable-item]" data-handle-selector="[data-sortable-handle]" data-key-attribute="data-sortable-item">{% include "panel_framework/partials/sortable_host.html" %}{% endif %}
     <ul class="list-none ml-0 space-y-0 divide-y divide-border {% if cards_when_narrow %}@min-[58rem]:hidden{% else %}md:hidden{% endif %}"{% if row_detail_template_name %} x-data="rowDetail"{% endif %}>
         {% if rows %}
             {% for row in rows %}
@@ -246,12 +247,17 @@
                                     :card_template_name="card_template_name"
                                     :row_detail_template_name="row_detail_template_name"
                                     :has_child_rows="has_child_rows"
-                                    detail_id="{{ region_id }}-card-detail-{{ forloop.counter }}" />
+                                    detail_id="{{ region_id }}-card-detail-{{ forloop.counter }}"
+                                    :reorder="reorder"
+                                    :is_first="forloop.first"
+                                    :is_last="forloop.last"
+                                    region_id="{{ region_id }}" />
             {% endfor %}
         {% else %}
             <li class="text-center text-muted {% if not empty_state_template_name %}px-4 py-8{% endif %}">{% if empty_state_template_name %}{% include empty_state_template_name %}{% else %}{{ empty_message }}{% endif %}</li>
         {% endif %}
-    </ul>
+    </ul>{% if reorder %}
+    </div>{% endif %}
     </div>
 
     {% if bulk_actions %}</form>{% endif %}

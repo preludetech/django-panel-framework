@@ -466,6 +466,40 @@ function takeReturnHandle(region) {
     return handles.find((handle) => handle.getClientRects().length > 0) || null;
 }
 
+// How close to an edge of the scroller a dragged item's pointer starts it
+// scrolling, and the most it scrolls in one frame.
+const EDGE_SCROLL_ZONE_PX = 48;
+const EDGE_SCROLL_MAX_PX = 16;
+
+// What scrolls `element` up and down: its nearest ancestor that can and has
+// more than it shows, else the page. A wrapper that only scrolls sideways
+// computes to overflow-y auto too, so the heights are compared.
+function scrollerOf(element) {
+    const page = document.scrollingElement;
+    for (let node = element.parentElement; node && node !== page; node = node.parentElement) {
+        const { overflowY } = getComputedStyle(node);
+        if (/^(auto|scroll)$/.test(overflowY) && node.scrollHeight > node.clientHeight) {
+            return node;
+        }
+    }
+    return page;
+}
+
+// How far to scroll `scroller` in a frame with the pointer at `y`, further the
+// nearer the edge. Zero away from both edges.
+function edgeScrollStep(scroller, y) {
+    // The page's box is the window, not its document element's rectangle.
+    const box =
+        scroller === document.scrollingElement
+            ? { top: 0, bottom: window.innerHeight }
+            : scroller.getBoundingClientRect();
+    const above = Math.max(box.top, 0) + EDGE_SCROLL_ZONE_PX - y;
+    const below = y - (Math.min(box.bottom, window.innerHeight) - EDGE_SCROLL_ZONE_PX);
+    const depth = Math.min(Math.max(above, below, 0), EDGE_SCROLL_ZONE_PX);
+    const step = Math.ceil((depth / EDGE_SCROLL_ZONE_PX) * EDGE_SCROLL_MAX_PX);
+    return above > below ? -step : step;
+}
+
 // Adds a listener and records it alongside its target, type and options, so
 // a component's destroy() can remove every listener it registered without
 // hand-listing them a second time. options is passed through to both calls
@@ -1764,15 +1798,17 @@ document.addEventListener("alpine:init", () => {
 
     // Reorders the items of its root by their handles: dragged with a mouse,
     // pen or finger, or picked up with Space or Enter, moved with the up and
-    // down arrows, and dropped with Space or Enter or put back with Escape. Each
-    // keyboard step is written to the root's data-sortable-status, naming the
-    // item by its data-sortable-label. data-item-selector, data-handle-selector and data-key-attribute
-    // on the root say what an item, its handle and its key are. An item with
-    // no handle never moves, but others can be dropped beside it. No element
-    // moves until the drop, which dispatches a bubbling sortableMove event
-    // with detail {key, anchor, position, revert}: the item went "before" or
-    // "after" the item keyed anchor, and revert() puts it back. While the root
-    // has data-sortable-disabled, nothing can be picked up.
+    // down arrows, and dropped with Space or Enter or put back with Escape, or
+    // moved one place by a button that runs step. Each keyboard step is
+    // written to the root's data-sortable-status, naming the item by its
+    // data-sortable-label. data-item-selector, data-handle-selector and
+    // data-key-attribute on the root say what an item, its handle and its key
+    // are. An item with no handle never moves, but others can be dropped
+    // beside it. No element moves until the drop, which dispatches a bubbling
+    // sortableMove event with detail {key, anchor, position, revert}: the item
+    // went "before" or "after" the item keyed anchor, and revert() puts it
+    // back. While the root has data-sortable-disabled, nothing can be picked
+    // up.
     //
     // Every piece of state is declared here: an undeclared name is written to
     // the outermost x-data scope, where two instances would share it. _root is
@@ -1794,6 +1830,12 @@ document.addEventListener("alpine:init", () => {
         // How far up and down the item may be moved from its own place.
         lowest: 0,
         highest: 0,
+        // What a pointer drag scrolls when it nears an edge, how far down
+        // that was at the press, where the pointer is and the pending frame.
+        scroller: null,
+        startScroll: 0,
+        pointerY: 0,
+        scrollFrame: null,
         init() {
             this._root = this.$el;
             const on = (type, handler) =>
@@ -1837,11 +1879,17 @@ document.addEventListener("alpine:init", () => {
             event.preventDefault();
             // Safari gives a pressed button no focus of its own.
             handle.focus({ preventScroll: true });
-            if (!this.pickUp(handle.closest(this._root.dataset.itemSelector))) return;
+            const item = handle.closest(this._root.dataset.itemSelector);
+            // Found before anything is lifted or drawn, which could itself
+            // give an ancestor something to scroll.
+            const scroller = scrollerOf(item);
+            if (!this.pickUp(item)) return;
+            this.scroller = scroller;
+            this.startScroll = scroller.scrollTop;
             handle.setPointerCapture(event.pointerId);
             this.handle = handle;
             this.pointerId = event.pointerId;
-            this.startY = event.clientY;
+            this.startY = this.pointerY = event.clientY;
         },
         // Space, Enter and a screen reader's activate command all arrive as a
         // click with no click count. A pointer's click has one, and its press
@@ -1886,6 +1934,16 @@ document.addEventListener("alpine:init", () => {
                 this.moveSlot(pressed === "ArrowUp" ? -1 : 1);
             }
         },
+        // One press of an up or down button, named by its data-direction: the
+        // keyboard's one-place move, picked up and dropped at once.
+        step() {
+            const button = this.$el;
+            if (this.byKeyboard) this.putBack();
+            if (this.item) return;
+            if (!this.pickUp(button.closest(this._root.dataset.itemSelector))) return;
+            this.moveSlot(button.dataset.direction === "up" ? -1 : 1);
+            this.drop();
+        },
         // Moves the landing place one item up or down.
         moveSlot(by) {
             const slot = Math.min(Math.max(this.slot + by, 0), this.others.length);
@@ -1927,12 +1985,34 @@ document.addEventListener("alpine:init", () => {
         },
         drag(event) {
             if (!this.item || event.pointerId !== this.pointerId) return;
+            this.pointerY = event.clientY;
+            this.track();
+            if (this.scrollFrame === null) this.autoScroll();
+        },
+        // Puts the item and the landing place where the pointer now is,
+        // counting what has scrolled by since the press.
+        track() {
             this.slot = this.others.filter((other) => {
                 const box = other.getBoundingClientRect();
-                return box.top + box.height / 2 < event.clientY;
+                return box.top + box.height / 2 < this.pointerY;
             }).length;
-            this.follow(event.clientY - this.startY);
+            const scrolled = this.scroller.scrollTop - this.startScroll;
+            this.follow(this.pointerY - this.startY + scrolled);
             this.showMarker();
+        },
+        // Scrolls a step each frame for as long as the pointer is near an edge.
+        autoScroll() {
+            const step = edgeScrollStep(this.scroller, this.pointerY);
+            if (!step) {
+                this.scrollFrame = null;
+                return;
+            }
+            this.scrollFrame = requestAnimationFrame(() => {
+                // "instant", or a page that scrolls smoothly would lag behind.
+                this.scroller.scrollBy({ top: step, behavior: "instant" });
+                this.track();
+                this.autoScroll();
+            });
         },
         // The item follows the pointer no further than the list reaches: past
         // its end it would give a scrolling root something new to scroll to.
@@ -1987,6 +2067,9 @@ document.addEventListener("alpine:init", () => {
             this.handle = null;
             this.pointerId = null;
             this.byKeyboard = false;
+            if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+            this.scrollFrame = null;
+            this.scroller = null;
         },
         // Puts the item `slot` other items from the top and returns the
         // function that puts it back. Moving an element blurs what is in it,

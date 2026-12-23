@@ -1,6 +1,6 @@
 """Browser flow for a reorderable table: moving a row by its handle, with the
-mouse or the keyboard, saves the new order, and a move that is not saved goes
-back.
+mouse or the keyboard, or a card by its handle or arrows, saves the new order,
+and a move that is not saved goes back.
 
 The stub list view has no authentication, so the flow needs no login.
 """
@@ -99,8 +99,8 @@ def _handle(page: Page, name: str) -> Locator:
 
 def _move_from_the_keyboard(page: Page, list_url: str, moves: list[Request]) -> None:
     """Starts from Alpha, Charlie, Pinned, Bravo and leaves that order."""
-    status = page.locator("[data-sortable-status]")
-    marker = page.locator("[data-sortable-marker]")
+    status = page.locator("[role=region] [data-sortable-status]")
+    marker = page.locator("[role=region] [data-sortable-marker]")
     busy = page.locator("[data-table-region][aria-busy]")
     lifted = page.locator("[data-sortable-dragging]")
     start = ["Alpha", "Charlie", "Pinned", "Bravo"]
@@ -201,6 +201,115 @@ def _move_from_the_keyboard(page: Page, list_url: str, moves: list[Request]) -> 
     page.set_viewport_size({"width": 1280, "height": 720})
 
 
+def _cards(page: Page) -> Locator:
+    return page.locator("li[data-sortable-item]")
+
+
+def _card_names(page: Page) -> Locator:
+    return _cards(page).locator("[data-card-primary-line]")
+
+
+def _card(page: Page, name: str) -> Locator:
+    return page.locator(f'li[data-sortable-label="{name}"]')
+
+
+def _arrow(page: Page, name: str, direction: str) -> Locator:
+    return page.get_by_role("button", name=f"Move {name} {direction}")
+
+
+def _hold(page: Page, name: str) -> float:
+    """Presses `name`'s handle and returns where across the page the pointer is."""
+    handle = _handle(page, name).bounding_box()
+    assert handle is not None
+    x = handle["x"] + handle["width"] / 2
+    page.mouse.move(x, handle["y"] + handle["height"] / 2)
+    page.mouse.down()
+    return x
+
+
+def _move_on_cards(page: Page, list_url: str, moves: list[Request]) -> None:
+    """Starts from Alpha, Charlie, Pinned, Bravo."""
+    busy = page.locator("[data-table-region][aria-busy]")
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(list_url)
+    expect(_arrow(page, "Alpha", "up")).to_be_disabled()
+    expect(_arrow(page, "Bravo", "down")).to_be_disabled()
+    expect(_handle(page, "Pinned")).to_have_count(0)
+    expect(_arrow(page, "Pinned", "up")).to_have_count(0)
+
+    x = _hold(page, "Bravo")
+    target = _card(page, "Charlie").bounding_box()
+    assert target is not None
+    page.mouse.move(x, target["y"] + target["height"] * 0.25, steps=8)
+    with page.expect_response(_answers_a_refresh):
+        page.mouse.up()
+    expect(_card_names(page)).to_have_text(["Alpha", "Bravo", "Charlie", "Pinned"])
+
+    with page.expect_response(_answers_a_refresh):
+        _arrow(page, "Alpha", "down").click()
+    expect(_card_names(page)).to_have_text(["Bravo", "Alpha", "Charlie", "Pinned"])
+    expect(_handle(page, "Alpha"), "focus goes to the handle").to_be_focused()
+
+    with page.expect_response(_answers_a_refresh):
+        _arrow(page, "Charlie", "down").click()
+    expect(_card_names(page), "one step passes a card that cannot move").to_have_text(
+        ["Bravo", "Alpha", "Pinned", "Charlie"]
+    )
+    with page.expect_response(_answers_a_refresh):
+        _arrow(page, "Charlie", "up").click()
+    expect(_card_names(page)).to_have_text(["Bravo", "Alpha", "Charlie", "Pinned"])
+
+    held = HeldRoutes(page, _MOVES)
+    moves.clear()
+    _arrow(page, "Alpha", "down").click()
+    held.wait_for_count(1)
+    expect(busy).to_have_count(1)
+    _arrow(page, "Bravo", "down").click()
+    expect(page.locator("[data-sortable-dragging]")).to_have_count(0)
+    held.release_all_and_stop_holding()
+    expect(busy).to_have_count(0)
+    expect(_card_names(page)).to_have_text(["Bravo", "Charlie", "Alpha", "Pinned"])
+    assert len(moves) == 1
+
+    # A list longer than the window: the page scrolls while a card is held
+    # near its edge.
+    extras = [f"Extra {number:02}" for number in range(1, 31)]
+    for position, name in enumerate(extras, start=10):
+        make_stub_sortable(name, position)
+    page.goto(list_url)
+    expect(_card(page, "Extra 30")).not_to_be_in_viewport()
+    off_screen = page.evaluate(
+        """() => Array.from(document.querySelectorAll("li[data-sortable-item]"))
+            .filter((card) => card.getBoundingClientRect().top > window.innerHeight)
+            .map((card) => card.dataset.sortableLabel)"""
+    )
+    x = _hold(page, "Bravo")
+    page.mouse.move(x, 812 - 4, steps=8)
+    # The pointer stays still from here: only the scrolling moves the list.
+    page.wait_for_function(
+        """name => document.querySelector(`li[data-sortable-label="${name}"]`)
+            .getBoundingClientRect().bottom < window.innerHeight - 100""",
+        arg=off_screen[3],
+    )
+    expect(_card(page, "Bravo"), "the card stays by the pointer").to_be_in_viewport()
+    with page.expect_response(_answers_a_refresh):
+        page.mouse.up()
+    names = [name.strip() for name in _card_names(page).all_inner_texts()]
+    assert names[names.index("Bravo") - 1] in off_screen
+
+    page.set_viewport_size({"width": 1280, "height": 400})
+    page.goto(list_url)
+    expect(_row(page, "Charlie")).to_be_visible()
+    expect(_arrow(page, "Charlie", "down"), "no arrows beside a table").to_have_count(0)
+    top = "document.querySelector('thead').getBoundingClientRect().top"
+    before = page.evaluate(top)
+    x = _hold(page, "Charlie")
+    page.mouse.move(x, 400 - 4, steps=8)
+    page.wait_for_function(f"before => {top} < before - 200", arg=before)
+    with page.expect_response(_answers_a_refresh):
+        page.mouse.up()
+
+
 def test_a_moved_row_keeps_its_new_place(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -219,12 +328,12 @@ def test_a_moved_row_keeps_its_new_place(
     # the next drag shows this one sent none.
     _drag(page, "Charlie", onto="Alpha", half="upper")
     expect(_row(page, "Charlie")).to_have_attribute("data-sortable-dragging", "")
-    expect(page.locator("[data-sortable-marker]")).to_be_visible()
+    expect(page.locator("[role=region] [data-sortable-marker]")).to_be_visible()
     start = _row(page, "Bravo").bounding_box()
     assert start is not None
     page.mouse.move(start["x"] + 20, start["y"] + start["height"] * 1.5, steps=8)
     page.mouse.up()
-    expect(page.locator("[data-sortable-marker]")).to_be_hidden()
+    expect(page.locator("[role=region] [data-sortable-marker]")).to_be_hidden()
     expect(page.locator("[data-sortable-dragging]")).to_have_count(0)
 
     _drag(page, "Charlie", onto="Pinned", half="upper")
@@ -323,6 +432,8 @@ def test_a_moved_row_keeps_its_new_place(
     page.mouse.up()
     expect(message, "the message is scrolled into view").to_be_in_viewport(ratio=1)
     page.unroute(_MOVES)
+
+    _move_on_cards(page, f"{live_server.url}{_LIST_PATH}", moves)
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
