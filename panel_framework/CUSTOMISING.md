@@ -493,6 +493,22 @@ Notes that do not fit a row:
   units at most ("3 hours, 5 minutes"), with a month of 30 days and a year of 365. `panelTimeSince`
   rewords it every half minute while the page stays open, counting on from `data-seconds`. The
   units and wording live in `panel_framework/time_since.py` and again in `alpine-components.js`.
+- `panel-file-card` (`panel-file-card.html`; `name` `file_format` `size` `href` `note` `download`
+  `preview_url`): the format, name and size are `cotton/_panel_file_card_label.html`, the piece to
+  override to change only those. An override keeps the preview link's `href`, `hx-get`,
+  `hx-target="#app-modal-body"`, `hx-swap` and `aria-haspopup="dialog"`, and keeps Download outside
+  that link.
+- `panel-file-preview` (`panel-file-preview.html`; `url` `name` `kind`): an override keeps
+  `x-data="filePreview"`, `data-file-preview="{{ kind }}"`, the `data-file-preview-frame` wrapper
+  around the iframe, the iframe's `x-ref="frame"` and `data-src` (no `src`), the image's
+  `x-ref="image"` and `x-on:error="fail"`, and the `frameHidden`, `failed` and `working` bindings.
+  The dialog's stylesheet sizes a PDF preview by those `data-*` attributes. The iframe takes no
+  `sandbox`, which loses the viewer in some browsers, and no Alpine expression, which the CSP build
+  refuses on an iframe.
+- `panel-lazy-region` (`panel-lazy-region.html`; `url` `link_url` `link_label`): an override keeps
+  `x-data="lazyRegion"`, `data-htmx-owns-errors` (so a 403 or 404 inside the region does not
+  reload the page), the `hx-*` attributes, the `.self` handlers that call `loaded` and `fail`, and
+  the `busy`, `failed` and `working` bindings.
 
 
 ## Reference page

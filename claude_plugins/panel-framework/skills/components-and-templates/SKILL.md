@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -15,8 +15,8 @@ directory, which is always current.
 - `panel_framework/templates/cotton/`: the cotton components. `data-table`, `data-table-card`,
   `data-table-actions` and `data-table-cells/` draw tables; `modal-header`, `modal-body`,
   `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs; the `panel-*` set draws
-  everything else (page, header, toolbar, card, file card, list, callout, button, chip, badge, date,
-  pagination, dropdown menu, skeleton, stat tiles, definition lists).
+  everything else (page, header, toolbar, card, file card, file preview, lazy region, list, callout,
+  button, chip, badge, date, pagination, dropdown menu, skeleton, stat tiles, definition lists).
 - `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
   selection bar, empty state, modal host, quick view host, discard prompt, error summary,
   breadcrumbs), `modal/` (the dialog shapes), `shell/` (the default shell, see "The shell" below), `views/` and `panels/`.
@@ -85,6 +85,14 @@ CSS.
 sets no maximum width, for a page whose content sets its own widths, such as one holding an
 `EditorLayout`. `full` keeps `mx-auto w-full`, the vertical padding, and the horizontal padding
 unless `flush="true"`. Any other value renders as `wide`.
+
+A file a record carries is `<c-panel-file-card>` (`name`, `file_format`, `size`, `href`, `note`).
+Its `preview_url` opens the file in the shared dialog, and its `download` puts the `download`
+attribute on the Download link: set it only when the view at `href` never redirects, or the browser
+saves the page it lands on. The file itself is shown with `<c-panel-file-preview>` (`url`, `name`,
+`kind` of `image` or `pdf`), and a slow region of a dialog or page is `<c-panel-lazy-region>`
+(`url`, `link_url`, `link_label`); `panel-framework:dialogs-and-quick-view` has what their views
+must answer.
 
 Every anchor in a panel page is a control. The base layer underlines every `<a>`, and that
 underline means "a link inside prose", which these templates never hold. A control takes the
@@ -239,6 +247,11 @@ mounts each:
   navigation while a save is pending or failed. Mounted on the panel's `<section>` by
   `panel_framework/panels/form_panel.html` when `live` is true, through the `panel_attrs` block of
   `_panel_base.html`. A template of your own writes no `hx-post`, `hx-trigger` or debounce for it.
+- `filePreview`: gives a PDF frame its address only when `navigator.pdfViewerEnabled` is true, and
+  swaps in the cannot-show callout for a browser without a viewer or an image that fails to load.
+  Mounted by `cotton/panel-file-preview.html`.
+- `lazyRegion`: keeps the region `aria-busy` until its own request swaps in, and shows a callout
+  when that request fails. Mounted by `cotton/panel-lazy-region.html`.
 - `tabStrip`: scrolls the tab strip so the active tab is in view on a narrow screen. Mounted by
   `panel_framework/panels/_tab_nav.html`.
 

@@ -795,6 +795,12 @@ a warning callout the confirm names with `aria-describedby`. Only a dialog's bod
 fragment opts in to the wide size with `data-modal-size="wide"` on its root, or to `"full"`, which fills the screen, for a document with a
 second column beside it.
 
+A dialog that shows a file holds `c-panel-file-preview` in a wide body, directly or inside a
+`c-panel-lazy-region`. A PDF frame shrinks to keep what follows it in view, down to a minimum
+height, after which the body scrolls. To do that, the dialog makes the preview and every wrapper
+between it and the body `display: contents`, so padding, borders and layout classes on those
+wrappers have no effect.
+
 ### The modal host
 
 `partials/modal_host.html` holds the one `<dialog id="app-modal">`.
@@ -931,6 +937,28 @@ Every anchor is a control: `c-panel-person-link` links a person, `c-panel-back-l
 and `href`, which adds the Download button. Without `href`, `note` says why the file cannot be
 downloaded.
 
+- `download`, set to any value, puts the `download` attribute on the Download link, so the browser
+  saves the file even when its view answers inline. Leave it unset for a view that may redirect:
+  the browser would save the page the redirect leads to.
+- `preview_url` turns the format, name and size into one link, named "Preview <name>", that opens
+  the dialog fragment at that URL as a `c-modal-trigger` does. Download stays a separate button.
+
+`c-panel-file-preview` shows a file inside a dialog body or a page: `url`, `name` (the image's alt
+text or the frame's title) and `kind`, `image` or `pdf`. An image fits the width and is never
+enlarged. A PDF is framed in the browser's own viewer, and the frame gets its address only when
+`navigator.pdfViewerEnabled` is true. The view at `url` answers `Content-Disposition: inline`, and
+for a PDF also allows same-origin framing, which Django's default `X-Frame-Options: DENY` does not.
+When the image fails to load or the browser has no PDF viewer, a callout says to download the file
+and the "Open in new tab" link goes. The component draws no Download control, so put one beside it.
+A PDF request that fails shows its response inside the frame, with no callout.
+
+`c-panel-lazy-region` is a region of a dialog or page that fetches its content once it loads:
+`url`, and `link_url` and `link_label` for the link a browser without JavaScript follows. It shows
+a skeleton and is `aria-busy` until the fragment lands. The fragment view answers 200 with a
+failure of its own written into it. An error status, a dropped connection or a timeout shows a
+generic callout instead. A whole panel that is slow to build is a `LazyBodyPanel` (see "Lazy
+panels").
+
 `c-panel-page` takes `width`: `wide` (the default) is `max-w-7xl` and `narrow` is `max-w-4xl`. `full`
 sets no maximum width, for a page whose content sets its own widths, such as one holding an
 `EditorLayout`. It keeps `mx-auto w-full`, the vertical padding, and the horizontal padding unless
@@ -965,6 +993,8 @@ that names an unregistered `x-data` stays inert.
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
 | `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |
+| `filePreview` | gives a PDF frame its address when the browser has a PDF viewer; shows the cannot-show callout for an image that fails to load or a browser without a viewer | `cotton/panel-file-preview.html` |
+| `lazyRegion` | tracks its region's `aria-busy` and shows the callout when the region's own request fails | `cotton/panel-lazy-region.html` |
 | `liveForm` | drives a live `FormPanel`: debounces typing, fires `liveSave`, tracks the save state for the footer status, and guards navigation while a save is pending or failed | `panel_framework/panels/form_panel.html`, when `live` is true |
 
 ## List section tabs

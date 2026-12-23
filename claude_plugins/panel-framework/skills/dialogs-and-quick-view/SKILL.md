@@ -129,6 +129,22 @@ rule that no two buttons in a row share a bare verb.
 - The modal host and the side panel clip horizontal overflow and the title wraps, so a dialog stays
   inside the viewport at every width, 375px included, title and every button included.
 
+## File previews and lazy bodies
+
+- A file card's `preview_url` is a dialog URL: its view returns a dialog fragment with a wide body
+  holding `<c-panel-file-preview>`. Put a Download control in the footer, because the preview draws
+  none and its cannot-show callout tells the user to download.
+- The view that serves the file answers `Content-Disposition: inline`. For a PDF it also allows
+  same-origin framing (Django's default `X-Frame-Options: DENY` blocks it). A failed PDF request
+  shows its response inside the frame, with no callout.
+- A body that is slow to build goes in `<c-panel-lazy-region>`, so the dialog opens at once. Its
+  fragment view answers 200 with a failure of its own written into it; an error status shows only
+  the region's generic "could not be loaded" callout. `link_url` is where a browser without
+  JavaScript goes.
+- Around a PDF preview the dialog makes every wrapper between the body and the preview
+  `display: contents`, so that the frame alone shrinks. Padding, borders and layout classes on
+  those wrappers have no effect.
+
 ## Sheets and shared chrome
 
 Every sheet and dialog shares one chrome: on a phone it rises from the bottom with rounded top
