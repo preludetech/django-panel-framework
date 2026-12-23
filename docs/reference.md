@@ -76,6 +76,7 @@ reports each one that is missing. `manage.py check` runs them. An id in
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
 | `panel_framework.E012` | error | a panel's or a list section's `poll_seconds` is not `None` or a positive integer |
+| `panel_framework.E013` | error | a table with `reorder_action` has a sortable column, a `default_sort` or `has_child_rows` |
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
@@ -550,6 +551,29 @@ along with the table. The card is flush, so the template sets its own padding. W
   the key through `get_model_queryset(request, model)`, which is where each model is scoped, then
   runs `check_access`. A malformed key, a model outside `models` and a row outside the scope are
   a 404. `has_row_detail(row)` decides the detail per row, so it can tell the models apart.
+
+### Row reordering
+
+`DataTable.reorder_action`, in `panel_framework.tables`, names a
+`panel_framework.actions.ReorderRowAction` of the table's panel, and staff who may run it then move
+rows by a handle. Use it for a short, ordered list: a reorderable table does not page, so every row
+is loaded and drawn at once.
+
+- Order `get_queryset` by the stored position. The table shows that order and takes no other, so
+  `panel_framework.E013` ([System checks](#system-checks)) refuses a second one.
+- Put at least one of the action's `success_events` in the events that refresh the table: the
+  `refresh_events` of the panel, or of the list section or its tab. Otherwise the table would never
+  show the saved order, and rendering it raises `ImproperlyConfigured`.
+- Keep every row the table shows in the action's `get_row_queryset`, the rows that cannot move
+  included. A moved row can be dropped beside any of them, and the move names that row as its
+  anchor.
+- In `perform`, place the row directly before or after the anchor in the whole stored order. A
+  search or filter hides rows while leaving them in that order.
+- Where `is_row_reorderable` is false for some rows, refuse their moves in `perform` too. It only
+  withholds the handle, not a hand-built POST.
+
+`panel_framework/CUSTOMISING.md` ("Overriding a reorderable table") lists the hooks a template
+override keeps.
 
 ### Filters
 

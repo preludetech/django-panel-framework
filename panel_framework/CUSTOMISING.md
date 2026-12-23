@@ -513,6 +513,43 @@ Notes that do not fit a row:
   the `busy`, `failed` and `working` bindings.
 
 
+## Overriding a reorderable table
+
+For when a table suits reordering and how to turn it on, see "Row reordering" in
+`docs/reference.md`. An override of `cotton/data-table.html`, `cotton/data-table-card.html` or the
+`partials/sortable_*.html` pieces keeps these hooks, which the `panelSortable` and `tableReorder`
+Alpine components and their styles depend on.
+
+The containers:
+
+- `x-data="tableReorder"` sits inside the `[data-table-region]` element, around both the table and
+  the card list, with `data-reorder-url`, `data-reorder-row-param`, `data-reorder-anchor-param` and
+  `data-reorder-refresh-url`.
+- The table and the card list each sit in their own `x-data="panelSortable"` element, which is
+  `relative` and carries `data-item-selector`, `data-handle-selector` and `data-key-attribute`.
+- Each of those holds one `partials/sortable_host.html`: the `data-sortable-status` live region and
+  the `data-sortable-marker` line, placed by `--sortable-marker-top`.
+- The error box from `partials/request_error.html` is a direct child of the region.
+
+Each row and card:
+
+- `data-sortable-item` with the row's `reorder_key`, and `data-sortable-label`, the name the
+  announcements use. These two names and `data-sortable-handle` stay as they are whatever the
+  selectors above say, because the scripts also read them directly.
+- The `data-sortable-dragging:` classes, which draw the lifted item from `--sortable-offset`.
+- A table row's detail row follows it directly, so the two move together.
+
+The controls:
+
+- The handle is a `<button>` with `data-sortable-handle`, `x-cloak`, and `aria-describedby` naming
+  the `<region_id>-reorder-help` text in the region.
+- A card's arrow buttons carry `data-direction="up"` or `"down"`, `x-on:click="step"` and
+  `x-cloak`. The first card's up button and the last card's down button start `disabled`.
+- The handle and arrows style `in-data-sortable-disabled:`, which shows the lock while a move
+  saves.
+
+An override of `panels/_data_table_region_base.html` passes `reorder` on to `c-data-table`.
+
 ## Reference page
 
 The DEBUG-only component reference page extends `panel_framework/reference/base.html`, which extends
