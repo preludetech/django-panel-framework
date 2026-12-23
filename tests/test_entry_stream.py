@@ -350,7 +350,7 @@ def _messages(*numbers: int) -> list[str]:
 
 
 def test_the_region_names_the_oldest_entry_showing() -> None:
-    assert _region().get("data-oldest-entry") == _oldest_header(5)
+    assert _region().get("data-oldest-entry") == "2026-03-02T09:05:00+00:00 5 3"
 
 
 def test_an_empty_stream_names_no_oldest_entry(
@@ -507,9 +507,9 @@ class _CountedRows(Sequence[StubStreamRow]):
         return self.rows[index]
 
 
-@pytest.mark.parametrize("showing", [21, 61])
+@pytest.mark.parametrize(("showing", "read_end"), [(21, 41), (61, 81)])
 def test_the_rows_showing_are_read_once(
-    monkeypatch: pytest.MonkeyPatch, showing: int
+    monkeypatch: pytest.MonkeyPatch, showing: int, read_end: int
 ) -> None:
     monkeypatch.setattr(StubEntryStream, "page_size", 20)
     counted = _CountedRows(make_stream_rows(200))
@@ -521,7 +521,7 @@ def test_the_rows_showing_are_read_once(
 
     names = _continuing_names(_oldest_header(200 - showing, shown=showing))
 
-    assert (len(names), counted.reads) == (showing, [showing + 20])
+    assert (len(names), counted.reads) == (showing, [read_end])
 
 
 def _stream_url(query: str = "") -> str:
