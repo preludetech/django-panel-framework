@@ -11,6 +11,7 @@ import pytest_django.live_server_helper
 from playwright.sync_api import Browser, Locator, Page, expect
 
 from django.contrib.sites.models import Site
+from django.urls import reverse
 
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
@@ -23,7 +24,7 @@ from tests.stub_panels import StubStreamPanel, make_stream_rows
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
-_PATH = "/test-panel/stream/stub-stream"
+_PATH = reverse("panel_framework_test:stream", kwargs={"path_string": "stub-stream"})
 # Long enough that three entries are taller than the box at every viewport.
 _LONG_TEXT = "A sentence that fills the line. " * 60 + "unbroken" * 40
 
