@@ -2795,11 +2795,56 @@ document.addEventListener("alpine:init", () => {
                         `Older ${this.$root.dataset.noun} did not load. Try again.`;
                 });
             }
+            trackListener(this._handlers, window, "resize", () => this.onResize());
+            // The toolbar above the box has its own components to start before
+            // the box's top is where it will stay.
+            this.$nextTick(() => {
+                this.fit();
+                this.showEnd();
+            });
         },
         destroy() {
             this._handlers.forEach(([target, type, handler]) =>
                 target.removeEventListener(type, handler));
             this.stopResending();
+        },
+        isEmbedded() {
+            return this.$root.hasAttribute("data-entry-stream-embedded");
+        },
+        // The box may be as tall as the window leaves below what sits above it,
+        // less the count under it. The stylesheet holds the minimum.
+        fit() {
+            if (this.isEmbedded()) return;
+            const region = this.$root.querySelector("[data-entry-stream]");
+            const box = region?.querySelector("[data-entry-stream-box]");
+            if (!box) return;
+            const bounds = box.getBoundingClientRect();
+            const above = bounds.top + window.scrollY;
+            const below = region.getBoundingClientRect().bottom - bounds.bottom;
+            this.$root.style.setProperty(
+                "--entry-stream-height",
+                `${window.innerHeight - above - below}px`,
+            );
+        },
+        // The box at its end, and the page scrolled only as far as it takes to
+        // bring the box's foot on screen.
+        showEnd() {
+            if (this.isEmbedded()) return;
+            const box = this.$root.querySelector("[data-entry-stream-box]");
+            if (!box) return;
+            box.scrollTop = 0;
+            const below = box.getBoundingClientRect().bottom - window.innerHeight;
+            if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
+        },
+        onResize() {
+            if (this.isEmbedded()) return;
+            const region = this.$root.querySelector("[data-entry-stream]");
+            const box = region?.querySelector("[data-entry-stream-box]");
+            if (!box) return;
+            const place = this.readPlace(region);
+            this.fit();
+            if (place.atEnd) box.scrollTop = 0;
+            else this.restorePlace(box, place);
         },
         isOlderLink(event) {
             return event.target.hasAttribute("data-entry-stream-older");
@@ -2872,6 +2917,11 @@ document.addEventListener("alpine:init", () => {
                 ids: Array.from(region.querySelectorAll("[data-entry]"), (entry) => entry.id),
                 place: this.readPlace(region),
                 focus: this.readFocus(region),
+                search: event.detail.requestConfig.elt.matches("form[id$='-search']"),
+                filter:
+                    kind === "filter"
+                        ? this.filterOf(region, event.detail.requestConfig.elt)
+                        : "",
             };
         },
         // A polled section that also refreshes on events carries both marks,
@@ -2921,8 +2971,13 @@ document.addEventListener("alpine:init", () => {
             // A refresh follows something the reader did, so its new entry is
             // what they want to see.
             const toEnd = before.place.atEnd || (before.kind === "refresh" && arrived);
+            // What sits above the box can have changed height: the panel's
+            // header and the filter chips.
+            this.fit();
             const box = region.querySelector("[data-entry-stream-box]");
-            if (box) {
+            // A filter change starts a new view, which opens at its end.
+            if (before.kind === "filter") this.showEnd();
+            else if (box) {
                 if (toEnd) box.scrollTop = 0;
                 else this.restorePlace(box, before.place);
             }
@@ -2937,7 +2992,45 @@ document.addEventListener("alpine:init", () => {
                 region.querySelector("[data-entry-stream-new]")?.removeAttribute("x-cloak");
             }
             if (before.kind === "older") this.showOlder(region, before.ids);
-            else if (before.focus) this.restoreFocus(region, before.focus);
+            else if (before.kind === "filter") {
+                // The search field is kept through the swap and keeps its focus.
+                if (!before.search) this.focusAfterFilter(region, before.filter);
+            } else if (before.focus) this.restoreFocus(region, before.focus);
+        },
+        // The key of the filter whose own disclosure holds `control`, "" for a
+        // control that belongs to no one filter.
+        filterOf(region, control) {
+            const summary = control.closest("details")?.querySelector("summary");
+            if (!summary) return "";
+            const text = this.plainText(summary);
+            const filter = Array.from(
+                region.querySelectorAll("[data-entry-stream-filter]"),
+            ).find((template) => template.dataset.text === text);
+            return filter ? filter.dataset.entryStreamFilter : "";
+        },
+        plainText(element) {
+            return element.textContent.replace(/\s+/g, " ").trim();
+        },
+        // Focus goes to the button of the filter just used, which on a phone is
+        // the one that opens the filter sheet.
+        focusAfterFilter(region, key) {
+            const shown = (element) => element.getClientRects().length > 0;
+            const filter = Array.from(
+                region.querySelectorAll("[data-entry-stream-filter]"),
+            ).find((template) => template.dataset.entryStreamFilter === key);
+            let target =
+                Array.from(region.querySelectorAll(".table-sheet-trigger")).find(shown) ||
+                (filter &&
+                    Array.from(region.querySelectorAll("summary")).find(
+                        (summary) =>
+                            shown(summary) && this.plainText(summary) === filter.dataset.text,
+                    )) ||
+                region.querySelector("[data-entry-stream-box]");
+            if (!target) {
+                region.setAttribute("tabindex", "-1");
+                target = region;
+            }
+            target.focus({ preventScroll: true });
         },
         // Whether the box is at its end, and where each entry from the first
         // one in view down sits in it.

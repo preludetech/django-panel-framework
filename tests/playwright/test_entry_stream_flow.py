@@ -7,6 +7,7 @@ and its session cookie is added to the test's browser context only.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
@@ -751,9 +752,12 @@ def test_the_new_entries_button_takes_the_reader_to_the_end(
     live_server_site: Site,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # From the widest down: widening shortens the entries, which can bring the
+    # end into view and so put the button away.
+    resize_viewport(page, QA_VIEWPORTS[-1])
     _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
     _receive_while_away(page, monkeypatch)
-    for viewport in QA_VIEWPORTS:
+    for viewport in reversed(QA_VIEWPORTS):
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
 
@@ -915,3 +919,262 @@ def test_an_image_that_arrives_late_does_not_move_a_reader(
 
     page.wait_for_function("() => document.querySelector('article img').complete")
     assert abs(_offset(_entry(page, 6)) - offset) <= 1, "the reader was moved"
+
+
+def _height(locator: Locator) -> float:
+    return locator.evaluate("element => element.getBoundingClientRect().height")
+
+
+def _gap_below_window(locator: Locator) -> float:
+    """How far the element's foot is below the window's, negative when above."""
+    return locator.evaluate(
+        "element => element.getBoundingClientRect().bottom - window.innerHeight"
+    )
+
+
+def test_the_newest_entry_is_on_screen_on_open(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    sign_in_as_staff(page, live_server)
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        page.goto(f"{live_server.url}{_PATH}")
+
+        expect(_entry(page, 7)).to_be_in_viewport()
+        page.wait_for_function(
+            """() => document.querySelector("[data-entry-stream-box]")
+                .getBoundingClientRect().bottom <= window.innerHeight + 1"""
+        )
+        assert_no_horizontal_overflow(page)
+
+
+def test_a_short_stream_is_only_as_tall_as_its_entries(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(2))
+    _open_stream(page, live_server)
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+
+        content = _height(_box(page).locator("> div"))
+        assert abs(_height(_box(page)) - content) <= 1
+        assert content < 300
+
+
+def test_a_low_window_keeps_the_box_at_its_minimum_and_scrolls_just_enough(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    page.set_viewport_size({"width": 1920, "height": 500})
+
+    _open_stream(page, live_server)
+
+    page.wait_for_function("window.scrollY > 0")
+    assert abs(_height(_box(page)) - 384) <= 1
+    assert abs(_gap_below_window(_box(page))) <= 1
+
+
+def test_a_resize_keeps_the_readers_place(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    _open_stream(page, live_server)
+    _box(page).evaluate("box => { box.scrollTop = -600; }")
+    top_entry = _box(page).evaluate(
+        """box => Array.from(box.querySelectorAll("article")).find(
+            (article) => article.getBoundingClientRect().bottom
+                > box.getBoundingClientRect().top
+        ).id"""
+    )
+    offset = _offset(page.locator(f"#{top_entry}"))
+    height = _height(_box(page))
+
+    page.set_viewport_size({"width": 1920, "height": 800})
+
+    page.wait_for_function(
+        """(height) => document.querySelector("[data-entry-stream-box]")
+            .getBoundingClientRect().height < height""",
+        arg=height,
+    )
+    assert abs(_offset(page.locator(f"#{top_entry}")) - offset) <= 1
+
+
+def _side_summary(page: Page, text: str) -> Locator:
+    """The toolbar's button for the Side filter, as it reads with `text`."""
+    return page.locator("#stream-table summary:visible").filter(
+        has_text=re.compile(rf"^\s*{text}\s*$")
+    )
+
+
+def _scrolled_up_stream(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    monkeypatch: pytest.MonkeyPatch,
+    query: str = "",
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    _open_stream(page, live_server, query)
+    _box(page).evaluate("box => { box.scrollTop = -600; }")
+
+
+def _choose_the_filter(page: Page) -> None:
+    _choose_side_a(page)
+
+
+def _remove_the_filter(page: Page) -> None:
+    page.get_by_role("link", name="Remove Side filter").locator(
+        "visible=true"
+    ).click()
+
+
+def _clear_the_filters(page: Page) -> None:
+    page.get_by_role("link", name="Clear all").locator("visible=true").click()
+
+
+@pytest.mark.parametrize(
+    ("query", "change", "newest", "count"),
+    [
+        ("", _choose_the_filter, 6, "Showing the newest 3 of 4 stub messages"),
+        (
+            "?stream-side=a",
+            _remove_the_filter,
+            7,
+            "Showing the newest 3 of 8 stub messages",
+        ),
+        (
+            "?stream-side=a",
+            _clear_the_filters,
+            7,
+            "Showing the newest 3 of 8 stub messages",
+        ),
+    ],
+    ids=["choose", "remove", "clear"],
+)
+def test_a_filter_change_shows_the_end_and_announces_the_count(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    query: str,
+    change: Callable[[Page], None],
+    newest: int,
+    count: str,
+) -> None:
+    _scrolled_up_stream(page, live_server, monkeypatch, query)
+
+    change(page)
+
+    expect(page.locator("#scope-announcer")).to_have_text(count)
+    expect(_entry(page, newest)).to_be_in_viewport()
+    assert _distance_from_end(page) <= 2
+
+
+def test_choosing_a_filter_leaves_focus_on_its_button(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _scrolled_up_stream(page, live_server, monkeypatch)
+
+    _choose_side_a(page)
+
+    expect(_side_summary(page, "Side: Side A")).to_be_focused()
+
+
+def test_removing_a_filter_leaves_focus_on_its_button(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _scrolled_up_stream(page, live_server, monkeypatch, "?stream-side=a")
+
+    _remove_the_filter(page)
+
+    expect(_side_summary(page, "Side")).to_be_focused()
+
+
+def test_clearing_the_filters_leaves_focus_on_the_box(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _scrolled_up_stream(page, live_server, monkeypatch, "?stream-side=a")
+
+    _clear_the_filters(page)
+
+    expect(_box(page)).to_be_focused()
+
+
+def test_clearing_the_filters_of_an_emptied_stream_leaves_focus_on_the_region(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _open_stream(page, live_server, "?stream-side=a")
+    monkeypatch.setattr(StubStreamPanel, "rows", [])
+
+    _clear_the_filters(page)
+
+    expect(page.locator("#stream-table")).to_be_focused()
+
+
+@pytest.mark.parametrize(
+    ("query", "choice"),
+    [("", "Side A"), ("?stream-side=a", "Side B")],
+    ids=["first-value", "another-value"],
+)
+def test_a_filter_from_the_phone_sheet_leaves_focus_on_the_filter_button(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    query: str,
+    choice: str,
+) -> None:
+    resize_viewport(page, min(QA_VIEWPORTS, key=lambda viewport: viewport["width"]))
+    _open_stream(page, live_server, query)
+    trigger = page.get_by_role("button", name="Filter", exact=True)
+    trigger.click()
+    sheet = page.get_by_role("dialog", name="Filter")
+
+    sheet.get_by_text(choice, exact=True).click()
+    sheet.get_by_role("button", name="Show results").click()
+
+    expect(page).to_have_url(re.compile("stream-side"))
+    expect(trigger).to_be_focused()
+
+
+def test_a_filter_change_keeps_a_matching_entry_expanded(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _SHORT, _FULL))
+    _open_stream(page, live_server)
+    _entry(page, 6).get_by_role("button", name="Show more").click()
+
+    _choose_side_a(page)
+
+    expect(_entry(page, 7)).to_have_count(0)
+    _expect_expanded(_entry(page, 6), True)

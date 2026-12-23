@@ -5,7 +5,9 @@ every region response, as it does for a table.
 
 The entryStream element wraps the region and is never swapped itself. It holds
 what outlives a swap, and the status line that says what arrived: new entries,
-or how many "Load older" added.
+or how many "Load older" added. It also fits the box to the window; a stream
+that is an example inside a longer page carries data-entry-stream-embedded on
+that element, which leaves the box and the page's scroll alone.
 {% endcomment %}
 
 {% block panel_body %}

@@ -192,6 +192,24 @@ def test_there_is_no_load_older_link_when_everything_shows() -> None:
     assert _region(**{"stream-page": "3"}).cssselect("[data-entry-stream-older]") == []
 
 
+def _filter_templates(region: lxml.html.HtmlElement) -> list[tuple[str, str]]:
+    return [
+        (template.get("data-entry-stream-filter"), template.get("data-text"))
+        for template in region.cssselect("template[data-entry-stream-filter]")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("query", "text"),
+    [({}, "Side"), ({"stream-side": "a"}, "Side: Side A")],
+    ids=["no-value", "a-value"],
+)
+def test_each_filter_is_listed_with_the_text_its_button_shows(
+    query: dict[str, str], text: str
+) -> None:
+    assert _filter_templates(_region(**query)) == [("side", text)]
+
+
 def _row(number: int, at: datetime, side: str = "a") -> StubStreamRow:
     return StubStreamRow(number, at, f"message-{number}", side, "x")
 
