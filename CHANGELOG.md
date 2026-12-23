@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.33.1] - 2026-12-23
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- Audio or video playing in a polled panel is no longer cut off by a poll. While it plays `panelPoller` sends no poll and swaps none in, and the change shows once playback pauses or ends.
+
 ## [0.33.0] - 2026-12-22
 
 ```yaml
