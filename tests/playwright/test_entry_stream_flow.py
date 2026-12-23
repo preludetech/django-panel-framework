@@ -7,10 +7,11 @@ and its session cookie is added to the test's browser context only.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Browser, Locator, Page, Request, expect
+from playwright.sync_api import Browser, Locator, Page, Request, Route, expect
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -21,9 +22,10 @@ from tests.playwright.helpers import (
     HeldRoutes,
     assert_no_horizontal_overflow,
     resize_viewport,
+    serve_silent_clip,
     sign_in_as_staff,
 )
-from tests.stub_panels import StubStreamPanel, make_stream_rows
+from tests.stub_panels import StubStreamPanel, StubStreamRow, make_stream_rows
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -534,3 +536,382 @@ def test_a_poll_does_not_show_load_older_as_loading(
     )
     expect(page.get_by_text("Loading…")).to_be_hidden()
     expect(_older_link(page)).to_be_visible()
+
+
+# Longer than the stream's poll interval in these tests, several times over.
+_POLL_WAIT_MS = 6000
+# Where the box sits for a reader who has scrolled up from its end.
+_AWAY = -150
+_POSITIONS = pytest.mark.parametrize("position", ["end", "away"])
+
+
+def _new_button(page: Page) -> Locator:
+    return page.get_by_role("button", name="New items")
+
+
+def _status(page: Page) -> Locator:
+    return page.locator("[data-entry-stream-status]")
+
+
+def _polling_stream(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: list[StubStreamRow],
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", rows)
+    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
+    # An entry's text stands for what can change in place, as a status does.
+    monkeypatch.setattr(
+        StubStreamPanel, "get_poll_row_marker", lambda self, row: row.text
+    )
+    _open_stream(page, live_server)
+
+
+def _refreshing_stream(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: list[StubStreamRow],
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", rows)
+    monkeypatch.setattr(StubStreamPanel, "refresh_events", ("streamChanged",))
+    _open_stream(page, live_server)
+
+
+def _refresh(page: Page) -> None:
+    page.evaluate("htmx.trigger(document.body, 'streamChanged')")
+
+
+def _edit(
+    monkeypatch: pytest.MonkeyPatch, rows: list[StubStreamRow], number: int
+) -> None:
+    """Change the text of one entry, adding none."""
+    edited = [
+        replace(row, text="Edited since.") if row.pk == number else row for row in rows
+    ]
+    monkeypatch.setattr(StubStreamPanel, "rows", edited)
+
+
+def _place_reader(page: Page, position: str) -> float:
+    """Leave the reader at the box's end or scroll them away from it, and
+    return where the newest entry then sits in the box."""
+    if position == "away":
+        _box(page).evaluate("(box, to) => { box.scrollTop = to; }", _AWAY)
+    return _offset(_entry(page, 7))
+
+
+def _expect_at_end(page: Page) -> None:
+    page.wait_for_function(
+        """() => Math.abs(
+            document.querySelector("[data-entry-stream-box]").scrollTop
+        ) <= 2"""
+    )
+
+
+def _expect_in_place(page: Page, position: str, offset: float) -> None:
+    """A reader at the end is still there; one away from it has not moved."""
+    if position == "end":
+        _expect_at_end(page)
+    else:
+        assert abs(_offset(_entry(page, 7)) - offset) <= 1, "the reader was moved"
+        assert _distance_from_end(page) > 2
+
+
+@pytest.mark.parametrize(
+    ("position", "shows_button"), [("end", False), ("away", True)]
+)
+def test_a_poll_with_a_new_entry_announces_it_without_moving_the_reader(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
+    shows_button: bool,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
+    offset = _place_reader(page, position)
+
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
+
+    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
+    expect(_status(page)).to_have_text("New items")
+    expect(_new_button(page)).to_be_visible(visible=shows_button)
+    _expect_in_place(page, position, offset)
+
+
+@_POSITIONS
+def test_a_poll_without_a_new_entry_says_nothing(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
+) -> None:
+    rows = make_stream_rows(8, _LONG_TEXT)
+    _polling_stream(page, live_server, monkeypatch, rows)
+    offset = _place_reader(page, position)
+
+    _edit(monkeypatch, rows, 6)
+
+    expect(_entry(page, 6)).to_contain_text("Edited since.", timeout=_POLL_WAIT_MS)
+    # Long enough for an announcement to have been written.
+    page.wait_for_timeout(200)
+    expect(_status(page)).to_have_text("")
+    expect(_new_button(page)).to_be_hidden()
+    _expect_in_place(page, position, offset)
+
+
+@_POSITIONS
+def test_a_refresh_with_a_new_entry_goes_to_the_end(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
+) -> None:
+    _refreshing_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
+    _place_reader(page, position)
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
+
+    _refresh(page)
+
+    expect(_entries(page)).to_have_count(4)
+    _expect_at_end(page)
+    expect(_new_button(page)).to_be_hidden()
+
+
+@_POSITIONS
+def test_a_refresh_without_a_new_entry_leaves_the_reader_in_place(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
+) -> None:
+    rows = make_stream_rows(8, _LONG_TEXT)
+    _refreshing_stream(page, live_server, monkeypatch, rows)
+    offset = _place_reader(page, position)
+    _edit(monkeypatch, rows, 6)
+
+    _refresh(page)
+
+    expect(_entry(page, 6)).to_contain_text("Edited since.")
+    expect(_new_button(page)).to_be_hidden()
+    _expect_in_place(page, position, offset)
+
+
+@pytest.mark.parametrize(
+    ("position", "shows_button"), [("end", False), ("away", True)]
+)
+def test_load_older_that_brings_a_new_entry_too_does_not_move_the_reader(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
+    shows_button: bool,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    _open_stream(page, live_server)
+    offset = _place_reader(page, position)
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
+
+    # A real click would first scroll the link, at the top of the box, into view.
+    _older_link(page).dispatch_event("click")
+
+    expect(_entries(page)).to_have_count(6)
+    expect(_new_button(page)).to_be_visible(visible=shows_button)
+    _expect_in_place(page, position, offset)
+
+
+def _receive_while_away(page: Page, monkeypatch: pytest.MonkeyPatch) -> None:
+    _place_reader(page, "away")
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
+    expect(_new_button(page)).to_be_visible(timeout=_POLL_WAIT_MS)
+
+
+def test_the_new_entries_button_goes_when_the_reader_scrolls_to_the_end(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
+    _receive_while_away(page, monkeypatch)
+
+    _box(page).evaluate("box => { box.scrollTop = 0; }")
+
+    expect(_new_button(page)).to_be_hidden()
+
+
+def test_the_new_entries_button_takes_the_reader_to_the_end(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
+    _receive_while_away(page, monkeypatch)
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        assert_no_horizontal_overflow(page)
+
+    _new_button(page).click()
+
+    _expect_at_end(page)
+    expect(_new_button(page)).to_be_hidden()
+    expect(_box(page)).to_be_focused()
+
+
+def test_the_new_entries_button_keeps_focus_through_a_poll(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
+    _receive_while_away(page, monkeypatch)
+    _new_button(page).focus()
+
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(10, _LONG_TEXT))
+
+    expect(_entries(page)).to_have_count(5, timeout=_POLL_WAIT_MS)
+    expect(_new_button(page)).to_be_focused()
+
+
+def test_an_expanded_entry_stays_expanded_through_a_poll(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _SHORT, _FULL))
+    _entry(page, 6).get_by_role("button", name="Show more").click()
+
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _SHORT, _FULL))
+
+    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
+    _expect_expanded(_entry(page, 6), True)
+    _expect_expanded(_entry(page, 7), False)
+
+
+def test_an_expanded_entry_stays_expanded_through_a_refresh(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(8, _SHORT, _FULL)
+    _refreshing_stream(page, live_server, monkeypatch, rows)
+    _entry(page, 6).get_by_role("button", name="Show more").click()
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _SHORT, _FULL))
+
+    _refresh(page)
+
+    expect(_entries(page)).to_have_count(4)
+    _expect_expanded(_entry(page, 6), True)
+
+
+def test_focus_on_an_entry_control_survives_a_poll(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _SHORT, _FULL))
+    button = _entry(page, 6).locator("button[aria-expanded]")
+    button.focus()
+
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _SHORT, _FULL))
+
+    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
+    expect(button).to_be_focused()
+
+
+def _count_polls(page: Page) -> list[Request]:
+    """The polls sent from here on."""
+    polls: list[Request] = []
+    page.on(
+        "request",
+        lambda request: polls.append(request) if _is_poll(request) else None,
+    )
+    return polls
+
+
+def test_no_poll_is_sent_while_audio_plays(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(3)
+    rows[2] = replace(rows[2], clip="/stub-clip.wav")
+    page.route("**/stub-clip.wav", serve_silent_clip)
+    _polling_stream(page, live_server, monkeypatch, rows)
+    audio = page.locator("audio")
+    audio.evaluate("audio => audio.play()")
+    page.wait_for_function("() => document.querySelector('audio').currentTime > 0")
+    polls = _count_polls(page)
+
+    # Three ticks of the poller.
+    page.wait_for_timeout(3500)
+
+    assert not polls, "a poll was sent while audio played"
+    with page.expect_request(_is_poll):
+        audio.evaluate("audio => audio.pause()")
+
+
+def test_no_poll_is_sent_while_a_dialog_is_open(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, make_stream_rows(3))
+    page.evaluate(
+        """() => {
+            const dialog = document.body.appendChild(document.createElement("dialog"));
+            dialog.textContent = "Open";
+            dialog.showModal();
+        }"""
+    )
+    polls = _count_polls(page)
+
+    # Three ticks of the poller.
+    page.wait_for_timeout(3500)
+
+    assert not polls, "a poll was sent while a dialog was open"
+    with page.expect_request(_is_poll):
+        page.keyboard.press("Escape")
+
+
+def _image(route: Route) -> None:
+    route.fulfill(
+        body='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="900"/>',
+        content_type="image/svg+xml",
+    )
+
+
+def test_an_image_that_arrives_late_does_not_move_a_reader(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(8, _LONG_TEXT)
+    rows[7] = replace(rows[7], image="/stub-image.svg")
+    monkeypatch.setattr(StubStreamPanel, "rows", rows)
+    sign_in_as_staff(page, live_server)
+    held = HeldRoutes(page, "**/stub-image.svg")
+    # The load event waits for the image, which is held.
+    page.goto(f"{live_server.url}{_PATH}", wait_until="domcontentloaded")
+    held.wait_for_count(1)
+    expect(_entries(page)).to_have_count(3)
+    _box(page).evaluate("box => { box.scrollTop = -1200; }")
+    offset = _offset(_entry(page, 6))
+
+    _image(held.held[0][0])
+
+    page.wait_for_function("() => document.querySelector('article img').complete")
+    assert abs(_offset(_entry(page, 6)) - offset) <= 1, "the reader was moved"

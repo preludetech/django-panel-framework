@@ -939,6 +939,11 @@ class EntryStreamPanel(DataTablePanel):
     def get_entry_background(self, row: object) -> EntryBackground:
         return "neutral"
 
+    def swaps_poll_in_place(self) -> bool:
+        """Always: every entry on screen is covered by the marker and survives
+        the swap, so a filtered or widened view updates as the first page does."""
+        return True
+
     @property
     def _pages_asked(self) -> int:
         try:

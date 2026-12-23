@@ -2259,9 +2259,10 @@ document.addEventListener("alpine:init", () => {
     // saw: the region's own, or the prompt's while one is shown. An unchanged
     // marker gets a 204. A new one swaps the region in place, or fills the
     // prompt slot with a button when the region shows a later page or a
-    // filter. While a row or card is being moved, or audio or video plays in the region no poll is sent and no
-    // poll's answer is swapped in. The CSP build passes no arguments, so every value travels in a
-    // data attribute. `$root`, not `$el`: the prompt's click handler runs with
+    // filter. An entry stream is always swapped in place, and says itself what
+    // arrived. While a row or card is being moved, or audio or video plays in the
+    // region, no poll is sent and no poll's answer is swapped in. The CSP build
+    // passes no arguments, so every value travels in a data attribute. `$root`, not `$el`: the prompt's click handler runs with
     // `$el` on the button.
     Alpine.data("panelPoller", () => ({
         announcement: "",
@@ -2362,6 +2363,7 @@ document.addEventListener("alpine:init", () => {
         // element after an in-place swap, which also drops a prompt that is
         // now stale; a new prompt is a new button in its slot.
         afterPoll(region, prompt, keys) {
+            if (region.hasAttribute("data-entry-stream")) return;
             const swapped = this.region() !== region;
             if (swapped) {
                 this.reopenRows(keys);
@@ -2762,13 +2764,15 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // An entry stream (panels/_entry_stream_base.html). The element wraps the
-    // region and outlives its swaps, so it keeps which entries are open and
-    // puts the reader back after a swap.
+    // region and outlives its swaps, so it keeps which entries are open, puts
+    // the reader back after a swap and says when something new arrived.
     //
     // The box is a reversed column, so it measures its scroll position from
     // its end: 0 is the end, and scrolling up is negative.
     Alpine.data("entryStream", () => ({
         olderError: "",
+        // Whether something arrived below what the reader is looking at.
+        hasNew: false,
         init() {
             // The ids of the open entries.
             this._open = new Set();
@@ -2799,6 +2803,21 @@ document.addEventListener("alpine:init", () => {
         },
         isOlderLink(event) {
             return event.target.hasAttribute("data-entry-stream-older");
+        },
+        // Two pixels of slack: scroll positions are fractional on zoomed or
+        // high-density screens.
+        isAtEnd(box) {
+            return Math.abs(box.scrollTop) <= 2;
+        },
+        onScroll(event) {
+            if (this.isAtEnd(event.target)) this.hasNew = false;
+        },
+        // Focus moves to the box, since the button that had it goes away.
+        goToEnd() {
+            const box = this.$root.querySelector("[data-entry-stream-box]");
+            box.scrollTop = 0;
+            this.hasNew = false;
+            box.focus({ preventScroll: true });
         },
         // "Show more" (partials/entry_toggle.html). The box is scrolled by as
         // far as the entry's top moved, or the entry would jump up as it grows.
@@ -2895,10 +2914,27 @@ document.addEventListener("alpine:init", () => {
                 const entry = document.getElementById(id);
                 if (entry) this.setOpen(entry, true);
             }
+            // Read against every id that was there, not only the newest one, so
+            // a deleted newest entry does not count as an arrival.
+            const newest = Array.from(region.querySelectorAll("[data-entry]")).at(-1);
+            const arrived = newest !== undefined && !before.ids.includes(newest.id);
+            // A refresh follows something the reader did, so its new entry is
+            // what they want to see.
+            const toEnd = before.place.atEnd || (before.kind === "refresh" && arrived);
             const box = region.querySelector("[data-entry-stream-box]");
             if (box) {
-                if (before.place.atEnd) box.scrollTop = 0;
+                if (toEnd) box.scrollTop = 0;
                 else this.restorePlace(box, before.place);
+            }
+            if (before.kind === "filter" || toEnd) this.hasNew = false;
+            else if (arrived) this.hasNew = true;
+            if (arrived && before.kind === "poll") {
+                this.announce(this.$root.dataset.newLabel);
+            }
+            // The new region's button is cloaked until Alpine reaches it, and
+            // a cloaked button cannot take the focus back.
+            if (this.hasNew) {
+                region.querySelector("[data-entry-stream-new]")?.removeAttribute("x-cloak");
             }
             if (before.kind === "older") this.showOlder(region, before.ids);
             else if (before.focus) this.restoreFocus(region, before.focus);
@@ -2913,7 +2949,7 @@ document.addEventListener("alpine:init", () => {
                 .map((entry) => ({ id: entry.id, box: entry.getBoundingClientRect() }))
                 .filter((entry) => entry.box.bottom > top)
                 .map((entry) => ({ id: entry.id, offset: entry.box.top - top }));
-            return { atEnd: Math.abs(box.scrollTop) <= 2, entries };
+            return { atEnd: this.isAtEnd(box), entries };
         },
         restorePlace(box, place) {
             for (const { id, offset } of place.entries) {

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import time
+import wave
 from collections.abc import Callable
 
 import pytest_django.live_server_helper
@@ -128,3 +130,14 @@ class HeldRoutes:
         self.open = True
         self.release(*range(len(self.held)))
         self.page.unroute(self.pattern, self._handle)
+
+
+def serve_silent_clip(route: Route) -> None:
+    """Answer with thirty seconds of silence, long enough to outlast a test's waits."""
+    clip = io.BytesIO()
+    with wave.open(clip, "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(1)
+        writer.setframerate(8000)
+        writer.writeframes(b"\x80" * 8000 * 30)
+    route.fulfill(body=clip.getvalue(), content_type="audio/wav")

@@ -7,19 +7,16 @@ cookies later is the logout.
 
 from __future__ import annotations
 
-import io
-import wave
-
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Locator, Page, Request, Route, expect
+from playwright.sync_api import Locator, Page, Request, expect
 
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.test import Client
 
 from tests.helpers import make_staff_user, make_stub
-from tests.playwright.helpers import HeldRoutes
+from tests.playwright.helpers import HeldRoutes, serve_silent_clip
 from tests.stub_panels import StubPollTablePanel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
@@ -228,28 +225,13 @@ def test_panel_polling_flow(
     _check_polling_stops_after_logout(page, polls)
 
 
-def _silent_clip() -> bytes:
-    """Thirty seconds of silence, long enough to outlast every wait here."""
-    clip = io.BytesIO()
-    with wave.open(clip, "wb") as writer:
-        writer.setnchannels(1)
-        writer.setsampwidth(1)
-        writer.setframerate(8000)
-        writer.writeframes(b"\x80" * 8000 * 30)
-    return clip.getvalue()
-
-
-def _serve_clip(route: Route) -> None:
-    route.fulfill(body=_silent_clip(), content_type="audio/wav")
-
-
 def _open_row_media(
     page: Page, live_server: pytest_django.live_server_helper.LiveServer
 ) -> Locator:
     """The player in the newest row's open detail."""
     make_stub(name="Row 1")
     _sign_in(page, live_server)
-    page.route("**/stub-clip.wav", _serve_clip)
+    page.route("**/stub-clip.wav", serve_silent_clip)
     _open(page, live_server)
     table = page.locator("#polled-table table")
     table.get_by_role("button", name="More about Row 1").click()

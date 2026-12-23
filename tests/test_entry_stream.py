@@ -316,7 +316,11 @@ def _oldest_header(minute: int, key: str = "", shown: int = 3) -> str:
 
 
 def _continuing_response(
-    token: str, *, current_url: str = "", **query: str
+    token: str,
+    *,
+    current_url: str = "",
+    poll_marker: str | None = None,
+    **query: str,
 ) -> HttpResponse | StreamingHttpResponse:
     """A region request that says which oldest entry its page is showing."""
     request = make_request(
@@ -325,6 +329,7 @@ def _continuing_response(
         hx_target=REGION_ID,
         data=query,
         current_url=current_url,
+        poll_marker=poll_marker,
     )
     request.META[f"HTTP_{OLDEST_ENTRY_HEADER.upper().replace('-', '_')}"] = token
     return call_view(
@@ -579,3 +584,82 @@ def test_the_status_line_reads_the_noun_from_the_stream() -> None:
         "stub messages",
         "stub message",
     )
+
+
+def _poll(
+    shown: lxml.html.HtmlElement, **query: str
+) -> HttpResponse | StreamingHttpResponse:
+    """A poll from a page showing the region `shown`."""
+    return _continuing_response(
+        shown.get("data-oldest-entry", ""),
+        poll_marker=shown.get("data-poll-marker"),
+        **query,
+    )
+
+
+def _continuing_region(token: str, **query: str) -> lxml.html.HtmlElement:
+    fragment = _fragment(_continuing_response(token, **query))
+    return fragment.cssselect(f"#{REGION_ID}")[0]
+
+
+@pytest.fixture
+def polled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
+
+
+@pytest.mark.parametrize("page", ["1", "2"])
+@pytest.mark.usefixtures("polled")
+def test_an_unchanged_poll_changes_nothing(page: str) -> None:
+    query = {"stream-page": page}
+
+    response = _poll(_region(**query), **query)
+
+    assert response.status_code == 204
+
+
+@pytest.mark.usefixtures("polled")
+def test_an_unchanged_poll_after_an_arrival_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    token = _region().get("data-oldest-entry", "")
+    _set_rows(monkeypatch, make_stream_rows(9))
+
+    response = _poll(_continuing_region(token))
+
+    assert response.status_code == 204
+
+
+@pytest.mark.usefixtures("polled")
+def test_an_unchanged_poll_with_entries_sharing_an_instant_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    at = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
+    _set_rows(monkeypatch, [_row(number, at) for number in range(5)])
+
+    response = _poll(_region())
+
+    assert response.status_code == 204
+
+
+@pytest.mark.parametrize("query", [{"stream-side": "a"}, {"stream-page": "2"}])
+@pytest.mark.usefixtures("polled")
+def test_a_changed_poll_of_a_narrowed_or_widened_view_gets_the_region(
+    monkeypatch: pytest.MonkeyPatch, query: dict[str, str]
+) -> None:
+    shown = _region(**query)
+    _set_rows(monkeypatch, make_stream_rows(9))
+
+    response = _poll(shown, **query)
+
+    assert "HX-Retarget" not in response
+    assert _fragment(response).cssselect(f"#{REGION_ID}")
+
+
+def test_the_new_entries_button_is_labelled_with_the_panel_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "poll_prompt_label", "New stubs")
+
+    [button] = _region().cssselect("[data-entry-stream-new]")
+
+    assert button.text_content().strip() == "New stubs"

@@ -4,12 +4,12 @@ An entry stream panel. The panel header sits above the region and travels with
 every region response, as it does for a table.
 
 The entryStream element wraps the region and is never swapped itself. It holds
-what outlives a swap, and the status line that says how many entries "Load
-older" added.
+what outlives a swap, and the status line that says what arrived: new entries,
+or how many "Load older" added.
 {% endcomment %}
 
 {% block panel_body %}
-    <div x-data="entryStream" data-noun="{{ noun }}" data-noun-singular="{{ noun_singular }}">
+    <div x-data="entryStream" data-noun="{{ noun }}" data-noun-singular="{{ noun_singular }}" data-new-label="{{ panel.poll_prompt_label }}">
         <p role="status" class="sr-only" data-entry-stream-status></p>
         {% include region_template_name %}
     </div>
