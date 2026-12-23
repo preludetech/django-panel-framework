@@ -440,6 +440,32 @@ function replacedTrigger(trigger) {
     );
 }
 
+// The row a table has just tried to move, for the refresh that follows. That
+// swaps the row's handle out, and focus goes to its new one. Set when the save
+// is answered, so a slow save does not use up the window.
+let returnHandle = null;
+
+function rememberReturnHandle(regionId, rowId) {
+    returnHandle = { regionId, rowId, at: Date.now() };
+}
+
+// The shown handle of the remembered row in `region`, once. Alpine has not yet
+// started on a region htmx has just swapped in, so x-cloak is lifted here: a
+// cloaked handle cannot take focus.
+function takeReturnHandle(region) {
+    const wanted = returnHandle;
+    returnHandle = null;
+    if (!wanted || wanted.regionId !== region.id) return null;
+    if (Date.now() - wanted.at > RETURN_TRIGGER_WINDOW_MS) return null;
+    const handles = Array.from(
+        region.querySelectorAll(
+            `[data-sortable-item="${CSS.escape(wanted.rowId)}"] [data-sortable-handle]`,
+        ),
+    );
+    handles.forEach((handle) => handle.removeAttribute("x-cloak"));
+    return handles.find((handle) => handle.getClientRects().length > 0) || null;
+}
+
 // Adds a listener and records it alongside its target, type and options, so
 // a component's destroy() can remove every listener it registered without
 // hand-listing them a second time. options is passed through to both calls
@@ -1736,8 +1762,11 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    // Reorders the items of its root by dragging a handle, with a mouse, pen or
-    // finger. data-item-selector, data-handle-selector and data-key-attribute
+    // Reorders the items of its root by their handles: dragged with a mouse,
+    // pen or finger, or picked up with Space or Enter, moved with the up and
+    // down arrows, and dropped with Space or Enter or put back with Escape. Each
+    // keyboard step is written to the root's data-sortable-status, naming the
+    // item by its data-sortable-label. data-item-selector, data-handle-selector and data-key-attribute
     // on the root say what an item, its handle and its key are. An item with
     // no handle never moves, but others can be dropped beside it. No element
     // moves until the drop, which dispatches a bubbling sortableMove event
@@ -1760,6 +1789,8 @@ document.addEventListener("alpine:init", () => {
         handle: null,
         pointerId: null,
         startY: 0,
+        // True while the item is up without a pointer holding it.
+        byKeyboard: false,
         // How far up and down the item may be moved from its own place.
         lowest: 0,
         highest: 0,
@@ -1774,6 +1805,11 @@ document.addEventListener("alpine:init", () => {
             });
             on("pointercancel", (event) => {
                 if (event.pointerId === this.pointerId) this.release();
+            });
+            on("click", (event) => this.activate(event));
+            on("keydown", (event) => this.pressKey(event));
+            on("focusout", (event) => {
+                if (this.byKeyboard && event.target === this.handle) this.putBack();
             });
         },
         destroy() {
@@ -1794,7 +1830,9 @@ document.addEventListener("alpine:init", () => {
         },
         grab(event) {
             const handle = event.target.closest(this._root.dataset.handleSelector);
-            if (!handle || event.button !== 0 || this.item) return;
+            if (!handle || event.button !== 0) return;
+            if (this.byKeyboard) this.putBack();
+            if (this.item) return;
             // Keeps the press from starting a text selection.
             event.preventDefault();
             // Safari gives a pressed button no focus of its own.
@@ -1804,6 +1842,75 @@ document.addEventListener("alpine:init", () => {
             this.handle = handle;
             this.pointerId = event.pointerId;
             this.startY = event.clientY;
+        },
+        // Space, Enter and a screen reader's activate command all arrive as a
+        // click with no click count. A pointer's click has one, and its press
+        // and release have already done the work.
+        activate(event) {
+            const handle = event.target.closest(this._root.dataset.handleSelector);
+            if (!handle || event.detail !== 0) return;
+            if (this.byKeyboard) {
+                this.drop();
+                return;
+            }
+            if (this.item) return;
+            if (!this.pickUp(handle.closest(this._root.dataset.itemSelector))) return;
+            this.handle = handle;
+            this.byKeyboard = true;
+            this.showMarker();
+            this.announce(
+                `${this.labelOf(this.item)} picked up, ${this.place(this.slot)}. ` +
+                    "Use the up and down arrow keys to move it.",
+            );
+        },
+        pressKey(event) {
+            const pressed = event.key;
+            // A held Enter repeats its click, which would pick up and drop
+            // over and over.
+            if (
+                pressed === "Enter" &&
+                event.repeat &&
+                event.target.closest(this._root.dataset.handleSelector)
+            ) {
+                event.preventDefault();
+                return;
+            }
+            if (!this.byKeyboard) return;
+            if (pressed === "Escape") {
+                // Escape would also close a dialog or sheet around the list.
+                event.preventDefault();
+                event.stopPropagation();
+                this.putBack();
+            } else if (pressed === "ArrowUp" || pressed === "ArrowDown") {
+                event.preventDefault();
+                this.moveSlot(pressed === "ArrowUp" ? -1 : 1);
+            }
+        },
+        // Moves the landing place one item up or down.
+        moveSlot(by) {
+            const slot = Math.min(Math.max(this.slot + by, 0), this.others.length);
+            if (slot === this.slot) return;
+            this.slot = slot;
+            this.showMarker();
+            this._root
+                .querySelector("[data-sortable-marker]")
+                ?.scrollIntoView({ block: "nearest" });
+            this.announce(`${this.labelOf(this.item)}, ${this.place(slot)}.`);
+        },
+        putBack() {
+            this.announce(`${this.labelOf(this.item)} put back, ${this.place(this.start)}.`);
+            this.release();
+        },
+        labelOf(item) {
+            return item.getAttribute("data-sortable-label");
+        },
+        // "place 2 of 12", counted from 1, for an item with `slot` others above it.
+        place(slot) {
+            return `place ${slot + 1} of ${this.others.length + 1}`;
+        },
+        announce(message) {
+            const status = this._root.querySelector("[data-sortable-status]");
+            if (status) status.textContent = message;
         },
         // False when the item cannot be picked up, and the caller stops.
         pickUp(item) {
@@ -1853,6 +1960,7 @@ document.addEventListener("alpine:init", () => {
             const { item, start, slot } = this;
             if (!item) return;
             const move = this.others.length ? this.anchorFor(slot) : null;
+            this.announce(`${this.labelOf(item)} dropped, ${this.place(slot)}.`);
             this.release();
             if (slot === start || !move) return;
             const revert = this.moveInDom(item, slot);
@@ -1878,6 +1986,7 @@ document.addEventListener("alpine:init", () => {
             this.others = [];
             this.handle = null;
             this.pointerId = null;
+            this.byKeyboard = false;
         },
         // Puts the item `slot` other items from the top and returns the
         // function that puts it back. Moving an element blurs what is in it,
@@ -1915,6 +2024,8 @@ document.addEventListener("alpine:init", () => {
         _reorderRevert: null,
         // True from a saved move until the next one.
         _reorderSaved: false,
+        // The id of the row the move being saved took.
+        _reorderRowId: null,
         init() {
             this._root = this.$el;
             this._reorderRegion = this.$el.closest("[data-table-region]");
@@ -1928,8 +2039,12 @@ document.addEventListener("alpine:init", () => {
                 event.stopPropagation();
                 event.detail.shouldSwap = false;
                 event.detail.isError = false;
-                if (event.detail.xhr.status === 204) this._reorderSaved = true;
-                else this.failMove();
+                if (event.detail.xhr.status !== 204) {
+                    this.failMove();
+                    return;
+                }
+                this._reorderSaved = true;
+                rememberReturnHandle(this._reorderRegion.id, this._reorderRowId);
             });
             // The refresh a saved move asks for names a target and no source,
             // so htmx fires its events on the body, not on the region. A lost
@@ -1960,6 +2075,7 @@ document.addEventListener("alpine:init", () => {
             return config?.elt === this._reorderRegion && config.verb === "post";
         },
         saveMove({ key, anchor, position, revert }) {
+            this._reorderRowId = key;
             const { reorderUrl, reorderRowParam, reorderAnchorParam } = this._root.dataset;
             const holder = this._reorderRegion.querySelector(":scope > [data-request-error]");
             if (holder) holder.hidden = true;
@@ -1987,6 +2103,7 @@ document.addEventListener("alpine:init", () => {
         failMove() {
             this._reorderRevert();
             const region = this._reorderRegion;
+            rememberReturnHandle(region.id, this._reorderRowId);
             const done = () => {
                 this.setSaving(false);
                 showReorderError(region.id);
@@ -3317,6 +3434,11 @@ document.addEventListener("htmx:afterSwap", (event) => {
     if (marked) {
         marked.removeAttribute("data-focus-target");
         marked.focus();
+        return;
+    }
+    const handle = takeReturnHandle(region);
+    if (handle) {
+        handle.focus();
         return;
     }
     const returned = takeReturnTrigger(region);

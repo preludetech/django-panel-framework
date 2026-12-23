@@ -1,8 +1,10 @@
 {% comment %}
-What each panelSortable root holds once: the line that shows where a dragged
-item will land. The root is `relative`, and the component moves the line with
---sortable-marker-top.
-{% endcomment %}<div data-sortable-marker
+What each panelSortable root holds once: the line that shows where a moved
+item will land, and the live region that says each step of a move. The root is
+`relative`, and the component moves the line with --sortable-marker-top. The
+live region is on the page before its first message, or that would not be read.
+{% endcomment %}<span role="status" class="sr-only" data-sortable-status></span>
+<div data-sortable-marker
      hidden
      aria-hidden="true"
      class="pointer-events-none absolute inset-x-0 top-(--sortable-marker-top) z-20 h-0.5 bg-primary"></div>

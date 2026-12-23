@@ -958,6 +958,30 @@ def test_a_reorderable_table_holds_a_hidden_message_for_a_move_not_saved(
     )
 
 
+def test_a_reorder_handle_is_described_by_how_to_use_the_keyboard(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    handle = region.cssselect("[data-sortable-handle]")[0]
+    [help_text] = region.xpath("//*[@id=$id]", id=handle.get("aria-describedby"))
+    assert help_text.text_content().startswith("Press Space to pick up")
+
+
+def test_a_reorderable_table_holds_a_live_region_for_the_steps_of_a_move(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    engine = region.cssselect('[x-data="panelSortable"]')[0]
+    [status] = engine.cssselect("[data-sortable-status]")
+    assert status.get("role") == "status"
+
+
 def test_the_empty_row_of_a_reorderable_table_spans_the_handle_column(
     mock_site_context: Site,
 ) -> None:

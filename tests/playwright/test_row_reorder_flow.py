@@ -1,5 +1,6 @@
-"""Browser flow for a reorderable table: dragging a row by its handle saves the
-new order, and a move that is not saved goes back.
+"""Browser flow for a reorderable table: moving a row by its handle, with the
+mouse or the keyboard, saves the new order, and a move that is not saved goes
+back.
 
 The stub list view has no authentication, so the flow needs no login.
 """
@@ -92,7 +93,115 @@ def _drag(page: Page, name: str, *, onto: str, half: str) -> None:
     page.mouse.move(x, target["y"] + target["height"] * share, steps=8)
 
 
-def test_a_dragged_row_keeps_its_new_place(
+def _handle(page: Page, name: str) -> Locator:
+    return page.get_by_role("button", name=f"Reorder {name}")
+
+
+def _move_from_the_keyboard(page: Page, list_url: str, moves: list[Request]) -> None:
+    """Starts from Alpha, Charlie, Pinned, Bravo and leaves that order."""
+    status = page.locator("[data-sortable-status]")
+    marker = page.locator("[data-sortable-marker]")
+    busy = page.locator("[data-table-region][aria-busy]")
+    lifted = page.locator("[data-sortable-dragging]")
+    start = ["Alpha", "Charlie", "Pinned", "Bravo"]
+    page.goto(list_url)
+    alpha = _handle(page, "Alpha")
+    bravo = _handle(page, "Bravo")
+    expect(bravo).to_be_visible()
+    expect(bravo).to_have_accessible_description(
+        "Press Space to pick up, the arrow keys to move, "
+        "Space to drop and Escape to cancel."
+    )
+    moves.clear()
+
+    alpha.focus()
+    alpha.press("Space")
+    expect(status).to_have_text(
+        "Alpha picked up, place 1 of 4. Use the up and down arrow keys to move it."
+    )
+    alpha.press("ArrowUp")
+    expect(status, "up at the top does nothing").to_contain_text("picked up, place 1")
+    alpha.press("Escape")
+    expect(status).to_have_text("Alpha put back, place 1 of 4.")
+    expect(lifted).to_have_count(0)
+
+    bravo.focus()
+    bravo.press("Space")
+    bravo.press("ArrowUp")
+    expect(status).to_have_text("Bravo, place 3 of 4.")
+    expect(marker).to_be_visible()
+    bravo.press("Escape")
+    expect(status).to_have_text("Bravo put back, place 4 of 4.")
+    expect(marker).to_be_hidden()
+    expect(_rows(page)).to_have_text(start)
+
+    bravo.press("Space")
+    bravo.press("ArrowUp")
+    bravo.press("Tab")
+    expect(status).to_have_text("Bravo put back, place 4 of 4.")
+    expect(lifted).to_have_count(0)
+    expect(_rows(page)).to_have_text(start)
+
+    # A held Enter picks up once.
+    alpha.focus()
+    page.keyboard.down("Enter")
+    page.keyboard.down("Enter")
+    page.keyboard.up("Enter")
+    expect(status).to_contain_text("Alpha picked up")
+    expect(lifted).to_have_count(1)
+    alpha.press("Escape")
+
+    # Two places up, the first of them past a row that cannot move. While the
+    # move saves, a key press sends nothing.
+    held = HeldRoutes(page, _MOVES)
+    bravo.focus()
+    bravo.press("Space")
+    bravo.press("ArrowUp")
+    bravo.press("ArrowUp")
+    expect(status).to_have_text("Bravo, place 2 of 4.")
+    bravo.press("Space")
+    held.wait_for_count(1)
+    expect(status).to_have_text("Bravo dropped, place 2 of 4.")
+    bravo.press("Space")
+    expect(lifted).to_have_count(0)
+    held.release_all_and_stop_holding()
+    expect(busy).to_have_count(0)
+    expect(_rows(page)).to_have_text(["Alpha", "Bravo", "Charlie", "Pinned"])
+    expect(bravo, "focus follows the row after Space").to_be_focused()
+    assert len(moves) == 1, "only the drop sends a request"
+
+    bravo.press("Enter")
+    expect(status).to_contain_text("Bravo picked up, place 2 of 4.")
+    bravo.press("ArrowDown")
+    bravo.press("ArrowDown")
+    with page.expect_response(_answers_a_refresh):
+        bravo.press("Enter")
+    expect(_rows(page)).to_have_text(start)
+    expect(bravo, "focus follows the row after Enter").to_be_focused()
+
+    page.route(_MOVES, partial(_fail, status=422, body=""))
+    bravo.press("Space")
+    bravo.press("ArrowUp")
+    with page.expect_response(_answers_a_refresh):
+        bravo.press("Space")
+    expect(page.get_by_role("alert").filter(has_text=_NOT_SAVED)).to_have_count(1)
+    expect(_rows(page)).to_have_text(start)
+    expect(bravo, "focus is on the handle after a refused move").to_be_focused()
+    page.unroute(_MOVES)
+
+    # With nothing picked up, the arrows scroll the page as usual.
+    page.set_viewport_size({"width": 1280, "height": 220})
+    page.goto(list_url)
+    expect(alpha).to_be_visible()
+    alpha.focus()
+    top = "document.querySelector('thead').getBoundingClientRect().top"
+    before = page.evaluate(top)
+    page.keyboard.press("ArrowDown")
+    page.wait_for_function(f"before => {top} < before", arg=before)
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+
+def test_a_moved_row_keeps_its_new_place(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
@@ -190,6 +299,8 @@ def test_a_dragged_row_keeps_its_new_place(
     with page.expect_response(_answers_a_refresh):
         page.mouse.up()
     expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Pinned", "Bravo"])
+
+    _move_from_the_keyboard(page, f"{live_server.url}{_LIST_PATH}", moves)
 
     search = page.get_by_role("searchbox")
     search.fill("a")
