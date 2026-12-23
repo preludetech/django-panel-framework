@@ -1,5 +1,5 @@
 {% load return_url_tags %}
-<c-vars url label variant="primary" aria_label="" size="" class="" disabled="" />
+<c-vars url label variant="primary" aria_label="" id="" size="" class="" disabled="" />
 
 {% comment %}
 Opens the shared #app-modal with the fragment this url's GET returns. It is a
@@ -21,6 +21,7 @@ too. A `disabled` trigger is a plain disabled button with no url.
           size="{{ size }}"
           class="{{ class }}"
           disabled="true"
+          id="{{ id }}"
           aria_label="{{ aria_label }}"
           :attrs="attrs">{{ label }}</c-panel-button>
 {% else %}
@@ -28,6 +29,7 @@ too. A `disabled` trigger is a plain disabled button with no url.
           size="{{ size }}"
           class="{{ class }}"
           href="{{ trigger_url }}"
+          id="{{ id }}"
           hx-get="{{ trigger_url }}"
           hx-target="#app-modal-body"
           hx-swap="innerHTML"

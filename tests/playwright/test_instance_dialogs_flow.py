@@ -373,6 +373,60 @@ def _measure_spacing(modal: Locator) -> dict[str, float]:
     return measured
 
 
+def _check_saving_a_title_action_keeps_focus_on_it(
+    page: Page, title_base: str, stub: StubModel
+) -> None:
+    """The header re-renders after the save, on a tab reached by a click, so the
+    trigger's link differs from the one the page loaded with."""
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{title_base}/{stub.pk}")
+    page.get_by_role("link", name="details").click()
+    expect(page).to_have_url(f"{title_base}/{stub.pk}/__tabs/details")
+    trigger = page.get_by_role("link", name="Edit stub name")
+
+    trigger.click()
+    dialog = page.locator("#app-modal")
+    dialog.get_by_label("Name").fill("Renamed from the title")
+    dialog.get_by_role("button", name="Save").click()
+
+    expect(page.get_by_text("Stub renamed")).to_be_visible()
+    expect(
+        page.locator("#instance-header").get_by_text(
+            "Subtitle of Renamed from the title"
+        )
+    ).to_be_visible()
+    # The toast rides in on the same response, and must not open the dialog again.
+    expect(dialog).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+
+def _check_title_action_beside_a_long_title(
+    page: Page, title_base: str, long_stub: StubModel
+) -> None:
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(f"{title_base}/{long_stub.pk}")
+
+    assert_no_horizontal_overflow(page)
+    page.get_by_role("link", name="Edit stub name").click()
+    expect(page.locator("#app-modal").get_by_label("Name")).to_be_visible()
+
+
+def test_title_action_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """The action beside a page title keeps focus across the header's refresh,
+    and stays clickable beside a long unbroken title on a phone."""
+    title_base = f"{live_server.url}/test-panel/framework/title-stubs"
+    stub = make_stub(name="Before")
+    long_stub = make_stub(name=_LONG_UNBROKEN_NAME)
+
+    _check_saving_a_title_action_keeps_focus_on_it(page, title_base, stub)
+    _check_title_action_beside_a_long_title(page, title_base, long_stub)
+
+
 def test_instance_dialogs_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,

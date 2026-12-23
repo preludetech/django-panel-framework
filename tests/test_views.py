@@ -5,6 +5,7 @@ checks and breadcrumbs."""
 from __future__ import annotations
 
 import re
+from types import SimpleNamespace
 from typing import cast
 
 import lxml.html
@@ -22,6 +23,7 @@ from panel_framework.context import PanelContext
 from panel_framework.filters import TableFilter
 from panel_framework.models import BulkActionRun, RunStatus
 from panel_framework.tables import Column
+from panel_framework.templatetags.panel_tags import render_action
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
@@ -49,6 +51,7 @@ from tests.stub_panels import (
     StubInstanceView,
     StubListConfig,
     StubMenulessConfig,
+    StubRetitleAction,
 )
 from tests.view_helpers import call_view, fetch, make_request
 
@@ -1698,3 +1701,101 @@ def test_the_old_minimal_shell_name_still_renders_the_shell(
     page = lxml.html.fromstring(response.content.decode())
 
     assert len(page.cssselect("#interface-main #main-content")) == 1
+
+
+# An instance view's title actions sit beside the heading.
+
+
+def _header_of(path: str) -> lxml.html.HtmlElement:
+    html = fetch(path).content.decode()
+    return lxml.html.fromstring(html).get_element_by_id("instance-header")
+
+
+def _title_triggers(header: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return header.cssselect("a[aria-haspopup='dialog']")
+
+
+def test_a_title_action_follows_the_heading_and_precedes_the_badge(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Titled")
+
+    header = _header_of(f"title-stubs/{stub.pk}")
+
+    (heading,) = header.cssselect("h1")
+    assert heading.text_content() == "Titled"
+    (trigger,) = _title_triggers(header)
+    assert heading.getnext() is trigger
+    assert trigger.getnext().text_content().strip() == "Draft"
+
+
+def test_a_title_action_is_a_link_button_with_an_id_that_survives_a_tab_change(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Titled")
+
+    triggers = [
+        _title_triggers(_header_of(path))[0]
+        for path in (
+            f"title-stubs/{stub.pk}",
+            f"title-stubs/{stub.pk}/__tabs/details",
+        )
+    ]
+
+    assert [trigger.get("data-variant") for trigger in triggers] == ["link", "link"]
+    assert [trigger.get("id") for trigger in triggers] == ["title-action-retitle"] * 2
+
+
+def test_a_title_actions_accessible_name_is_on_its_button(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Titled")
+
+    (trigger,) = _title_triggers(_header_of(f"title-stubs/{stub.pk}"))
+
+    assert trigger.text_content().strip() == "Edit"
+    assert trigger.get("aria-label") == "Edit stub name"
+
+
+def test_an_unavailable_title_action_does_not_render(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = make_stub(name="Titled")
+    monkeypatch.setattr(StubRetitleAction, "has_permission", lambda self, ctx: False)
+
+    assert _title_triggers(_header_of(f"title-stubs/{stub.pk}")) == []
+
+
+def test_an_instance_view_has_no_title_actions_by_default(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub(name="Plain")
+
+    assert StubInstanceView(stub).get_title_actions() == []
+    assert _title_triggers(_header_of(f"stubs/{stub.pk}")) == []
+
+
+@pytest.mark.parametrize(
+    "trigger_template",
+    ["action_button", "modal_trigger", "post_trigger"],
+)
+@pytest.mark.parametrize("accessible_name", ["", "Edit stub name"])
+def test_a_trigger_renders_an_accessible_name_and_id_only_when_given(
+    trigger_template: str, accessible_name: str
+) -> None:
+    action = PanelAction()
+    action.label = "Edit"
+    action.accessible_name = accessible_name
+    action.trigger_template_name = (
+        f"panel_framework/partials/{trigger_template}.html"
+    )
+    ctx = cast(
+        PanelContext,
+        SimpleNamespace(request=make_request("stubs"), base_url="/stubs/1"),
+    )
+
+    html = render_action(action, ctx)
+
+    (button,) = lxml.html.fragments_fromstring(html)
+    assert button.get("aria-label") == (accessible_name or None)
+    assert button.get("id") is None

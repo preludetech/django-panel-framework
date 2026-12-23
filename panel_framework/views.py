@@ -143,9 +143,11 @@ class InstanceView:
     `panel` is the root panel, usually a `PanelStack` or `TabSet`, bound to
     the instance on every request. `get_actions()` holds the actions that
     belong to the instance as a whole rather than to one panel, and owns
-    their URLs; `get_header_actions()` picks which of them the page header
-    draws, so a view can keep an action reachable while a Settings panel
-    offers it instead.
+    their URLs. Two methods pick which of them the page header draws:
+    `get_header_actions()` the buttons at the far right of the band, and
+    `get_title_actions()` the text buttons directly after the title, for an
+    action that changes what the title says. An action in neither stays
+    reachable, so a Settings panel can offer it instead.
     """
 
     panel: type[Panel]
@@ -173,6 +175,12 @@ class InstanceView:
     def get_header_actions(self) -> list[PanelAction]:
         """The actions the header renders, in order; every action by default."""
         return self.get_actions()
+
+    def get_title_actions(self) -> list[PanelAction]:
+        """The actions drawn beside the title, in order; none by default. Each
+        is also in `get_actions()`, which owns its URL, and is left out of
+        `get_header_actions()` so it is not drawn twice."""
+        return []
 
     def get_status_badge(self) -> StatusBadge | None:
         """A badge beside the heading, or None for none."""
@@ -1659,6 +1667,10 @@ def _vary_on_htmx(
     return response
 
 
+def _available(actions: list[PanelAction], ctx: PanelContext) -> list[PanelAction]:
+    return [action for action in actions if action.is_available(ctx)]
+
+
 def _main_for(
     request: HttpRequest, resolved: _Resolved
 ) -> tuple[str, dict[str, object], str]:
@@ -1666,11 +1678,10 @@ def _main_for(
     root = resolved.root
     section = resolved.section
     if resolved.instance_view is not None:
-        actions = [
-            action
-            for action in resolved.instance_view.get_header_actions()
-            if action.is_available(root.ctx)
-        ]
+        actions = _available(resolved.instance_view.get_header_actions(), root.ctx)
+        title_actions = _available(
+            resolved.instance_view.get_title_actions(), root.ctx
+        )
         if resolved.instance is None:
             raise ValueError("An instance view must resolve with its instance")
         return (
@@ -1680,6 +1691,7 @@ def _main_for(
                 "title": section.get_instance_label(resolved.instance),
                 "panel": root,
                 "actions": actions,
+                "title_actions": title_actions,
                 "status_badge": resolved.instance_view.get_status_badge(),
                 "stats": resolved.instance_view.get_stats(),
                 "header_refresh_events": " ".join(

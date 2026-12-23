@@ -808,6 +808,11 @@ document.addEventListener("alpine:init", () => {
                 const target = event.detail.target;
                 if (!target) return;
                 if (target === this._body) {
+                    // A save that answers HX-Reswap: none leaves the body as
+                    // it was, but its out-of-band elements (a toast) still fire
+                    // this event naming the body as the target. Opening on them
+                    // would bring the dialog back after closeModal.
+                    if (event.detail.xhr?.getResponseHeader("HX-Reswap") === "none") return;
                     this._afterBodySwap(event);
                 } else if (this._body.contains(target) && target.querySelector("form")) {
                     // A region of the fragment came back with forms of its

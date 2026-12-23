@@ -31,6 +31,16 @@ somewhere on the page to land.
             </c-panel-page-header>
         </div>
 
+        <div id="page-header-with-title-action">
+            <p class="text-sm text-muted">Use when an action changes what the title says, such as a record's name.</p>
+            <c-panel-page-header title="Foundations 2026">
+                <c-slot name="title_actions">
+                    <c-panel-button variant="link" size="small" aria_label="Edit cohort name">Edit</c-panel-button>
+                </c-slot>
+                <c-slot name="badge"><c-panel-status-badge tone="warning" label="Inactive" /></c-slot>
+            </c-panel-page-header>
+        </div>
+
         <div id="page-header-with-badge-meta-stats">
             <p class="text-sm text-muted">Use when the heading needs a status, a secondary identifier and a stat row alongside it.</p>
             <c-panel-page-header title="Foundations 2026">

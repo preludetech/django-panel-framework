@@ -4,6 +4,8 @@ message dialog, which lands in the shared modal like any other dialog's fragment
 {% endcomment %}
 <c-panel-button variant="{{ variant }}"
                 size="small"
+                aria_label="{{ aria_label }}"
+                id="{{ trigger_id }}"
                 hx-post="{{ action_url }}"
                 hx-target="#app-modal-body"
                 hx-swap="innerHTML"

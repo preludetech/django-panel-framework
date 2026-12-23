@@ -1,6 +1,7 @@
 {% load panel_tags %}
 {% comment %}
-The instance page's header band: heading, badge, stats, actions and tab row.
+The instance page's header band: heading, title actions, badge, stats, actions
+and tab row.
 Rendered inside the full page, and alone for an htmx request whose target is
 #instance-header, which is how eventRefresh brings the stats up to date.
 
@@ -16,6 +17,7 @@ than the instance, so the instanceTitleChanged listener leaves the tab alone.
          data-swap="outerHTML"></div>
 {% endif %}
 <c-panel-page-header title="{{ main.title }}" title_id="instance-title" subtitle="{{ main.subtitle }}" panel_toggle="true">
+    <c-slot name="title_actions">{% for action in main.title_actions %}{% render_action action main.ctx variant="link" trigger_id="title-action-"|add:action.action_name %}{% endfor %}</c-slot>
     {% if main.status_badge %}<c-slot name="badge"><c-panel-status-badge tone="{{ main.status_badge.tone }}" label="{{ main.status_badge.label }}" /></c-slot>{% endif %}
     {% if main.stats %}
         <c-slot name="stats">

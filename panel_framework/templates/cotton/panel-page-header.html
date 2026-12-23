@@ -3,8 +3,9 @@
 {% load panel_tags %}
 
 {% comment %}
-Page header — the view's own heading, plus an optional status badge, meta
-line, stat row and action buttons. The actions sit level with the heading
+Page header — the view's own heading, plus optional title actions, status
+badge, meta line, stat row and action buttons. `title_actions` are the text
+buttons that change what the title says, directly after it. The `actions` sit level with the heading
 at the right, and wrap under it only when the two cannot share a row. It
 draws no rule of its own: the page header band it sits in does.
 
@@ -18,11 +19,11 @@ Attributes:
                  toggle at the start of the heading's row.
 
 The heading holds the title text and nothing else, so that listener's
-textContent swap never wipes out a badge nested inside it — the badge sits
+textContent swap never wipes out a button or badge nested inside it — both sit
 beside it instead. The toggle sits outside the wrapping title row, so a long
 title wraps beside it rather than dropping underneath it.
 
-Named slots: badge, meta, stats, actions. Each is skipped when empty or
+Named slots: title_actions, badge, meta, stats, actions. Each is skipped when empty or
 whitespace-only.
 {% endcomment %}
 
@@ -33,6 +34,7 @@ whitespace-only.
             {% if panel_toggle %}{% include "panel_framework/partials/panel_toggle.html" %}{% endif %}
             <div class="flex min-w-0 flex-wrap items-center gap-3">
                 <h{{ level }}{% if title_id %} id="{{ title_id }}"{% endif %}>{{ title }}</h{{ level }}>
+                {% if title_actions.strip %}{{ title_actions }}{% endif %}
                 {% if badge.strip %}{{ badge }}{% endif %}
             </div>
         </div>

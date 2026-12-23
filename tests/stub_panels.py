@@ -83,6 +83,7 @@ from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
+    StatusBadge,
     ListTab,
     ListViewConfig,
     NavGroup,
@@ -1606,6 +1607,58 @@ class StubInstanceView(InstanceView):
         return f"Subtitle of {self.instance}"
 
 
+@functools.cache
+def _stub_name_form_class() -> type[forms.ModelForm]:
+    """Built on first use, so importing this module does not import the stub models."""
+
+    class _StubNameForm(forms.ModelForm):
+        class Meta:
+            model = _stub_model()
+            fields = ["name"]
+
+    return _StubNameForm
+
+
+class StubRetitleAction(EditAction):
+    """Renames a stub from beside its page's title."""
+
+    action_name = "retitle"
+    accessible_name = "Edit stub name"
+    success_message = "Stub renamed"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        # A host that shows toasts attaches them to the response out of band.
+        response = super().form_valid(ctx, form)
+        response.write('<div hx-swap-oob="beforeend:body"><p>Stub renamed</p></div>')
+        return response
+
+
+class StubTitleActionInstanceView(StubInstanceView):
+    """A stub page whose name is edited from beside the title, which has a badge."""
+
+    def get_status_badge(self) -> StatusBadge | None:
+        return StatusBadge(label="Draft", tone="warning")
+
+    def get_actions(self) -> list[PanelAction]:
+        return [
+            StubRetitleAction(
+                form_class=_stub_name_form_class(),
+                form_title="Edit stub",
+                instance=self.instance,
+                success_events=("itemChanged",),
+            )
+        ]
+
+    def get_title_actions(self) -> list[PanelAction]:
+        return self.get_actions()
+
+    def get_header_actions(self) -> list[PanelAction]:
+        return []
+
+
 class StubQuickView(QuickView):
     template_name = "panel_framework/test_stub_quick_view.html"
     refresh_events = ("itemChanged",)
@@ -1665,6 +1718,14 @@ class StubMenulessConfig(RecordingCapabilityConfig, ListViewConfig):
         instance: Model = get_object_or_404(_stub_model(), pk=pk)
         assert cls.instance_view is not None
         return cls.instance_view(instance)
+
+
+class StubTitleActionConfig(StubMenulessConfig):
+    """Instance pages with an action beside the title, reached by URL only."""
+
+    url_name = "title-stubs"
+    menu_label = "Title stubs"
+    instance_view = StubTitleActionInstanceView
 
 
 class StubRenameConfig(RecordingCapabilityConfig, ListViewConfig):
@@ -1740,7 +1801,14 @@ class StubNotesConfig(RecordingCapabilityConfig, ListViewConfig):
 
 STUB_CONFIG = [
     NavGroup(
-        "Stubs", [StubListConfig, StubBaseConfig, StubRenameConfig, StubNotesConfig]
+        "Stubs",
+        [
+            StubListConfig,
+            StubBaseConfig,
+            StubRenameConfig,
+            StubNotesConfig,
+            StubTitleActionConfig,
+        ],
     )
 ]
 

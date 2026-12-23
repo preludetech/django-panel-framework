@@ -226,6 +226,11 @@
             height: 2.75rem;
             translate: 0 -50%;
         }
+        /* A link button has no fill and often a one-word label, such as
+         * "Edit", which alone is narrower than a finger. */
+        .panel-btn-link {
+            min-width: 2.75rem;
+        }
     }
 
     /* A standalone text link (a name alone in a row) keeps its look below md

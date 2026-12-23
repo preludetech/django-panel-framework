@@ -190,6 +190,10 @@ class PanelAction:
     label: str = ""
     variant: str = "primary"
     action_name: str = ""
+    #: The trigger's `aria-label`, for a label that does not say what it acts
+    #: on. It starts with the visible label, so the name still matches what is
+    #: on screen. Empty gives the button none.
+    accessible_name: str = ""
     #: Rendered by {% render_action %} from get_trigger_context(ctx): cheap,
     #: never form- or cascade-related.
     trigger_template_name: str = "panel_framework/partials/action_button.html"
@@ -330,6 +334,7 @@ class PanelAction:
             "label": self.label,
             "variant": self.variant,
             "action_url": self.get_action_url(ctx),
+            "aria_label": self.accessible_name,
         }
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
