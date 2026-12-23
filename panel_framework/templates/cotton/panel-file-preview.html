@@ -1,0 +1,25 @@
+<c-vars url="" name="" kind="" />
+
+{% comment %}
+A file shown in place, for a dialog body that previews what a record carries.
+
+Attributes:
+  url   Where the file is served from, with headers that let it show in the
+        page (Content-Disposition: inline).
+  name  The file's name; the image's alt text.
+  kind  `image`.
+
+When the browser cannot show the file, a callout says so and the "Open in new
+tab" link goes, so the dialog never sits blank. `hidden` is enforced with
+!important by the stylesheet, so it holds against the `block` utility.
+{% endcomment %}
+
+<div x-data="filePreview" data-file-preview="{{ kind }}" class="space-y-4" {{ attrs }}>
+    <img src="{{ url }}" alt="{{ name }}" x-ref="image" x-on:error="fail"
+         x-bind:hidden="failed" class="mx-auto block h-auto max-w-full">
+    <c-panel-callout tone="warning" role="status" hidden x-bind:hidden="working">
+        <p>This file cannot be shown here. Download it instead.</p>
+    </c-panel-callout>
+    <c-panel-button variant="link" size="small" href="{{ url }}" target="_blank"
+                    rel="noopener noreferrer" x-bind:hidden="failed">Open in new tab</c-panel-button>
+</div>

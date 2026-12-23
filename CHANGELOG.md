@@ -14,6 +14,7 @@ requires_migrations: false
 requires_template_review: false
 changed_template_paths:
   - cotton/panel-file-card.html
+  - cotton/panel-file-preview.html
 requires_settings_change: false
 requires_tailwind_rebuild: false
 ```
@@ -21,6 +22,8 @@ requires_tailwind_rebuild: false
 ### Added
 
 - `<c-panel-file-card download="true">` puts the `download` attribute on the Download link, so the browser saves the file instead of opening it.
+- `<c-panel-file-card preview_url="...">` turns the format, name and size into one link that opens the file in the shared dialog; Download stays a separate button.
+- `<c-panel-file-preview url name kind="image">` shows a file in a dialog body, with a notice and no new-tab link when the image cannot load.
 
 ## [0.34.0] - 2026-12-23
 

@@ -2452,6 +2452,25 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // A file shown in place (cotton/panel-file-preview.html). The image's own
+    // error event can fire before Alpine starts, so init() also checks for an
+    // image that finished loading with no pixels.
+    Alpine.data("filePreview", () => ({
+        failed: false,
+        get working() {
+            return !this.failed;
+        },
+        fail() {
+            this.failed = true;
+        },
+        init() {
+            const image = this.$refs.image;
+            if (image && image.complete && image.naturalWidth === 0) {
+                this.fail();
+            }
+        },
+    }));
+
     // Dropdown menu component (cotton/panel-dropdown-menu.html)
     Alpine.data("panelDropdownMenu", () => ({
         open: false,

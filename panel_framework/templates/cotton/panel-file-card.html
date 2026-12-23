@@ -1,4 +1,5 @@
-<c-vars name="" file_format="" size="" href="" note="" download="" />
+{% load return_url_tags %}
+<c-vars name="" file_format="" size="" href="" note="" download="" preview_url="" />
 
 {% comment %}
 File card — one file a record carries: its format, name and size, and the button
@@ -12,6 +13,9 @@ Attributes:
                The view answers with Content-Disposition: attachment, so the page stays.
   download     Set to any value to make the Download link carry the `download`
                attribute, so the browser saves the file instead of navigating to it.
+  preview_url  Where the file is shown in the shared dialog. Given: the format label,
+               name and size become one link that opens the dialog the way
+               <c-modal-trigger> does, and Download stays a separate button beside it.
   note         A few words on why the file cannot be downloaded, shown under the
                name when there is no href, such as "No longer available".
 
@@ -21,13 +25,15 @@ name it wraps below, so the name is never squeezed to a few letters.
 {% endcomment %}
 
 <div class="flex w-full max-w-sm flex-wrap items-center gap-3 rounded-md border border-border bg-surface p-3" data-file-card {{ attrs }}>
+    {% if preview_url %}
+    {% url_with_return_url preview_url as trigger_url %}
+    <a href="{{ trigger_url }}" hx-get="{{ trigger_url }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" aria-haspopup="dialog" aria-label="Preview {{ name }}" data-file-card-preview class="flex min-w-0 grow basis-48 items-center gap-3 rounded-md text-on-surface no-underline transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+        {% include "cotton/_panel_file_card_label.html" %}
+    </a>
+    {% else %}
     <div class="flex min-w-0 grow basis-48 items-center gap-3">
-        <span class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2 text-xs font-semibold text-muted">{{ file_format|default:"File" }}</span>
-        <div class="min-w-0 grow">
-            <p class="font-medium wrap-anywhere">{{ name }}</p>
-            {% if size %}<p class="text-sm text-muted">{{ size }}</p>{% endif %}
-            {% if note and not href %}<p class="text-sm text-muted">{{ note }}</p>{% endif %}
-        </div>
+        {% include "cotton/_panel_file_card_label.html" %}
     </div>
+    {% endif %}
     {% if href %}{% if download %}<c-panel-button variant="secondary" size="small" icon_left="download" class="shrink-0" :href="href" aria_label="Download {{ name }}" download>Download</c-panel-button>{% else %}<c-panel-button variant="secondary" size="small" icon_left="download" class="shrink-0" :href="href" aria_label="Download {{ name }}">Download</c-panel-button>{% endif %}{% endif %}
 </div>
