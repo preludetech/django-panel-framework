@@ -452,6 +452,23 @@ def _move_on_cards(page: Page, list_url: str, moves: list[Request]) -> None:
         page.mouse.up()
 
 
+def _card_buttons_are_level(page: Page, url: str) -> None:
+    """The icon-only arrows are as high as the text button beside them."""
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(url)
+    edit = page.get_by_role("button", name="Edit Alpha")
+    expect(edit).to_be_visible()
+    text_button = edit.bounding_box()
+    assert text_button is not None
+    for direction in ("up", "down"):
+        arrow = _arrow(page, "Alpha", direction)
+        expect(arrow).to_be_visible()
+        box = arrow.bounding_box()
+        assert box is not None
+        assert box["height"] == text_button["height"], f"the {direction} arrow"
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+
 def test_a_moved_row_keeps_its_new_place(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -580,6 +597,7 @@ def test_a_moved_row_keeps_its_new_place(
     _move_rows_with_details(page, f"{lists}/detail-sortables/")
     _move_with_bulk_actions(page, f"{lists}/bulk-sortables/")
     _move_on_a_polled_table(page, f"{lists}/poll-sortables/")
+    _card_buttons_are_level(page, f"{lists}/button-sortables/")
 
     _move_on_cards(page, f"{live_server.url}{_LIST_PATH}", moves)
 

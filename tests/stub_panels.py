@@ -2156,6 +2156,26 @@ class StubDetailReorderConfig(StubReorderConfig):
     table_key = "detailsortables"
 
 
+class StubButtonSortableDataTable(StubSortableDataTable):
+    """The reorderable table with a text button on every row."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *StubSortableDataTable.get_columns(),
+            Column(
+                header="", template_name="panel_framework/test_sortable_button.html"
+            ),
+        ]
+
+
+class StubButtonReorderConfig(StubReorderConfig):
+    url_name = "button-sortables"
+    menu_label = "Button sortables"
+    list_view = StubButtonSortableDataTable
+    table_key = "buttonsortables"
+
+
 class StubBulkReorderConfig(StubReorderConfig):
     url_name = "bulk-sortables"
     menu_label = "Bulk sortables"
@@ -2179,6 +2199,7 @@ REORDER_CONFIG = [
         [
             StubReorderConfig,
             StubDetailReorderConfig,
+            StubButtonReorderConfig,
             StubBulkReorderConfig,
             StubPollReorderConfig,
         ],

@@ -109,14 +109,14 @@ item footer, after whichever body the card drew.
                 <c-data-table-actions>
                     {% if not row.row_template_name and not card_template_name %}{% for column in action_columns %}{% include column.template_name with object=row.object column=column %}{% endfor %}{% endif %}
                 {% if is_first %}
-                    <c-panel-button-table-cell aria_label="Move {{ row.label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" disabled="disabled" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-4" /></span></c-panel-button-table-cell>
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" disabled="disabled" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-5" /></span></c-panel-button-table-cell>
                 {% else %}
-                    <c-panel-button-table-cell aria_label="Move {{ row.label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-4" /></span></c-panel-button-table-cell>
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-5" /></span></c-panel-button-table-cell>
                 {% endif %}
                 {% if is_last %}
-                    <c-panel-button-table-cell aria_label="Move {{ row.label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" disabled="disabled" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-4" /></span></c-panel-button-table-cell>
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" disabled="disabled" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-5" /></span></c-panel-button-table-cell>
                 {% else %}
-                    <c-panel-button-table-cell aria_label="Move {{ row.label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-4" /></span></c-panel-button-table-cell>
+                    <c-panel-button-table-cell aria_label="Move {{ row.label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-5" /></span></c-panel-button-table-cell>
                 {% endif %}
                 </c-data-table-actions>
             </div>{% endif %}
