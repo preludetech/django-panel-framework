@@ -149,9 +149,11 @@ def test_an_entry_expands_and_collapses_in_place(
         for number in (7, 3):
             entry = _entry(page, number)
             button = entry.locator("button[aria-expanded]")
-            button.scroll_into_view_if_needed()
+            # All of the short entry, so its top is in the box's view.
+            entry.scroll_into_view_if_needed()
             _expect_expanded(entry, False)
             top = _top(entry)
+            assert top >= _top(_box(page)) - 1, "the entry starts above the box"
 
             button.click()
             _expect_expanded(entry, True)
@@ -168,6 +170,52 @@ def test_an_entry_expands_and_collapses_in_place(
             _expect_expanded(entry, True)
             button.click()
             _expect_expanded(entry, False)
+
+
+def test_closing_a_tall_entry_from_its_foot_leaves_it_in_view(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The box kept the entry's top where it was, far above the box, so the
+    short entry ended up out of sight."""
+    # The entries after the tall one fill the box, so it can reach the box's top.
+    rows = make_stream_rows(8, _LONG_TEXT)
+    rows[4] = replace(rows[4], text=_SHORT, more=_FULL * 10)
+    monkeypatch.setattr(StubStreamPanel, "rows", rows)
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}{_PATH}?stream-page=2")
+
+    for viewport in QA_VIEWPORTS:
+        size = f"at {viewport['width']}px"
+        resize_viewport(page, viewport)
+        page.reload()
+        entry = _entry(page, 4)
+        button = entry.locator("button[aria-expanded]")
+        button.scroll_into_view_if_needed()
+        button.click()
+        _expect_expanded(entry, True)
+        button.evaluate(
+            """button => {
+                const box = button.closest("[data-entry-stream-box]");
+                box.scrollTop +=
+                    button.getBoundingClientRect().bottom -
+                    box.getBoundingClientRect().bottom;
+            }"""
+        )
+        assert _top(entry) < _top(_box(page)), f"the entry fits the box {size}"
+        scrolled = page.evaluate("window.scrollY")
+
+        button.click()
+
+        _expect_expanded(entry, False)
+        assert abs(_top(entry) - _top(_box(page))) <= 1, (
+            f"the closed entry is not at the box's top {size}"
+        )
+        assert page.evaluate("window.scrollY") == scrolled, f"the page moved {size}"
+        expect(button).to_be_focused()
+        expect(button).to_be_in_viewport()
 
 
 def test_every_entry_shows_in_full_without_javascript(

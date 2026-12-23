@@ -2866,6 +2866,8 @@ document.addEventListener("alpine:init", () => {
         },
         // "Show more" (partials/entry_toggle.html). The box is scrolled by as
         // far as the entry's top moved, or the entry would jump up as it grows.
+        // A tall entry closed from its foot starts above the box, and short it
+        // would be out of sight there, so its top comes down to the box's.
         toggleEntry(event) {
             const button = event.currentTarget;
             const entry = button.closest("[data-entry]");
@@ -2875,7 +2877,8 @@ document.addEventListener("alpine:init", () => {
             this.setOpen(entry, opening);
             if (opening) this._open.add(entry.id);
             else this._open.delete(entry.id);
-            box.scrollTop += entry.getBoundingClientRect().top - top;
+            const kept = opening ? top : Math.max(top, box.getBoundingClientRect().top);
+            box.scrollTop += entry.getBoundingClientRect().top - kept;
         },
         // Switches an entry between its short and full parts.
         setOpen(entry, opening) {
