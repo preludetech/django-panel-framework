@@ -24,6 +24,7 @@ requires_tailwind_rebuild: false
 - `<c-panel-file-card download="true">` puts the `download` attribute on the Download link, so the browser saves the file instead of opening it.
 - `<c-panel-file-card preview_url="...">` turns the format, name and size into one link that opens the file in the shared dialog; Download stays a separate button.
 - `<c-panel-file-preview url name kind="image">` shows a file in a dialog body, with a notice and no new-tab link when the image cannot load.
+- `<c-panel-file-preview kind="pdf">` frames a PDF in the browser's own viewer, and shows the same notice when the browser has no viewer.
 
 ## [0.34.0] - 2026-12-23
 

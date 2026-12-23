@@ -57,3 +57,52 @@ def test_the_name_and_address_are_escaped() -> None:
     )
 
     assert ("<script>x" in html, "<b>x</b>" in html) == (False, False)
+
+
+def _pdf_frame() -> lxml.html.HtmlElement:
+    [frame] = _preview('url="/f/1/" name="Roof.pdf" kind="pdf"').xpath(".//iframe")
+    return frame
+
+
+def test_a_pdf_is_framed_with_the_file_name_as_its_title() -> None:
+    assert _pdf_frame().get("title") == "Roof.pdf"
+
+
+def test_a_pdf_frame_has_no_address_until_the_script_gives_it_one() -> None:
+    frame = _pdf_frame()
+
+    assert (frame.get("src"), frame.get("data-src")) == (None, "/f/1/")
+
+
+def test_a_pdf_frame_has_no_sandbox() -> None:
+    assert _pdf_frame().get("sandbox") is None
+
+
+def test_a_pdf_frame_starts_inside_a_hidden_wrapper() -> None:
+    [wrapper] = _preview('url="/f/1/" name="Roof.pdf" kind="pdf"').xpath(
+        ".//div[iframe]"
+    )
+
+    assert wrapper.get("hidden") is not None
+
+
+def test_a_pdf_frame_carries_no_hidden_binding() -> None:
+    assert _pdf_frame().get("x-bind:hidden") is None
+
+
+def test_a_pdf_has_no_image() -> None:
+    assert _preview('url="/f/1/" name="Roof.pdf" kind="pdf"').xpath(".//img") == []
+
+
+def test_an_image_has_no_frame() -> None:
+    assert _preview('url="/f/1/" name="Roof.png" kind="image"').xpath(".//iframe") == []
+
+
+def test_the_pdf_title_and_address_are_escaped() -> None:
+    html = render_cotton(
+        '<c-panel-file-preview :url="url" :name="name" kind="pdf" />',
+        url='/f/"><script>x</script>',
+        name='"><b>x</b>.pdf',
+    )
+
+    assert ("<script>x" in html, "<b>x</b>" in html) == (False, False)

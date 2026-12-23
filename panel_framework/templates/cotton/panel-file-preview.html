@@ -6,8 +6,15 @@ A file shown in place, for a dialog body that previews what a record carries.
 Attributes:
   url   Where the file is served from, with headers that let it show in the
         page (Content-Disposition: inline).
-  name  The file's name; the image's alt text.
-  kind  `image`.
+  name  The file's name; the image's alt text or the frame's title.
+  kind  `image` or `pdf`.
+
+A pdf is framed and shown by the browser's own viewer. The frame gets its
+address only when the browser reports a viewer (`navigator.pdfViewerEnabled`),
+because a browser without one would download the file instead. The frame has no
+`sandbox` attribute: a sandboxed frame loses the viewer in some browsers. A
+wrapper carries the hidden binding because Alpine's CSP build refuses
+expressions on an iframe element.
 
 When the browser cannot show the file, a callout says so and the "Open in new
 tab" link goes, so the dialog never sits blank. `hidden` is enforced with
@@ -15,8 +22,15 @@ tab" link goes, so the dialog never sits blank. `hidden` is enforced with
 {% endcomment %}
 
 <div x-data="filePreview" data-file-preview="{{ kind }}" class="space-y-4" {{ attrs }}>
+    {% if kind == "pdf" %}
+    <div data-file-preview-frame hidden x-bind:hidden="frameHidden">
+        <iframe title="{{ name }}" data-src="{{ url }}" x-ref="frame"
+                class="block h-[55dvh] w-full rounded-md border border-border md:h-[70dvh]"></iframe>
+    </div>
+    {% else %}
     <img src="{{ url }}" alt="{{ name }}" x-ref="image" x-on:error="fail"
          x-bind:hidden="failed" class="mx-auto block h-auto max-w-full">
+    {% endif %}
     <c-panel-callout tone="warning" role="status" hidden x-bind:hidden="working">
         <p>This file cannot be shown here. Download it instead.</p>
     </c-panel-callout>

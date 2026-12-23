@@ -516,9 +516,10 @@ somewhere on the page to land.
         </div>
 
         <div id="file-preview-default" class="space-y-6">
-            <p class="text-sm text-muted">A file shown in place, for a dialog body. When the image cannot load, a notice replaces it and the new-tab link goes.</p>
+            <p class="text-sm text-muted">A file shown in place, for a dialog body: an image, or a PDF in the browser's own viewer. When the image cannot load or the browser has no PDF viewer, a notice replaces it and the new-tab link goes.</p>
             <div data-example="loads"><c-panel-file-preview url="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAA7ElEQVR4nO3RAQkAIQDAwPdzGcyIxjKFCOMuwWBjrv3R9b8O4C6D4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4DiD4wyOMzjO4LgDLYsCMBjXQYwAAAAASUVORK5CYII=" name="Blue rectangle" kind="image" /></div>
             <div data-example="broken"><c-panel-file-preview url="/test-panel/missing-image.png" name="Missing picture" kind="image" /></div>
+            <div data-example="pdf"><c-panel-file-preview url="/test-panel/files/sample.pdf" name="Sample PDF" kind="pdf" /></div>
         </div>
 
         <div id="heading-default">

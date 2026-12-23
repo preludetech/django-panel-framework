@@ -2457,6 +2457,7 @@ document.addEventListener("alpine:init", () => {
     // image that finished loading with no pixels.
     Alpine.data("filePreview", () => ({
         failed: false,
+        frameHidden: true,
         get working() {
             return !this.failed;
         },
@@ -2464,6 +2465,18 @@ document.addEventListener("alpine:init", () => {
             this.failed = true;
         },
         init() {
+            const frame = this.$refs.frame;
+            if (frame) {
+                // A browser without a PDF viewer downloads a framed file, so
+                // the frame is never given an address there.
+                if (navigator.pdfViewerEnabled) {
+                    frame.src = frame.dataset.src;
+                    this.frameHidden = false;
+                } else {
+                    this.fail();
+                }
+                return;
+            }
             const image = this.$refs.image;
             if (image && image.complete && image.naturalWidth === 0) {
                 this.fail();
