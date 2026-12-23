@@ -47,9 +47,11 @@ COLOUR_PREFIXES = (
 )
 
 _FAMILY = "|".join(ROLE_FAMILIES)
+# `border` may name one side or axis before the role, as in `border-l-error`.
+_PREFIX = "|".join(COLOUR_PREFIXES).replace("border", "border(?:-[trblsexy])?")
 _ROLE = rf"(?:on-)?(?:{_FAMILY})(?:-[a-z0-9]+)*"
 CLASS_TOKEN = re.compile(
-    rf"(?<![\w\[-])(?:[^\s\"'{{}}<>=]+:)*(?:{'|'.join(COLOUR_PREFIXES)})-({_ROLE})"
+    rf"(?<![\w\[-])(?:[^\s\"'{{}}<>=]+:)*(?:{_PREFIX})-({_ROLE})"
     r"(?:/[\d.]+|/\[[^\]\s]+\])?(?![\w-])"
 )
 VAR_REFERENCE = re.compile(r"var\(--color-([a-z0-9-]+)")

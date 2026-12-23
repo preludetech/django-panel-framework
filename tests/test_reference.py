@@ -306,6 +306,23 @@ def test_reference_shows_the_success_text_callout_only_in_a_footer() -> None:
     assert [bool(callout.xpath("ancestor::footer")) for callout in success] == [True]
 
 
+@pytest.mark.parametrize("tone", ["info", "warning", "error", "success"])
+def test_reference_shows_a_page_callout_in_each_tone(tone: str) -> None:
+    """Each tone shows bare, then with a title and an action."""
+    cards = _reference_document().xpath(
+        f'//div[@id="callout-page-{tone}"]//*[@data-panel-box][@data-tone="{tone}"]'
+    )
+
+    assert [bool(card.xpath(".//strong")) for card in cards] == [False, True]
+    assert [bool(card.xpath(".//a")) for card in cards] == [False, True]
+
+
+def test_reference_shows_a_page_callout_with_a_two_line_message() -> None:
+    (example,) = _reference_document().xpath('//div[@id="callout-page-two-lines"]')
+
+    assert example.xpath(".//*[@data-panel-box][@data-tone]")
+
+
 def test_reference_gives_every_callout_an_element_of_its_own() -> None:
     callouts = _reference_document().xpath('//section[./h2="Callout"]//*[@data-tone]')
 

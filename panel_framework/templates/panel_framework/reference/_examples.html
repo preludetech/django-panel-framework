@@ -663,6 +663,51 @@ somewhere on the page to land.
                 </c-panel-table>
             </c-panel-card>
         </div>
+
+        <div id="callout-page" class="space-y-2">
+            <p class="text-sm text-muted">Use <code>c-panel-callout-page</code> for a notice about the whole page or account, on the canvas outside any card.</p>
+            <div class="panel-canvas space-y-3 p-4">
+                <div id="callout-page-error" class="space-y-3">
+                    <div><c-panel-callout-page tone="error">The last payment run failed.</c-panel-callout-page></div>
+                    <div>
+                        <c-panel-callout-page tone="error" title="Payments have stopped">
+                            Reconnect the bank account to send them.
+                            <c-slot name="action"><c-panel-button variant="secondary" size="small" href="#callout-page">Reconnect</c-panel-button></c-slot>
+                        </c-panel-callout-page>
+                    </div>
+                </div>
+                <div id="callout-page-warning" class="space-y-3">
+                    <div><c-panel-callout-page tone="warning">Your plan ends in three days.</c-panel-callout-page></div>
+                    <div>
+                        <c-panel-callout-page tone="warning" title="Storage is almost full">
+                            Uploads stop when it is full.
+                            <c-slot name="action"><c-panel-button variant="secondary" size="small" href="#callout-page">Free up space</c-panel-button></c-slot>
+                        </c-panel-callout-page>
+                    </div>
+                </div>
+                <div id="callout-page-info" class="space-y-3">
+                    <div><c-panel-callout-page tone="info">Prices update at midnight.</c-panel-callout-page></div>
+                    <div>
+                        <c-panel-callout-page tone="info" title="An import is running">
+                            New people appear as it adds them.
+                            <c-slot name="action"><c-panel-button variant="secondary" size="small" href="#callout-page">See progress</c-panel-button></c-slot>
+                        </c-panel-callout-page>
+                    </div>
+                </div>
+                <div id="callout-page-success" class="space-y-3">
+                    <div><c-panel-callout-page tone="success">Changes saved.</c-panel-callout-page></div>
+                    <div>
+                        <c-panel-callout-page tone="success" title="Import finished">
+                            482 people were added.
+                            <c-slot name="action"><c-panel-button variant="secondary" size="small" href="#callout-page">See them</c-panel-button></c-slot>
+                        </c-panel-callout-page>
+                    </div>
+                </div>
+                <div id="callout-page-two-lines" class="max-w-md">
+                    <c-panel-callout-page tone="warning">The last message could not be delivered to this number. It may not be able to receive messages.</c-panel-callout-page>
+                </div>
+            </div>
+        </div>
     </section>
 
     <section class="space-y-6">

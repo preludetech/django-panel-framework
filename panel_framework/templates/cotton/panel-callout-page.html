@@ -1,0 +1,33 @@
+<c-vars tone="info" title="" role="status" action="" />
+
+{% load panel_tags %}
+
+{% comment %}
+The page callout, for a notice about the whole page or the whole account, on
+the canvas outside any card: a white card with a panel card's border and a
+thick left edge in the tone's colour, around the panel-callout that draws the
+text. The shell places it for each shell notice.
+
+Attributes:
+  tone   error, warning, info (default) or success. Any other value renders
+         as info.
+  title  A bold first line. Without one, the message and the action are
+         centred on each other from md up.
+  role   status (default) for every tone, so a notice on the page is not
+         announced assertively again on every navigation.
+
+Named slot: action, one button or link. It sits at the right from md up and
+under the message on a phone, beside the callout and not inside it, so it is
+no part of what is announced.
+
+Anything else the caller passes (hidden, an id) reaches the card, so it covers
+the action too. A <ul> in the message runs across the card in columns, and in
+one column on a phone.
+{% endcomment %}
+
+{% with known_tone=tone|callout_tone %}
+<div data-panel-box data-tone="{{ known_tone }}" class="panel-surface flex flex-col items-start gap-x-6 gap-y-3 rounded-lg border border-l-4 border-border px-4 py-3.5 md:flex-row md:justify-between md:px-6 {% if not title %}md:items-center {% endif %}{% if known_tone == "error" %}border-l-error{% elif known_tone == "warning" %}border-l-warning{% elif known_tone == "success" %}border-l-success{% else %}border-l-info{% endif %} [&_ul]:grid [&_ul]:grid-cols-[repeat(auto-fill,minmax(15rem,max-content))] [&_ul]:gap-x-10" {{ attrs }}>
+    <div class="min-w-0 grow"><c-panel-callout :tone="tone" :title="title" :role="role">{{ slot }}</c-panel-callout></div>
+    {% if action.strip %}<div class="shrink-0">{{ action }}</div>{% endif %}
+</div>
+{% endwith %}

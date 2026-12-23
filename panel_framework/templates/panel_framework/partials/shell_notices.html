@@ -1,25 +1,23 @@
 {% load panel_tags %}
 {% comment %}
 The host's shell notices, from the callable named by PANEL_FRAMEWORK_SHELL_NOTICES:
-one line each, with its link button at the end. views/_main_base.html draws them under the
-header band, at the top of the canvas, inside #main-content, so every swap of the page
-content redraws them. Each is announced as a status, never an alert, so a notice is not
-re-announced assertively on every navigation. With no notices nothing renders, so
-the canvas keeps its own spacing. The button's negative margin keeps a notice one text
-line tall, so the callout's icon sits level with the text. data-panel-box marks the group as a box on the canvas.
+one page callout each, with its link button as the card's action.
+views/_main_base.html draws them under the header band, at the top of the canvas,
+inside #main-content, so every swap of the page content redraws them. With no
+notices nothing renders, so the canvas keeps its own spacing.
 {% endcomment %}
 {% shell_notices request as notices %}
 {% if notices %}
-<div id="shell-notices" data-panel-box class="space-y-3">
+<div id="shell-notices" class="space-y-3">
     {% for notice in notices %}
-        <c-panel-callout :tone="notice.tone" role="status">
-            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                <p class="min-w-0 wrap-anywhere">{{ notice.text }}</p>
+        <c-panel-callout-page :tone="notice.tone">
+            <p>{{ notice.text }}</p>
+            <c-slot name="action">
                 {% if notice.link_url and notice.link_label %}
-                    <c-panel-button variant="secondary" size="small" class="-my-1" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
+                    <c-panel-button variant="secondary" size="small" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
                 {% endif %}
-            </div>
-        </c-panel-callout>
+            </c-slot>
+        </c-panel-callout-page>
     {% endfor %}
 </div>
 {% endif %}
