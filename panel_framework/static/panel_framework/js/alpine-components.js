@@ -2802,6 +2802,7 @@ document.addEventListener("alpine:init", () => {
                 this.fit();
                 this.showEnd();
             });
+            this.showEndAfterReload();
         },
         destroy() {
             this._handlers.forEach(([target, type, handler]) =>
@@ -2835,6 +2836,23 @@ document.addEventListener("alpine:init", () => {
             box.scrollTop = 0;
             const below = box.getBoundingClientRect().bottom - window.innerHeight;
             if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
+        },
+        // A reload puts the old scroll position back while the page finishes
+        // loading, over what showEnd() did. Show the end again after that,
+        // unless the reader has started to move around by then.
+        showEndAfterReload() {
+            if (document.readyState === "complete") return;
+            if (performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
+            let touched = false;
+            for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+                trackListener(this._handlers, window, type, () => { touched = true; },
+                    { passive: true });
+            }
+            trackListener(this._handlers, window, "load", () => {
+                setTimeout(() => {
+                    if (!touched) this.showEnd();
+                });
+            });
         },
         onResize() {
             if (this.isEmbedded()) return;

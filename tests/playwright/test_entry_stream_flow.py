@@ -1044,6 +1044,27 @@ def test_a_low_window_keeps_the_box_at_its_minimum_and_scrolls_just_enough(
     assert abs(_gap_below_window(_box(page))) <= 1
 
 
+def test_a_reload_from_the_top_of_a_low_window_scrolls_the_box_on_screen(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The browser put the old scroll position back after the stream had scrolled."""
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    _open_stream(page, live_server)
+    page.set_viewport_size({"width": 1920, "height": 500})
+    assert page.evaluate("window.scrollY") == 0
+
+    page.reload()
+    # The browser restores the scroll position around the load event, so only
+    # a position read well after it is the one the reader is left with.
+    page.wait_for_timeout(500)
+
+    assert abs(_gap_below_window(_box(page))) <= 1, "the box ends below the window"
+
+
 def test_a_resize_keeps_the_readers_place(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
