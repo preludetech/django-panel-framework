@@ -15,8 +15,11 @@ standard layout of a panel form: stacked one under another in a column capped
 at max-w-md, each with its label above and its help text and error below, so
 no two fields share a row and none runs the panel's width. The form spaces its
 children with a flex gap, not space-y: the hidden request-error element is the
-last child, and sibling margins would leave 12px under the fields, where a
-gap is only laid out between visible children. With JavaScript off the form
+first child, and sibling margins would leave 12px above whatever follows it,
+where a gap is only laid out between visible children. The request error sits
+above the summary and the fields, as in a dialog. A live form has none: one
+appearing there would push the fields down under someone typing, and its
+status line already says the save failed and offers Retry. With JavaScript off the form
 posts plainly, which is why it carries a method, an action and a CSRF token;
 the action then redirects to the page with the outcome as a flash.
 
@@ -49,13 +52,13 @@ that gets no answer in 10 seconds counts as failed.
       class="flex flex-col gap-3 space-y-0">
     {% csrf_token %}
     {% if live %}<input type="hidden" name="live" value="1">{% endif %}
+    {% if not live %}{% include "panel_framework/partials/request_error.html" only %}{% endif %}
     {% if form.non_field_errors %}
-        <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout>
+        <c-panel-callout-form tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout-form>
     {% endif %}
     <div class="flex max-w-md flex-col gap-4" data-form-fields>
         {% for field in form.visible_fields %}
             <c-panel-form-field :field="field" />
         {% endfor %}
     </div>
-    {% include "panel_framework/partials/request_error.html" only %}
 </form>

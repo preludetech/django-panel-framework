@@ -19,6 +19,13 @@ class _HelpTextForm(forms.Form):
     note = forms.CharField(required=False)
 
 
+class _RefusingForm(forms.Form):
+    name = forms.CharField()
+
+    def clean(self) -> dict[str, object]:
+        raise forms.ValidationError("That name is taken.")
+
+
 def _render(form: forms.Form, live: bool = False) -> str:
     return render_to_string(
         "panel_framework/partials/inline_record_form.html",
@@ -49,6 +56,30 @@ def test_the_request_error_holder_is_empty_and_inside_the_form() -> None:
     assert holder.text_content().strip() == ""
     assert holder.get("role") == "alert"
     assert holder.cssselect("[data-request-error-text]")
+
+
+def test_the_request_error_holder_comes_before_the_summary_and_the_fields() -> None:
+    root = lxml.html.fromstring(_render(_RefusingForm({"name": "x"})))
+
+    (holder,) = root.cssselect("[data-request-error]")
+    (summary,) = root.cssselect("[data-error-summary]")
+    (fields,) = root.cssselect("[data-form-fields]")
+    assert root.index(holder) < root.index(summary) < root.index(fields)
+
+
+def test_the_error_summary_is_a_form_callout() -> None:
+    root = lxml.html.fromstring(_render(_RefusingForm({"name": "x"})))
+
+    (summary,) = root.cssselect("[data-error-summary]")
+    assert summary.get("data-panel-callout-form") is not None
+    assert summary.get("tabindex") == "-1"
+    assert summary.text_content().strip() == "That name is taken."
+
+
+def test_a_live_form_has_no_request_error_holder() -> None:
+    root = lxml.html.fromstring(_render(_TextFieldsForm(), live=True))
+
+    assert root.cssselect("[data-request-error]") == []
 
 
 def test_the_form_holds_no_submit_button() -> None:

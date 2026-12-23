@@ -46,6 +46,28 @@ function showReorderError(regionId) {
     holder.scrollIntoView({ block: "nearest" });
 }
 
+// Where a form's messages show: the dialog body, or the form itself. A dialog
+// form wraps its body and a footer form sits outside it, so the search starts
+// at the form's request-error holder.
+function messageArea(form) {
+    const start = requestErrorHolder(form) || form;
+    return start.closest("[data-modal-scroll]") || form;
+}
+
+// Takes down the area's request errors and brings back the messages one of
+// them replaced. Those stay in the page while hidden, so that a script can
+// still read them.
+function clearRequestError(area) {
+    area.querySelectorAll("[data-request-error]").forEach((holder) => {
+        requestErrorText(holder).textContent = "";
+        holder.hidden = true;
+    });
+    area.querySelectorAll("[data-hidden-by-request-error]").forEach((message) => {
+        message.hidden = false;
+        message.removeAttribute("data-hidden-by-request-error");
+    });
+}
+
 // A panel that refreshes itself on an event asks for its bare URL. The header
 // tells the server the request is such a refresh, so a table keeps the state
 // in the address bar instead of falling back to page 1 in default order. Only
@@ -77,11 +99,7 @@ document.addEventListener("htmx:configRequest", (event) => {
 document.addEventListener("htmx:beforeRequest", (event) => {
     const form = event.detail.elt;
     if (!(form instanceof HTMLFormElement)) return;
-    const requestError = requestErrorHolder(form);
-    if (requestError) {
-        requestErrorText(requestError).textContent = "";
-        requestError.hidden = true;
-    }
+    clearRequestError(messageArea(form));
     const uploading = Array.from(form.querySelectorAll("input[type=file]")).some(
         (input) => input.files.length > 0,
     );
@@ -174,8 +192,21 @@ function showRequestError(event) {
     requestErrorText(holder).textContent =
         holder.dataset.requestErrorMessage ||
         (status === 413 ? REQUEST_ERROR_TOO_LARGE : REQUEST_ERROR_GENERIC);
+    // The request error is the one message while it shows.
+    messageArea(form)
+        .querySelectorAll("[data-panel-callout-form]:not([hidden]):not([data-request-error])")
+        .forEach((message) => {
+            message.hidden = true;
+            message.setAttribute("data-hidden-by-request-error", "");
+        });
     holder.hidden = false;
-    if (form.closest("dialog")) holder.focus();
+    if (form.closest("dialog")) {
+        holder.focus();
+    } else {
+        // An inline form's Save can be a screen below its message. "nearest"
+        // leaves a message that is already on screen where it is.
+        holder.scrollIntoView({ block: "nearest" });
+    }
 }
 document.addEventListener("htmx:responseError", showRequestError);
 document.addEventListener("htmx:sendError", showRequestError);
