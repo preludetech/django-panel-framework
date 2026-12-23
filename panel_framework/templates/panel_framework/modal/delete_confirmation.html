@@ -1,23 +1,33 @@
 {% extends "panel_framework/modal/confirm.html" %}
 {% comment %}
 The dialog a DeleteAction's GET returns. Context: instance, noun,
-cascade_summary and blocked_reason, which replaces the summary and the confirm
-button when a protected relation would block the delete.
+cascade_summary and blocked_reason, set when a protected relation would block
+the delete. A blocked delete has no summary, reason field or confirm button.
+The message block shows one form callout, the most severe first: the refusal,
+then blocked_reason, then what confirm.html shows. The list of what else goes
+is part of the body, not a message, so it stays beside a refusal.
 {% endcomment %}
 
-{% block body %}
-    {% if blocked_reason %}
-        <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ blocked_reason }}</c-panel-callout>
+{% block message %}
+    {% if blocked_reason and not refusal %}
+        <c-panel-callout-form tone="error" data-error-summary tabindex="-1">{{ blocked_reason }}</c-panel-callout-form>
     {% else %}
+        {{ block.super }}
+    {% endif %}
+{% endblock message %}
+
+{% block body %}
+    {% if not blocked_reason %}
         <p>Deleting this {{ noun }} cannot be undone.</p>
         {% if cascade_summary %}
-            <c-panel-callout tone="error" title="This will also delete:">
-                <ul>
+            <div class="space-y-1 border-l-[3px] border-error pl-3.5">
+                <p class="font-semibold panel-tone-error">This will also delete:</p>
+                <ul class="list-outside list-disc space-y-0.5 pl-4.5">
                     {% for item in cascade_summary %}
                         <li>{{ item }}</li>
                     {% endfor %}
                 </ul>
-            </c-panel-callout>
+            </div>
         {% endif %}
     {% endif %}
 {% endblock body %}

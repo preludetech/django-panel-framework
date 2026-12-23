@@ -1262,7 +1262,11 @@ class ReasonMixin(PanelAction):
                 )
             )
         if not form.is_valid():
-            context = {**self.get_context_data(ctx), "reason_form": form}
+            context = {
+                **self.get_context_data(ctx),
+                "reason_form": form,
+                "field_error_count": field_error_count(form),
+            }
             html = render_to_string(
                 self.get_fragment_template_name(), context, request=ctx.request
             )

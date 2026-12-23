@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import cast
 
@@ -3612,3 +3612,199 @@ def test_a_bare_pk_names_no_row_of_a_move_over_several_models(
 
     with pytest.raises(Http404):
         _RowModelReorderAction().handle_submit(ctx)
+
+
+# -- One message in the confirm and delete dialogs ------------------------
+
+CONFIRM_TEMPLATE = "panel_framework/modal/confirm.html"
+DELETE_TEMPLATE = "panel_framework/modal/delete_confirmation.html"
+
+
+def _reason_errors() -> ReasonForm:
+    form = ReasonForm({})
+    form.is_valid()
+    form.add_error(None, "The reason was not accepted.")
+    return form
+
+
+#: What puts each message in the dialog's context, and words it shows.
+_DIALOG_MESSAGES: dict[str, tuple[str, Callable[[], object], str]] = {
+    "refusal": ("refusal", lambda: "It is in use.", "It is in use."),
+    "blocked": ("blocked_reason", lambda: "Orders depend on it.", "Orders depend"),
+    "summary": ("reason_form", _reason_errors, "The reason was not accepted."),
+    "disabled": ("confirm_disabled_reason", lambda: "Pick one first.", "Pick one"),
+}
+
+#: Every pair of messages that can meet, the more severe first.
+_CONFIRM_PAIRS = [
+    (CONFIRM_TEMPLATE, "refusal", "summary"),
+    (CONFIRM_TEMPLATE, "refusal", "disabled"),
+    (CONFIRM_TEMPLATE, "summary", "disabled"),
+]
+_DELETE_PAIRS = [
+    (DELETE_TEMPLATE, "refusal", "blocked"),
+    (DELETE_TEMPLATE, "refusal", "summary"),
+    (DELETE_TEMPLATE, "refusal", "disabled"),
+    (DELETE_TEMPLATE, "blocked", "summary"),
+    (DELETE_TEMPLATE, "blocked", "disabled"),
+    (DELETE_TEMPLATE, "summary", "disabled"),
+]
+
+
+def _message_dialog(
+    template: str, *messages: str, return_url: str = "", **extra: object
+) -> lxml.html.HtmlElement:
+    """The dialog `template` renders when it is given each of `messages`."""
+    context: dict[str, object] = {
+        "title": "Delete item",
+        "action_url": "/test/__actions/delete",
+        "confirm_label": "Delete",
+        "noun": "item",
+        **extra,
+    }
+    for message in messages:
+        key, value, _ = _DIALOG_MESSAGES[message]
+        context[key] = value()
+    request = RequestFactory().get("/")
+    if return_url:
+        request.panel_return_url = return_url
+    return lxml.html.fromstring(render_to_string(template, context, request=request))
+
+
+def _visible_form_callouts(
+    document: lxml.html.HtmlElement,
+) -> list[lxml.html.HtmlElement]:
+    return document.xpath(
+        "//*[@data-modal-scroll]//*[@data-panel-callout-form]"
+        "[not(ancestor-or-self::*[@hidden])]"
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+@pytest.mark.parametrize(
+    ("template", "shown", "dropped"), _CONFIRM_PAIRS + _DELETE_PAIRS
+)
+def test_a_dialog_given_two_messages_shows_only_the_more_severe(
+    template: str, shown: str, dropped: str
+) -> None:
+    document = _message_dialog(template, shown, dropped)
+
+    (callout,) = _visible_form_callouts(document)
+    assert _DIALOG_MESSAGES[shown][2] in callout.text_content()
+    assert _DIALOG_MESSAGES[dropped][2] not in document.text_content()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+@pytest.mark.parametrize(
+    ("template", "shown", "dropped"), _CONFIRM_PAIRS + _DELETE_PAIRS
+)
+def test_a_dialogs_message_is_the_first_thing_in_its_body(
+    template: str, shown: str, dropped: str
+) -> None:
+    document = _message_dialog(template, shown, dropped)
+
+    (body,) = document.cssselect("[data-modal-scroll]")
+    first_visible = next(child for child in body if child.get("hidden") is None)
+    (callout,) = _visible_form_callouts(document)
+    assert callout in list(first_visible.iter())
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+@pytest.mark.parametrize(
+    ("template", "shown", "dropped"), _CONFIRM_PAIRS + _DELETE_PAIRS
+)
+def test_a_server_opened_dialog_with_two_messages_has_one_autofocus(
+    template: str, shown: str, dropped: str
+) -> None:
+    document = _message_dialog(template, shown, dropped, return_url="/test/page")
+
+    assert len(document.cssselect("[autofocus]")) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+@pytest.mark.parametrize("template", [CONFIRM_TEMPLATE, DELETE_TEMPLATE])
+def test_a_dialog_holds_one_hidden_place_for_a_failed_request(template: str) -> None:
+    document = _message_dialog(template)
+
+    (holder,) = document.cssselect("[data-modal-scroll] [data-request-error]")
+    assert holder.get("hidden") is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+@pytest.mark.parametrize(
+    ("template", "messages", "named"),
+    [
+        (CONFIRM_TEMPLATE, ("disabled",), "disabled"),
+        (CONFIRM_TEMPLATE, ("refusal", "disabled"), "refusal"),
+        (CONFIRM_TEMPLATE, ("summary", "disabled"), "summary"),
+        (DELETE_TEMPLATE, ("disabled",), "disabled"),
+        (DELETE_TEMPLATE, ("refusal", "disabled"), "refusal"),
+        (DELETE_TEMPLATE, ("summary", "disabled"), "summary"),
+    ],
+)
+def test_a_disabled_confirm_names_the_message_that_shows(
+    template: str, messages: tuple[str, ...], named: str
+) -> None:
+    document = _message_dialog(template, *messages)
+
+    (confirm,) = document.cssselect("footer button[type='submit']")
+    assert confirm.get("disabled") is not None
+    described_by = document.get_element_by_id(confirm.get("aria-describedby"))
+    assert _DIALOG_MESSAGES[named][2] in described_by.text_content()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+def test_a_field_error_shows_no_summary_over_htmx_so_the_disabled_reason_stays() -> (
+    None
+):
+    form = ReasonForm({}, required=True)
+    form.is_valid()
+
+    document = _message_dialog(CONFIRM_TEMPLATE, "disabled", reason_form=form)
+
+    (callout,) = _visible_form_callouts(document)
+    assert callout.get("id") == "confirm-disabled-reason"
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
+def test_a_refused_delete_still_lists_what_it_would_delete() -> None:
+    document = _message_dialog(
+        DELETE_TEMPLATE, "refusal", cascade_summary=["2 stub children"]
+    )
+
+    items = document.cssselect("[data-modal-scroll] li")
+    assert [item.text_content() for item in items] == ["2 stub children"]
+
+
+class _NonFieldReasonForm(ReasonForm):
+    def clean(self) -> dict[str, object]:
+        raise forms.ValidationError("The record is locked.")
+
+
+class _NonFieldReasonAction(StubRequiredReasonAction):
+    reason_form_class = _NonFieldReasonForm
+
+
+@pytest.mark.django_db
+def test_a_reason_dialogs_summary_counts_only_the_fields_in_error(
+    mock_site_context: Site,
+) -> None:
+    response = _post_reason(_NonFieldReasonAction(), {"reason": ""})
+
+    document = lxml.html.fromstring(response.content.decode())
+    (callout,) = _visible_form_callouts(document)
+    assert "1 field to fix." in callout.text_content()
+
+
+@pytest.mark.django_db
+def test_a_reason_forms_non_field_error_shows_once(mock_site_context: Site) -> None:
+    response = _post_reason(_NonFieldReasonAction(), {"reason": "x"})
+
+    assert response.content.decode().count("The record is locked.") == 1

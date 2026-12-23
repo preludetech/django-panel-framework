@@ -5,7 +5,13 @@ action_url, title_id (the heading's id, app-modal-title unless a page shows
 several dialogs at once), hidden_fields (name to value), confirm_label, confirm_variant,
 loading_text, reason_form (a ReasonForm, set by ReasonMixin), refusal (a
 sentence for a re-render after a refused submit) and confirm_disabled_reason
-(text that disables the confirm button and is shown at the end of the body as a warning callout the button names with aria-describedby).
+(text that disables the confirm button).
+The body starts with the place a failed request is reported, hidden until one
+fails. Below it the message block shows at most one form callout, the most
+severe first: the refusal, then the reason form's error summary (for a
+non-field error, or for any error when the server renders the dialog open),
+then the disabled reason. A disabled confirm button names whichever shows with
+aria-describedby. Field errors stay under their fields.
 With JavaScript off the server renders the dialog open over its page and the
 request carries the page it came from (see `panel_return_url`): the close
 control and Cancel then link back to it, the form posts it back as `next`, and
@@ -13,7 +19,7 @@ the form posts plainly, which is why it carries a method, an action and a CSRF
 token. An htmx render has no return URL, so those links and the field are
 absent. A server-opened dialog takes focus itself, since no script does: the
 refusal or the reason's error summary when there is one, otherwise Cancel.
-Blocks: title, hidden_fields, body, reason and confirm_button.
+Blocks: title, hidden_fields, message, body, reason and confirm_button.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
 <c-modal-header close_href="{{ return_url }}" title_id="{{ title_id|default:'app-modal-title' }}">{% block title %}{{ title }}{% endblock title %}</c-modal-header>
@@ -30,21 +36,32 @@ Blocks: title, hidden_fields, body, reason and confirm_button.
         {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% endblock hidden_fields %}
     <c-modal-body>
-        {% if refusal %}{% if return_url %}<c-panel-callout tone="error" data-error-summary tabindex="-1" autofocus>{{ refusal }}</c-panel-callout>{% else %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout>{% endif %}{% endif %}
+        {% include "panel_framework/partials/request_error.html" only %}
+        {% block message %}
+            {% if refusal %}
+                {% if return_url %}
+                    <c-panel-callout-form tone="error" id="confirm-error" data-error-summary tabindex="-1" autofocus>{{ refusal }}</c-panel-callout-form>
+                {% else %}
+                    <c-panel-callout-form tone="error" id="confirm-error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout-form>
+                {% endif %}
+            {% elif reason_form.non_field_errors or return_url and reason_form.errors %}
+                <div id="confirm-error">{% include "panel_framework/partials/error_summary.html" with form=reason_form autofocus_summary=return_url %}</div>
+            {% elif confirm_disabled_reason %}
+                <c-panel-callout-form tone="warning" id="confirm-disabled-reason">{{ confirm_disabled_reason }}</c-panel-callout-form>
+            {% endif %}
+        {% endblock message %}
         {% block body %}{% endblock body %}
-        {% if return_url and reason_form.errors and not refusal %}{% include "panel_framework/partials/error_summary.html" with form=reason_form field_error_count=reason_form.errors|length autofocus_summary=True %}{% endif %}
-        {% block reason %}{% if reason_form %}{% include "panel_framework/partials/reason_field.html" %}{% endif %}{% endblock reason %}
-        {% if confirm_disabled_reason %}<c-panel-callout tone="warning" id="confirm-disabled-reason">{{ confirm_disabled_reason }}</c-panel-callout>{% endif %}
+        {% block reason %}{% if reason_form %}{% include "panel_framework/partials/reason_field.html" with hide_non_field_errors=True %}{% endif %}{% endblock reason %}
     </c-modal-body>
 
-    <c-modal-footer focus_cancel="{% if not return_url or not refusal and not reason_form.errors %}true{% endif %}" cancel_href="{{ return_url }}">
+    <c-modal-footer focus_cancel="{% if not return_url or not refusal and not reason_form.errors or blocked_reason and not refusal %}true{% endif %}" cancel_href="{{ return_url }}">
         {% block confirm_button %}
             <c-panel-button type="submit"
                       variant="{{ confirm_variant }}"
                       loading="true"
                       loading_text="{{ loading_text }}"
                       disabled="{% if confirm_disabled_reason %}true{% endif %}"
-                      aria_describedby="{% if confirm_disabled_reason %}confirm-disabled-reason{% endif %}">
+                      aria_describedby="{% if confirm_disabled_reason %}{% if refusal or reason_form.non_field_errors or return_url and reason_form.errors %}confirm-error{% else %}confirm-disabled-reason{% endif %}{% endif %}">
                 {{ confirm_label }}
             </c-panel-button>
         {% endblock confirm_button %}

@@ -57,6 +57,7 @@ COMPONENT_NAMES = [
     "search-choice",
     "callout",
     "reason-dialog",
+    "delete-dialog",
     "after-fields",
     "lazy-panel",
     "editable-list",
@@ -159,7 +160,7 @@ def test_reference_reason_dialogs_are_inert() -> None:
     assert html.count("hx-disable") >= 3
 
 
-def test_reference_reason_dialogs_inset_their_body_like_the_app_modal() -> None:
+def test_reference_confirm_dialogs_inset_their_body_like_the_app_modal() -> None:
     """The examples sit outside #app-modal, which supplies the body's side padding.
 
     Each example's wrapper has to supply it, or the body text and fields sit
@@ -171,8 +172,29 @@ def test_reference_reason_dialogs_inset_their_body_like_the_app_modal() -> None:
         for w in re.findall(r'<div hx-disable class="([^"]*)"', html)
         if "overflow-hidden" in w
     ]
-    assert len(wrappers) == 3
+    assert len(wrappers) == 4
     assert all("[&_[data-modal-scroll]]:px-6" in w for w in wrappers)
+
+
+def test_reference_delete_dialog_shows_a_refusal_at_the_top() -> None:
+    (body,) = _reference_document().xpath(
+        '//div[@id="delete-dialog-refused"]//*[@data-modal-scroll]'
+    )
+
+    first_visible = next(child for child in body if child.get("hidden") is None)
+    assert first_visible.get("data-error-summary") is not None
+
+
+def test_reference_delete_dialog_lists_what_else_goes() -> None:
+    items = _reference_document().xpath('//div[@id="delete-dialog-refused"]//li')
+
+    assert len(items) == 2
+
+
+def test_reference_delete_dialog_cannot_submit() -> None:
+    (form,) = _reference_document().xpath('//div[@id="delete-dialog-refused"]//form')
+
+    assert form.xpath("ancestor::*[@hx-disable]")
 
 
 def test_anonymous_user_is_redirected_to_admin_login(client: Client) -> None:

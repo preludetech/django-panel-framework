@@ -1,8 +1,8 @@
 """The component reference page: every panel_framework component, every state.
 
 Static example data only, so the page carries no model access and no query
-cost of its own. The table, entry stream, lazy-panel, reason-dialog and after-fields
-dialog examples are drawn by the framework's own classes and templates from that static
+cost of its own. The table, entry stream, lazy-panel, reason-dialog, delete-dialog and
+after-fields dialog examples are drawn by the framework's own classes and templates from that static
 data. `component_reference` is the one view; `config/urls.py`
 includes it only under `if settings.DEBUG:`, and the isolated test URLconf
 (`tests/urls.py`) exposes the same view unconditionally so it can be tested
@@ -451,6 +451,25 @@ def _render_reason_dialog(
     return render_to_string("panel_framework/reference/_reason_dialog.html", context)
 
 
+def _render_delete_dialog(request: HttpRequest) -> SafeString:
+    """The dialog a `DeleteAction` shows after a refused submit, with the list
+    of what else the delete removes."""
+    context: dict[str, object] = {
+        "title": "Delete this report",
+        "title_id": "delete_refused_title",
+        "action_url": request.path,
+        "hidden_fields": {},
+        "confirm_label": "Delete report",
+        "confirm_variant": "error",
+        "loading_text": "Deleting…",
+        "noun": "report",
+        "refusal": "This report was not deleted because it is being exported.",
+        "cascade_summary": ["3 attachments", "2 comments"],
+        "csrf_token": get_token(request),
+    }
+    return render_to_string("panel_framework/modal/delete_confirmation.html", context)
+
+
 class _AfterFieldsForm(forms.Form):
     topic = forms.CharField(label="Topic")
     note = forms.CharField(label="Note", required=False)
@@ -748,6 +767,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,
+        "delete_dialog": _render_delete_dialog(request),
         "after_fields_dialog": _render_after_fields_dialog(request),
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,
