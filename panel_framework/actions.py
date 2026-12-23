@@ -59,6 +59,7 @@ __all__ = [
     "PanelAction",
     "PostOnClickAction",
     "ReasonMixin",
+    "RefreshScope",
     "changed_response",
     "count_noun",
     "count_phrase",
@@ -70,6 +71,10 @@ __all__ = [
     "navigation_response",
     "refusal_response",
 ]
+
+#: What a refresh field's change re-renders: the whole dialog body, or only the
+#: region after the fields.
+RefreshScope = Literal["dialog", "after_fields"]
 
 CHOOSE_AGAIN_MESSAGE = "Choose the file again. It is not kept when the form has errors."
 
@@ -479,7 +484,7 @@ class FormPanelAction(ModalPanelAction):
     #: the whole dialog body. `"after_fields"` replaces only the region after the
     #: fields, so the fields keep their values and the focus; it needs an
     #: `after_fields_template`.
-    refresh_scope: Literal["dialog", "after_fields"] = "dialog"
+    refresh_scope: RefreshScope = "dialog"
     #: A template rendered in the dialog body after the fields, in a region with the
     #: id `AFTER_FIELDS_ID` and `aria-live="polite"`. It renders with the dialog's
     #: context plus `get_after_fields_context`.
@@ -502,31 +507,57 @@ class FormPanelAction(ModalPanelAction):
             kwargs["instance"] = ctx.instance
         return kwargs
 
+    def get_refresh_fields(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> Mapping[str, RefreshScope]:
+        """The fields of `form` whose change refreshes the dialog, each with
+        what its change re-renders. The default is every `refresh_on_change`
+        name with `refresh_scope`. Override it to choose per request, from the
+        form this request builds: a field that exists only on some forms, or
+        one field that needs `"dialog"` while another needs `"after_fields"`."""
+        return dict.fromkeys(self.refresh_on_change, self.refresh_scope)
+
+    def _request_refresh_scope(
+        self,
+        ctx: PanelContext,
+        form: forms.BaseForm,
+        refresh_fields: Mapping[str, RefreshScope],
+    ) -> RefreshScope:
+        """The scope of the field that made this request, named by htmx in
+        `HX-Trigger-Name`. A request that names none of them has the class's
+        `refresh_scope`."""
+        trigger = ctx.request.headers.get("HX-Trigger-Name", "")
+        for name, scope in refresh_fields.items():
+            if trigger in (name, form.add_prefix(name)):
+                return scope
+        return self.refresh_scope
+
     def get_form(self, ctx: PanelContext) -> forms.BaseForm:
-        """The form for this request. A GET that carries a `refresh_on_change`
-        field renders the form bound to the query when the query is valid, so
-        the dialog can react to the choice; a stale choice is not a
-        submission and earns no error. A GET carries no files, so a file
-        field's error does not count against the query. With a
-        `refresh_scope` of `"after_fields"` the form is bound to the query
-        whether valid or not and its errors cleared, so
+        """The form for this request. A GET that carries a refresh field
+        (see `get_refresh_fields`) renders the form bound to the query when the
+        query is valid, so the dialog can react to the choice; a stale choice
+        is not a submission and earns no error. A GET carries no files, so a
+        file field's error does not count against the query. When the field
+        that made the request has the `"after_fields"` scope the form is bound
+        to the query whether valid or not and its errors cleared, so
         `get_after_fields_context` reads every typed value and no error
         shows."""
         kwargs = self.get_form_kwargs(ctx)
         form = self.form_class(**kwargs)
-        if ctx.request.method != "POST" and any(
-            name in ctx.request.GET for name in self.refresh_on_change
-        ):
+        if ctx.request.method != "POST":
             queried = self.form_class(**{**kwargs, "data": ctx.request.GET})
-            if self.refresh_scope == "after_fields":
-                queried.errors.clear()
-                form = queried
-            else:
-                for name in list(queried.errors):
-                    if isinstance(queried.fields.get(name), forms.FileField):
-                        del queried.errors[name]
-                if not queried.errors:
+            refresh_fields = self.get_refresh_fields(ctx, queried)
+            if any(name in ctx.request.GET for name in refresh_fields):
+                scope = self._request_refresh_scope(ctx, queried, refresh_fields)
+                if scope == "after_fields":
+                    queried.errors.clear()
                     form = queried
+                else:
+                    for name in list(queried.errors):
+                        if isinstance(queried.fields.get(name), forms.FileField):
+                            del queried.errors[name]
+                    if not queried.errors:
+                        form = queried
         self._mark_refresh_fields(ctx, form)
         self._mark_search_fields(ctx, form)
         self._use_framework_file_widgets(form)
@@ -562,21 +593,12 @@ class FormPanelAction(ModalPanelAction):
             field.widget = widget
 
     def _mark_refresh_fields(self, ctx: PanelContext, form: forms.BaseForm) -> None:
-        """Make a change to each `refresh_on_change` field re-render the dialog
-        from the action URL with the form's values, or with a `refresh_scope`
-        of `"after_fields"` only the region after the fields. Without
+        """Make a change to each refresh field re-render the dialog from the
+        action URL with the form's values, or, for a field with the
+        `"after_fields"` scope, only the region after the fields. Without
         JavaScript the dialog keeps its generic form and the submit still
         works."""
         url = self.get_action_url(ctx)
-        if self.refresh_scope == "after_fields":
-            selector = f"#{AFTER_FIELDS_ID}"
-            target = {
-                "hx-target": selector,
-                "hx-select": selector,
-                "hx-swap": "outerHTML",
-            }
-        else:
-            target = {"hx-target": "#app-modal-body", "hx-swap": "innerHTML"}
         # The form's CSRF token is for its POST; in a GET query it would be
         # written to access logs. A search box's term makes the GET a search,
         # which is answered with options rather than the dialog.
@@ -585,7 +607,16 @@ class FormPanelAction(ModalPanelAction):
             for name, field in form.fields.items()
             if isinstance(field, SearchChoiceField)
         ]
-        for name in self.refresh_on_change:
+        for name, scope in self.get_refresh_fields(ctx, form).items():
+            if scope == "after_fields":
+                selector = f"#{AFTER_FIELDS_ID}"
+                target = {
+                    "hx-target": selector,
+                    "hx-select": selector,
+                    "hx-swap": "outerHTML",
+                }
+            else:
+                target = {"hx-target": "#app-modal-body", "hx-swap": "innerHTML"}
             widget = form.fields[name].widget
             attrs: dict[str, str] = {
                 "hx-get": url,
@@ -689,7 +720,7 @@ class FormPanelAction(ModalPanelAction):
                     None if form.is_bound else self.get_empty_message(ctx, form)
                 ),
                 autofocus=self.autofocus_first_field,
-                refresh_fields=self.refresh_on_change,
+                refresh_fields=tuple(self.get_refresh_fields(ctx, form)),
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
             "form_id": self.inline_form_id,

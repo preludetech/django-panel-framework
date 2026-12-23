@@ -20,7 +20,11 @@ from panel_framework.actions import (
 from panel_framework.context import PanelContext
 from tests.helpers import make_staff_user, make_stub
 from tests.stub_models import StubModel
-from tests.stub_panels import RecordingCapabilityConfig, StubCountAction
+from tests.stub_panels import (
+    RecordingCapabilityConfig,
+    StubCountAction,
+    StubMixedScopeAction,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -63,8 +67,11 @@ def _ctx(request: HttpRequest) -> PanelContext:
     )
 
 
-def _get(action: FormPanelAction, query: dict[str, str]) -> lxml.html.HtmlElement:
-    request = RequestFactory().get("/", query)
+def _get(
+    action: FormPanelAction, query: dict[str, str], trigger_name: str = ""
+) -> lxml.html.HtmlElement:
+    extra = {"HTTP_HX_TRIGGER_NAME": trigger_name} if trigger_name else {}
+    request = RequestFactory().get("/", query, **extra)
     request.user = make_staff_user()
     response = action.render_fragment(_ctx(request))
     return lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
@@ -198,3 +205,64 @@ def test_the_noscript_refresh_shows_no_error_summary() -> None:
     document = _post(StubCountAction(), {"name": "ada", REFRESH_SUBMIT_NAME: "1"})
 
     assert not document.cssselect("[data-error-summary]")
+
+
+def _field(document: lxml.html.HtmlElement, name: str) -> lxml.html.HtmlElement:
+    return document.cssselect(f"[name='{name}']")[0]
+
+
+def test_each_field_gets_the_attributes_of_its_own_scope() -> None:
+    document = _get(StubMixedScopeAction(), {})
+
+    assert _field(document, "kind").get("hx-target") == "#app-modal-body"
+    assert _field(document, "kind").get("hx-select") is None
+    assert _field(document, "name").get("hx-target") == REGION
+    assert _field(document, "name").get("hx-select") == REGION
+    assert _field(document, "extra").get("hx-get") is None
+
+
+def test_the_hook_decides_per_request_which_fields_refresh() -> None:
+    document = _get(StubMixedScopeAction(), {"with_extra": "1"})
+
+    assert _field(document, "extra").get("hx-target") == REGION
+
+
+def test_the_noscript_submits_follow_the_fields_the_hook_names() -> None:
+    plain = _get(StubMixedScopeAction(), {})
+    extended = _get(StubMixedScopeAction(), {"with_extra": "1"})
+
+    assert len(plain.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")) == 2
+    assert len(extended.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")) == 3
+
+
+def test_a_request_from_an_after_fields_field_binds_the_invalid_form() -> None:
+    make_stub("Ada")
+
+    document = _get(
+        StubMixedScopeAction(), {"name": "ada", "kind": ""}, trigger_name="name"
+    )
+
+    assert _field(document, "name").get("value") == "ada"
+    assert not document.cssselect("[aria-invalid='true']")
+
+
+def test_a_request_from_a_dialog_field_leaves_an_invalid_form_unbound() -> None:
+    document = _get(
+        StubMixedScopeAction(), {"name": "ada", "kind": ""}, trigger_name="kind"
+    )
+
+    assert _field(document, "name").get("value") is None
+
+
+def test_a_request_from_a_dialog_field_binds_a_valid_form() -> None:
+    document = _get(
+        StubMixedScopeAction(), {"name": "ada", "kind": "b"}, trigger_name="kind"
+    )
+
+    assert _field(document, "name").get("value") == "ada"
+
+
+def test_a_request_with_no_trigger_name_uses_the_class_scope() -> None:
+    document = _get(StubMixedScopeAction(), {"name": "ada", "kind": ""})
+
+    assert _field(document, "name").get("value") == "ada"

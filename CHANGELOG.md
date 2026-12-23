@@ -19,6 +19,8 @@ requires_tailwind_rebuild: false
 
 ### Added
 
+- `FormPanelAction.get_refresh_fields(ctx, form) -> Mapping[str, RefreshScope]` chooses the refresh fields and each field's scope per request, from the form the request builds. The default is each `refresh_on_change` name with `refresh_scope`, so an action that sets only the class attributes behaves as before. Each field gets the `hx-target`, `hx-select` and `hx-swap` of its own scope, the `<noscript>` refresh submits follow the names, and a refresh GET is bound as the scope of the field named in `HX-Trigger-Name` says, or `refresh_scope` without the header.
+- `RefreshScope` (`panel_framework.actions`) is `Literal["dialog", "after_fields"]`, the type of `refresh_scope`.
 - `ListTab.model`: the one model a tab's table covers, on a section whose `models` lists several. The tab's rows come from its own `list_view` queryset, with search, filters and paging, instead of the section's mixed rows.
 - `PostOnClickAction` draws a header trigger when `renders_in_footer` and `renders_in_header` are both True: `panel_framework/partials/post_trigger.html`, a button that posts to the action and shows a refusal in the modal. Row use is unchanged, and any `PanelAction` may name the partial as its `trigger_template_name`.
 

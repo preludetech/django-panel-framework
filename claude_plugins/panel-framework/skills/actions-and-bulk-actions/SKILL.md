@@ -296,6 +296,13 @@ rule that no two buttons in a row share a bare verb.
   the whole dialog body. A field edited while that refresh was out keeps its new value when the
   answer lands, if the refreshed form still has it, and the focus and caret stay on the field the
   user was in (`keepRefreshInput` in `alpine-components.js`). A host needs no code for this.
+- `get_refresh_fields(ctx, form) -> Mapping[str, RefreshScope]` (`RefreshScope` is in
+  `panel_framework.actions`) chooses the refresh fields and each one's scope per request, from the
+  form that request builds. Override it when a field exists on only some forms, or when one dialog
+  needs a select that re-renders everything (`"dialog"`) and a text box that keeps the focus
+  (`"after_fields"`). The default is each `refresh_on_change` name with `refresh_scope`. The scope
+  that applies to a refresh GET is that of the field named in `HX-Trigger-Name`, and `refresh_scope`
+  without the header.
 - An inline form in a panel shows a field error as one line under its field: the message alone,
   never prefixed with the field's label, with `role="alert"`. The input names it with
   `aria-describedby` and carries `aria-invalid`. It gets no notice box and no error summary.

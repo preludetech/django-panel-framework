@@ -317,7 +317,8 @@ context plus whatever `get_after_fields_context(ctx, form)` returns. Set `refres
 "after_fields"` and a `refresh_on_change` field targets and selects that region with an `outerHTML`
 swap, so the fields keep their values and the focus. The refresh GET binds the form to the query
 whether valid or not and clears its errors, so the hook reads every typed value and no error shows.
-The noscript refresh submit still re-renders the whole dialog. A host that overrides
+Override `get_refresh_fields(ctx, form)` to return each refresh field with its own scope when one
+dialog needs both. The noscript refresh submit still re-renders the whole dialog. A host that overrides
 `modal/form.html` renders `<div id="{{ after_fields_id }}" aria-live="polite">{% include
 after_fields_template %}</div>` after `partials/form.html`.
 

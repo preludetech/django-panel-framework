@@ -682,6 +682,35 @@ hand-built request for it all the same.
 returns the dialog again with an empty form and that status message. Put the button ahead of "Add"
 in `submit_buttons`, as `CreateInstanceAction` does.
 
+### Forms that refresh as a field changes
+
+A `FormPanelAction` lists the fields whose change refreshes the dialog in `refresh_on_change`, and
+what that change re-renders in `refresh_scope`. `panel_framework.actions.RefreshScope` is the type
+of the scope: `"dialog"` replaces the whole dialog body, `"after_fields"` replaces only the region
+drawn from `after_fields_template`, so the fields keep their values and the focus.
+
+Override `get_refresh_fields(ctx, form) -> Mapping[str, RefreshScope]` to choose them per request,
+from the form that request builds. It returns each refresh field with its own scope, so one
+dialog can have a select that re-renders everything and a text box that re-renders only the region
+after the fields. A field that exists on only some forms is named only when the form has it. The
+default returns each `refresh_on_change` name with `refresh_scope`, so an action that sets only the
+class attributes behaves as before.
+
+A refresh GET is bound to the query when it names one of those fields. The scope that applies is
+that of the field htmx names in `HX-Trigger-Name`, and `refresh_scope` when the header is absent.
+The `<noscript>` refresh submits follow the same names.
+
+```python
+class SendAction(FormPanelAction):
+    after_fields_template = "app/preview.html"
+
+    def get_refresh_fields(self, ctx, form):
+        fields: dict[str, RefreshScope] = {"channel": "dialog"}
+        if "note" in form.fields:
+            fields["note"] = "after_fields"
+        return fields
+```
+
 ### Forms with a file field
 
 A `ModelForm` with a `FileField` or `ImageField` on a `FormPanelAction` uploads with no further

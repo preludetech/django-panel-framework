@@ -17,7 +17,7 @@ the ``panel_framework`` app label, avoids that.
 from __future__ import annotations
 
 import functools
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast, overload
 
@@ -42,6 +42,7 @@ from panel_framework.actions import (
     FormPanelAction,
     PanelAction,
     ReasonMixin,
+    RefreshScope,
     changed_response,
 )
 from panel_framework.bulk_actions import (
@@ -1322,6 +1323,30 @@ class StubCountAction(FormPanelAction):
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         return changed_response({})
+
+
+class _StubMixedScopeForm(forms.Form):
+    kind = forms.ChoiceField(choices=[("a", "Kind A"), ("b", "Kind B")])
+    name = forms.CharField()
+    extra = forms.CharField(required=False)
+
+
+class StubMixedScopeAction(StubCountAction):
+    """A form whose `kind` refreshes the whole dialog and whose `name`
+    refreshes only the region after the fields. `extra` refreshes only when
+    the request asks for it."""
+
+    action_name = "mixed_scope"
+    form_class = _StubMixedScopeForm
+    refresh_on_change = ()
+
+    def get_refresh_fields(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> Mapping[str, RefreshScope]:
+        fields: dict[str, RefreshScope] = {"kind": "dialog", "name": "after_fields"}
+        if ctx.request.GET.get("with_extra"):
+            fields["extra"] = "after_fields"
+        return fields
 
 
 class StubCountPanel(Panel):
