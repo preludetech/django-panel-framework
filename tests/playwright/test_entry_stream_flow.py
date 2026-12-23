@@ -13,6 +13,7 @@ from dataclasses import replace
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Browser, Locator, Page, Request, Route, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -945,11 +946,18 @@ def test_the_newest_entry_is_on_screen_on_open(
         resize_viewport(page, viewport)
         page.goto(f"{live_server.url}{_PATH}")
 
-        expect(_entry(page, 7)).to_be_in_viewport()
-        page.wait_for_function(
-            """() => document.querySelector("[data-entry-stream-box]")
-                .getBoundingClientRect().bottom <= window.innerHeight + 1"""
-        )
+        expect(
+            _entry(page, 7), message=f"{viewport}: the newest entry is on screen"
+        ).to_be_in_viewport()
+        try:
+            page.wait_for_function(
+                """() => document.querySelector("[data-entry-stream-box]")
+                    .getBoundingClientRect().bottom <= window.innerHeight + 1"""
+            )
+        except PlaywrightTimeoutError as error:
+            raise AssertionError(
+                f"{viewport}: the box ends below the window"
+            ) from error
         assert_no_horizontal_overflow(page)
 
 
@@ -966,8 +974,10 @@ def test_a_short_stream_is_only_as_tall_as_its_entries(
         resize_viewport(page, viewport)
 
         content = _height(_box(page).locator("> div"))
-        assert abs(_height(_box(page)) - content) <= 1
-        assert content < 300
+        assert abs(_height(_box(page)) - content) <= 1, (
+            f"{viewport}: the box is not as tall as its entries"
+        )
+        assert content < 300, f"{viewport}: the two entries are 300px tall or more"
 
 
 def test_a_low_window_keeps_the_box_at_its_minimum_and_scrolls_just_enough(
