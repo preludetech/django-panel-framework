@@ -76,6 +76,22 @@ def _marker(element: Locator) -> str:
     return element.evaluate("el => getComputedStyle(el).listStyleType")
 
 
+def _check_callout_paragraphs_take_the_callout_colour(page: Page) -> None:
+    """A host's base paragraph colour once overrode the tone a callout's text
+    inherits, so a message wrapped in a <p> was drawn as normal text."""
+    button = page.locator("#callout-action button")
+    button_colour = _text_colour(button)
+    host_style = page.add_style_tag(
+        content="@layer base { p { color: rgb(26, 35, 50); } }"
+    )
+    for example in ("#callout-list", "#callout-action"):
+        callout = page.locator(f"{example} [data-tone]")
+        paragraph = callout.locator("p")
+        assert _text_colour(paragraph) == _text_colour(callout), example
+    assert _text_colour(button) == button_colour
+    host_style.evaluate("el => el.remove()")
+
+
 def _check_callouts_in_a_card(page: Page) -> None:
     text_colour = page.evaluate(_RESOLVE_TEXT_COLOUR)
     for tone in ("error", "warning", "info", "success"):
@@ -191,6 +207,7 @@ def test_component_reference_flow(
     expect(show_more).to_have_attribute("aria-expanded", "true")
     expect(full_text).to_be_visible()
 
+    _check_callout_paragraphs_take_the_callout_colour(page)
     _check_callouts_in_a_card(page)
     _check_text_callouts(page)
 
