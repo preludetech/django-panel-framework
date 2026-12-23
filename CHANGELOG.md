@@ -7,6 +7,33 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - cotton/data-table-card.html
+  - panel_framework/panels/_data_table_region_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- Table row reordering. A `DataTable` that names a `ReorderRowAction` in `reorder_action` lets whoever may run the action move rows by a handle, with a mouse, pen, finger or the keyboard; the narrow cards also have up and down arrows. The table holds every row on one page, so it suits short ordered lists. A move that is refused or gets no answer is put back, and the table says it was not saved. No table changes until it sets `reorder_action`. See "Row reordering" in `docs/reference.md`.
+- `ReorderRowAction` (`panel_framework.actions`): the action that saves a move. A host overrides `perform(ctx, row, anchor, position)`; `anchor_param` and `get_anchor_object(ctx)` name and look up the row the moved one was dropped beside.
+- `DataTable.is_row_reorderable(row)`, default `True`, withholds a row's handle.
+- `DataTablePanel.table_refresh_events()`, the domain events that refresh the panel's table.
+- `panel_framework.E013`: a table with `reorder_action` has a sortable column, a `default_sort` or `has_child_rows`.
+- A `reorder` icon, added to `REQUIRED_ICON_NAMES`.
+- `PanelAction.get_row_value(row)`, the value `row_param` carries to name a row.
+- `changed_response` takes `close_modal`, default `True`.
+- The `panelSortable` and `tableReorder` Alpine components.
+
+Upgrade: a host that overrides `c-panel-icon` draws `reorder`, whether or not it reorders a table, or `manage.py check` reports `panel_framework.E010` or `W003`. A host that shadows `panels/_data_table_region_base.html` passes `reorder` on to `c-data-table`. One that shadows `cotton/data-table.html` or `cotton/data-table-card.html` and turns reordering on keeps the hooks in `panel_framework/CUSTOMISING.md`, "Overriding a reorderable table". A host with its own Tailwind build rebuilds it.
+
 ## [0.36.0] - 2026-12-23
 
 ```yaml
