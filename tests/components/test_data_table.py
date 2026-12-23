@@ -883,9 +883,6 @@ def test_a_default_table_body_carries_no_alignment_class(
     assert document.cssselect("tbody")[0].get("class") is None
 
 
-# -- Reordering ----------------------------------------------------------
-
-
 def _sortable_region(panel_class: type[DataTablePanel]) -> lxml.html.HtmlElement:
     request = RequestFactory().get("/p")
     panel = panel_class(
