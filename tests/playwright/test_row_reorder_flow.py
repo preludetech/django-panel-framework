@@ -479,6 +479,9 @@ def test_a_moved_row_keeps_its_new_place(
         make_stub_sortable(name, position)
     moves: list[Request] = []
     page.on("request", lambda r: moves.append(r) if _is_move(r) else None)
+    # An unhandled promise rejection arrives here too.
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"{live_server.url}{_LIST_PATH}")
 
     expect(page.get_by_role("button", name="Reorder Pinned")).to_have_count(0)
@@ -534,6 +537,7 @@ def test_a_moved_row_keeps_its_new_place(
     expect(message, "offline: the message shows").to_have_count(1)
     expect(_rows(page), "offline: the order is back").to_have_text(saved)
     expect(busy, "offline: the table is unlocked").to_have_count(0)
+    assert errors == [], "a move that is not saved leaves nothing unhandled"
     page.unroute("**/*")
 
     # While a move is saving, the table takes no second one.

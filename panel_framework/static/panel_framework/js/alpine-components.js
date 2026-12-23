@@ -2206,7 +2206,9 @@ document.addEventListener("alpine:init", () => {
                 target: this._reorderRegion,
                 swap: "none",
                 values: { [reorderRowParam]: key, [reorderAnchorParam]: anchor, position },
-            });
+                // The htmx:sendError and htmx:timeout listeners report a move
+                // that gets no answer, so the rejection has nothing to add.
+            }).catch(() => {});
         },
         setSaving(saving) {
             // The engine roots are the elements that say what a handle is.
