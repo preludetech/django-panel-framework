@@ -1,14 +1,16 @@
 """Browser flow for a reorderable table: dragging a row by its handle saves the
-new order.
+new order, and a move that is not saved goes back.
 
 The stub list view has no authentication, so the flow needs no login.
 """
 
 from __future__ import annotations
 
+from functools import partial
+
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Locator, Page, Request, Response, expect
+from playwright.sync_api import Locator, Page, Request, Response, Route, expect
 
 from django.contrib.sites.models import Site
 
@@ -16,6 +18,7 @@ from tests.helpers import make_stub_sortable
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
+    HeldRoutes,
     assert_no_horizontal_overflow,
     resize_viewport,
 )
@@ -23,6 +26,16 @@ from tests.playwright.helpers import (
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _LIST_PATH = "/test-panel/reorder/sortables/"
+_MOVES = "**/__actions/reorder_sortable"
+_NOT_SAVED = "The new order was not saved. Try again."
+# A status of None stands for a request that never reaches the server.
+_FAILURES: list[tuple[int | None, str]] = [
+    (422, ""),
+    (403, ""),
+    (404, "<div data-htmx-swap-error>Gone</div>"),
+    (500, "Server error"),
+    (None, ""),
+]
 
 
 def _is_move(request: Request) -> bool:
@@ -31,6 +44,18 @@ def _is_move(request: Request) -> bool:
 
 def _answers_a_move(response: Response) -> bool:
     return _is_move(response.request)
+
+
+def _answers_a_refresh(response: Response) -> bool:
+    request = response.request
+    return request.method == "GET" and "/reorder/sortables" in request.url
+
+
+def _fail(route: Route, *, status: int | None, body: str) -> None:
+    if status is None:
+        route.abort()
+    else:
+        route.fulfill(status=status, body=body, content_type="text/html")
 
 
 def _rows(page: Page) -> Locator:
@@ -95,6 +120,71 @@ def test_a_dragged_row_keeps_its_new_place(
         page.mouse.up()
     page.reload()
     expect(_rows(page)).to_have_text(["Charlie", "Pinned", "Bravo", "Alpha"])
+
+    saved = ["Charlie", "Pinned", "Bravo", "Alpha"]
+    message = page.get_by_role("alert").filter(has_text=_NOT_SAVED)
+    busy = page.locator("[data-table-region][aria-busy]")
+    page.evaluate("window.stayedOnThisPage = true")
+
+    for status, body in _FAILURES:
+        page.route(_MOVES, partial(_fail, status=status, body=body))
+        _drag(page, "Alpha", onto="Charlie", half="upper")
+        with page.expect_response(_answers_a_refresh):
+            page.mouse.up()
+        expect(message, f"{status}: the message shows").to_have_count(1)
+        expect(_rows(page), f"{status}: the order is back").to_have_text(saved)
+        expect(busy, f"{status}: the table is unlocked").to_have_count(0)
+        expect(page.locator("dialog:modal"), f"{status}: no dialog").to_have_count(0)
+        assert page.evaluate("window.stayedOnThisPage"), f"{status}: no reload"
+        page.unroute(_MOVES)
+
+    # With the refresh failing too, the row is put back where it was.
+    page.route("**/*", lambda route: route.abort())
+    _drag(page, "Alpha", onto="Charlie", half="upper")
+    page.mouse.up()
+    expect(message, "offline: the message shows").to_have_count(1)
+    expect(_rows(page), "offline: the order is back").to_have_text(saved)
+    expect(busy, "offline: the table is unlocked").to_have_count(0)
+    page.unroute("**/*")
+
+    # While a move is saving, the table takes no second one.
+    held = HeldRoutes(page, _MOVES)
+    moves.clear()
+    _drag(page, "Alpha", onto="Charlie", half="upper")
+    page.mouse.up()
+    held.wait_for_count(1)
+    expect(message, "the next move hides the message").to_have_count(0)
+    expect(busy).to_have_count(1)
+    _drag(page, "Bravo", onto="Alpha", half="upper")
+    expect(page.locator("[data-sortable-dragging]")).to_have_count(0)
+    page.mouse.up()
+    held.release_all_and_stop_holding()
+    expect(busy, "the refresh unlocks the table").to_have_count(0)
+    expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Pinned", "Bravo"])
+    expect(message).to_have_count(0)
+    assert len(moves) == 1
+
+    search = page.get_by_role("searchbox")
+    search.fill("a")
+    expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Bravo"])
+    page.route(_MOVES, partial(_fail, status=422, body=""))
+    _drag(page, "Bravo", onto="Alpha", half="upper")
+    page.mouse.up()
+    expect(message).to_have_count(1)
+    expect(search, "the search survives a failure").to_have_value("a")
+    expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Bravo"])
+
+    # A list longer than the window, moved from its far end.
+    page.set_viewport_size({"width": 1280, "height": 220})
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+    page.locator("[data-table-region]").evaluate(
+        "element => element.scrollIntoView({block: 'end'})"
+    )
+    expect(page.locator("thead")).not_to_be_in_viewport()
+    _drag(page, "Bravo", onto="Pinned", half="upper")
+    page.mouse.up()
+    expect(message, "the message is scrolled into view").to_be_in_viewport(ratio=1)
+    page.unroute(_MOVES)
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)

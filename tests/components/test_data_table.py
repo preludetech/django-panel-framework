@@ -940,6 +940,25 @@ def test_a_reorderable_table_tells_its_components_where_to_post(
     assert len(engine.cssselect("[data-sortable-marker]")) == 1
 
 
+def test_a_reorderable_table_holds_a_hidden_message_for_a_move_not_saved(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    # A direct child of the region, so outside any form around the rows.
+    [holder] = region.xpath("./*[@data-request-error]")
+    assert holder.get("hidden") is not None
+    assert holder.get("role") == "alert"
+    assert (
+        holder.get("data-request-error-message")
+        == "The new order was not saved. Try again."
+    )
+    layout = region.cssselect("[data-table-layout]")[0]
+    assert layout.get("data-reorder-refresh-url") == "/p"
+
+
 def test_the_empty_row_of_a_reorderable_table_spans_the_handle_column(
     mock_site_context: Site,
 ) -> None:
@@ -958,6 +977,7 @@ def test_a_table_the_request_may_not_reorder_renders_no_reorder_markup(
 
     assert region.cssselect("[data-sortable-handle], [data-sortable-item]") == []
     assert region.cssselect("[data-reorder-url], [data-sortable-marker]") == []
+    assert region.cssselect("[data-request-error]") == []
     assert len(region.cssselect("thead th")) == 1
 
 
@@ -978,6 +998,7 @@ def test_a_table_without_a_reorder_action_renders_no_reorder_markup(
 
     assert region.cssselect("[data-sortable-handle], [data-sortable-item]") == []
     assert region.cssselect("[data-reorder-url], [data-sortable-marker]") == []
+    assert region.cssselect("[data-request-error]") == []
 
 
 class _MisnamedDataTable(StubSortableDataTable):

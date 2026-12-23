@@ -33,6 +33,19 @@ function requestErrorText(holder) {
     return holder.querySelector("[data-request-error-text]");
 }
 
+// Says that a table's move was not saved, in the holder of the region now on
+// the page. Focus stays where it is; the message is scrolled to, as the list
+// below it can be longer than the window.
+function showReorderError(regionId) {
+    const holder = document
+        .getElementById(regionId)
+        ?.querySelector(":scope > [data-request-error]");
+    if (!holder) return;
+    requestErrorText(holder).textContent = holder.dataset.requestErrorMessage;
+    holder.hidden = false;
+    holder.scrollIntoView({ block: "nearest" });
+}
+
 // A panel that refreshes itself on an event asks for its bare URL. The header
 // tells the server the request is such a refresh, so a table keeps the state
 // in the address bar instead of falling back to page 1 in default order. Only
@@ -1729,7 +1742,8 @@ document.addEventListener("alpine:init", () => {
     // no handle never moves, but others can be dropped beside it. No element
     // moves until the drop, which dispatches a bubbling sortableMove event
     // with detail {key, anchor, position, revert}: the item went "before" or
-    // "after" the item keyed anchor, and revert() puts it back.
+    // "after" the item keyed anchor, and revert() puts it back. While the root
+    // has data-sortable-disabled, nothing can be picked up.
     //
     // Every piece of state is declared here: an undeclared name is written to
     // the outermost x-data scope, where two instances would share it. _root is
@@ -1785,13 +1799,15 @@ document.addEventListener("alpine:init", () => {
             event.preventDefault();
             // Safari gives a pressed button no focus of its own.
             handle.focus({ preventScroll: true });
+            if (!this.pickUp(handle.closest(this._root.dataset.itemSelector))) return;
             handle.setPointerCapture(event.pointerId);
             this.handle = handle;
             this.pointerId = event.pointerId;
             this.startY = event.clientY;
-            this.pickUp(handle.closest(this._root.dataset.itemSelector));
         },
+        // False when the item cannot be picked up, and the caller stops.
         pickUp(item) {
+            if (this._root.hasAttribute("data-sortable-disabled")) return false;
             const items = this.items();
             this.item = item;
             this.others = items.filter((other) => other !== item);
@@ -1800,6 +1816,7 @@ document.addEventListener("alpine:init", () => {
             this.lowest = items[0].getBoundingClientRect().top - box.top;
             this.highest = items[items.length - 1].getBoundingClientRect().bottom - box.bottom;
             item.setAttribute("data-sortable-dragging", "");
+            return true;
         },
         drag(event) {
             if (!this.item || event.pointerId !== this.pointerId) return;
@@ -1885,17 +1902,36 @@ document.addEventListener("alpine:init", () => {
     // Saves the moves panelSortable reports inside a table region, by posting
     // each to data-reorder-url. The region is the request's source and target:
     // with bulk actions the table sits in a form, whose fields htmx would add
-    // to a POST from inside it. The action's events refresh the region.
+    // to a POST from inside it. The action's events refresh the region, which
+    // also lifts the lock that holds off a second move meanwhile. A move that
+    // is not saved goes back, the region is fetched again from
+    // data-reorder-refresh-url, and the region says so.
     Alpine.data("tableReorder", () => ({
         _root: null,
         _reorderRegion: null,
         _reorderHandlers: [],
+        // Puts back the item of the move being saved.
+        _reorderRevert: null,
         init() {
             this._root = this.$el;
             this._reorderRegion = this.$el.closest("[data-table-region]");
-            trackListener(this._reorderHandlers, this.$el, "sortableMove", (event) =>
-                this.saveMove(event.detail),
-            );
+            const on = (target, type, handler) =>
+                trackListener(this._reorderHandlers, target, type, handler);
+            on(this._root, "sortableMove", (event) => this.saveMove(event.detail));
+            on(this._reorderRegion, "htmx:beforeSwap", (event) => {
+                if (!this.isMove(event)) return;
+                // The handlers on document would reload the page or open a
+                // dialog for a refusal, and htmx would report it a second time.
+                event.stopPropagation();
+                event.detail.shouldSwap = false;
+                event.detail.isError = false;
+                if (event.detail.xhr.status !== 204) this.failMove();
+            });
+            ["htmx:sendError", "htmx:timeout"].forEach((type) => {
+                on(this._reorderRegion, type, (event) => {
+                    if (this.isMove(event)) this.failMove();
+                });
+            });
         },
         destroy() {
             this._reorderHandlers.forEach(([target, type, handler, options]) => {
@@ -1903,14 +1939,43 @@ document.addEventListener("alpine:init", () => {
             });
             this._reorderHandlers = [];
         },
-        saveMove({ key, anchor, position }) {
+        isMove(event) {
+            const config = event.detail.requestConfig;
+            return config?.elt === this._reorderRegion && config.verb === "post";
+        },
+        saveMove({ key, anchor, position, revert }) {
             const { reorderUrl, reorderRowParam, reorderAnchorParam } = this._root.dataset;
+            const holder = this._reorderRegion.querySelector(":scope > [data-request-error]");
+            if (holder) holder.hidden = true;
+            this._reorderRevert = revert;
+            this.setSaving(true);
             htmx.ajax("POST", reorderUrl, {
                 source: this._reorderRegion,
                 target: this._reorderRegion,
                 swap: "none",
                 values: { [reorderRowParam]: key, [reorderAnchorParam]: anchor, position },
             });
+        },
+        setSaving(saving) {
+            // The engine roots are the elements that say what a handle is.
+            this._root.querySelectorAll("[data-handle-selector]").forEach((engine) => {
+                engine.toggleAttribute("data-sortable-disabled", saving);
+            });
+            if (saving) this._reorderRegion.setAttribute("aria-busy", "true");
+            else this._reorderRegion.removeAttribute("aria-busy");
+        },
+        // The lock holds until the refresh ends, or a second move would lose
+        // its region while it saves. The refresh destroys this component, and
+        // without a connection leaves it in place.
+        failMove() {
+            this._reorderRevert();
+            const region = this._reorderRegion;
+            const done = () => {
+                this.setSaving(false);
+                showReorderError(region.id);
+            };
+            const url = this._root.dataset.reorderRefreshUrl + window.location.search;
+            htmx.ajax("GET", url, { target: region, swap: "outerHTML" }).then(done, done);
         },
     }));
 
