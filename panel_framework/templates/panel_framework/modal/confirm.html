@@ -45,7 +45,7 @@ Blocks: title, hidden_fields, message, body, reason and confirm_button.
                     <c-panel-callout-form tone="error" id="confirm-error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout-form>
                 {% endif %}
             {% elif reason_form.non_field_errors or return_url and reason_form.errors %}
-                <div id="confirm-error">{% include "panel_framework/partials/error_summary.html" with form=reason_form autofocus_summary=return_url %}</div>
+                <div id="confirm-error" class="has-[>[hidden]]:hidden">{% include "panel_framework/partials/error_summary.html" with form=reason_form autofocus_summary=return_url %}</div>
             {% elif confirm_disabled_reason %}
                 <c-panel-callout-form tone="warning" id="confirm-disabled-reason">{{ confirm_disabled_reason }}</c-panel-callout-form>
             {% endif %}

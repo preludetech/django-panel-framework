@@ -124,6 +124,12 @@ class HeldRoutes:
                 # The browser already abandoned a request that was aborted.
                 pass
 
+    def fail(self, *indexes: int) -> None:
+        """Answer the held requests at `indexes` with a server error, in that
+        order."""
+        for index in indexes:
+            self.held[index][0].fulfill(status=500, body="Server error")
+
     def release_all_and_stop_holding(self) -> None:
         self.open = True
         self.release(*range(len(self.held)))

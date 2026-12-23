@@ -188,6 +188,9 @@ function showRequestError(event) {
     if (config.panelErrorShown) return;
     // The response's out-of-band toast is its message.
     if (xhr && (xhr.responseText || "").includes(TOAST_MARKER)) return;
+    // Two requests that fail while both are in flight get no beforeRequest
+    // between them, so the earlier message is taken down here.
+    clearRequestError(messageArea(form));
     // A holder's own message wins: it knows what the failed request was.
     requestErrorText(holder).textContent =
         holder.dataset.requestErrorMessage ||

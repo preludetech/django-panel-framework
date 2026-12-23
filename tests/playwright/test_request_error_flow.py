@@ -11,10 +11,12 @@ import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, Request, Route, expect
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from panel_framework.actions import ReasonForm
 from panel_framework.panels import PanelContext
 from tests.helpers import make_stub, make_stub_child
 from tests.playwright.helpers import (
@@ -176,6 +178,35 @@ def test_a_bulk_dialog_with_a_picker_shows_one_request_error_at_a_time(
     _assert_fits_every_viewport(page)
 
 
+def test_two_requests_failing_in_flight_leave_one_message_in_a_bulk_dialog(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    host = make_stub("Host")
+    tab = f"stubs/{host.pk}/__tabs/bulk_picker"
+    action = _url(live_server, f"{tab}/__actions/stub_extend_bulk") + "*"
+    page.goto(_url(live_server, tab))
+    page.locator("#bulkpicker-table input[data-key]:visible").first.check()
+    page.get_by_role("button", name="Extend").click()
+    dialog = page.locator("#app-modal")
+    days = dialog.get_by_label("Days")
+    expect(days).to_be_visible()
+
+    held = HeldRoutes(page, action, only=_is_post)
+    days.fill("3")
+    days.press("Tab")
+    held.wait_for_count(1)
+    dialog.get_by_role("button", name="Extend").click()
+    held.wait_for_count(2)
+    held.fail(0, 1)
+
+    expect(dialog.get_by_text(_BULK_MESSAGE)).to_be_visible()
+    expect(dialog.locator("[data-panel-callout-form]:visible")).to_have_count(1)
+    _assert_fits_every_viewport(page)
+
+
 def test_a_failed_request_replaces_a_confirm_dialogs_refusal(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -221,6 +252,43 @@ def test_a_failed_request_replaces_a_confirm_dialogs_refusal(
     expect(dialog.locator("[data-request-error]")).to_be_hidden()
     expect(refusal).to_be_visible()
     held.release_all_and_stop_holding()
+
+
+def test_a_replaced_error_summary_leaves_no_space_in_a_confirm_dialog(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def reject(form: ReasonForm) -> dict[str, object]:
+        raise ValidationError(_REFUSAL)
+
+    monkeypatch.setattr(ReasonForm, "clean", reject)
+    stub = make_stub(name="Rejected")
+    tab = f"stubs/{stub.pk}/__tabs/details"
+    action = _url(live_server, f"{tab}/__actions/suspend_item")
+    page.goto(_url(live_server, tab))
+    page.get_by_role("link", name="Suspend Item").click()
+    dialog = page.locator("#app-modal")
+    confirm = dialog.get_by_role("button", name="Suspend Item")
+    summary = dialog.locator("[data-error-summary]")
+    reason = dialog.get_by_label("Reason")
+
+    reason.fill("Spam")
+    confirm.click()
+    expect(summary).to_be_visible()
+
+    _fail_posts(page, action)
+    confirm.click()
+
+    message = dialog.locator("[data-request-error]")
+    expect(message).to_be_visible()
+    expect(summary).to_be_hidden()
+    expect(
+        dialog.locator("#confirm-error"), "hidden summary's wrapper takes space"
+    ).to_have_css("display", "none")
+    _assert_fits_every_viewport(page)
 
 
 def test_a_delete_dialogs_failed_request_keeps_what_it_will_also_delete(
