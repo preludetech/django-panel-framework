@@ -85,9 +85,8 @@ def test_an_attribute_value_from_the_context_is_escaped_once() -> None:
     assert lxml.html.fromstring(html).get("data-note") == 'Tom & "Jerry"'
 
 
-def test_a_hosts_callout_override_keeps_the_mark_and_the_attributes(
-    tmp_path: Path,
-) -> None:
+def _through_a_hosts_override(tmp_path: Path, source: str) -> lxml.html.HtmlElement:
+    """`source` rendered where the host replaces `panel-callout` with its own box."""
     override = tmp_path / "cotton" / "panel-callout.html"
     override.parent.mkdir()
     override.write_text(
@@ -99,14 +98,26 @@ def test_a_hosts_callout_override_keeps_the_mark_and_the_attributes(
     templates[0]["DIRS"] = [str(tmp_path), *templates[0]["DIRS"]]
 
     with override_settings(TEMPLATES=templates):
-        html = render_cotton(
-            '<c-panel-callout-form tone="error" title="Stopped" id="note" hidden>'
-            "Try again.</c-panel-callout-form>"
-        )
+        return lxml.html.fromstring(render_cotton(source))
 
-    box = lxml.html.fromstring(html)
+
+def test_a_hosts_callout_override_keeps_the_form_callout_mark(tmp_path: Path) -> None:
+    box = _through_a_hosts_override(
+        tmp_path, "<c-panel-callout-form>Try again.</c-panel-callout-form>"
+    )
+
     assert box.get("data-host-box") is not None
     assert box.get("data-panel-callout-form") is not None
+
+
+def test_the_callers_attributes_reach_a_hosts_callout_override(tmp_path: Path) -> None:
+    box = _through_a_hosts_override(
+        tmp_path,
+        '<c-panel-callout-form tone="error" title="Stopped" id="note" hidden>'
+        "Try again.</c-panel-callout-form>",
+    )
+
+    assert box.get("data-host-box") is not None
     assert box.get("data-tone") == "error"
     assert box.get("id") == "note"
     assert box.get("hidden") is not None
