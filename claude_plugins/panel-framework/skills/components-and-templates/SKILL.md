@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, making a list draggable, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -254,6 +254,15 @@ mounts each:
   when that request fails. Mounted by `cotton/panel-lazy-region.html`.
 - `tabStrip`: scrolls the tab strip so the active tab is in view on a narrow screen. Mounted by
   `panel_framework/panels/_tab_nav.html`.
+- `panelSortable`: the one drag engine, for any list whose items move by a handle; never write a
+  second or add a drag library. It saves nothing: a drop that moves an item dispatches a bubbling
+  `sortableMove` event, and whoever listens saves the move and calls `event.detail.revert()` if the
+  save fails. The comment above it has the `data-*` attributes and the event's detail. Mounted by
+  `cotton/data-table.html`.
+- `tableReorder`: the table's listener for `sortableMove`. It posts the move to the table's
+  `ReorderRowAction` and handles that request's failures itself. Mounted by
+  `cotton/data-table.html`; `panel_framework/CUSTOMISING.md`, "Overriding a reorderable table",
+  has the hooks an override keeps.
 
 A new component is registered in one of those two files, and a template that names an
 unregistered `x-data` stays inert.

@@ -1,6 +1,6 @@
 ---
 name: tables-and-filters
-description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row detail and child rows, sequence-backed tables, the selection bar, and the rowDetail, childRows and tableSelection Alpine components. Use when adding or changing a table, a column, a filter, a sort, a table footer, an empty state or the selection bar."
+description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row detail and child rows, row reordering, sequence-backed tables, the selection bar, and the rowDetail, childRows and tableSelection Alpine components. Use when adding or changing a table, a column, a filter, a sort, drag-to-reorder rows, a table footer, an empty state or the selection bar."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -113,6 +113,20 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
   state.
 - The worked examples are `StubChildRowsDataTable` and `StubCollapsedChildRowsDataTable` in
   `tests/stub_panels.py`, with `compact = True` in `StubCompactDataTable`.
+
+### Row reordering
+
+`reorder_action` names a `ReorderRowAction` of the table's panel, and whoever may run it moves rows
+by a handle. The action is in `panel-framework:actions-and-bulk-actions`.
+
+- Use it for a short, ordered list: the table does not page, so every row loads on one page.
+- Order `get_queryset` by the stored position. That is the only order the table shows, so
+  `panel_framework.E013` refuses a sortable column or a `default_sort`. It refuses
+  `has_child_rows` too.
+- At least one of the action's `success_events` must be an event that refreshes the table (the
+  panel's `refresh_events`, or the list section's or its tab's), so the saved order shows. Without
+  one, rendering raises `ImproperlyConfigured`.
+- `is_row_reorderable(row)` withholds a row's handle. Other rows can still be dropped beside it.
 
 ### Sequence-backed tables
 

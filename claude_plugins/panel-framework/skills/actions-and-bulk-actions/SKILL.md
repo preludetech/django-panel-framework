@@ -1,6 +1,6 @@
 ---
 name: actions-and-bulk-actions
-description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction and EditAction; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, an add or edit form, a file upload, or when deciding which panel holds an action."
+description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction, EditAction and ReorderRowAction; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, the action that saves a reordered row, an add or edit form, a file upload, or when deciding which panel holds an action."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -51,6 +51,17 @@ page header) has no row: its trigger is `partials/post_trigger.html`, a small bu
 to `action_url` and shows a refusal dialog in the app modal. Override `handle_submit` to answer
 with `refusal_response` or `changed_response`. A `PanelAction` that posts without a form names the
 same partial as its `trigger_template_name`.
+
+`ReorderRowAction` saves one row move of a reorderable table
+(`panel-framework:tables-and-filters`). Override `perform(ctx, row, anchor, position)`.
+
+- A move names the row it was dropped beside (`anchor`), so `get_row_queryset` returns every row
+  the table shows, the ones that cannot move included.
+- Place `row` directly before or after `anchor` in the whole stored order: a search or filter hides
+  rows and leaves them in that order.
+- Refuse a move by raising `ValidationError`. The answer is a bare 422, with no dialog and none of
+  the error's text; the table puts the saved order back and says it was not saved.
+- `is_row_reorderable` is not checked on submit, so `perform` refuses a row that may not move.
 
 ### The confirm dialog
 
