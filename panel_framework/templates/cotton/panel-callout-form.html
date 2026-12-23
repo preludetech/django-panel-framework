@@ -1,0 +1,18 @@
+<c-vars tone="info" title="" role="" />
+
+{% comment %}
+The form callout: the one message at the top of a form or dialog body, above
+the fields. It is the panel-callout's toned text, so a host's override of that
+draws it too. It takes no button: the footer of the form or dialog holds them.
+
+Attributes:
+  tone   error, warning, info (default) or success. Any other value renders
+         as info. `error` is an alert and `success` a status.
+  title  A bold first line. A form message normally has none.
+  role   Overrides the role the tone implies.
+
+Anything else the caller passes (hidden, an id) reaches the root, which also
+carries data-panel-callout-form: the script finds form callouts by it.
+{% endcomment %}
+
+<c-panel-callout :tone="tone" :title="title" :role="role" data-panel-callout-form :attrs="attrs">{{ slot }}</c-panel-callout>

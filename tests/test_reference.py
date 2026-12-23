@@ -329,6 +329,32 @@ def test_reference_shows_a_merged_notice_with_five_items() -> None:
     assert len(example.xpath(".//*[@data-panel-box]//ul/li")) == 5
 
 
+@pytest.mark.parametrize("tone", ["info", "warning", "error", "success"])
+def test_reference_shows_a_form_callout_in_each_tone(tone: str) -> None:
+    callouts = _reference_document().xpath(
+        f'//div[@id="callout-form-{tone}"]/*[@data-panel-callout-form]'
+    )
+
+    assert [callout.get("data-tone") for callout in callouts] == [tone]
+
+
+@pytest.mark.parametrize(
+    ("example_id", "inside"),
+    [
+        ("callout-form-title", "./*[@data-panel-callout-form]/strong"),
+        ("callout-form-list", "./*[@data-panel-callout-form]/ul/li[2]"),
+        ("callout-form-two-lines", "./*[@data-panel-callout-form]"),
+        ("callout-form-top", ".//*[@data-panel-callout-form]/following::input"),
+    ],
+)
+def test_reference_shows_each_shape_of_a_form_callout(
+    example_id: str, inside: str
+) -> None:
+    (example,) = _reference_document().xpath(f'//div[@id="{example_id}"]')
+
+    assert example.xpath(inside)
+
+
 def test_reference_gives_every_callout_an_element_of_its_own() -> None:
     callouts = _reference_document().xpath('//section[./h2="Callout"]//*[@data-tone]')
 

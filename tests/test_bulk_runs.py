@@ -6,10 +6,12 @@ from __future__ import annotations
 import inspect
 from typing import cast
 
+import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
 from django.db.models import Model
+from django.template.loader import render_to_string
 
 from panel_framework.bulk_actions import BulkCount, BulkOutcome, BulkResult
 from panel_framework.bulk_runs import (
@@ -284,3 +286,22 @@ def test_a_failed_summary_says_where_it_stopped(mock_site_context: Site):
     run.status, run.processed_count = RunStatus.FAILED, 1
 
     assert run_summary(run) == "Deactivate stopped after 1 of 2 stub models."
+
+
+def test_a_stopped_runs_message_comes_before_its_summary() -> None:
+    html = render_to_string(
+        "panel_framework/partials/bulk_run_stopped.html",
+        {
+            "label": "Deactivate",
+            "run": BulkActionRun(error_message="Unexpected error."),
+            "summary": "Stopped after 1 of 2 stub models.",
+        },
+    )
+
+    (body,) = lxml.html.fragment_fromstring(html, create_parent=True).xpath(
+        ".//*[*[@data-panel-callout-form]]"
+    )
+    assert [element.text_content().strip() for element in body] == [
+        "Unexpected error.",
+        "Stopped after 1 of 2 stub models.",
+    ]

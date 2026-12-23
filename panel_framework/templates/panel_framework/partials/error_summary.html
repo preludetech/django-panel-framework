@@ -6,12 +6,12 @@ a 422, so it keeps data-error-summary and tabindex="-1".
 {% endcomment %}
 {% if form.errors %}
     {% if autofocus_summary %}
-    <c-panel-callout tone="error" data-error-summary tabindex="-1" autofocus>
+    <c-panel-callout-form tone="error" data-error-summary tabindex="-1" autofocus>
         {% include "panel_framework/partials/error_summary_body.html" %}
-    </c-panel-callout>
+    </c-panel-callout-form>
     {% else %}
-    <c-panel-callout tone="error" data-error-summary tabindex="-1">
+    <c-panel-callout-form tone="error" data-error-summary tabindex="-1">
         {% include "panel_framework/partials/error_summary_body.html" %}
-    </c-panel-callout>
+    </c-panel-callout-form>
     {% endif %}
 {% endif %}

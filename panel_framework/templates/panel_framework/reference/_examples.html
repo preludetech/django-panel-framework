@@ -616,6 +616,40 @@ somewhere on the page to land.
             </div>
         </div>
 
+        <div id="callout-form" class="space-y-4">
+            <p class="text-sm text-muted">Use <code>c-panel-callout-form</code> for the one message at the top of a form or dialog body, above the fields.</p>
+            <c-panel-card>
+                <div class="space-y-4">
+                    <div id="callout-form-error"><c-panel-callout-form tone="error">2 fields to fix.</c-panel-callout-form></div>
+                    <div id="callout-form-success"><c-panel-callout-form tone="success">Contact added. Add another below.</c-panel-callout-form></div>
+                    <div id="callout-form-warning"><c-panel-callout-form tone="warning">None of the selected people can be tagged. Choose other people to continue.</c-panel-callout-form></div>
+                    <div id="callout-form-info"><c-panel-callout-form tone="info">Changes apply to new enrolments only.</c-panel-callout-form></div>
+                    <div id="callout-form-list">
+                        <c-panel-callout-form tone="error">
+                            Your changes could not be saved. Two things need fixing first:
+                            <ul>
+                                <li>The name is already taken.</li>
+                                <li>The end date is before the start date.</li>
+                            </ul>
+                        </c-panel-callout-form>
+                    </div>
+                    <div id="callout-form-title"><c-panel-callout-form tone="info" title="Set up the account first">Create the account, then add the number to it.</c-panel-callout-form></div>
+                    <div id="callout-form-two-lines" class="max-w-xs"><c-panel-callout-form tone="warning">The last message could not be delivered to this number. It may not be able to receive messages.</c-panel-callout-form></div>
+                </div>
+            </c-panel-card>
+            <div id="callout-form-top" class="max-w-md">
+                <c-panel-card title="Callout at the top of a form">
+                    <form class="space-y-4">
+                        <div><c-panel-callout-form tone="error">1 field to fix.</c-panel-callout-form></div>
+                        <div>
+                            <label for="callout-form-top-input">Name</label>
+                            <input type="text" id="callout-form-top-input" aria-invalid="true">
+                        </div>
+                    </form>
+                </c-panel-card>
+            </div>
+        </div>
+
         <div id="callout-card" class="space-y-2">
             <p class="text-sm text-muted">Use <code>c-panel-callout</code> for a message inside a panel or card body, a quick view or sheet, or above a table's rows.</p>
             <c-panel-card title="Callout in a card">

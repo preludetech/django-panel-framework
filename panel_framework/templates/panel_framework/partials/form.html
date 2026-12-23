@@ -1,5 +1,8 @@
 {% load panel_tags %}
 <div class="space-y-4     text-left"{% if not form.visible_fields and not form.field_headings and not form.errors %} hidden{% endif %}>
+    {% if form.non_field_errors and not hide_non_field_errors %}
+        <c-panel-callout-form tone="error">{{ form.non_field_errors }}</c-panel-callout-form>
+    {% endif %}
     {% for field in form %}
         {% with heading=form|field_heading:field.name %}
             {% if heading %}<c-panel-heading tag="h3">{{ heading }}</c-panel-heading>{% endif %}
@@ -8,8 +11,4 @@
             {% if field.name in refresh_fields and not field.is_hidden %}<noscript><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Show what changes</c-panel-button></noscript>{% endif %}
         </c-panel-form-field>
     {% endfor %}
-
-    {% if form.non_field_errors and not hide_non_field_errors %}
-        <c-panel-callout tone="error">{{ form.non_field_errors }}</c-panel-callout>
-    {% endif %}
 </div>

@@ -94,3 +94,54 @@ def test_a_form_without_a_file_field_declares_no_encoding() -> None:
     (form,) = document.cssselect("form")
     assert form.get("hx-encoding") is None
     assert form.get("enctype") is None
+
+
+class _ClashingForm(forms.Form):
+    name = forms.CharField()
+
+    def clean(self) -> None:
+        raise forms.ValidationError("These clash.")
+
+
+def _visible_form_callouts(
+    document: lxml.html.HtmlElement,
+) -> list[lxml.html.HtmlElement]:
+    return document.cssselect("[data-panel-callout-form]:not([hidden])")
+
+
+def test_errors_replace_the_status_message() -> None:
+    form = _FixedCohortForm(data={"cohort": "7"})
+    form.is_valid()
+
+    document = _render(form=form, field_error_count=1, status_message="Added Ada.")
+
+    (shown,) = _visible_form_callouts(document)
+    assert shown.get("data-error-summary") is not None
+    assert document.cssselect("[data-status-message]") == []
+
+
+def test_a_status_message_alone_is_the_one_form_callout() -> None:
+    document = _render(status_message="Added Ada.")
+
+    (shown,) = _visible_form_callouts(document)
+    assert shown.get("data-status-message") is not None
+
+
+def test_the_request_error_holder_waits_hidden() -> None:
+    (holder,) = _render().cssselect("[data-request-error]")
+
+    assert holder.get("hidden") is not None
+    assert holder.get("data-panel-callout-form") is not None
+
+
+def test_non_field_errors_come_before_the_first_field() -> None:
+    form = _ClashingForm(data={"name": "Ada"})
+    form.is_valid()
+
+    document = lxml.html.fromstring(
+        render_to_string("panel_framework/partials/form.html", {"form": form})
+    )
+
+    (first, *_) = document.xpath(".//*[@data-panel-callout-form] | .//input")
+    assert first.get("data-panel-callout-form") is not None
+    assert first.text_content().strip() == "These clash."
