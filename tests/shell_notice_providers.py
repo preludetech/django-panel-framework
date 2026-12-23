@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from django.http import HttpRequest
+from django.urls import reverse
 
 from panel_framework.shell_notices import ShellNotice
 
@@ -43,7 +44,7 @@ def two_problem_notices(request: HttpRequest) -> Sequence[ShellNotice]:
             "error",
             f"{address} has stopped syncing.",
             "Reconnect",
-            "/test-panel/tabbed/tabbed",
+            reverse("panel_framework_test:tabbed", kwargs={"path_string": "tabbed"}),
             problem="mailboxes",
             item=address,
             several="{count} mailboxes have stopped syncing",

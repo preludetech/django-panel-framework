@@ -9,6 +9,7 @@ import pytest
 from pytest_django.fixtures import SettingsWrapper
 
 from django.core.exceptions import ImproperlyConfigured
+from django.urls import reverse
 
 from panel_framework.shell_notices import (
     MergedShellNotice,
@@ -318,4 +319,6 @@ def test_a_merged_notice_renders_its_items_as_an_escaped_list(
 
 def test_a_merged_notice_renders_one_link(settings: SettingsWrapper) -> None:
     card = _merged_card(settings)
-    assert card.xpath(".//a/@href") == ["/test-panel/tabbed/tabbed"]
+    assert card.xpath(".//a/@href") == [
+        reverse("panel_framework_test:tabbed", kwargs={"path_string": "tabbed"})
+    ]
