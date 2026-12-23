@@ -2021,7 +2021,7 @@ def test_an_over_length_reason_is_a_422_with_the_field_re_rendered(
     document = lxml.html.fromstring(response.content.decode())
     (field,) = document.cssselect("form input[name='reason']")
     assert field.get("value") == too_long
-    assert document.cssselect(".text-error")
+    assert document.cssselect("[id$='_error']")
 
 
 class StubRequiredReasonAction(StubReasonAction):
@@ -2074,7 +2074,7 @@ def test_a_required_reason_posted_empty_is_a_422_with_the_error_under_the_field(
 
     assert response.status_code == 422
     document = lxml.html.fromstring(response.content.decode())
-    assert document.cssselect("form input[name='reason'] ~ .text-error, .text-error")
+    assert document.cssselect("[id$='_error']")
 
 
 @pytest.mark.django_db
@@ -2089,7 +2089,7 @@ def test_an_unknown_choice_is_a_422_that_keeps_the_typed_text(
     document = lxml.html.fromstring(response.content.decode())
     (field,) = document.cssselect("form input[name='reason']")
     assert field.get("value") == "typed text"
-    assert document.cssselect(".text-error")
+    assert document.cssselect("[id$='_error']")
 
 
 @pytest.mark.django_db
@@ -2441,7 +2441,7 @@ def _post_upload(
 
 
 def _field_error_texts(root: lxml.html.HtmlElement) -> list[str]:
-    return [line.text_content() for line in root.cssselect("p[id$='_error']")]
+    return [line.text_content().strip() for line in root.cssselect("[id$='_error']")]
 
 
 @pytest.mark.django_db

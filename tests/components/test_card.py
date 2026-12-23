@@ -127,3 +127,19 @@ def test_the_card_header_draws_no_rule_flush_or_not(flush: str) -> None:
     header = lxml.html.fromstring(html).find(".//header")
 
     assert "border-b" not in header.get("class", "").split()
+
+
+def test_a_text_callout_in_the_footer_sits_beside_the_button() -> None:
+    html = render_cotton(
+        """
+        <c-panel-card title="Overview">
+            <c-slot name="actions">
+                <c-panel-callout-text tone="success">It works.</c-panel-callout-text>
+                <button>Save</button>
+            </c-slot>
+        </c-panel-card>
+        """
+    )
+
+    (callout,) = lxml.html.fromstring(html).xpath(".//footer//*[@data-tone]")
+    assert callout.getnext().tag == "button"

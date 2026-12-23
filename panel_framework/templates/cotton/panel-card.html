@@ -28,7 +28,8 @@ Attributes:
 Named slots: header_action (beside the heading: a panel's add/create buttons,
 or one link such as "View all"; it wraps under the heading on a narrow card),
 actions (footer, right-aligned, above a top border: a form's submit, status
-lines). The default slot is the
+lines; its items are centred on each other and wrap, so a long message takes
+its own line above the button). The default slot is the
 body.
 
 With landmark, the heading's id is "<id>-title" when the caller passes an
@@ -53,7 +54,7 @@ and the browser check assert_canvas_holds_only_boxes reads that attribute.
     <div class="{% if not flush|flag %}px-4 pb-4 sm:px-6 sm:pb-6 {% if title %}pt-2{% else %}pt-4 sm:pt-6{% endif %}{% endif %}">{{ slot }}</div>
     {% if actions.strip %}
         <footer class="border-t border-border px-4 py-3 sm:px-6">
-            <c-panel-button-group variant="right" class="flex-wrap">{{ actions }}</c-panel-button-group>
+            <c-panel-button-group variant="right" class="flex-wrap items-center">{{ actions }}</c-panel-button-group>
         </footer>
     {% endif %}
 {% endpartialdef %}

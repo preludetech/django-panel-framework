@@ -546,6 +546,76 @@ somewhere on the page to land.
     <section class="space-y-6">
         <h2>Callout</h2>
 
+        <div id="callout-text" class="space-y-4">
+            <p class="text-sm text-muted">Use <code>c-panel-callout-text</code> for a message in a table cell or row, a list row, a definition row, under a field, in a card footer or beside a button.</p>
+            <div id="callout-text-tones" class="space-y-2">
+                <div><c-panel-callout-text tone="error">The address bounced. Check the spelling.</c-panel-callout-text></div>
+                <div><c-panel-callout-text tone="warning">This number may not take messages.</c-panel-callout-text></div>
+                <div><c-panel-callout-text tone="info">Prices update at midnight.</c-panel-callout-text></div>
+            </div>
+            <div id="callout-text-no-icon">
+                <c-panel-callout-text tone="error" icon="false">Enter a date after 1 January 2026.</c-panel-callout-text>
+            </div>
+            <div id="callout-text-two-lines" class="max-w-xs">
+                <c-panel-callout-text tone="warning">The last message could not be delivered to this number. It may not be able to receive messages.</c-panel-callout-text>
+            </div>
+            <div id="callout-text-cell">
+                <c-panel-card flush="true">
+                    <c-panel-table caption="Last messages">
+                        <c-slot name="head">
+                            <tr><th scope="col">Name</th><th scope="col">Last message</th></tr>
+                        </c-slot>
+                        <tr><td>Thandi Nkosi</td><td><c-panel-callout-text tone="error">Not sent: the address bounced.</c-panel-callout-text></td></tr>
+                        <tr><td>Pieter Botha</td><td>Delivered 22 Dec 2026</td></tr>
+                    </c-panel-table>
+                </c-panel-card>
+            </div>
+            <div id="callout-text-row">
+                <c-panel-card>
+                    <c-panel-list>
+                        <c-panel-list-row title="Quote 1043" detail="Fire safety course, 8 seats" figure="R 9 600">
+                            <c-slot name="footer"><c-panel-callout-text tone="warning">Expires tomorrow.</c-panel-callout-text></c-slot>
+                        </c-panel-list-row>
+                    </c-panel-list>
+                </c-panel-card>
+            </div>
+            <div id="callout-text-definition">
+                <c-panel-card>
+                    <c-panel-definition-list columns="2">
+                        <c-panel-definition-row label="Email">thandi@example.com<c-panel-callout-text tone="error">The last email bounced.</c-panel-callout-text></c-panel-definition-row>
+                        <c-panel-definition-row label="Phone">+27 82 555 0142</c-panel-definition-row>
+                    </c-panel-definition-list>
+                </c-panel-card>
+            </div>
+            <div id="callout-text-field" class="max-w-md">
+                <label for="callout-text-field-input">Reply-to address</label>
+                <input type="text" id="callout-text-field-input" value="sales@example" aria-invalid="true" aria-describedby="callout-text-field-message">
+                <div id="callout-text-field-message" class="mt-1">
+                    <c-panel-callout-text tone="error" icon="false">Enter a full email address, such as name@example.com.</c-panel-callout-text>
+                </div>
+            </div>
+            <div id="callout-text-footer" class="space-y-4">
+                <div id="callout-text-footer-short">
+                    <c-panel-card title="Callout in a footer">
+                        The connection was tested just now.
+                        <c-slot name="actions">
+                            <c-panel-callout-text tone="success">Connection works.</c-panel-callout-text>
+                            <c-panel-button size="small">Save</c-panel-button>
+                        </c-slot>
+                    </c-panel-card>
+                </div>
+                <div id="callout-text-footer-long">
+                    <c-panel-card title="Long callout in a footer">
+                        The last test did not get through.
+                        <c-slot name="actions">
+                            <c-panel-callout-text tone="error">The last test email bounced. Check the address, then send another.</c-panel-callout-text>
+                            <c-panel-button size="small">Save</c-panel-button>
+                        </c-slot>
+                    </c-panel-card>
+                </div>
+            </div>
+        </div>
+
         <div id="callout-card" class="space-y-2">
             <p class="text-sm text-muted">Use <code>c-panel-callout</code> for a message inside a panel or card body, a quick view or sheet, or above a table's rows.</p>
             <c-panel-card title="Callout in a card">

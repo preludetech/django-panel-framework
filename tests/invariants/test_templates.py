@@ -700,7 +700,8 @@ def test_only_the_callout_and_the_field_error_draw_an_alert() -> None:
     offenders = template_rules.hand_drawn_alerts(TEMPLATES_DIR, ALERT_OWNERS)
 
     assert offenders == [], (
-        "an error or warning is <c-panel-callout>, and a field's own error is "
+        "an error or warning is a callout (<c-panel-callout>, or its -text, "
+        "-form or -page kind), and a field's own error is "
         'partials/field_error.html: no template writes role="alert", '
         "text-error or an error or warning tint itself"
     )

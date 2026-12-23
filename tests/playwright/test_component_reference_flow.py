@@ -112,6 +112,43 @@ def _check_callouts_in_a_card(page: Page) -> None:
     page.evaluate("document.documentElement.style.removeProperty('--color-error')")
 
 
+def _check_text_callouts(page: Page) -> None:
+    for tone in ("error", "warning", "info", "success"):
+        icon = page.locator(f'#callout-text [data-tone="{tone}"] svg').first
+        assert contrast_with_white(page, _text_colour(icon)) >= 4.5, tone
+
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    wrapped = page.locator("#callout-text-two-lines [data-tone]")
+    line_height = wrapped.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)")
+    paragraph = wrapped.bounding_box()
+    icon_box = wrapped.locator("svg").bounding_box()
+    words = wrapped.locator("span").bounding_box()
+    assert paragraph is not None
+    assert icon_box is not None
+    assert words is not None
+    assert words["height"] >= 2 * line_height
+    icon_middle = icon_box["y"] + icon_box["height"] / 2
+    assert abs(icon_middle - (paragraph["y"] + line_height / 2)) <= 1
+    assert words["x"] >= icon_box["x"] + icon_box["width"]
+
+    footer = page.locator("#callout-text-footer-long footer")
+    callout = footer.locator("[data-tone]").bounding_box()
+    button = footer.locator("button").bounding_box()
+    assert callout is not None
+    assert button is not None
+    assert button["y"] >= callout["y"] + callout["height"]
+
+    beside = page.locator("#callout-text-footer-short footer")
+    callout = beside.locator("[data-tone]").bounding_box()
+    button = beside.locator("button").bounding_box()
+    assert callout is not None
+    assert button is not None
+    assert callout["x"] + callout["width"] <= button["x"]
+    callout_middle = callout["y"] + callout["height"] / 2
+    assert abs(callout_middle - (button["y"] + button["height"] / 2)) <= 1
+    assert_no_horizontal_overflow(page)
+
+
 def test_component_reference_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -143,6 +180,7 @@ def test_component_reference_flow(
     expect(full_text).to_be_visible()
 
     _check_callouts_in_a_card(page)
+    _check_text_callouts(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an

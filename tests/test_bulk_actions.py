@@ -2076,7 +2076,7 @@ def test_confirming_a_picker_with_nothing_chosen_answers_with_the_fields_own_err
     assert status == 422
     (error,) = document.cssselect("[role='alert']:not([data-request-error])")
     assert error.get("id") == "id_target_error"
-    assert error.text_content() == "This field is required."
+    assert error.text_content().strip() == "This field is required."
     (picker,) = document.cssselect("form[hx-vals]")
     assert error.getparent() is picker
     assert document.cssselect("#bulk-confirm-reason") == []
@@ -2146,7 +2146,7 @@ def test_a_refresh_with_an_invalid_picker_value_keeps_the_value_and_shows_its_er
     (field,) = document.cssselect("form[hx-vals] input[name='target']")
     assert field.get("value") == "too long a target"
     (error,) = document.cssselect("[role='alert']:not([data-request-error])")
-    assert error.text_content() == "A target can be at most 5 characters."
+    assert error.text_content().strip() == "A target can be at most 5 characters."
 
 
 def test_a_refresh_with_an_empty_picker_shows_no_error(
@@ -2247,7 +2247,7 @@ def test_confirming_an_invalid_picker_value_answers_422_with_the_real_error_and_
 
     assert status == 422
     (error,) = document.cssselect("[role='alert']:not([data-request-error])")
-    assert error.text_content() == "A target can be at most 5 characters."
+    assert error.text_content().strip() == "A target can be at most 5 characters."
     (field,) = document.cssselect("form[hx-vals] input[name='target']")
     assert field.get("value") == "too long a target"
     assert BulkActionRun.objects.count() == 0

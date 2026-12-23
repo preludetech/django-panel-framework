@@ -259,6 +259,41 @@ def test_reference_shows_each_shape_of_a_callout_in_a_card(
     assert example.xpath(inside)
 
 
+@pytest.mark.parametrize(
+    ("example_id", "inside"),
+    [
+        ("callout-text-two-lines", ".//*[@data-tone]//svg"),
+        ("callout-text-cell", ".//td/*[@data-tone]"),
+        ("callout-text-row", ".//li//*[@data-item-footer]/*[@data-tone]"),
+        ("callout-text-definition", ".//dd/*[@data-tone]"),
+        ("callout-text-field", ".//input/following-sibling::*//*[@data-tone]"),
+        ("callout-text-footer", ".//footer//*[@data-tone]/following-sibling::button"),
+    ],
+)
+def test_reference_shows_a_text_callout_in_each_of_its_places(
+    example_id: str, inside: str
+) -> None:
+    (example,) = _reference_document().xpath(f'//div[@id="{example_id}"]')
+
+    assert example.xpath(inside)
+
+
+def test_reference_shows_a_text_callout_in_each_tone_and_without_an_icon() -> None:
+    document = _reference_document()
+
+    tones = document.xpath('//div[@id="callout-text-tones"]//*[@data-tone]')
+    bare = document.xpath('//div[@id="callout-text-no-icon"]//*[@data-tone]')
+    success = document.xpath('//*[@id="callout-text"]//*[@data-tone="success"]')
+
+    assert [callout.get("data-tone") for callout in tones] == [
+        "error",
+        "warning",
+        "info",
+    ]
+    assert [callout.xpath(".//svg") for callout in bare] == [[]]
+    assert [bool(callout.xpath("ancestor::footer")) for callout in success] == [True]
+
+
 def test_reference_gives_every_callout_an_element_of_its_own() -> None:
     callouts = _reference_document().xpath('//section[./h2="Callout"]//*[@data-tone]')
 
@@ -266,10 +301,14 @@ def test_reference_gives_every_callout_an_element_of_its_own() -> None:
 
 
 def _example_block(html: str, example_id: str) -> str:
-    """The markup of one example wrapper, up to the next example or section."""
+    """The markup of one example wrapper, up to the next example or section.
+
+    A wrapper whose id starts with "id_" belongs to a form field, such as its
+    error, and does not end the example.
+    """
     start = html.index(f'id="{example_id}"')
-    ends = [html.find(marker, start) for marker in ('<div id="', "</section>")]
-    return html[start : min(end for end in ends if end != -1)]
+    next_example = re.compile(r'<div id="(?!id_)|</section>').search(html, start)
+    return html[start : next_example.start() if next_example else len(html)]
 
 
 @pytest.mark.parametrize(

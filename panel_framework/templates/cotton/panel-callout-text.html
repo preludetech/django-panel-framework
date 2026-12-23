@@ -1,0 +1,27 @@
+<c-vars tone="info" role="" icon="true" />
+
+{% load panel_tags %}
+
+{% comment %}
+The text callout, for a message that sits among other values: a table cell or
+row, a row detail, a list row, a definition row, under a field, a card footer
+or beside a button. Toned text with no box and no outer margin; a second line
+wraps beside the icon. It takes no title and no list: the message is one short
+sentence, two at most.
+
+Attributes:
+  tone  error, warning, info (default) or success. Any other value renders as
+        info. success belongs only in a card footer or beside a button.
+  role  None by default, whatever the tone: an alert in every table row would
+        be announced on load. Given, it is set as it is.
+  icon  "false" drops the tone's icon, for a place that already shows one, and
+        under a field.
+
+It draws itself and does not forward to panel-callout, because a host's
+override of that may draw a box. A host restyles it through the theme's colour
+roles, or by overriding cotton/panel-callout-text.html.
+{% endcomment %}
+
+{% with known_tone=tone|callout_tone %}
+<p class="flex items-start gap-1.5 text-sm font-medium panel-tone-{{ known_tone }}" data-tone="{{ known_tone }}"{% if role %} role="{{ role }}"{% endif %} {{ attrs }}>{% if icon|flag %}<c-panel-icon :name="known_tone" class="mt-0.5 size-4 shrink-0" />{% endif %}<span class="min-w-0 wrap-anywhere">{{ slot }}</span></p>
+{% endwith %}

@@ -90,7 +90,7 @@ def test_each_fields_error_renders_inside_its_own_field() -> None:
     (error,) = root.cssselect("[role='alert']:not([data-request-error])")
     assert error.getparent() is name_field
     assert error.get("id") == "id_name_error"
-    assert error.text_content() == "This field is required."
+    assert error.text_content().strip() == "This field is required."
     # The error is the field's last line, under its help text.
     assert name_field.index(error) == len(name_field) - 1
     assert note_field.cssselect("[role='alert']") == []

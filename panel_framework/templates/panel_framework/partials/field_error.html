@@ -1,7 +1,8 @@
 {% comment %}
-A field's own error: one line under the field, the message alone. Every other
-error on a panel-framework page is a <c-panel-callout>. Context: field (a
-bound field); optional extra_class. The id is "<field id>_error", which the
-input names with aria-describedby.
+A field's own error: the message alone under the field, as a text callout with
+no icon. Context: field (a bound field); optional extra_class. One element
+carries the id "<field id>_error", which the input names with aria-describedby,
+the alert role and extra_class, so removing it by that id leaves no spacing
+behind.
 {% endcomment %}
-{% if field.errors %}<p id="{{ field.auto_id }}_error" role="alert" class="text-error {{ extra_class }}">{{ field.errors|join:" " }}</p>{% endif %}
+{% if field.errors %}<div id="{{ field.auto_id }}_error" role="alert" class="{{ extra_class }}"><c-panel-callout-text tone="error" icon="false">{{ field.errors|join:" " }}</c-panel-callout-text></div>{% endif %}
