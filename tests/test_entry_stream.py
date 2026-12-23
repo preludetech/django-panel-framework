@@ -180,36 +180,54 @@ def _row(number: int, at: datetime, side: str = "a") -> StubStreamRow:
     return StubStreamRow(number, at, f"message-{number}", side, "x")
 
 
-@pytest.mark.parametrize(
-    ("side", "shown_as"),
-    [
-        ("a", ("start", "neutral")),
-        ("b", ("end", "own")),
-        ("c", ("centre", "private")),
-    ],
-)
-def test_an_entry_carries_its_placement_and_background(
-    monkeypatch: pytest.MonkeyPatch, side: str, shown_as: tuple[str, str]
-) -> None:
+def _article_of_side(
+    monkeypatch: pytest.MonkeyPatch, side: str
+) -> lxml.html.HtmlElement:
     _set_rows(monkeypatch, [_row(1, datetime(2026, 3, 2, 9, 0, tzinfo=UTC), side)])
-
     [article] = _region().cssselect("article[data-entry]")
+    return article
 
-    assert (article.get("data-placement"), article.get("data-background")) == shown_as
+
+@pytest.mark.parametrize(
+    ("side", "placement"), [("a", "start"), ("b", "end"), ("c", "centre")]
+)
+def test_an_entry_carries_its_placement(
+    monkeypatch: pytest.MonkeyPatch, side: str, placement: str
+) -> None:
+    article = _article_of_side(monkeypatch, side)
+
+    assert article.get("data-placement") == placement
 
 
-def test_an_entry_is_on_the_start_side_and_neutral_by_default(
+@pytest.mark.parametrize(
+    ("side", "background"), [("a", "neutral"), ("b", "own"), ("c", "private")]
+)
+def test_an_entry_carries_its_background(
+    monkeypatch: pytest.MonkeyPatch, side: str, background: str
+) -> None:
+    article = _article_of_side(monkeypatch, side)
+
+    assert article.get("data-background") == background
+
+
+def test_an_entry_is_on_the_start_side_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delattr(StubStreamPanel, "get_entry_placement")
+
+    [article, *_] = _region().cssselect("article[data-entry]")
+
+    assert article.get("data-placement") == "start"
+
+
+def test_an_entry_has_a_neutral_background_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delattr(StubStreamPanel, "get_entry_background")
 
     [article, *_] = _region().cssselect("article[data-entry]")
 
-    assert (article.get("data-placement"), article.get("data-background")) == (
-        "start",
-        "neutral",
-    )
+    assert article.get("data-background") == "neutral"
 
 
 def _day_dividers(region: lxml.html.HtmlElement) -> list[tuple[str, str, str]]:
