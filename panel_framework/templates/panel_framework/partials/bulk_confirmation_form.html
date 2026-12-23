@@ -32,5 +32,5 @@ inputs.
         {% endif %}
         <input type="hidden" name="expected_count" value="{{ expected_count }}">
         <input type="hidden" name="confirmed" value="1">
-        <c-panel-button type="submit" variant="{{ action.confirm_variant }}" loading="true" loading_text="{{ action.loading_text|default:'Saving…' }}" :disabled="confirm_disabled" aria_describedby="{% if confirm_disabled_reason %}bulk-confirm-reason{% endif %}">{{ action.label }}</c-panel-button>
+        <c-panel-button type="submit" variant="{{ action.confirm_variant }}" loading="true" loading_text="{{ action.loading_text|default:'Saving…' }}" :disabled="confirm_disabled" aria_describedby="{% if confirm_disabled %}{% if confirm_disabled_reason or notice %}bulk-confirm-reason{% endif %}{% endif %}">{{ action.label }}</c-panel-button>
     </form>

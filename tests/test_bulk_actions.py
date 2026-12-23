@@ -2002,11 +2002,9 @@ def test_a_bulk_picker_form_holds_its_own_request_error_holder(
     assert not list(run_holders[0].iterancestors("form"))
 
 
-def test_a_disabled_confirm_reason_sits_under_the_picker_not_after_the_message(
+def test_a_disabled_confirm_reason_comes_directly_before_the_picker(
     mock_site_context: Site,
 ) -> None:
-    """The reason used to render after the count line, two lines below the picker."""
-
     class _Picker(forms.Form):
         cohort = forms.ChoiceField(choices=[("", "---"), ("1", "One")])
 
@@ -2016,10 +2014,8 @@ def test_a_disabled_confirm_reason_sits_under_the_picker_not_after_the_message(
         form=_Picker(),
     )
 
-    (body,) = document.cssselect("[data-modal-scroll]")
-    reason = body.cssselect("#bulk-confirm-reason")[0]
-    picker = body.cssselect("form")[0]
-    assert reason.getprevious() is picker
+    (picker,) = document.cssselect("[data-modal-scroll] form#bulk-picker")
+    assert picker.getprevious().get("id") == "bulk-confirm-reason"
 
 
 # -- a picker with nothing chosen, and a body that does not repeat its title --
@@ -2280,6 +2276,8 @@ def _confirmation(
     disabled_reason: str = "",
     error: str = "",
     status: int = 200,
+    notice: str = "",
+    form: forms.Form | None = None,
 ) -> _BulkConfirmation:
     return _BulkConfirmation(
         count=2,
@@ -2294,6 +2292,8 @@ def _confirmation(
         confirm_disabled=confirm_disabled,
         changed_count=changed_count,
         disabled_reason=disabled_reason,
+        notice=notice,
+        form=form,
     )
 
 
@@ -2426,3 +2426,143 @@ def test_nothing_to_change_is_a_warning_and_a_refused_request_an_error() -> None
     assert error.get("role") == "alert"
     assert "The request was not valid" in error.text_content()
     assert error.cssselect("[data-skip-reasons]") == []
+
+
+# -- one message, above the picker --------------------------------------------
+
+_ERROR_TEXT = "The request was not valid."
+_REASON_TEXT = "Nothing to change: all 2 selected rows will be skipped."
+_NOTICE_TEXT = "The selection changed."
+
+
+def _message_confirmation(
+    *, error: str = "", disabled_reason: str = "", notice: str = ""
+) -> lxml.html.HtmlElement:
+    return _render_confirmation_of(
+        _confirmation(
+            StubBulkAction(),
+            error=error,
+            disabled_reason=disabled_reason,
+            changed_count=0 if disabled_reason else None,
+            confirm_disabled=bool(disabled_reason),
+            notice=notice,
+            form=_PickerForm(),
+        )
+    )
+
+
+_MESSAGE_PAIRS = [
+    pytest.param(
+        {"error": _ERROR_TEXT, "disabled_reason": _REASON_TEXT},
+        _ERROR_TEXT,
+        _REASON_TEXT,
+        id="error-and-reason",
+    ),
+    pytest.param(
+        {"error": _ERROR_TEXT, "notice": _NOTICE_TEXT},
+        _ERROR_TEXT,
+        _NOTICE_TEXT,
+        id="error-and-notice",
+    ),
+    pytest.param(
+        {"disabled_reason": _REASON_TEXT, "notice": _NOTICE_TEXT},
+        _REASON_TEXT,
+        _NOTICE_TEXT,
+        id="reason-and-notice",
+    ),
+]
+
+
+@pytest.mark.parametrize(("messages", "shown", "dropped"), _MESSAGE_PAIRS)
+def test_two_messages_in_a_bulk_dialog_render_the_more_severe_alone(
+    mock_site_context: Site, messages: dict[str, str], shown: str, dropped: str
+) -> None:
+    document = _message_confirmation(**messages)
+
+    (callout,) = document.xpath(
+        "//*[@data-modal-scroll]//*[@data-panel-callout-form]"
+        "[not(ancestor-or-self::*[@hidden])]"
+    )
+    assert shown in callout.text_content()
+    assert dropped not in document.text_content()
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        pytest.param({"error": _ERROR_TEXT}, id="error"),
+        pytest.param({"disabled_reason": _REASON_TEXT}, id="reason"),
+        pytest.param({"notice": _NOTICE_TEXT}, id="notice"),
+    ],
+)
+def test_a_bulk_dialogs_message_comes_before_the_picker(
+    mock_site_context: Site, messages: dict[str, str]
+) -> None:
+    document = _message_confirmation(**messages)
+
+    (picker,) = document.cssselect("#bulk-picker")
+    assert picker.getprevious().get("id") == "bulk-confirm-reason"
+
+
+def test_the_confirms_request_error_holder_comes_first_in_a_bulk_dialog(
+    mock_site_context: Site,
+) -> None:
+    document = _message_confirmation(notice=_NOTICE_TEXT)
+
+    (body,) = document.cssselect("[data-modal-scroll]")
+    assert body[0].get("data-request-error") is not None
+    assert body[0].get("hidden") is not None
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        pytest.param({"error": _ERROR_TEXT}, id="error"),
+        pytest.param({"disabled_reason": _REASON_TEXT}, id="reason"),
+        pytest.param(
+            {"error": _ERROR_TEXT, "disabled_reason": _REASON_TEXT},
+            id="error-and-reason",
+        ),
+        pytest.param(
+            {"error": _ERROR_TEXT, "notice": _NOTICE_TEXT}, id="error-and-notice"
+        ),
+        pytest.param(
+            {"disabled_reason": _REASON_TEXT, "notice": _NOTICE_TEXT},
+            id="reason-and-notice",
+        ),
+    ],
+)
+def test_a_disabled_bulk_confirm_names_the_message_shown(
+    mock_site_context: Site, messages: dict[str, str]
+) -> None:
+    document = _message_confirmation(**messages)
+
+    submit = _confirm_button(document)
+    assert submit.get("disabled") is not None
+    assert submit.get("aria-describedby") == "bulk-confirm-reason"
+    assert len(document.cssselect("#bulk-confirm-reason")) == 1
+
+
+def test_a_bulk_confirm_disabled_with_only_a_notice_names_it(
+    mock_site_context: Site,
+) -> None:
+    """A selection that has become empty leaves nothing to confirm and no
+    reason of its own."""
+    document = _render_confirmation_of(
+        _confirmation(StubBulkAction(), confirm_disabled=True, notice=_NOTICE_TEXT)
+    )
+
+    submit = _confirm_button(document)
+    assert submit.get("disabled") is not None
+    assert submit.get("aria-describedby") == "bulk-confirm-reason"
+    (notice,) = document.cssselect("#bulk-confirm-reason")
+    assert notice.get("data-tone") == "warning"
+    assert _NOTICE_TEXT in notice.text_content()
+
+
+def test_an_enabled_bulk_confirm_names_no_message(mock_site_context: Site) -> None:
+    document = _message_confirmation(notice=_NOTICE_TEXT)
+
+    submit = _confirm_button(document)
+    assert submit.get("disabled") is None
+    assert submit.get("aria-describedby") is None

@@ -149,6 +149,38 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
     assert htmx_errors == []
 
 
+def test_a_bulk_picker_takes_a_new_choice_after_a_failed_refresh(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    host = make_stub("Host")
+    url = f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/bulk_picker"
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        dialog = _open_extend(page, url)
+        days = dialog.get_by_label("Days")
+        failure = dialog.get_by_role("alert").filter(
+            has_text="Could not show what changes. Try again."
+        )
+
+        page.route(ACTION_URL, lambda route: route.fulfill(status=500))
+        days.fill("3")
+        days.press("Tab")
+        expect(failure).to_be_visible()
+        assert_no_horizontal_overflow(page)
+
+        page.unroute(ACTION_URL)
+        days.fill("2")
+        days.press("Tab")
+        expect(dialog.get_by_role("heading", name="Extend by 2 days?")).to_be_visible()
+        expect(failure).to_be_hidden()
+        dialog.get_by_role("button", name="Cancel").click()
+        expect(dialog).to_be_hidden()
+
+
 def _change_days_while_a_refresh_is_held(page: Page, url: str) -> None:
     """Days changes while a refresh that carries the old Days is held. Once
     the refreshes settle, the title is worded from the Days on screen, the
