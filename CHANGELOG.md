@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths:
+  - cotton/panel-file-card.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `<c-panel-file-card download="true">` puts the `download` attribute on the Download link, so the browser saves the file instead of opening it.
+
 ## [0.34.0] - 2026-12-23
 
 ```yaml

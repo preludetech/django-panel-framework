@@ -26,6 +26,18 @@ def test_href_gives_a_download_button_named_after_the_file() -> None:
     )
 
 
+def test_download_puts_the_download_attribute_on_the_link() -> None:
+    [link] = _card('name="programme.pdf" href="/files/1/" download="true"').xpath(".//a")
+
+    assert link.get("download") is not None
+
+
+def test_without_download_the_link_has_no_download_attribute() -> None:
+    [link] = _card('name="programme.pdf" href="/files/1/"').xpath(".//a")
+
+    assert link.get("download") is None
+
+
 def test_without_href_the_note_stands_in_for_the_button() -> None:
     card = _card('name="programme.pdf" note="No longer available"')
 

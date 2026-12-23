@@ -1,4 +1,4 @@
-<c-vars name="" file_format="" size="" href="" note="" />
+<c-vars name="" file_format="" size="" href="" note="" download="" />
 
 {% comment %}
 File card — one file a record carries: its format, name and size, and the button
@@ -10,6 +10,8 @@ Attributes:
   size         The size in words, such as "24 KB" (default none).
   href         Where the file downloads from. Given: a Download button at the end.
                The view answers with Content-Disposition: attachment, so the page stays.
+  download     Set to any value to make the Download link carry the `download`
+               attribute, so the browser saves the file instead of navigating to it.
   note         A few words on why the file cannot be downloaded, shown under the
                name when there is no href, such as "No longer available".
 
@@ -27,5 +29,5 @@ name it wraps below, so the name is never squeezed to a few letters.
             {% if note and not href %}<p class="text-sm text-muted">{{ note }}</p>{% endif %}
         </div>
     </div>
-    {% if href %}<c-panel-button variant="secondary" size="small" icon_left="download" class="shrink-0" :href="href" aria_label="Download {{ name }}">Download</c-panel-button>{% endif %}
+    {% if href %}{% if download %}<c-panel-button variant="secondary" size="small" icon_left="download" class="shrink-0" :href="href" aria_label="Download {{ name }}" download>Download</c-panel-button>{% else %}<c-panel-button variant="secondary" size="small" icon_left="download" class="shrink-0" :href="href" aria_label="Download {{ name }}">Download</c-panel-button>{% endif %}{% endif %}
 </div>
