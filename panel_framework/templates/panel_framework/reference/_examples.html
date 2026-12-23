@@ -522,6 +522,11 @@ somewhere on the page to land.
             <div data-example="pdf"><c-panel-file-preview url="/test-panel/files/sample.pdf" name="Sample PDF" kind="pdf" /></div>
         </div>
 
+        <div id="lazy-region-default" class="space-y-3">
+            <p class="text-sm text-muted">A region that shows a skeleton, then fetches its content from <code>url</code> as soon as it loads. Without JavaScript it shows a link to <code>link_url</code>.</p>
+            <c-panel-lazy-region url="/test-panel/lazy-content/" link_url="/test-panel/lazy-content/" link_label="Open the content" />
+        </div>
+
         <div id="heading-default">
             <p class="text-sm text-muted">The heading of a section inside a panel or quick view.</p>
             <c-panel-heading>Staff</c-panel-heading>

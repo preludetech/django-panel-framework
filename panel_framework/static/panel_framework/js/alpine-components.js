@@ -2484,6 +2484,14 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Lazy region (cotton/panel-lazy-region.html)
+    Alpine.data("lazyRegion", () => ({
+        busy: "true",
+        loaded() {
+            this.busy = "false";
+        },
+    }));
+
     // Dropdown menu component (cotton/panel-dropdown-menu.html)
     Alpine.data("panelDropdownMenu", () => ({
         open: false,

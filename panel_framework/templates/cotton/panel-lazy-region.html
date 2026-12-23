@@ -1,0 +1,26 @@
+<c-vars url="" link_url="" link_label="" />
+
+{% comment %}
+A region of a dialog or page that fetches its content once it loads, for a
+body that is slow to build. It shows a skeleton and is `aria-busy` until the
+content is swapped in. `LazyBodyPanel` does the same for a whole panel; this
+is for a region that is not a panel of its own.
+
+Attributes:
+  url         Where the content is fetched from, as an HTML fragment.
+  link_url    Where a browser without JavaScript is sent instead.
+  link_label  The text of that link.
+
+The region keeps its own errors (`data-htmx-owns-errors`), so the fragment
+view answers 200 with the failure written into it. Only the region's own
+request clears `aria-busy` (`.self`), not a request from inside the content.
+{% endcomment %}
+
+<div x-data="lazyRegion" data-lazy-region data-htmx-owns-errors aria-busy="true" x-bind:aria-busy="busy"
+     hx-get="{{ url }}" hx-trigger="load" hx-target="this" hx-swap="innerHTML"
+     x-on:htmx:after-swap.self="loaded" {{ attrs }}>
+    <div data-lazy-placeholder>
+        <c-panel-skeleton lines="6" />
+        <noscript><c-panel-button variant="link" size="small" href="{{ link_url }}">{{ link_label }}</c-panel-button></noscript>
+    </div>
+</div>
