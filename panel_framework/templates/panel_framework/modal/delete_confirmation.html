@@ -22,7 +22,7 @@ is part of the body, not a message, so it stays beside a refusal.
         {% if cascade_summary %}
             <div class="space-y-1 border-l-[3px] border-error pl-3.5">
                 <p class="font-semibold panel-tone-error">This will also delete:</p>
-                <ul class="list-outside list-disc space-y-0.5 pl-4.5">
+                <ul class="ml-0 list-outside list-disc space-y-0.5 pl-4.5">
                     {% for item in cascade_summary %}
                         <li>{{ item }}</li>
                     {% endfor %}

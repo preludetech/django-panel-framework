@@ -92,6 +92,18 @@ def _check_callout_paragraphs_take_the_callout_colour(page: Page) -> None:
     host_style.evaluate("el => el.remove()")
 
 
+def _check_delete_list_keeps_its_own_indent(page: Page) -> None:
+    """A host's base list margin once pushed the delete dialog's list of what else
+    goes further in than its own padding."""
+    host_style = page.add_style_tag(
+        content="@layer base { ul { margin-left: 1.5rem; } }"
+    )
+    cascade_list = page.locator("#delete-dialog-refused [data-modal-scroll] ul")
+    margin = cascade_list.evaluate("el => getComputedStyle(el).marginLeft")
+    assert margin == "0px"
+    host_style.evaluate("el => el.remove()")
+
+
 def _check_callouts_in_a_card(page: Page) -> None:
     text_colour = page.evaluate(_RESOLVE_TEXT_COLOUR)
     for tone in ("error", "warning", "info", "success"):
@@ -209,6 +221,7 @@ def test_component_reference_flow(
 
     _check_callout_paragraphs_take_the_callout_colour(page)
     _check_callouts_in_a_card(page)
+    _check_delete_list_keeps_its_own_indent(page)
     _check_text_callouts(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
