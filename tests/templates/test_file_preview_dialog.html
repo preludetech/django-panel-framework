@@ -1,0 +1,15 @@
+{% comment %}
+A wide dialog holding a PDF preview. With `region_url` the body is a lazy
+region that fetches the preview; without it the preview is in the body.
+{% endcomment %}
+<c-modal-header>{{ name }}</c-modal-header>
+<c-modal-body data-modal-size="wide">
+    {% if region_url %}
+        <c-panel-lazy-region :url="region_url" link_url="/test-panel/files/sample.pdf" link_label="Open the file" />
+    {% else %}
+        {% include "test_file_preview.html" %}
+    {% endif %}
+</c-modal-body>
+<c-modal-footer cancel="Close" focus_cancel="true">
+    <c-panel-button-dialog variant="secondary" href="/test-panel/files/sample.pdf" download>Download</c-panel-button-dialog>
+</c-modal-footer>

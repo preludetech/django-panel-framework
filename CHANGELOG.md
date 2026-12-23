@@ -11,12 +11,13 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 
 ```yaml
 requires_migrations: false
-requires_template_review: false
+requires_template_review: true
 changed_template_paths:
   - cotton/data-table.html
   - cotton/panel-file-card.html
   - cotton/panel-file-preview.html
   - cotton/panel-lazy-region.html
+  - panel_framework/partials/modal_host.html
 requires_settings_change: false
 requires_tailwind_rebuild: true
 ```
@@ -26,7 +27,7 @@ requires_tailwind_rebuild: true
 - `<c-panel-file-card download="true">` puts the `download` attribute on the Download link, so the browser saves the file instead of opening it.
 - `<c-panel-file-card preview_url="...">` turns the format, name and size into one link that opens the file in the shared dialog; Download stays a separate button.
 - `<c-panel-file-preview url name kind="image">` shows a file in a dialog body, with a notice and no new-tab link when the image cannot load.
-- `<c-panel-file-preview kind="pdf">` frames a PDF in the browser's own viewer, and shows the same notice when the browser has no viewer.
+- `<c-panel-file-preview kind="pdf">` frames a PDF in the browser's own viewer, and shows the same notice when the browser has no viewer. In the shared dialog the frame shrinks to keep the controls under it in view.
 - `<c-panel-lazy-region url link_url link_label>` fills a region of a dialog or page from a fragment once it loads, with a skeleton and `aria-busy` until then, and a notice when the fragment cannot be fetched.
 
 ### Fixed

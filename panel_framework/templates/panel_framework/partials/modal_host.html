@@ -62,6 +62,41 @@ editing" brings the form back with everything typed into it.
         scrollbar-gutter: stable;
         overflow-x: hidden;
     }
+    /* A PDF frame keeps its preferred height until the dialog runs out of
+     * room, then it alone shrinks, so the controls under it stay in view. The
+     * wrappers between the body and the preview (a lazy region, the preview's
+     * root) give up their boxes, which makes the frame's holder a flex item of
+     * the body: nested flex boxes would not pass its minimum height up, and a
+     * very short window has to scroll the body rather than squash the frame or
+     * overlap what follows it. */
+    #app-modal [data-modal-scroll]:has([data-file-preview="pdf"]) {
+        display: flex;
+        flex-direction: column;
+    }
+    #app-modal [data-modal-scroll] :has([data-file-preview="pdf"]):not([hidden]),
+    #app-modal [data-modal-scroll] [data-file-preview="pdf"]:not([hidden]) {
+        display: contents;
+    }
+    #app-modal [data-modal-scroll]:has([data-file-preview="pdf"]) > *,
+    #app-modal [data-modal-scroll]:has([data-file-preview="pdf"])::after,
+    #app-modal [data-modal-scroll] :has([data-file-preview="pdf"]) > *,
+    #app-modal [data-modal-scroll] [data-file-preview="pdf"] > * {
+        flex-shrink: 0;
+    }
+    /* A link stretched across the column would be clickable along its row. */
+    #app-modal [data-modal-scroll] [data-file-preview="pdf"] > a {
+        align-self: flex-start;
+    }
+    #app-modal [data-modal-scroll] [data-file-preview="pdf"] > [data-file-preview-frame]:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 1;
+        min-height: 12rem;
+    }
+    #app-modal [data-modal-scroll] [data-file-preview-frame] > iframe {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
     /* Opened by the server (a bulk confirmation with JavaScript off), the
      * dialog is not modal, so it gets no ::backdrop and no fixed position
      * from the UA: both are drawn here, the scrim as an outline, since the

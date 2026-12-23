@@ -14,7 +14,8 @@ address only when the browser reports a viewer (`navigator.pdfViewerEnabled`),
 because a browser without one would download the file instead. The frame has no
 `sandbox` attribute: a sandboxed frame loses the viewer in some browsers. A
 wrapper carries the hidden binding because Alpine's CSP build refuses
-expressions on an iframe element.
+expressions on an iframe element. The frame's height here is the preferred one:
+in the shared dialog it shrinks to keep the controls in view (modal_host.html).
 
 When the browser cannot show the file, a callout says so and the "Open in new
 tab" link goes, so the dialog never sits blank. `hidden` is enforced with
