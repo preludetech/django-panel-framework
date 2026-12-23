@@ -1,0 +1,34 @@
+{% comment %}
+The part of an entry stream that a filter or "Load older" replaces: the
+toolbar, the scrolling box and the count. The root element carries region_id,
+which is the panel's region id.
+
+The box is a reversed flex column around one child in normal order, which opens
+it at its end in CSS alone, so it does so with JavaScript off too.
+{% endcomment %}
+<div id="{{ region_id }}" data-entry-stream{% if panel.poll_marker %} data-poll-marker="{{ panel.poll_marker }}"{% endif %} class="min-w-0">
+    {% include "panel_framework/partials/table_toolbar.html" %}
+    {% if entries %}
+        <div data-entry-stream-box role="region" aria-label="{{ title }}" tabindex="0" class="flex flex-col-reverse overflow-y-auto max-h-[max(24rem,var(--entry-stream-height,75vh))]">
+            <div class="flex min-w-0 flex-col gap-3 px-4 py-3 sm:px-6">
+                {% if older_changes %}{% include "panel_framework/partials/load_older.html" %}{% endif %}
+                <ol class="ml-0 flex list-none flex-col gap-3">
+                    {% for entry in entries %}
+                        <li>
+                            <article id="{{ entry.id }}" data-entry aria-label="{{ entry.label }}" class="min-w-0 wrap-anywhere">
+                                {% include entry_template_name with object=entry.object %}
+                            </article>
+                        </li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+    {% elif empty_state_template_name %}
+        {% include empty_state_template_name %}
+    {% else %}
+        <c-panel-empty-state message="{{ empty_message }}" />
+    {% endif %}
+    {% if entry_count %}
+        <div class="px-4 py-3 sm:px-6">{% include "panel_framework/partials/entry_count.html" %}</div>
+    {% endif %}
+</div>

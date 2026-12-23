@@ -22,6 +22,7 @@ __all__ = [
     "BadgeColumn",
     "Column",
     "DataTable",
+    "EntryStream",
     "ExportColumn",
     "RelatedListColumn",
     "TableQuery",
@@ -734,6 +735,17 @@ class DataTable:
             ),
             "reset_changes": reset_changes,
         }
+
+
+class EntryStream(DataTable):
+    """The rows of an entry stream (`EntryStreamPanel`). A stream draws each
+    row through one template, so it has no columns. It takes its filters,
+    noun, page size, empty messages and each entry's accessible name
+    (`get_row_label`) from here."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return []
 
 
 def _lazy_label(table: type[DataTable], row: object) -> SimpleLazyObject:

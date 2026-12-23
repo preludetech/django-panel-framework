@@ -27,6 +27,7 @@ from tests.stub_panels import (
     COUNTED_CONFIG,
     POLL_CONFIG,
     REORDER_CONFIG,
+    STREAM_CONFIG,
     STUB_CONFIG,
     TABBED_CONFIG,
     creator_workspace_create_form,
@@ -93,6 +94,20 @@ def _poll_view(
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:poll",
+    )
+
+
+def _stream_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    """The stub entry stream behind a login."""
+    if not request.user.is_authenticated:
+        return redirect("/test-panel/login/")
+    return panel_framework_view(
+        config=STREAM_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:stream",
     )
 
 
@@ -359,6 +374,7 @@ urlpatterns = [
     re_path(r"^tabbed/(?P<path_string>.*)$", _tabbed_view, name="tabbed"),
     re_path(r"^reorder/(?P<path_string>.*)$", _reorder_view, name="reorder"),
     re_path(r"^poll/(?P<path_string>.*)$", _poll_view, name="poll"),
+    re_path(r"^stream/(?P<path_string>.*)$", _stream_view, name="stream"),
     re_path(r"^counted/(?P<path_string>.*)$", _counted_view, name="counted"),
     path("counted-count/", _count_view, name="counted_count"),
     re_path(

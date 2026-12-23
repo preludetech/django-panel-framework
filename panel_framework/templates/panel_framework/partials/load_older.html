@@ -1,0 +1,6 @@
+{% comment %}
+The link above the oldest entry of an entry stream. `older_changes` widens the
+address by at least a page, so following it works with JavaScript off.
+{% endcomment %}
+{% querystring request.GET older_changes as older_qs %}
+<c-panel-button variant="secondary" size="small" class="self-center" href="{{ page_url }}{{ older_qs }}" hx-get="{{ base_url }}{{ older_qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" data-entry-stream-older>Load older</c-panel-button>

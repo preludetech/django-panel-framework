@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar, cast, overload
 
 from django import forms
@@ -67,6 +68,7 @@ from panel_framework.panels import (
     EditableListPanel,
     EditableListSummary,
     EditorLayout,
+    EntryStreamPanel,
     FormPanel,
     Panel,
     PanelStack,
@@ -75,7 +77,7 @@ from panel_framework.panels import (
 )
 from panel_framework.quick_view import QuickView
 from panel_framework.scoping import ScopeDenied
-from panel_framework.tables import Column, DataTable, ExportColumn
+from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
@@ -2205,3 +2207,77 @@ REORDER_CONFIG = [
         ],
     )
 ]
+
+
+@dataclass(frozen=True)
+class StubStreamRow:
+    """One entry of the stub stream."""
+
+    pk: int | str
+    at: datetime
+    name: str
+    side: str
+    text: str
+
+
+def make_stream_rows(count: int, text: str = "Hello") -> list[StubStreamRow]:
+    """`count` rows a minute apart, "message-0" the oldest, sides alternating."""
+    start = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
+    return [
+        StubStreamRow(
+            pk=number,
+            at=start + timedelta(minutes=number),
+            name=f"message-{number}",
+            side="a" if number % 2 == 0 else "b",
+            text=text,
+        )
+        for number in range(count)
+    ]
+
+
+class StubEntryStream(EntryStream):
+    page_size = 3
+    noun = "stub messages"
+    noun_singular = "stub message"
+    empty_message = "No stub messages yet."
+    empty_no_results = "No stub messages match."
+
+    @classmethod
+    def get_filters(cls) -> list[TableFilter]:
+        return [
+            ChoiceFilter(
+                "side",
+                "Side",
+                choices=[("a", "Side A"), ("b", "Side B"), ("c", "Side C")],
+                always_shown=True,
+            )
+        ]
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        entry = cast(StubStreamRow, row)
+        return f"{entry.name} at {entry.at:%H:%M}"
+
+
+class StubStreamPanel(EntryStreamPanel):
+    title = "Stream"
+    data_table = StubEntryStream
+    table_key = "stream"
+    header_template_name = "panel_framework/test_table_header.html"
+    entry_template_name = "panel_framework/test_stream_entry.html"
+    #: In any order; a test replaces the list to change what shows.
+    rows: list[StubStreamRow] = make_stream_rows(8)
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        sides = self.table_query.filters.get("side", [])
+        rows = [row for row in self.rows if not sides or row.side in sides]
+        return sorted(rows, key=lambda row: row.at, reverse=True)
+
+
+class StubStreamConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "stub-stream"
+    menu_label = "Stub stream"
+    panel = StubStreamPanel
+
+
+STREAM_CONFIG = [NavGroup("Stream", [StubStreamConfig])]

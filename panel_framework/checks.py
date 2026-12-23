@@ -24,6 +24,7 @@ from panel_framework.panels import (
     DataTablePanel,
     EditableListPanel,
     EditorLayout,
+    EntryStreamPanel,
     Panel,
 )
 from panel_framework.tables import DataTable, filter_key_message, is_valid_filter_key
@@ -363,6 +364,11 @@ def poll_seconds_errors(
     ]
 
 
+#: The framework's own table panels, which declare no `table_key` or
+#: `data_table`: a subclass or the request binds them.
+_UNBOUND_TABLE_PANELS = (DataTablePanel, ListViewPanel, EntryStreamPanel)
+
+
 def table_key_errors(cls: type) -> list[CheckMessage]:
     """Validate `table_key` on one `DataTablePanel` or `ListViewConfig`
     subclass, and — for a container — that its descendant `DataTablePanel`s
@@ -370,18 +376,16 @@ def table_key_errors(cls: type) -> list[CheckMessage]:
 
     Called once per class `check_panels` finds, so a `DataTablePanel` and a
     `ListViewConfig` are each checked on their own terms: a `DataTablePanel`
-    always needs one (`ListViewPanel` is the sole exemption, since its key
-    comes from the `ListViewConfig` it binds to at request time), while a
+    always needs one (the framework's own, `_UNBOUND_TABLE_PANELS`, excepted;
+    `ListViewPanel`'s key comes from the `ListViewConfig` it binds to at request
+    time), while a
     `ListViewConfig` needs one only when it declares `list_view`.
     """
     errors: list[CheckMessage] = []
     if issubclass(cls, ListViewConfig) and cls.list_view is not None:
         errors.extend(_check_table_key_format(cls, getattr(cls, "table_key", None)))
     if issubclass(cls, Panel):
-        if issubclass(cls, DataTablePanel) and cls not in (
-            DataTablePanel,
-            ListViewPanel,
-        ):
+        if issubclass(cls, DataTablePanel) and cls not in _UNBOUND_TABLE_PANELS:
             errors.extend(_check_table_key_format(cls, getattr(cls, "table_key", None)))
         if cls.children:
             errors.extend(_check_no_duplicate_table_keys(cls))
@@ -447,14 +451,13 @@ def _check_no_duplicate_table_keys(panel_class: type[Panel]) -> list[CheckMessag
 def _reachable_data_table(cls: type) -> type[DataTable] | None:
     """The `DataTable` `cls` binds, if any: a `ListViewConfig`'s `list_view`
     or a `DataTablePanel`'s `data_table`. `None` for every other class, and
-    for the two `DataTablePanel`s that bind theirs at request time rather
-    than declaring one."""
+    for the `DataTablePanel`s that declare none of their own."""
     if issubclass(cls, ListViewConfig) and cls.list_view is not None:
         return cls.list_view
     if (
         issubclass(cls, Panel)
         and issubclass(cls, DataTablePanel)
-        and cls not in (DataTablePanel, ListViewPanel)
+        and cls not in _UNBOUND_TABLE_PANELS
     ):
         return getattr(cls, "data_table", None)
     return None

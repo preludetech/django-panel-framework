@@ -39,6 +39,7 @@ from panel_framework.panels import (
     DataTablePanel,
     EditableListPanel,
     EditorLayout,
+    EntryStreamPanel,
     Panel,
     PanelStack,
 )
@@ -151,6 +152,20 @@ def test_missing_table_key_raises_e004() -> None:
     assert len(errors) == 1
     assert errors[0].id == "panel_framework.E004"
     assert errors[0].obj is NoKeyTablePanel
+
+
+def test_the_abstract_entry_stream_panel_raises_no_error() -> None:
+    assert table_key_errors(EntryStreamPanel) == []
+    assert filter_key_errors(EntryStreamPanel) == []
+
+
+def test_an_entry_stream_panel_without_table_key_raises_e004() -> None:
+    class NoKeyStreamPanel(EntryStreamPanel):
+        pass
+
+    errors = table_key_errors(NoKeyStreamPanel)
+
+    assert [error.id for error in errors] == ["panel_framework.E004"]
 
 
 def test_list_view_config_without_table_key_raises_e004() -> None:

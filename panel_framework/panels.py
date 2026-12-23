@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import math
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Literal, TypedDict, cast
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django import forms
 from django.core.exceptions import ImproperlyConfigured
-from django.core.paginator import Page
+from django.core.paginator import Page, Paginator
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest
 
@@ -42,17 +43,19 @@ from panel_framework.field_display import (
     lookup_field,
 )
 from panel_framework.row_keys import row_key_of
-from panel_framework.tables import DataTable, TableQuery
+from panel_framework.tables import DataTable, EntryStream, TableQuery
 
 __all__ = [
     "DataTablePanel",
     "EditableListPanel",
     "EditableListSummary",
     "EditorLayout",
+    "EntryStreamPanel",
     "FormPanel",
     "InstanceDetailsPanel",
     "Panel",
     "PanelStack",
+    "StreamEntry",
     "TabCount",
     "TabSet",
     "entry_count_text",
@@ -840,6 +843,104 @@ class DataTablePanel(Panel):
             and not query.search
             and self.get_queryset(self.request).exists()
         )
+        return context
+
+
+@dataclass(frozen=True)
+class StreamEntry:
+    """One entry as the stream's template reads it."""
+
+    object: object
+    #: The element id, built from the row key, so it survives a swap however
+    #: many entries join the stream around it.
+    id: str
+    #: The entry's accessible name.
+    label: str
+
+
+class EntryStreamPanel(DataTablePanel):
+    """A sequence of rows shown as entries in time order, the oldest at the
+    top, in a scrolling box that opens at its end.
+
+    `get_row_sequence()` returns the rows newest first, and each needs a row
+    key (`row_key_of`). The page number in the address says how many pages of
+    the newest entries show together, so "Load older" widens what is on screen
+    and every later request of the same address renders all of it.
+    """
+
+    template_name = "panel_framework/panels/entry_stream.html"
+    region_template_name = "panel_framework/panels/entry_stream_region.html"
+    data_table: type[EntryStream]
+    #: One entry's content, rendered with the row as `object`.
+    entry_template_name: str
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        raise NotImplementedError
+
+    @property
+    def _pages_asked(self) -> int:
+        try:
+            return max(int(self.table_query.page), 1)
+        except ValueError:
+            return 1
+
+    def _shown_rows(self, sequence: Sequence[object]) -> list[object]:
+        """The rows on screen, newest first: the pages the address asks for."""
+        asked = min(self._pages_asked * self.data_table.get_page_size(), len(sequence))
+        return list(sequence[:asked])
+
+    @cached_property
+    def _page_obj(self) -> Page:
+        """Every row on screen, as page 1 of a paginator whose page size is the
+        number shown. The inherited poll marker then covers each of them, the
+        paginator's count is the total and `has_next()` means older rows exist."""
+        sequence = cast(Sequence[object], self._narrowed[1])
+        rows = self._shown_rows(sequence)
+        return Page(rows, 1, Paginator(sequence, max(len(rows), 1)))
+
+    def entry_count(self, request: HttpRequest, page_obj: Page) -> str:
+        """How many of the newest entries show while older ones exist, else how
+        many there are. Empty for an empty stream."""
+        total = page_obj.paginator.count
+        if total == 0:
+            return ""
+        if page_obj.has_next():
+            return (
+                f"Showing the newest {len(page_obj.object_list)} of {total} "
+                f"{self.noun(request)}"
+            )
+        return count_phrase(total, self.noun_singular(request), self.noun(request))
+
+    def _entry(self, row: object) -> StreamEntry:
+        key = row_key_of(row)
+        if not key:
+            raise ImproperlyConfigured(
+                f"{type(self).__name__} returns a row with no row key, so its "
+                "entry would have no id. Give the row a `pk`."
+            )
+        return StreamEntry(
+            object=row,
+            id=f"{self.region_id}-entry-{quote(key, safe=':.')}",
+            label=self.data_table.get_row_label(row),
+        )
+
+    def _older_changes(self) -> dict[str, object] | None:
+        """The query changes "Load older" links to: at least one page more than
+        is showing, or all that is left. None when everything shows."""
+        shown, total = len(self._page_obj.object_list), self._page_obj.paginator.count
+        if shown >= total:
+            return None
+        size = self.data_table.get_page_size()
+        older_page = min(math.ceil((shown + size) / size), math.ceil(total / size))
+        return self.table_query.page_changes(older_page)
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context["entries"] = [
+            self._entry(row) for row in reversed(self._page_obj.object_list)
+        ]
+        context["entry_template_name"] = self.entry_template_name
+        context["older_changes"] = self._older_changes()
         return context
 
 
