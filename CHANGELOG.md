@@ -13,6 +13,7 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 requires_migrations: false
 requires_template_review: false
 changed_template_paths:
+  - cotton/data-table.html
   - cotton/panel-file-card.html
   - cotton/panel-file-preview.html
   - cotton/panel-lazy-region.html
@@ -31,6 +32,7 @@ requires_tailwind_rebuild: true
 ### Fixed
 
 - With JavaScript off, a data table's row details show, in the table and on the narrow cards. They stayed hidden with no toggle to open them. A host with its own Tailwind build rebuilds it.
+- In a wide data table, an open row detail has the same space above its content as below it. A bordered card or photo shown first lay on the divider under its row.
 
 ## [0.34.0] - 2026-12-23
 

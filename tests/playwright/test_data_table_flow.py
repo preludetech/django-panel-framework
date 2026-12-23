@@ -1162,6 +1162,13 @@ def test_data_table_row_expansion_flow(
     expect(first_detail).to_be_visible()
     expect(first).to_have_attribute("aria-expanded", "true")
 
+    # The detail keeps as much space above it, under the row's divider, as below.
+    detail_cell = table.locator("tr[data-row-detail]:not([hidden]) > td").last
+    bottom_space = detail_cell.evaluate("cell => getComputedStyle(cell).paddingBottom")
+    expect(detail_cell, "table: row detail touches the divider above").to_have_css(
+        "padding-top", bottom_space
+    )
+
     # A second row opens without closing the first.
     second.click()
     expect(second_detail).to_be_visible()

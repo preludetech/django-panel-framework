@@ -212,7 +212,7 @@
                                 <tr hidden data-row-detail id="{{ region_id }}-detail-{{ forloop.counter }}">
                                     {% if bulk_actions %}<td></td>{% endif %}
                                     <td></td>
-                                    <td colspan="{% if bulk_actions %}{{ table_colspan|add:-2 }}{% else %}{{ table_colspan|add:-1 }}{% endif %}" class="pt-0">
+                                    <td colspan="{% if bulk_actions %}{{ table_colspan|add:-2 }}{% else %}{{ table_colspan|add:-1 }}{% endif %}">
                                         {% include row_detail_template_name with object=row.object %}
                                     </td>
                                 </tr>
