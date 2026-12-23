@@ -13,6 +13,7 @@ import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, Request, expect
 
 from django.contrib.sites.models import Site
+from django.urls import reverse
 
 from tests.helpers import make_stub
 from tests.playwright.helpers import (
@@ -156,7 +157,11 @@ def test_a_bulk_picker_takes_a_new_choice_after_a_failed_refresh(
     mock_site_context: None,
 ) -> None:
     host = make_stub("Host")
-    url = f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/bulk_picker"
+    path = reverse(
+        "panel_framework_test:framework",
+        kwargs={"path_string": f"stubs/{host.pk}/__tabs/bulk_picker"},
+    )
+    url = f"{live_server.url}{path}"
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
