@@ -42,6 +42,18 @@
         @apply pr-3;
         background-image: none;
     }
+
+    /* A row detail ships `hidden` and only rowDetail opens it, so with
+     * scripting off every detail shows. !important in this layer because the
+     * reset's `[hidden]` rule is !important here too. */
+    @media (scripting: none) {
+        tr[data-row-detail][hidden] {
+            display: table-row !important;
+        }
+        div[data-row-detail][hidden] {
+            display: block !important;
+        }
+    }
 }
 
 @layer components {

@@ -17,7 +17,7 @@ changed_template_paths:
   - cotton/panel-file-preview.html
   - cotton/panel-lazy-region.html
 requires_settings_change: false
-requires_tailwind_rebuild: false
+requires_tailwind_rebuild: true
 ```
 
 ### Added
@@ -27,6 +27,10 @@ requires_tailwind_rebuild: false
 - `<c-panel-file-preview url name kind="image">` shows a file in a dialog body, with a notice and no new-tab link when the image cannot load.
 - `<c-panel-file-preview kind="pdf">` frames a PDF in the browser's own viewer, and shows the same notice when the browser has no viewer.
 - `<c-panel-lazy-region url link_url link_label>` fills a region of a dialog or page from a fragment once it loads, with a skeleton and `aria-busy` until then, and a notice when the fragment cannot be fetched.
+
+### Fixed
+
+- With JavaScript off, a data table's row details show, in the table and on the narrow cards. They stayed hidden with no toggle to open them. A host with its own Tailwind build rebuilds it.
 
 ## [0.34.0] - 2026-12-23
 

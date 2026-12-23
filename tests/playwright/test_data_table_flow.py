@@ -1105,6 +1105,34 @@ def test_row_dialog_without_javascript_flow(
     assert not StubModel.objects.filter(name="row-01").exists()
 
 
+def _check_row_detail_shows_without_javascript(
+    browser: Browser | None, detail_url: str
+) -> None:
+    """With JavaScript off no toggle can open a row detail, so every one shows.
+
+    They used to stay hidden, in the table and on the phone cards alike.
+    """
+    assert browser is not None
+    with _no_js_page(browser, viewport=QA_VIEWPORTS[2]) as no_js_page:
+        no_js_page.goto(detail_url)
+        table = no_js_page.locator("#detail-table table")
+        expect(
+            table.get_by_text("Detail for row-00"),
+            "table: row detail hidden with JavaScript off",
+        ).to_be_visible()
+        # A detail row stays a table row, spanning the columns under its row.
+        expect(
+            table.locator("tr[data-row-detail]").first,
+            "table: detail row lost its table layout",
+        ).to_have_css("display", "table-row")
+
+        no_js_page.set_viewport_size(_PHONE_VIEWPORT)
+        expect(
+            no_js_page.locator("#detail-table ul").get_by_text("Detail for row-00"),
+            "phone card: row detail hidden with JavaScript off",
+        ).to_be_visible()
+
+
 def test_data_table_row_expansion_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -1114,7 +1142,8 @@ def test_data_table_row_expansion_flow(
     """Row detail and group rows on one stub.
 
     Proves a row detail opens and closes by mouse and keyboard, closes again
-    when a page is fetched and toggles on a phone card, then that group rows
+    when a page is fetched, toggles on a phone card and shows with JavaScript
+    off, then that group rows
     hide and show their descendants by mouse and keyboard, compact rows are
     level, and the tables overflow at no width.
     """
@@ -1171,6 +1200,8 @@ def test_data_table_row_expansion_flow(
     card_toggle.click()
     expect(card_detail).to_be_hidden()
     expect(card_toggle).to_have_attribute("aria-expanded", "false")
+
+    _check_row_detail_shows_without_javascript(page.context.browser, detail_url)
 
     page.set_viewport_size(QA_VIEWPORTS[2])
     page.goto(
