@@ -26,7 +26,7 @@ requires_tailwind_rebuild: false
 - `<c-panel-file-card preview_url="...">` turns the format, name and size into one link that opens the file in the shared dialog; Download stays a separate button.
 - `<c-panel-file-preview url name kind="image">` shows a file in a dialog body, with a notice and no new-tab link when the image cannot load.
 - `<c-panel-file-preview kind="pdf">` frames a PDF in the browser's own viewer, and shows the same notice when the browser has no viewer.
-- `<c-panel-lazy-region url link_url link_label>` fills a region of a dialog or page from a fragment once it loads, with a skeleton and `aria-busy` until then.
+- `<c-panel-lazy-region url link_url link_label>` fills a region of a dialog or page from a fragment once it loads, with a skeleton and `aria-busy` until then, and a notice when the fragment cannot be fetched.
 
 ## [0.34.0] - 2026-12-23
 

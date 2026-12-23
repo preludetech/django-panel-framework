@@ -49,3 +49,29 @@ def test_the_noscript_link_goes_to_the_page() -> None:
     [noscript] = _region().xpath(".//noscript")
 
     assert 'href="/page/"' in lxml.html.tostring(noscript).decode()
+
+
+def test_the_region_goes_to_its_failed_state_on_each_kind_of_failed_request() -> None:
+    region = _region()
+
+    assert (
+        region.get("x-on:htmx:response-error.self"),
+        region.get("x-on:htmx:send-error.self"),
+        region.get("x-on:htmx:timeout.self"),
+    ) == ("fail", "fail", "fail")
+
+
+def test_the_placeholder_is_hidden_once_the_region_has_failed() -> None:
+    [placeholder] = _region().xpath(".//*[@data-lazy-placeholder]")
+
+    assert placeholder.get("x-bind:hidden") == "failed"
+
+
+def test_the_failure_notice_is_an_error_callout_hidden_until_the_region_fails() -> None:
+    [notice] = _region().xpath(".//*[@data-lazy-failure]")
+
+    assert (notice.get("role"), notice.get("hidden"), notice.get("x-bind:hidden")) == (
+        "alert",
+        "",
+        "working",
+    )

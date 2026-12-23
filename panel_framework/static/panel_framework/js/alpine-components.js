@@ -2487,7 +2487,15 @@ document.addEventListener("alpine:init", () => {
     // Lazy region (cotton/panel-lazy-region.html)
     Alpine.data("lazyRegion", () => ({
         busy: "true",
+        failed: false,
+        get working() {
+            return !this.failed;
+        },
         loaded() {
+            this.busy = "false";
+        },
+        fail() {
+            this.failed = true;
             this.busy = "false";
         },
     }));
