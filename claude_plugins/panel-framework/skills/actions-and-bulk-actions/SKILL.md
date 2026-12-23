@@ -46,6 +46,12 @@ denied POST answers 403 and `perform` never runs. Its trigger is
 action URL: its query string carries the row parameter, which `get_row_object` reads on a POST
 when the body has none.
 
+A panel-level `PostOnClickAction` (`renders_in_footer = True`, `renders_in_header = True` for the
+page header) has no row: its trigger is `partials/post_trigger.html`, a small button that posts
+to `action_url` and shows a refusal dialog in the app modal. Override `handle_submit` to answer
+with `refusal_response` or `changed_response`. A `PanelAction` that posts without a form names the
+same partial as its `trigger_template_name`.
+
 ### The confirm dialog
 
 `ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the

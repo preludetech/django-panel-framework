@@ -395,6 +395,10 @@ class ListTab:
     table_key: str
     actions: Callable[[HttpRequest], list[PanelAction]] = _no_actions
     refresh_events: tuple[str, ...] = ()
+    #: The one model this tab's table covers, on a section whose `models`
+    #: lists several. The rows then come from the tab's own `list_view`
+    #: queryset instead of the section's mixed row sequence.
+    model: type[Model] | None = None
     intro_template_name: str | None = None
     row_sequence: Callable[[HttpRequest], Sequence[object]] | None = None
     bulk_actions: Callable[[HttpRequest], list[BulkAction]] | None = None
@@ -629,7 +633,7 @@ class ListViewPanel(DataTablePanel):
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object] | None:
         if self.tab is not None and self.tab.row_sequence is not None:
             return self.tab.row_sequence(request)
-        if not self.config.models:
+        if not self.config.models or (self.tab is not None and self.tab.model):
             return None
         rows = self.config.get_row_sequence(request)
         if rows is None:

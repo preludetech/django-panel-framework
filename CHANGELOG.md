@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `ListTab.model`: the one model a tab's table covers, on a section whose `models` lists several. The tab's rows come from its own `list_view` queryset, with search, filters and paging, instead of the section's mixed rows.
+- `PostOnClickAction` draws a header trigger when `renders_in_footer` and `renders_in_header` are both True: `panel_framework/partials/post_trigger.html`, a button that posts to the action and shows a refusal in the modal. Row use is unchanged, and any `PanelAction` may name the partial as its `trigger_template_name`.
+
 ## [0.35.0] - 2026-12-23
 
 ```yaml

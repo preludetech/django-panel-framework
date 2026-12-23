@@ -412,10 +412,15 @@ class PostOnClickAction(PanelAction):
     which posts to the row URL (its query string names the row through
     `row_param`) and swaps nothing. There is no template,
     so a GET answers 405.
+
+    A panel-level one (`renders_in_footer` True, with `renders_in_header`
+    for the page header) renders `post_trigger.html` instead: a button that
+    posts to the action and shows a refusal in the modal.
     """
 
     renders_in_footer = False
     template_name = None
+    trigger_template_name = "panel_framework/partials/post_trigger.html"
 
     def perform(self, ctx: PanelContext) -> Model | None:
         """Do the action's work and return the row it changed, if any."""

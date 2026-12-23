@@ -637,6 +637,11 @@ trigger is `<c-panel-button-table-cell url="..." post="true" label="..." />`, wi
 `row_action_url`: it posts on click and swaps nothing, and the row parameter travels in the
 URL's query string, which `get_row_object` reads on a POST.
 
+A panel-level `PostOnClickAction` (`renders_in_footer = True`, plus `renders_in_header = True` for
+the page header) renders `panel_framework/partials/post_trigger.html`: a small button that posts
+to the action's URL and shows a refusal dialog in the app modal. A `PanelAction` that posts
+without a form can name the same partial as its `trigger_template_name`.
+
 `ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the
 hooks `get_title` and `get_confirm_context`. `refusal_response(ctx, *, title, message,
 status=422)` renders a refusal and `ConfirmAction.refuse` calls it. `DeleteAction` extends it, and
@@ -1013,6 +1018,7 @@ A `ListViewConfig` whose `get_tabs(request)` returns `ListTab`s shows one table 
 | `row_sequence` | a callable from the request to the tab's rows, when they are computed rather than a queryset; the tab's table is then a sequence table (no search, sort, export or bulk actions; `noun` and `noun_singular` set) |
 | `bulk_actions` | a callable from the request to the tab's bulk actions, used instead of the section's `get_bulk_actions`; `None` (the default) keeps the section's |
 | `intro_template_name` | a template shown inside the tab's card, above its toolbar, in place of the section's `intro_template_name`; it renders with the section's `get_intro_context`. `None` keeps the section's intro |
+| `model` | on a section whose `models` lists several, the one model this tab's table covers: its rows come from the tab's own `list_view` queryset, with search, filters and paging, not from the section's mixed rows. Without it the tab keeps the mixed rows |
 
 The first tab is served at the section's own URL and the others at `<section>/__tab/<name>`; an
 unknown name is a 404, and so is `__tab` on a section without tabs. The tab row sits at the foot
