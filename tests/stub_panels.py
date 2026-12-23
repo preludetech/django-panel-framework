@@ -2220,9 +2220,13 @@ class StubStreamRow:
     name: str
     side: str
     text: str
+    #: A longer version of the text, which starts closed; "" when there is none.
+    more: str = ""
 
 
-def make_stream_rows(count: int, text: str = "Hello") -> list[StubStreamRow]:
+def make_stream_rows(
+    count: int, text: str = "Hello", more: str = ""
+) -> list[StubStreamRow]:
     """`count` rows a minute apart, "message-0" the oldest, sides alternating."""
     start = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
     return [
@@ -2232,6 +2236,7 @@ def make_stream_rows(count: int, text: str = "Hello") -> list[StubStreamRow]:
             name=f"message-{number}",
             side="a" if number % 2 == 0 else "b",
             text=text,
+            more=more,
         )
         for number in range(count)
     ]

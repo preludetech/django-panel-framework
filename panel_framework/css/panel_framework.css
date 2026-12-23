@@ -54,6 +54,18 @@
             display: block !important;
         }
     }
+
+    /* An entry's full version ships `hidden` and only entryStream opens it, so
+     * with scripting off it shows in place of the short one, with no toggle. */
+    @media (scripting: none) {
+        [data-entry-full][hidden] {
+            display: block !important;
+        }
+        [data-entry-toggle],
+        [data-entry]:has([data-entry-full]) [data-entry-short] {
+            display: none !important;
+        }
+    }
 }
 
 @layer components {

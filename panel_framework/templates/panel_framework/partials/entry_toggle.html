@@ -1,0 +1,8 @@
+{% comment %}
+The "Show more" button of an entry stream's entry. An entry template marks its
+short version with data-entry-short and its full one with "data-entry-full
+hidden", and includes this when it has a full version. Context: label (the
+entry's label), which completes the button's accessible name so that it says
+which entry it opens.
+{% endcomment %}
+<c-panel-button variant="link" size="small" class="self-start" x-on:click="toggleEntry" aria-expanded="false" data-entry-toggle><span data-entry-toggle-label data-collapsed-text="Show more" data-expanded-text="Show less">Show more</span> <span class="sr-only">{{ label }}</span></c-panel-button>

@@ -2744,6 +2744,33 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // An entry stream (panels/_entry_stream_base.html). "Show more"
+    // (partials/entry_toggle.html) switches an entry between its short and full
+    // parts. The box measures its scroll position from its end, so the box is
+    // scrolled by as far as the entry's top moved, or the entry would jump up
+    // as it grows.
+    Alpine.data("entryStream", () => ({
+        toggleEntry(event) {
+            const button = event.currentTarget;
+            const entry = button.closest("[data-entry]");
+            const box = button.closest("[data-entry-stream-box]");
+            const opening = button.getAttribute("aria-expanded") !== "true";
+            const top = entry.getBoundingClientRect().top;
+            for (const part of entry.querySelectorAll("[data-entry-full]")) {
+                part.hidden = !opening;
+            }
+            for (const part of entry.querySelectorAll("[data-entry-short]")) {
+                part.hidden = opening;
+            }
+            button.setAttribute("aria-expanded", String(opening));
+            const words = button.querySelector("[data-entry-toggle-label]");
+            words.textContent = opening
+                ? words.dataset.expandedText
+                : words.dataset.collapsedText;
+            box.scrollTop += entry.getBoundingClientRect().top - top;
+        },
+    }));
+
     // The groups a reader toggled, by table region id and then row id, kept
     // until the page is left, so a refresh of the region does not close what
     // they opened. Only toggled rows are kept: the rest follow the table's own

@@ -1,3 +1,9 @@
 {% comment %}One entry of the stub stream. `object` is a StubStreamRow.{% endcomment %}
 <p data-test-entry-name>{{ object.name }}</p>
-<p>{{ object.text }}</p>
+{% if object.more %}
+    <p data-entry-short>{{ object.text }}</p>
+    <div data-entry-full hidden><p>{{ object.more }}</p></div>
+    {% include "panel_framework/partials/entry_toggle.html" with label=entry.label %}
+{% else %}
+    <p>{{ object.text }}</p>
+{% endif %}

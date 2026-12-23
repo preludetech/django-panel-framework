@@ -96,6 +96,16 @@ def test_an_entry_is_named_by_the_row_label() -> None:
     assert first.get("aria-label") == "message-5 at 09:05"
 
 
+def test_an_entry_toggle_is_named_with_the_entry_label(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(1, more="The rest."))
+
+    [button] = _region().cssselect("button[aria-expanded]")
+
+    assert " ".join(button.text_content().split()) == "Show more message-0 at 09:00"
+
+
 def test_the_box_is_a_focusable_region_named_by_the_panel_title() -> None:
     [box] = _region().cssselect("[data-entry-stream-box]")
 

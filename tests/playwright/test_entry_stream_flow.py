@@ -104,6 +104,86 @@ def test_each_side_keeps_its_offset_on_a_phone(
     assert_no_horizontal_overflow(page)
 
 
+_SHORT = "The short version."
+_FULL = "The long version. " * 60
+
+
+def _entry(page: Page, number: int) -> Locator:
+    return page.locator(f"#stream-table-entry-{number}")
+
+
+def _top(entry: Locator) -> float:
+    return entry.evaluate("article => article.getBoundingClientRect().top")
+
+
+def _expect_expanded(entry: Locator, expanded: bool) -> None:
+    button = entry.get_by_role(
+        "button", name="Show less" if expanded else "Show more"
+    )
+    expect(button).to_have_attribute("aria-expanded", str(expanded).lower())
+    expect(entry.get_by_text("The short version.")).to_be_visible(visible=not expanded)
+    expect(entry.get_by_text("The long version.")).to_be_visible(visible=expanded)
+
+
+def test_an_entry_expands_and_collapses_in_place(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _SHORT, _FULL))
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}{_PATH}?stream-page=2")
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        page.reload()
+        # The newest entry sits at the box's end; the other is scrolled away from it.
+        for number in (7, 3):
+            entry = _entry(page, number)
+            button = entry.locator("button[aria-expanded]")
+            button.scroll_into_view_if_needed()
+            _expect_expanded(entry, False)
+            top = _top(entry)
+
+            button.click()
+            _expect_expanded(entry, True)
+            assert abs(_top(entry) - top) <= 1, "the entry moved as it opened"
+            assert_no_horizontal_overflow(page)
+
+            button.evaluate("button => button.focus({ preventScroll: true })")
+            page.keyboard.press("Enter")
+            _expect_expanded(entry, False)
+            assert abs(_top(entry) - top) <= 1, "the entry moved as it closed"
+            expect(button).to_be_focused()
+
+            page.keyboard.press("Space")
+            _expect_expanded(entry, True)
+            button.click()
+            _expect_expanded(entry, False)
+
+
+def test_every_entry_shows_in_full_without_javascript(
+    browser: Browser,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(1, _SHORT, _FULL))
+    context = browser.new_context(java_script_enabled=False)
+    page = context.new_page()
+    sign_in_as_staff(page, live_server)
+
+    page.goto(f"{live_server.url}{_PATH}")
+
+    entry = _entry(page, 0)
+    expect(entry.get_by_text("The long version.")).to_be_visible()
+    expect(entry.get_by_text("The short version.")).to_be_hidden()
+    expect(entry.locator("button[aria-expanded]")).to_be_hidden()
+
+    context.close()
+
+
 def test_the_stream_works_without_javascript(
     browser: Browser,
     live_server: pytest_django.live_server_helper.LiveServer,
