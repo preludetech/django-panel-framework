@@ -1,6 +1,16 @@
 {% comment %}
 The link above the oldest entry of an entry stream. `older_changes` widens the
 address by at least a page, so following it works with JavaScript off.
+
+A second click while the first is out is dropped. The two labels switch on the
+link's own request class: the panel's section carries that class during a poll,
+so the button's `loading` option would show every poll as loading. The
+entryStream element fills `olderError` when the request fails.
 {% endcomment %}
 {% querystring request.GET older_changes as older_qs %}
-<c-panel-button variant="secondary" size="small" class="self-center" href="{{ page_url }}{{ older_qs }}" hx-get="{{ base_url }}{{ older_qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" data-entry-stream-older>Load older</c-panel-button>
+<div class="flex flex-col items-center gap-2">
+    <c-panel-button variant="secondary" size="small" class="group/older" href="{{ page_url }}{{ older_qs }}" hx-get="{{ base_url }}{{ older_qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" hx-sync="this:drop" data-entry-stream-older><span class="group-[.htmx-request]/older:hidden">Load older</span><span class="hidden items-center gap-2 group-[.htmx-request]/older:inline-flex"><c-panel-icon name="loading" class="size-5 animate-spin" /> Loading…</span></c-panel-button>
+    <c-panel-callout tone="error" x-show="olderError" x-cloak x-transition>
+        <p x-text="olderError"></p>
+    </c-panel-callout>
+</div>

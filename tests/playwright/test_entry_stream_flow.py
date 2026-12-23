@@ -6,9 +6,11 @@ and its session cookie is added to the test's browser context only.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Browser, Locator, Page, expect
+from playwright.sync_api import Browser, Locator, Page, Request, expect
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -16,6 +18,7 @@ from django.urls import reverse
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
+    HeldRoutes,
     assert_no_horizontal_overflow,
     resize_viewport,
     sign_in_as_staff,
@@ -205,3 +208,329 @@ def test_the_stream_works_without_javascript(
     _expect_the_box_at_its_end(page)
 
     context.close()
+
+
+def _open_stream(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    query: str = "",
+) -> None:
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}{_PATH}{query}")
+
+
+def _entries(page: Page) -> Locator:
+    return page.locator("article[data-entry]")
+
+
+def _older_link(page: Page) -> Locator:
+    return page.get_by_role("link", name="Load older")
+
+
+def _offset(entry: Locator) -> float:
+    """How far below the top of the box the entry starts."""
+    return entry.evaluate(
+        """article => article.getBoundingClientRect().top
+            - article.closest("[data-entry-stream-box]").getBoundingClientRect().top"""
+    )
+
+
+def _distance_from_end(page: Page) -> float:
+    return abs(_box(page).evaluate("box => box.scrollTop"))
+
+
+def test_load_older_keeps_a_reader_at_the_top_in_place(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    _open_stream(page, live_server)
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        page.goto(f"{live_server.url}{_PATH}")
+        _older_link(page).scroll_into_view_if_needed()
+        oldest = _entry(page, 5)
+        offset = _offset(oldest)
+
+        _older_link(page).click()
+
+        expect(_entries(page)).to_have_count(6)
+        assert abs(_offset(oldest) - offset) <= 1, "the reader's entry moved"
+        assert _distance_from_end(page) > 2
+        assert_no_horizontal_overflow(page)
+
+
+def test_load_older_keeps_a_reader_part_way_up_in_place(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    _open_stream(page, live_server)
+    _box(page).evaluate("box => { box.scrollTop = -150; }")
+    newest = _entry(page, 7)
+    offset = _offset(newest)
+
+    # A real click would first scroll the link, at the top of the box, into view.
+    _older_link(page).dispatch_event("click")
+
+    expect(_entries(page)).to_have_count(6)
+    assert abs(_offset(newest) - offset) <= 1, "the reader's entry moved"
+
+
+def test_load_older_keeps_a_reader_at_the_end_there(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    _open_stream(page, live_server)
+
+    _older_link(page).dispatch_event("click")
+
+    expect(_entries(page)).to_have_count(6)
+    _expect_the_box_at_its_end(page)
+    assert _distance_from_end(page) <= 2
+
+
+def test_an_expanded_entry_stays_expanded_after_load_older(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _SHORT, _FULL))
+    _open_stream(page, live_server)
+    entry = _entry(page, 6)
+    entry.get_by_role("button", name="Show more").click()
+
+    _older_link(page).click()
+
+    expect(_entries(page)).to_have_count(6)
+    _expect_expanded(entry, True)
+    _expect_expanded(_entry(page, 3), False)
+    entry.get_by_role("button", name="Show less").click()
+    _expect_expanded(entry, False)
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [(8, "3 older stub messages loaded"), (4, "1 older stub message loaded")],
+)
+def test_load_older_moves_focus_and_says_how_many_came(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: int,
+    message: str,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(rows))
+    _open_stream(page, live_server)
+    was_oldest = _entry(page, rows - 3)
+
+    _older_link(page).focus()
+    page.keyboard.press("Enter")
+
+    expect(was_oldest).to_be_focused()
+    expect(page.locator("[data-entry-stream-status]")).to_have_text(message)
+
+
+def test_back_leaves_the_page_after_load_older(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> None:
+    before = f"{live_server.url}{_PATH}?came-from=here"
+    _open_stream(page, live_server, "?came-from=here")
+    page.goto(f"{live_server.url}{_PATH}")
+    _older_link(page).click()
+    expect(page).to_have_url(f"{live_server.url}{_PATH}?stream-page=2")
+
+    page.go_back()
+
+    expect(page).to_have_url(before)
+
+
+def _is_older(request: Request) -> bool:
+    return "stream-page" in request.url
+
+
+def test_a_second_click_on_load_older_sends_nothing(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> None:
+    _open_stream(page, live_server)
+    held = HeldRoutes(page, "**/stub-stream**", only=_is_older)
+    link = page.locator("[data-entry-stream-older]")
+    link.click()
+    held.wait_for_count(1)
+    expect(link).to_contain_text("Loading…")
+    expect(link.get_by_text("Load older")).to_be_hidden()
+
+    link.click()
+    # Long enough for a second request to reach the route.
+    page.wait_for_timeout(300)
+
+    assert len(held.held) == 1
+    held.release(0)
+    expect(_entries(page)).to_have_count(6)
+
+
+def test_a_failed_load_older_says_so_until_it_is_retried(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> None:
+    _open_stream(page, live_server)
+    page.route("**/stub-stream?stream-page=2", lambda route: route.fulfill(status=500))
+    error = page.locator("#stream-table").get_by_role("alert")
+    expect(error).to_be_hidden()
+
+    _older_link(page).click()
+
+    expect(error).to_have_text("Older stub messages did not load. Try again.")
+    expect(_entries(page)).to_have_count(3)
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        assert_no_horizontal_overflow(page)
+
+    page.unroute("**/stub-stream?stream-page=2")
+    held = HeldRoutes(page, "**/stub-stream**", only=_is_older)
+    _older_link(page).click()
+    held.wait_for_count(1)
+    expect(error).to_be_hidden()
+    held.release(0)
+    expect(_entries(page)).to_have_count(6)
+
+
+def _is_poll(request: Request) -> bool:
+    return "x-panel-poll-marker" in request.headers
+
+
+def _is_filter(request: Request) -> bool:
+    return "stream-side" in request.url
+
+
+def _expect_the_poll_to_be_over(page: Page) -> None:
+    """The panel's section carries htmx's class while its own request runs."""
+    expect(page.locator("section[data-panel]")).not_to_have_class(
+        re.compile("htmx-request")
+    )
+
+
+def _choose_side_a(page: Page) -> None:
+    region = page.locator("#stream-table")
+    region.locator("summary:visible", has_text="Side").first.click()
+    region.locator("a[data-filter-option]:visible").get_by_text(
+        "Side A", exact=True
+    ).click()
+
+
+def test_a_poll_answered_during_load_older_is_not_swapped_in(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
+    _open_stream(page, live_server)
+    polls = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_poll)
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9))
+    polls.wait_for_count(1)
+    older = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_older)
+    _older_link(page).click()
+    older.wait_for_count(1)
+
+    polls.release(0)
+    _expect_the_poll_to_be_over(page)
+    expect(_entries(page)).to_have_count(3)
+    polls.open = True
+    older.release(0)
+
+    expect(_entry(page, 3)).to_be_visible()
+
+
+def test_a_poll_answered_during_a_filter_change_is_not_swapped_in(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
+    _open_stream(page, live_server)
+    polls = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_poll)
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9))
+    polls.wait_for_count(1)
+    filtered = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_filter)
+    _choose_side_a(page)
+    filtered.wait_for_count(1)
+
+    polls.release(0)
+    _expect_the_poll_to_be_over(page)
+    expect(_entry(page, 8)).to_have_count(0)
+    polls.open = True
+    filtered.release(0)
+
+    expect(_entry(page, 4)).to_be_visible()
+    expect(_entry(page, 7)).to_have_count(0)
+
+
+def _is_event_refresh(request: Request) -> bool:
+    return "x-panel-event-refresh" in request.headers
+
+
+def test_a_refresh_dropped_during_load_older_is_sent_again(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "refresh_events", ("streamChanged",))
+    _open_stream(page, live_server)
+    older = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_older)
+    _older_link(page).click()
+    older.wait_for_count(1)
+    # The held answer to "Load older" was rendered before this entry existed.
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9))
+    refreshes = HeldRoutes(
+        page, "**/stub-stream**", fetch=True, only=_is_event_refresh
+    )
+    page.evaluate("htmx.trigger(document.body, 'streamChanged')")
+    refreshes.wait_for_count(1)
+
+    refreshes.release(0)
+    expect(page.locator("section[data-panel]")).not_to_have_class(
+        re.compile("htmx-request")
+    )
+    expect(_entries(page)).to_have_count(3)
+    older.release(0)
+
+    refreshes.wait_for_count(2)
+    refreshes.release(1)
+    expect(_entry(page, 8)).to_be_visible()
+    expect(_entry(page, 3)).to_be_visible()
+
+
+def test_a_poll_does_not_show_load_older_as_loading(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
+    _open_stream(page, live_server)
+    polls = HeldRoutes(page, "**/stub-stream**", only=_is_poll)
+    polls.wait_for_count(1)
+
+    expect(page.locator("section[data-panel]")).to_have_class(
+        re.compile("htmx-request")
+    )
+    expect(page.get_by_text("Loading…")).to_be_hidden()
+    expect(_older_link(page)).to_be_visible()

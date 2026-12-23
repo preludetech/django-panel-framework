@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from typing import overload
 
 import lxml.html
 import pytest
 
 from django.core.exceptions import ImproperlyConfigured
-from django.http import HttpResponse, StreamingHttpResponse
+from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
+from django.urls import reverse
 from django.utils import timezone
+
+from panel_framework.panels import OLDEST_ENTRY_HEADER
 
 from tests.stub_panels import (
     STREAM_CONFIG,
+    StubEntryStream,
     StubStreamPanel,
     StubStreamRow,
     make_stream_rows,
@@ -301,3 +307,275 @@ def test_a_row_on_an_older_loaded_page_moves_the_poll_marker(
     after = _region(**{"stream-page": "2"}).get("data-poll-marker")
 
     assert before and after != before
+
+
+def _oldest_header(minute: int, key: str = "", shown: int = 3) -> str:
+    """The header of a page whose oldest entry is `minute` minutes past nine."""
+    at = datetime(2026, 3, 2, 9, 0, tzinfo=UTC) + timedelta(minutes=minute)
+    return f"{at.isoformat()} {key or minute} {shown}"
+
+
+def _continuing_response(
+    token: str, *, current_url: str = "", **query: str
+) -> HttpResponse | StreamingHttpResponse:
+    """A region request that says which oldest entry its page is showing."""
+    request = make_request(
+        "stub-stream",
+        htmx=True,
+        hx_target=REGION_ID,
+        data=query,
+        current_url=current_url,
+    )
+    request.META[f"HTTP_{OLDEST_ENTRY_HEADER.upper().replace('-', '_')}"] = token
+    return call_view(
+        request,
+        "stub-stream",
+        config=STREAM_CONFIG,
+        url_name="panel_framework_test:stream",
+    )
+
+
+def _fragment(
+    response: HttpResponse | StreamingHttpResponse,
+) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+
+
+def _continuing_names(token: str, **query: str) -> list[str]:
+    return _names(_fragment(_continuing_response(token, **query)))
+
+
+def _messages(*numbers: int) -> list[str]:
+    return [f"message-{number}" for number in numbers]
+
+
+def test_the_region_names_the_oldest_entry_showing() -> None:
+    assert _region().get("data-oldest-entry") == _oldest_header(5)
+
+
+def test_an_empty_stream_names_no_oldest_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, [])
+
+    assert _region().get("data-oldest-entry") == ""
+
+
+def test_a_new_entry_does_not_push_the_oldest_one_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(9))
+
+    assert _continuing_names(_oldest_header(5)) == _messages(5, 6, 7, 8)
+
+
+def test_more_than_a_page_of_new_entries_does_not_push_the_oldest_one_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20))
+
+    assert _continuing_names(_oldest_header(5)) == _messages(*range(5, 20))
+
+
+def test_an_entry_sharing_the_oldest_ones_instant_does_not_join(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(8)
+    shared = _row(100, rows[5].at)
+    _set_rows(monkeypatch, [*rows[:5], rows[5], shared, *rows[6:]])
+    # The sort is stable, so the row listed later is the older one.
+    monkeypatch.setattr(
+        StubStreamPanel,
+        "get_row_sequence",
+        lambda self, request: list(reversed(StubStreamPanel.rows)),
+    )
+
+    names = _continuing_names(_oldest_header(5, key="100"))
+
+    assert names == _messages(100, 6, 7)
+
+
+def test_an_entry_sharing_the_oldest_ones_instant_does_not_leave(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(8)
+    shared = _row(100, rows[5].at)
+    _set_rows(monkeypatch, [*rows, shared])
+
+    # Four show: the page is of three, and the shared instant holds two.
+    names = _continuing_names(_oldest_header(5, key="100", shown=4))
+
+    assert names == _messages(100, 5, 6, 7)
+
+
+def test_a_deleted_oldest_entry_is_not_replaced_by_older_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(9)
+    _set_rows(monkeypatch, [row for row in rows if row.pk != 5])
+
+    assert _continuing_names(_oldest_header(5)) == _messages(6, 7, 8)
+
+
+def test_an_oldest_entry_whose_time_changed_keeps_what_was_showing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = make_stream_rows(8)
+    moved = _row(5, rows[5].at + timedelta(hours=1))
+    _set_rows(monkeypatch, [*rows[:5], moved, *rows[6:]])
+
+    assert _continuing_names(_oldest_header(5)) == _messages(6, 7, 5)
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "",
+        "yesterday",
+        "yesterday 5 3",
+        "2026-03-02T09:00:00 0 3",
+        "2026-03-02T09:00:00+00:00 0 -1",
+        "2026-03-02T09:00:00+00:00 0 many",
+    ],
+)
+def test_an_unusable_token_shows_the_pages_asked_for(token: str) -> None:
+    assert _continuing_names(token) == _messages(5, 6, 7)
+
+
+def test_a_huge_count_in_a_token_reads_no_further_than_the_stream() -> None:
+    names = _continuing_names(_oldest_header(5, shown=10**30))
+
+    assert names == _messages(5, 6, 7)
+
+
+def test_two_pages_hold_every_entry_once_when_one_arrives_between_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    token = _region().get("data-oldest-entry")
+    _set_rows(monkeypatch, make_stream_rows(9))
+
+    names = _continuing_names(token, **{"stream-page": "2"})
+
+    assert names == _messages(3, 4, 5, 6, 7, 8)
+
+
+def test_load_older_counts_from_what_is_showing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Pages of twenty, and 21 show on page 1: two pages would add only 19.
+    monkeypatch.setattr(StubEntryStream, "page_size", 20)
+    _set_rows(monkeypatch, make_stream_rows(70))
+
+    region = _fragment(_continuing_response(_oldest_header(50, shown=20)))
+    [link] = region.cssselect("[data-entry-stream-older]")
+    [older, *_] = region.cssselect("[data-test-entry-name]")
+
+    assert older.text == "message-50"
+    assert link.get("hx-get").endswith("?stream-page=2")
+
+
+def test_load_older_adds_at_least_a_page_after_an_arrival(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubEntryStream, "page_size", 20)
+    _set_rows(monkeypatch, make_stream_rows(71))
+
+    region = _fragment(_continuing_response(_oldest_header(50, shown=20)))
+    [link] = region.cssselect("[data-entry-stream-older]")
+
+    assert len(_names(region)) == 21
+    assert link.get("hx-get").endswith("?stream-page=3")
+
+
+class _CountedRows(Sequence[StubStreamRow]):
+    """Rows newest first, noting where each slice of them ends."""
+
+    def __init__(self, rows: list[StubStreamRow]) -> None:
+        self.rows = sorted(rows, key=lambda row: row.at, reverse=True)
+        self.reads: list[int] = []
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    @overload
+    def __getitem__(self, index: int) -> StubStreamRow: ...
+    @overload
+    def __getitem__(self, index: slice) -> list[StubStreamRow]: ...
+    def __getitem__(self, index: int | slice) -> StubStreamRow | list[StubStreamRow]:
+        if isinstance(index, slice):
+            self.reads.append(index.stop)
+        return self.rows[index]
+
+
+@pytest.mark.parametrize("showing", [21, 61])
+def test_the_rows_showing_are_read_once(
+    monkeypatch: pytest.MonkeyPatch, showing: int
+) -> None:
+    monkeypatch.setattr(StubEntryStream, "page_size", 20)
+    counted = _CountedRows(make_stream_rows(200))
+
+    def rows(panel: StubStreamPanel, request: HttpRequest) -> Sequence[object]:
+        return counted
+
+    monkeypatch.setattr(StubStreamPanel, "get_row_sequence", rows)
+
+    names = _continuing_names(_oldest_header(200 - showing, shown=showing))
+
+    assert (len(names), counted.reads) == (showing, [showing + 20])
+
+
+def _stream_url(query: str = "") -> str:
+    path = reverse("panel_framework_test:stream", kwargs={"path_string": "stub-stream"})
+    return f"{path}{query}"
+
+
+def test_a_continuing_request_for_another_address_replaces_it() -> None:
+    response = _continuing_response(
+        _oldest_header(5),
+        current_url=f"http://testserver{_stream_url()}",
+        **{"stream-page": "2"},
+    )
+
+    assert response["HX-Replace-Url"].endswith("?stream-page=2")
+    assert "HX-Push-Url" not in response
+
+
+def test_a_continuing_request_for_the_same_address_leaves_history_alone() -> None:
+    response = _continuing_response(
+        _oldest_header(5), current_url=f"http://testserver{_stream_url()}"
+    )
+
+    assert response["HX-Replace-Url"] == "false"
+
+
+def test_a_filter_change_adds_a_history_step() -> None:
+    response = _response(htmx=True, **{"stream-side": "a"})
+
+    assert response["HX-Push-Url"].endswith("?stream-side=a")
+
+
+@pytest.mark.parametrize(
+    ("side", "message"),
+    [("a", "Showing the newest 3 of 4 stub messages"), ("c", "No results")],
+)
+def test_a_filter_change_announces_the_count(side: str, message: str) -> None:
+    fragment = _fragment(_response(htmx=True, **{"stream-side": side}))
+
+    [announcer] = fragment.cssselect('[hx-swap-oob="innerHTML:#scope-announcer"]')
+
+    assert announcer.text_content().strip() == message
+
+
+def test_a_continuing_request_announces_nothing() -> None:
+    content = _continuing_response(_oldest_header(5)).content.decode()
+
+    assert "scope-announcer" not in content
+
+
+def test_the_status_line_reads_the_noun_from_the_stream() -> None:
+    [root] = _page().cssselect("[x-data=entryStream]")
+
+    assert (root.get("data-noun"), root.get("data-noun-singular")) == (
+        "stub messages",
+        "stub message",
+    )

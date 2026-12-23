@@ -75,6 +75,7 @@ from panel_framework.events import (
 )
 from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
 from panel_framework.panels import (
+    OLDEST_ENTRY_HEADER,
     DataTablePanel,
     Panel,
     TabSet,
@@ -1981,7 +1982,9 @@ def _respond(
             # "false" skips htmx's history update, and with it the
             # beforeHistorySave that closes an open modal or quick view.
             response["HX-Replace-Url"] = "false"
-        elif is_search:
+        elif is_search or OLDEST_ENTRY_HEADER in request.headers:
+            # A search as the reader types, and a request that continues an
+            # entry stream's view, add no history step.
             response["HX-Replace-Url"] = history_url
         else:
             response["HX-Push-Url"] = history_url

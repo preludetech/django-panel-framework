@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Literal, TypedDict, cast
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 
 from django import forms
 from django.core.exceptions import ImproperlyConfigured
@@ -56,6 +56,7 @@ __all__ = [
     "EntryStreamPanel",
     "FormPanel",
     "InstanceDetailsPanel",
+    "OLDEST_ENTRY_HEADER",
     "Panel",
     "PanelStack",
     "StreamEntry",
@@ -873,6 +874,38 @@ class StreamEntry:
     new_day: datetime.date | None
 
 
+#: The request header naming the oldest entry an entry stream shows. A poll,
+#: an event refresh and "Load older" send it, so its presence says the request
+#: continues the view on screen and its value says how far back that reaches.
+OLDEST_ENTRY_HEADER = "X-Panel-Oldest-Entry"
+
+
+@dataclass(frozen=True)
+class _OldestEntry:
+    """The oldest entry a stream is showing, as the page sends it back."""
+
+    time: datetime.datetime
+    key: str
+    #: How many entries show.
+    shown: int
+
+    def token(self) -> str:
+        return f"{self.time.isoformat()} {quote(self.key)} {self.shown}"
+
+    @classmethod
+    def parse(cls, token: str) -> _OldestEntry | None:
+        """None for an empty token and for one that is not a stream's own."""
+        try:
+            moment, key, count = token.split(" ")
+            time = datetime.datetime.fromisoformat(moment)
+            shown = int(count)
+        except ValueError:
+            return None
+        if time.tzinfo is None or shown < 0:
+            return None
+        return cls(time, unquote(key), shown)
+
+
 class EntryStreamPanel(DataTablePanel):
     """A sequence of rows shown as entries in time order, the oldest at the
     top, in a scrolling box that opens at its end.
@@ -880,7 +913,9 @@ class EntryStreamPanel(DataTablePanel):
     `get_row_sequence()` returns the rows newest first, and each needs a row
     key (`row_key_of`). The page number in the address says how many pages of
     the newest entries show together, so "Load older" widens what is on screen
-    and every later request of the same address renders all of it.
+    and every later request of the same address renders all of it. A request
+    that continues the view on screen (`continues_view`) also reaches back to
+    the oldest entry showing, so entries that arrive never push one out.
 
     A divider starts each day of the current time zone, read from
     `get_entry_time()`, the moment a row is sorted on.
@@ -911,10 +946,53 @@ class EntryStreamPanel(DataTablePanel):
         except ValueError:
             return 1
 
+    @property
+    def continues_view(self) -> bool:
+        """True for a poll, an event refresh and "Load older", and false for a
+        page load or a filter change, which start a view of their own."""
+        return OLDEST_ENTRY_HEADER in self.request.headers
+
+    @cached_property
+    def _oldest_showing(self) -> _OldestEntry | None:
+        return _OldestEntry.parse(self.request.headers.get(OLDEST_ENTRY_HEADER, ""))
+
+    def _reach(self, rows: list[object], oldest: _OldestEntry) -> tuple[int, bool]:
+        """How many of `rows`, newest first, keep the oldest entry showing, and
+        whether `rows` goes back far enough to know.
+
+        Reading the time as well as the key bounds the search when the entry
+        was deleted, no longer matches or moved. Stopping at the key, not at
+        its time, keeps entries that share the instant from joining the stream
+        on the next poll, which would turn an unchanged poll into a swap.
+        """
+        reach = 0
+        for number, row in enumerate(rows, start=1):
+            time = self.get_entry_time(row)
+            if time < oldest.time:
+                return reach, True
+            reach = number
+            if time == oldest.time and row_key_of(row) == oldest.key:
+                return reach, True
+        return reach, False
+
     def _shown_rows(self, sequence: Sequence[object]) -> list[object]:
-        """The rows on screen, newest first: the pages the address asks for."""
-        asked = min(self._pages_asked * self.data_table.get_page_size(), len(sequence))
-        return list(sequence[:asked])
+        """The rows on screen, newest first: the pages the address asks for,
+        and as far back as the oldest entry already showing."""
+        size, total = self.data_table.get_page_size(), len(sequence)
+        asked = min(self._pages_asked * size, total)
+        oldest = self._oldest_showing
+        if oldest is None:
+            return list(sequence[:asked])
+        # A page of slack covers the usual few new entries in one read. The
+        # number showing counts too: arrivals can take it well past what the
+        # address asks for. It is the page's word, so the total bounds it.
+        stop = min(max(asked, oldest.shown) + size, total)
+        while True:
+            rows = list(sequence[:stop])
+            reach, passed = self._reach(rows, oldest)
+            if passed or stop >= total:
+                return rows[: max(asked, reach)]
+            stop = min(stop * 2, total)
 
     @cached_property
     def _page_obj(self) -> Page:
@@ -974,11 +1052,28 @@ class EntryStreamPanel(DataTablePanel):
         older_page = min(math.ceil((shown + size) / size), math.ceil(total / size))
         return self.table_query.page_changes(older_page)
 
+    def _oldest_token(self) -> str:
+        """What the page sends back to keep its entries. Empty when none show."""
+        rows = self._page_obj.object_list
+        if not rows:
+            return ""
+        oldest = rows[-1]
+        return _OldestEntry(
+            self.get_entry_time(oldest), row_key_of(oldest), len(rows)
+        ).token()
+
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
         context["entries"] = self._entries()
         context["entry_template_name"] = self.entry_template_name
         context["older_changes"] = self._older_changes()
+        context["oldest_entry"] = self._oldest_token()
+        context["noun_singular"] = self.noun_singular(self.request)
+        # Only a filter change announces: the page says what a continuing
+        # request brought.
+        context["announcement"] = (
+            "" if self.continues_view else context["entry_count"] or "No results"
+        )
         return context
 
 

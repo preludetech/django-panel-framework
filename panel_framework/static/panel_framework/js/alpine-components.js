@@ -57,6 +57,23 @@ document.addEventListener("htmx:configRequest", (event) => {
     }
 });
 
+// A poll, an event refresh and "Load older" continue the view an entry stream
+// is showing, so each tells the server how far back that view reaches. A
+// filter change starts a new view and sends nothing. The listener is on the
+// document because a poll's source is the panel's section, which is outside
+// the entryStream element.
+document.addEventListener("htmx:configRequest", (event) => {
+    const { elt, headers, target } = event.detail;
+    if (!target?.hasAttribute("data-entry-stream")) return;
+    if (
+        "X-Panel-Poll-Marker" in headers ||
+        elt.hasAttribute("data-panel-event-refresh") ||
+        elt.hasAttribute("data-entry-stream-older")
+    ) {
+        headers["X-Panel-Oldest-Entry"] = target.dataset.oldestEntry;
+    }
+});
+
 document.addEventListener("htmx:beforeRequest", (event) => {
     const form = event.detail.elt;
     if (!(form instanceof HTMLFormElement)) return;
@@ -2744,18 +2761,62 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    // An entry stream (panels/_entry_stream_base.html). "Show more"
-    // (partials/entry_toggle.html) switches an entry between its short and full
-    // parts. The box measures its scroll position from its end, so the box is
-    // scrolled by as far as the entry's top moved, or the entry would jump up
-    // as it grows.
+    // An entry stream (panels/_entry_stream_base.html). The element wraps the
+    // region and outlives its swaps, so it keeps which entries are open and
+    // puts the reader back after a swap.
+    //
+    // The box is a reversed column, so it measures its scroll position from
+    // its end: 0 is the end, and scrolling up is negative.
     Alpine.data("entryStream", () => ({
+        olderError: "",
+        init() {
+            // The ids of the open entries.
+            this._open = new Set();
+            // What the reader had on screen, from a swap's start to its end.
+            this._before = null;
+            // The listener that sends a dropped refresh again.
+            this._resend = null;
+            this._handlers = [];
+            const on = (type, handler) =>
+                trackListener(this._handlers, this.$root, type, handler);
+            on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
+            on("htmx:afterSwap", () => this.onAfterSwap());
+            on("htmx:beforeRequest", (event) => {
+                if (this.isOlderLink(event)) this.olderError = "";
+            });
+            for (const type of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
+                on(type, (event) => {
+                    if (!this.isOlderLink(event)) return;
+                    this.olderError =
+                        `Older ${this.$root.dataset.noun} did not load. Try again.`;
+                });
+            }
+        },
+        destroy() {
+            this._handlers.forEach(([target, type, handler]) =>
+                target.removeEventListener(type, handler));
+            this.stopResending();
+        },
+        isOlderLink(event) {
+            return event.target.hasAttribute("data-entry-stream-older");
+        },
+        // "Show more" (partials/entry_toggle.html). The box is scrolled by as
+        // far as the entry's top moved, or the entry would jump up as it grows.
         toggleEntry(event) {
             const button = event.currentTarget;
             const entry = button.closest("[data-entry]");
             const box = button.closest("[data-entry-stream-box]");
             const opening = button.getAttribute("aria-expanded") !== "true";
             const top = entry.getBoundingClientRect().top;
+            this.setOpen(entry, opening);
+            if (opening) this._open.add(entry.id);
+            else this._open.delete(entry.id);
+            box.scrollTop += entry.getBoundingClientRect().top - top;
+        },
+        // Switches an entry between its short and full parts.
+        setOpen(entry, opening) {
+            const button = entry.querySelector("[data-entry-toggle]");
+            if (!button) return;
             for (const part of entry.querySelectorAll("[data-entry-full]")) {
                 part.hidden = !opening;
             }
@@ -2767,7 +2828,151 @@ document.addEventListener("alpine:init", () => {
             words.textContent = opening
                 ? words.dataset.expandedText
                 : words.dataset.collapsedText;
-            box.scrollTop += entry.getBoundingClientRect().top - top;
+        },
+        onBeforeSwap(event) {
+            const region = event.detail.target;
+            if (!region.hasAttribute("data-entry-stream")) return;
+            this._before = null;
+            if (!event.detail.shouldSwap) return;
+            const kind = this.swapKind(event.detail.requestConfig);
+            // htmx drops the answer to a request whose element was replaced, so
+            // a poll or refresh that lands while "Load older" or a filter is on
+            // its way would lose that click with no error.
+            const running = region.querySelector(".htmx-request");
+            if ((kind === "poll" || kind === "refresh") && running) {
+                event.detail.shouldSwap = false;
+                // The next poll asks again by itself. A refresh would not.
+                if (kind === "refresh") {
+                    this.resendAfter(running, event.detail.requestConfig.elt);
+                }
+                return;
+            }
+            this._before = {
+                kind,
+                region,
+                ids: Array.from(region.querySelectorAll("[data-entry]"), (entry) => entry.id),
+                place: this.readPlace(region),
+                focus: this.readFocus(region),
+            };
+        },
+        // A polled section that also refreshes on events carries both marks,
+        // so a poll is told apart first.
+        swapKind(config) {
+            if ("X-Panel-Poll-Marker" in config.headers) return "poll";
+            if (config.elt.hasAttribute("data-panel-event-refresh")) return "refresh";
+            if (config.elt.hasAttribute("data-entry-stream-older")) return "older";
+            return "filter";
+        },
+        resendAfter(running, section) {
+            this.stopResending();
+            this._resend = (event) => {
+                if (event.detail.requestConfig?.elt !== running) return;
+                this.stopResending();
+                htmx.ajax("GET", section.getAttribute("hx-get"), {
+                    source: section,
+                    target: section.getAttribute("hx-target"),
+                    swap: "outerHTML",
+                });
+            };
+            this.$root.addEventListener("htmx:afterRequest", this._resend);
+        },
+        stopResending() {
+            if (this._resend) {
+                this.$root.removeEventListener("htmx:afterRequest", this._resend);
+            }
+            this._resend = null;
+        },
+        // htmx fires afterSwap once for each element it swaps in, so only the
+        // first one finds something to restore. This runs in the same task as
+        // the swap, so nothing flickers.
+        onAfterSwap() {
+            const before = this._before;
+            this._before = null;
+            if (!before) return;
+            const region = document.getElementById(before.region.id);
+            if (!region || region === before.region) return;
+            for (const id of this._open) {
+                const entry = document.getElementById(id);
+                if (entry) this.setOpen(entry, true);
+            }
+            const box = region.querySelector("[data-entry-stream-box]");
+            if (box) {
+                if (before.place.atEnd) box.scrollTop = 0;
+                else this.restorePlace(box, before.place);
+            }
+            if (before.kind === "older") this.showOlder(region, before.ids);
+            else if (before.focus) this.restoreFocus(region, before.focus);
+        },
+        // Whether the box is at its end, and where each entry from the first
+        // one in view down sits in it.
+        readPlace(region) {
+            const box = region.querySelector("[data-entry-stream-box]");
+            if (!box) return { atEnd: true, entries: [] };
+            const top = box.getBoundingClientRect().top;
+            const entries = Array.from(box.querySelectorAll("[data-entry]"))
+                .map((entry) => ({ id: entry.id, box: entry.getBoundingClientRect() }))
+                .filter((entry) => entry.box.bottom > top)
+                .map((entry) => ({ id: entry.id, offset: entry.box.top - top }));
+            return { atEnd: Math.abs(box.scrollTop) <= 2, entries };
+        },
+        restorePlace(box, place) {
+            for (const { id, offset } of place.entries) {
+                const entry = document.getElementById(id);
+                if (!entry) continue;
+                box.scrollTop +=
+                    entry.getBoundingClientRect().top - box.getBoundingClientRect().top - offset;
+                return;
+            }
+        },
+        // The focused control, named by its entry and by what stays the same
+        // about it across a swap. Null when focus is outside the region.
+        readFocus(region) {
+            const active = document.activeElement;
+            if (!active || !region.contains(active)) return null;
+            const entry = active.closest("[data-entry]");
+            return { entryId: entry ? entry.id : "", signature: this.signature(active) };
+        },
+        signature(element) {
+            const text = element.getAttribute("aria-label") || element.textContent;
+            return JSON.stringify([
+                element.tagName,
+                element.getAttribute("href"),
+                text.replace(/\s+/g, " ").trim(),
+            ]);
+        },
+        restoreFocus(region, focus) {
+            const scope = focus.entryId ? document.getElementById(focus.entryId) : region;
+            const controls = scope
+                ? [
+                      scope,
+                      ...scope.querySelectorAll(
+                          "a, button, input, select, textarea, summary, audio, video, [tabindex]",
+                      ),
+                  ]
+                : [];
+            const target =
+                controls.find((control) => this.signature(control) === focus.signature) ||
+                region.querySelector("[data-entry-stream-box]");
+            target?.focus({ preventScroll: true });
+        },
+        // Focus goes to the entry that was the oldest one, and the status line
+        // says how many now come before it.
+        showOlder(region, ids) {
+            const entries = Array.from(region.querySelectorAll("[data-entry]"));
+            const added = entries.findIndex((entry) => ids.includes(entry.id));
+            if (added < 0) return;
+            entries[added].focus({ preventScroll: true });
+            if (added === 0) return;
+            const { noun, nounSingular } = this.$root.dataset;
+            this.announce(`${added} older ${added === 1 ? nounSingular : noun} loaded`);
+        },
+        // Cleared first, so the same words are announced again.
+        announce(message) {
+            const status = this.$root.querySelector("[data-entry-stream-status]");
+            status.textContent = "";
+            setTimeout(() => {
+                status.textContent = message;
+            }, 50);
         },
     }));
 
@@ -3570,6 +3775,8 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 document.addEventListener("htmx:afterSwap", (event) => {
     const { target, requestConfig } = event.detail;
     if (!requestConfig || !requestConfig.focusWasInTarget || !target || !target.id) return;
+    // An entry stream places focus itself.
+    if (target.hasAttribute("data-entry-stream")) return;
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
     const region = document.getElementById(target.id);
