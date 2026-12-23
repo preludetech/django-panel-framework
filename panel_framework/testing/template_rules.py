@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import lxml.html
 
 __all__ = [
     "anchors_without_classes",
+    "block_callouts_in_rows_or_fields",
     "buttons_setting_their_own_size",
+    "callouts_styled_by_the_caller",
     "dialog_footer_problems",
     "dialog_forms_that_cannot_post_plainly",
     "dialog_parts_source",
@@ -39,6 +42,7 @@ __all__ = [
     "python_files_setting_the_modal_trigger_by_hand",
     "request_error_holders",
     "requesting_elements_inside_a_find_form",
+    "stacked_callouts",
 ]
 
 CONTROL_TAG = re.compile(r"<(a|button)\b([^>]*)>", re.DOTALL)
@@ -459,4 +463,178 @@ def request_error_holders(root: Path, allowed: frozenset[str]) -> list[str]:
         for path in _html_files(root)
         if _relative(path, root) not in allowed
         and REQUEST_ERROR_HOLDER.search(_markup(path))
+    ]
+
+
+# One token at a time: an `{% if %}` family tag, or an opening or closing tag
+# of an element. A tag's attributes are matched value by value, so a `>` inside
+# a quoted value or a template tag does not end it.
+MARKUP_TOKEN = re.compile(
+    r"""\{%-?\s*(?P<branch>if|elif|else|endif)\b.*?%\}
+    |<(?P<closing>/?)(?P<name>[A-Za-z][\w:.-]*)
+    (?P<attributes>(?:"[^"]*"|'[^']*'|\{%.*?%\}|\{\{.*?\}\}|[^>"'{]|\{(?![%{]))*?)
+    (?P<self_closing>/?)>""",
+    re.DOTALL | re.VERBOSE,
+)
+VALUE_OR_TEMPLATE_TAG = re.compile(
+    r"""\{%.*?%\}|\{\{.*?\}\}|"[^"]*"|'[^']*'""", re.DOTALL
+)
+VOID_ELEMENTS = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input"}
+    | {"link", "meta", "source", "track", "wbr"}
+)
+#: Each draws one row, or one field of a form.
+ROW_OR_FIELD_ELEMENTS = frozenset(
+    {
+        "td",
+        "th",
+        "tr",
+        "c-panel-list-row",
+        "c-panel-definition-row",
+        "c-panel-table-card",
+        "c-panel-form-field",
+    }
+)
+HIDDEN_ATTR = re.compile(r"(?<![\w:.-])hidden(?![\w:.-])")
+CALLER_STYLE_ATTR = re.compile(r"(?<![\w:.-])(?::?class|style)(?![\w:.-])")
+
+
+@dataclass(frozen=True)
+class _CalloutTag:
+    text: str  # the opening tag
+    attributes: str  # with quoted values and template tags removed
+    ancestors: tuple[tuple[int, str], ...]  # (element number, name), outermost first
+    branches: tuple[tuple[int, int], ...]  # (if number, branch number)
+
+
+def _callout_tags(markup: str, names: Collection[str]) -> list[_CalloutTag]:
+    """Each opening tag in `markup` of the cotton components `names`, with the
+    elements and `{% if %}` branches it sits in.
+
+    Not an HTML parser: lxml ignores the self-closing form of a cotton tag and
+    drops a `<td>` outside a table.
+    """
+    wanted = {f"c-{name}" for name in names}
+    found: list[_CalloutTag] = []
+    elements: list[tuple[int, str]] = []
+    # (if number, branch number, elements open at the `if`) per open `if`.
+    ifs: list[tuple[int, int, tuple[tuple[int, str], ...]]] = []
+    element_count = if_count = 0
+    for token in MARKUP_TOKEN.finditer(markup):
+        branch, name = token["branch"], token["name"]
+        if branch == "if":
+            if_count += 1
+            ifs.append((if_count, 0, tuple(elements)))
+        elif branch == "endif":
+            del ifs[-1:]
+        elif branch:
+            if ifs:
+                number, current, at_if = ifs[-1]
+                ifs[-1] = (number, current + 1, at_if)
+                # Branches that each open an element open it once between them.
+                elements = list(at_if)
+        elif token["closing"]:
+            for depth in reversed(range(len(elements))):
+                if elements[depth][1] == name:
+                    del elements[depth:]
+                    break
+        else:
+            element_count += 1
+            if name in wanted:
+                found.append(
+                    _CalloutTag(
+                        text=token[0],
+                        attributes=VALUE_OR_TEMPLATE_TAG.sub("", token["attributes"]),
+                        ancestors=tuple(elements),
+                        branches=tuple((number, current) for number, current, _ in ifs),
+                    )
+                )
+            if not token["self_closing"] and name not in VOID_ELEMENTS:
+                elements.append((element_count, name))
+    return found
+
+
+def _offender(path: Path, root: Path, tag: _CalloutTag) -> str:
+    return f"{_relative(path, root)}: {tag.text[:80]}"
+
+
+def block_callouts_in_rows_or_fields(
+    root: Path,
+    callout_tags: Collection[str],
+    row_or_field_templates: Collection[str] = (),
+    exempt: Collection[str] = (),
+) -> list[str]:
+    """Each block callout under `root` inside a table cell or row, a list,
+    definition or table-card row, or a form field.
+
+    `callout_tags` are the block callouts' cotton tag names, without the `c-`
+    prefix. A cell or a field notice template is named in Python, so nothing in
+    the file says where it renders: `row_or_field_templates` are globs under
+    `root` for those, and every block callout in a matching file is reported.
+    `exempt` names files to leave out.
+    """
+    in_a_row = {
+        path for pattern in row_or_field_templates for path in root.glob(pattern)
+    }
+    return [
+        _offender(path, root, tag)
+        for path in _html_files(root)
+        if path.name not in exempt
+        for tag in _callout_tags(_markup(path), callout_tags)
+        if path in in_a_row
+        or any(name in ROW_OR_FIELD_ELEMENTS for _, name in tag.ancestors)
+    ]
+
+
+def _can_show_together(first: _CalloutTag, second: _CalloutTag) -> bool:
+    if any(HIDDEN_ATTR.search(tag.attributes) for tag in (first, second)):
+        return False
+    other_branches = dict(second.branches)
+    return all(
+        other_branches.get(number, branch) == branch
+        for number, branch in first.branches
+    )
+
+
+def stacked_callouts(
+    root: Path, callout_tags: Collection[str], exempt: Collection[str] = ()
+) -> list[str]:
+    """Each block callout under `root` that can show beside an earlier one
+    under the same parent element.
+
+    Callouts in different branches of one `{% if %}` pass, as does a pair where
+    either is `hidden`. It does not see through `{% include %}`, so a callout an
+    included template draws is not counted. `callout_tags` are cotton tag
+    names, without the `c-` prefix, and `exempt` names files to leave out.
+    """
+    offenders: list[str] = []
+    for path in _html_files(root):
+        if path.name in exempt:
+            continue
+        # By parent element number; 0 is the file itself.
+        siblings: dict[int, list[_CalloutTag]] = {}
+        for tag in _callout_tags(_markup(path), callout_tags):
+            parent = tag.ancestors[-1][0] if tag.ancestors else 0
+            earlier = siblings.setdefault(parent, [])
+            if any(_can_show_together(other, tag) for other in earlier):
+                offenders.append(_offender(path, root, tag))
+            earlier.append(tag)
+    return offenders
+
+
+def callouts_styled_by_the_caller(
+    root: Path, callout_tags: Collection[str], exempt: Collection[str] = ()
+) -> list[str]:
+    """Each callout under `root` that is passed `class`, `:class` or `style`.
+
+    A callout's look follows from its kind, so a caller that needs space around
+    it wraps it. `callout_tags` are cotton tag names, without the `c-` prefix,
+    and `exempt` names files to leave out.
+    """
+    return [
+        _offender(path, root, tag)
+        for path in _html_files(root)
+        if path.name not in exempt
+        for tag in _callout_tags(_markup(path), callout_tags)
+        if CALLER_STYLE_ATTR.search(tag.attributes)
     ]

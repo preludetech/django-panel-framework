@@ -1098,3 +1098,250 @@ def test_every_dialog_form_that_posts_through_htmx_posts_plainly() -> None:
     )
 
     assert offenders == []
+
+
+BLOCK_CALLOUTS = ("panel-callout", "panel-callout-form", "panel-callout-page")
+CALLOUTS = (*BLOCK_CALLOUTS, "panel-callout-text")
+ONE_CALLOUT = "<c-panel-callout>A</c-panel-callout>"
+SECOND_CALLOUT = '<c-panel-callout tone="error">B</c-panel-callout>'
+SECOND_REPORTED = 'notice.html: <c-panel-callout tone="error">'
+
+
+@pytest.mark.parametrize(
+    "container",
+    [
+        "td",
+        "th",
+        "tr",
+        "c-panel-list-row",
+        "c-panel-definition-row",
+        "c-panel-table-card",
+        "c-panel-form-field",
+    ],
+)
+def test_a_block_callout_in_a_row_or_field_is_reported(
+    tmp_path: Path, container: str
+) -> None:
+    _write(
+        tmp_path,
+        "panels/notice.html",
+        f"<{container}><div>{ONE_CALLOUT}</div></{container}>",
+    )
+
+    offenders = template_rules.block_callouts_in_rows_or_fields(
+        tmp_path, BLOCK_CALLOUTS
+    )
+
+    assert offenders == ["panels/notice.html: <c-panel-callout>"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        f"<c-panel-card>{ONE_CALLOUT}</c-panel-card>",
+        f"<table><tr><td></td></tr></table>{ONE_CALLOUT}",
+        f'<c-panel-list-row title="A" />{ONE_CALLOUT}',
+        "<td><c-panel-callout-text>A</c-panel-callout-text></td>",
+        f"{{% comment %}}<td>{ONE_CALLOUT}</td>{{% endcomment %}}",
+    ],
+    ids=["card", "after-a-table", "after-a-self-closing-row", "text", "comment"],
+)
+def test_a_callout_outside_rows_and_fields_passes(tmp_path: Path, source: str) -> None:
+    _write(tmp_path, "notice.html", source)
+
+    assert (
+        template_rules.block_callouts_in_rows_or_fields(tmp_path, BLOCK_CALLOUTS) == []
+    )
+
+
+def test_a_block_callout_in_a_template_named_as_a_row_is_reported(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, "courses/cells/state.html", ONE_CALLOUT)
+    _write(tmp_path, "courses/panel.html", ONE_CALLOUT)
+
+    offenders = template_rules.block_callouts_in_rows_or_fields(
+        tmp_path, BLOCK_CALLOUTS, row_or_field_templates=("**/cells/*.html",)
+    )
+
+    assert offenders == ["courses/cells/state.html: <c-panel-callout>"]
+
+
+def test_an_exempt_file_may_hold_a_block_callout_in_a_row(tmp_path: Path) -> None:
+    _write(tmp_path, "cells/notice.html", f"<td>{ONE_CALLOUT}</td>")
+
+    offenders = template_rules.block_callouts_in_rows_or_fields(
+        tmp_path,
+        BLOCK_CALLOUTS,
+        row_or_field_templates=("**/cells/*.html",),
+        exempt=("notice.html",),
+    )
+
+    assert offenders == []
+
+
+def test_the_row_rule_checks_the_tags_it_is_given(tmp_path: Path) -> None:
+    _write(tmp_path, "notice.html", "<td><c-callout>A</c-callout></td>")
+
+    offenders = template_rules.block_callouts_in_rows_or_fields(tmp_path, ("callout",))
+
+    assert offenders == ["notice.html: <c-callout>"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        f"{ONE_CALLOUT}{SECOND_CALLOUT}",
+        f"<div>{ONE_CALLOUT}<p>Between</p>{SECOND_CALLOUT}</div>",
+        f"{{% if a %}}{ONE_CALLOUT}{{% endif %}}{{% if b %}}{SECOND_CALLOUT}{{% endif %}}",
+        f"{{% if a %}}{ONE_CALLOUT}{{% if b %}}{SECOND_CALLOUT}{{% endif %}}{{% endif %}}",
+        f"{ONE_CALLOUT}<c-panel-card />{SECOND_CALLOUT}",
+        f'{ONE_CALLOUT}<div title="a > b"></div>{SECOND_CALLOUT}',
+        f"{ONE_CALLOUT}<br><input>{SECOND_CALLOUT}",
+        f"{ONE_CALLOUT}{{% if a %}}<div>{{% else %}}<div>{{% endif %}}</div>"
+        f"{SECOND_CALLOUT}",
+    ],
+    ids=[
+        "siblings",
+        "same-element",
+        "separate-ifs",
+        "nested-ifs",
+        "self-closing-between",
+        "quoted-bracket",
+        "void-between",
+        "branches-opening-one-element",
+    ],
+)
+def test_a_second_callout_under_one_parent_is_reported(
+    tmp_path: Path, source: str
+) -> None:
+    _write(tmp_path, "notice.html", source)
+
+    assert template_rules.stacked_callouts(tmp_path, BLOCK_CALLOUTS) == [
+        SECOND_REPORTED
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        f"{{% if a %}}{ONE_CALLOUT}{{% else %}}{SECOND_CALLOUT}{{% endif %}}",
+        f"{{% if a %}}{ONE_CALLOUT}{{% elif b %}}{SECOND_CALLOUT}{{% endif %}}",
+        f"{{% if a %}}{{% if b %}}{ONE_CALLOUT}{{% endif %}}"
+        f"{{% else %}}{SECOND_CALLOUT}{{% endif %}}",
+        f"<c-panel-callout hidden>A</c-panel-callout>{SECOND_CALLOUT}",
+        f'{ONE_CALLOUT}<c-panel-callout tone="error" hidden>B</c-panel-callout>',
+        f"{{% for item in items %}}{ONE_CALLOUT}{{% endfor %}}",
+        f"<div>{ONE_CALLOUT}</div><div>{SECOND_CALLOUT}</div>",
+        f"{ONE_CALLOUT}{{# {SECOND_CALLOUT} #}}",
+    ],
+    ids=[
+        "if-else",
+        "if-elif",
+        "nested-if-and-else",
+        "first-hidden",
+        "second-hidden",
+        "loop",
+        "different-parents",
+        "comment",
+    ],
+)
+def test_callouts_that_cannot_stack_pass(tmp_path: Path, source: str) -> None:
+    _write(tmp_path, "notice.html", source)
+
+    assert template_rules.stacked_callouts(tmp_path, BLOCK_CALLOUTS) == []
+
+
+def test_an_exempt_file_may_stack_callouts(tmp_path: Path) -> None:
+    _write(tmp_path, "notice.html", f"{ONE_CALLOUT}{SECOND_CALLOUT}")
+
+    offenders = template_rules.stacked_callouts(
+        tmp_path, BLOCK_CALLOUTS, exempt=("notice.html",)
+    )
+
+    assert offenders == []
+
+
+def test_the_stacking_rule_checks_the_tags_it_is_given(tmp_path: Path) -> None:
+    _write(tmp_path, "notice.html", "<c-callout>A</c-callout><c-callout>B</c-callout>")
+
+    offenders = template_rules.stacked_callouts(tmp_path, ("callout",))
+
+    assert offenders == ["notice.html: <c-callout>"]
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        '<c-panel-callout class="mt-4">',
+        "<c-panel-callout :class=\"'mt-4'\">",
+        '<c-panel-callout-text style="margin: 0">',
+        '<c-panel-callout-page {% if wide %}class="wide"{% endif %}>',
+    ],
+    ids=["class", "bound-class", "style", "class-inside-a-tag"],
+)
+def test_a_callout_styled_by_its_caller_is_reported(tmp_path: Path, tag: str) -> None:
+    _write(tmp_path, "notice.html", f"{tag}A")
+
+    offenders = template_rules.callouts_styled_by_the_caller(tmp_path, CALLOUTS)
+
+    assert offenders == [f"notice.html: {tag}"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '<c-panel-callout title="Set class= and style= here">A</c-panel-callout>',
+        '<div class="mt-4"><c-panel-callout>A</c-panel-callout></div>',
+        '{# <c-panel-callout class="mt-4">A</c-panel-callout> #}',
+    ],
+    ids=["inside-a-value", "on-the-wrapper", "comment"],
+)
+def test_a_callout_its_caller_leaves_unstyled_passes(
+    tmp_path: Path, source: str
+) -> None:
+    _write(tmp_path, "notice.html", source)
+
+    assert template_rules.callouts_styled_by_the_caller(tmp_path, CALLOUTS) == []
+
+
+def test_an_exempt_file_may_style_a_callout(tmp_path: Path) -> None:
+    _write(tmp_path, "notice.html", '<c-panel-callout class="mt-4">A')
+
+    offenders = template_rules.callouts_styled_by_the_caller(
+        tmp_path, CALLOUTS, exempt=("notice.html",)
+    )
+
+    assert offenders == []
+
+
+def test_the_styling_rule_checks_the_tags_it_is_given(tmp_path: Path) -> None:
+    _write(tmp_path, "notice.html", '<c-callout class="mt-4">A</c-callout>')
+
+    offenders = template_rules.callouts_styled_by_the_caller(tmp_path, ("callout",))
+
+    assert offenders == ['notice.html: <c-callout class="mt-4">']
+
+
+def test_a_reported_callout_tag_is_cut_short(tmp_path: Path) -> None:
+    _write(tmp_path, "notice.html", f'<c-panel-callout class="{"a" * 100}">')
+
+    (offender,) = template_rules.callouts_styled_by_the_caller(tmp_path, CALLOUTS)
+
+    assert offender == f'notice.html: <c-panel-callout class="{"a" * 56}'
+
+
+def test_no_framework_template_puts_a_block_callout_in_a_row_or_field() -> None:
+    offenders = template_rules.block_callouts_in_rows_or_fields(
+        TEMPLATES_DIR, BLOCK_CALLOUTS
+    )
+
+    assert offenders == []
+
+
+def test_no_framework_template_stacks_callouts() -> None:
+    assert template_rules.stacked_callouts(TEMPLATES_DIR, BLOCK_CALLOUTS) == []
+
+
+def test_no_framework_template_styles_a_callout() -> None:
+    assert template_rules.callouts_styled_by_the_caller(TEMPLATES_DIR, CALLOUTS) == []
