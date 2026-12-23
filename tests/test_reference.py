@@ -278,19 +278,31 @@ def test_reference_shows_a_text_callout_in_each_of_its_places(
     assert example.xpath(inside)
 
 
-def test_reference_shows_a_text_callout_in_each_tone_and_without_an_icon() -> None:
-    document = _reference_document()
-
-    tones = document.xpath('//div[@id="callout-text-tones"]//*[@data-tone]')
-    bare = document.xpath('//div[@id="callout-text-no-icon"]//*[@data-tone]')
-    success = document.xpath('//*[@id="callout-text"]//*[@data-tone="success"]')
+def test_reference_shows_a_text_callout_in_each_tone() -> None:
+    tones = _reference_document().xpath(
+        '//div[@id="callout-text-tones"]//*[@data-tone]'
+    )
 
     assert [callout.get("data-tone") for callout in tones] == [
         "error",
         "warning",
         "info",
     ]
+
+
+def test_reference_shows_a_text_callout_without_an_icon() -> None:
+    bare = _reference_document().xpath(
+        '//div[@id="callout-text-no-icon"]//*[@data-tone]'
+    )
+
     assert [callout.xpath(".//svg") for callout in bare] == [[]]
+
+
+def test_reference_shows_the_success_text_callout_only_in_a_footer() -> None:
+    success = _reference_document().xpath(
+        '//*[@id="callout-text"]//*[@data-tone="success"]'
+    )
+
     assert [bool(callout.xpath("ancestor::footer")) for callout in success] == [True]
 
 

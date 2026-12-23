@@ -115,7 +115,9 @@ def _check_callouts_in_a_card(page: Page) -> None:
 def _check_text_callouts(page: Page) -> None:
     for tone in ("error", "warning", "info", "success"):
         icon = page.locator(f'#callout-text [data-tone="{tone}"] svg').first
-        assert contrast_with_white(page, _text_colour(icon)) >= 4.5, tone
+        assert contrast_with_white(page, _text_colour(icon)) >= 4.5, (
+            f"{tone} icon contrast"
+        )
 
     page.set_viewport_size(QA_VIEWPORTS[0])
     wrapped = page.locator("#callout-text-two-lines [data-tone]")
@@ -126,26 +128,36 @@ def _check_text_callouts(page: Page) -> None:
     assert paragraph is not None
     assert icon_box is not None
     assert words is not None
-    assert words["height"] >= 2 * line_height
+    assert words["height"] >= 2 * line_height, "the message wraps"
     icon_middle = icon_box["y"] + icon_box["height"] / 2
-    assert abs(icon_middle - (paragraph["y"] + line_height / 2)) <= 1
-    assert words["x"] >= icon_box["x"] + icon_box["width"]
+    assert abs(icon_middle - (paragraph["y"] + line_height / 2)) <= 1, (
+        "the icon is centred on the first line"
+    )
+    assert words["x"] >= icon_box["x"] + icon_box["width"], (
+        "the words sit beside the icon"
+    )
 
     footer = page.locator("#callout-text-footer-long footer")
     callout = footer.locator("[data-tone]").bounding_box()
-    button = footer.locator("button").bounding_box()
+    button = footer.get_by_role("button", name="Save").bounding_box()
     assert callout is not None
     assert button is not None
-    assert button["y"] >= callout["y"] + callout["height"]
+    assert button["y"] >= callout["y"] + callout["height"], (
+        "the long callout sits above the button"
+    )
 
     beside = page.locator("#callout-text-footer-short footer")
     callout = beside.locator("[data-tone]").bounding_box()
-    button = beside.locator("button").bounding_box()
+    button = beside.get_by_role("button", name="Save").bounding_box()
     assert callout is not None
     assert button is not None
-    assert callout["x"] + callout["width"] <= button["x"]
+    assert callout["x"] + callout["width"] <= button["x"], (
+        "the short callout sits left of the button"
+    )
     callout_middle = callout["y"] + callout["height"] / 2
-    assert abs(callout_middle - (button["y"] + button["height"] / 2)) <= 1
+    assert abs(callout_middle - (button["y"] + button["height"] / 2)) <= 1, (
+        "the short callout and the button are centred on each other"
+    )
     assert_no_horizontal_overflow(page)
 
 
