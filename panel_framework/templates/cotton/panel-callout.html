@@ -1,44 +1,33 @@
 <c-vars tone="info" title="" class="" role="" />
 
+{% load panel_tags %}
+
 {% comment %}
-The panel framework's toned status box, for pages, panels and dialogs. A host
-project overrides cotton/panel-callout.html to render its own callout; this
-default keeps the framework usable without one, so it styles itself from the
-theme tokens and uses no host class or component.
+The callout for a message inside a panel or card body, a quick view or sheet,
+or above a table's rows: toned text with no icon, outline, tint or padding. The
+place that holds it owns the spacing. A host project overrides
+cotton/panel-callout.html to render its own callout; this default keeps the
+framework usable without one, so it styles itself from the theme tokens and
+uses no host class or component.
 
 Attributes:
-  tone   info (default), success, warning or error. Any other value renders
+  tone   error, warning, info (default) or success. Any other value renders
          as info. `error` is an alert and `success` a status; `info` and
          `warning` are read in place.
-  title  A bold first line, not a heading.
+  title  A bold first line, not a heading. With one, only the title takes the
+         tone's colour and the slot is in the normal text colour.
   role   Overrides the role the tone implies, for a callout whose announcement
          the surrounding markup already decides (for example `status`).
+  class  Deprecated: it goes in the next release.
 
-A <ul> or <ol> in the slot needs no classes: its bullets sit level with the
-title text. A list that holds exactly one item shows no bullet or number, so a
-single message such as Django's one-item error list reads as plain text; a list
-of two or more items keeps its markers.
+A <ul> or <ol> in the slot needs no classes. A list of two or more items shows
+its markers. A list that holds exactly one item shows no marker and no indent,
+so a single message such as Django's one-item error list reads as plain text.
 {% endcomment %}
 
-{% partialdef panel-callout-box %}
-<div class="rounded-md border p-4 text-on-surface {{ tint }}{% if class %} {{ class }}{% endif %}"{% if role %} role="{{ role }}"{% elif known_tone == "error" %} role="alert"{% elif known_tone == "success" %} role="status"{% endif %} {{ attrs }}>
-    <div class="flex items-start gap-3">
-        <c-panel-icon :name="known_tone" class="size-5 shrink-0 {{ icon_colour }}" />
-        <div class="min-w-0 grow space-y-3 [&_:is(ul,ol)]:ml-0 [&_:is(ul,ol)]:list-inside [&_:is(ul,ol)]:space-y-1 [&_:is(ul,ol):has(>li:only-child)]:list-none [&_li]:py-0">
-            {% if title %}<strong class="block font-semibold">{{ title }}</strong>{% endif %}
-            {{ slot }}
-        </div>
-    </div>
+{% with known_tone=tone|callout_tone %}
+<div class="min-w-0 space-y-1 text-sm wrap-anywhere [&_:is(ul,ol)]:ml-0 [&_:is(ul,ol)]:list-outside [&_:is(ul,ol)]:pl-4.5 [&_ul]:list-disc [&_ol]:list-decimal [&_:is(ul,ol)]:space-y-0.5 [&_li]:py-0 [&_:is(ul,ol):has(>li:only-child)]:list-none [&_:is(ul,ol):has(>li:only-child)]:pl-0 {% if title %}text-on-surface{% else %}font-medium panel-tone-{{ known_tone }}{% endif %}{% if class %} {{ class }}{% endif %}" data-tone="{{ known_tone }}"{% if role %} role="{{ role }}"{% elif known_tone == "error" %} role="alert"{% elif known_tone == "success" %} role="status"{% endif %} {{ attrs }}>
+    {% if title %}<strong class="block font-semibold panel-tone-{{ known_tone }}">{{ title }}</strong>{% endif %}
+    {{ slot }}
 </div>
-{% endpartialdef %}
-
-{% comment %}Tailwind only builds class names it finds whole in a template, so each tone spells its classes out.{% endcomment %}
-{% if tone == "success" %}
-    {% with known_tone="success" tint="border-success/20 bg-success/10" icon_colour="text-on-success-light" %}{% partial panel-callout-box %}{% endwith %}
-{% elif tone == "warning" %}
-    {% with known_tone="warning" tint="border-warning/20 bg-warning/10" icon_colour="text-on-warning-light" %}{% partial panel-callout-box %}{% endwith %}
-{% elif tone == "error" %}
-    {% with known_tone="error" tint="border-error/20 bg-error/10" icon_colour="text-error" %}{% partial panel-callout-box %}{% endwith %}
-{% else %}
-    {% with known_tone="info" tint="border-info/20 bg-info/10" icon_colour="text-info" %}{% partial panel-callout-box %}{% endwith %}
-{% endif %}
+{% endwith %}

@@ -13,10 +13,11 @@ import re
 import pytest
 import pytest_django.live_server_helper
 from PIL import Image
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from django.contrib.sites.models import Site
 
+from tests.playwright.assertions import contrast_with_white
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
@@ -33,6 +34,16 @@ _RESOLVE_PRIMARY_COLOUR = """() => {
     probe.style.backgroundColor = 'var(--color-primary)';
     document.body.appendChild(probe);
     const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+}"""
+
+
+_RESOLVE_TEXT_COLOUR = """() => {
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--color-on-surface)';
+    document.body.appendChild(probe);
+    const colour = getComputedStyle(probe).color;
     probe.remove();
     return colour;
 }"""
@@ -55,6 +66,50 @@ _MEASURE_BUTTON_HEIGHTS = """() => {
     host.remove();
     return heights;
 }"""
+
+
+def _text_colour(element: Locator) -> str:
+    return element.evaluate("el => getComputedStyle(el).color")
+
+
+def _marker(element: Locator) -> str:
+    return element.evaluate("el => getComputedStyle(el).listStyleType")
+
+
+def _check_callouts_in_a_card(page: Page) -> None:
+    text_colour = page.evaluate(_RESOLVE_TEXT_COLOUR)
+    for tone in ("error", "warning", "info", "success"):
+        plain, titled = page.locator(f"#callout-{tone} [data-tone]").all()
+        tone_colour = _text_colour(plain)
+        assert contrast_with_white(page, tone_colour) >= 4.5, tone
+        assert _text_colour(titled.locator("strong")) == tone_colour, tone
+        assert _text_colour(titled) == text_colour, tone
+        assert tone_colour != text_colour, tone
+
+    # A list of two or more keeps its markers; a list left with one item loses
+    # its marker and its indent.
+    items = page.locator("#callout-list li")
+    assert _marker(items.first) == "disc"
+    items.last.evaluate("el => el.remove()")
+    assert _marker(items.first) == "none"
+    indent = page.locator("#callout-list ul").evaluate(
+        "el => getComputedStyle(el).paddingLeft"
+    )
+    assert indent == "0px"
+
+    button = page.locator("#callout-action button").bounding_box()
+    text = page.locator("#callout-action p").bounding_box()
+    assert button is not None
+    assert text is not None
+    assert button["y"] >= text["y"] + text["height"]
+
+    # A host's error colour can be too pale for small text as it stands.
+    page.evaluate(
+        "document.documentElement.style.setProperty('--color-error', '#E8553D')"
+    )
+    error_text = _text_colour(page.locator("#callout-error [data-tone]").first)
+    assert contrast_with_white(page, error_text) >= 4.5
+    page.evaluate("document.documentElement.style.removeProperty('--color-error')")
 
 
 def test_component_reference_flow(
@@ -86,6 +141,8 @@ def test_component_reference_flow(
     show_more.click()
     expect(show_more).to_have_attribute("aria-expanded", "true")
     expect(full_text).to_be_visible()
+
+    _check_callouts_in_a_card(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an

@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils.safestring import SafeString
 
 from panel_framework.actions import PanelAction
+from panel_framework.callouts import callout_tone as _callout_tone
 from panel_framework.context import PanelContext
 from panel_framework.initials import name_initials
 from panel_framework.panels import Panel
@@ -37,6 +38,12 @@ def tone(value: str) -> str:
     back to `muted` along with anything else unrecognised.
     """
     return value if value in TONES else "muted"
+
+
+@register.filter
+def callout_tone(value: str) -> str:
+    """The tone a callout draws for `value`."""
+    return _callout_tone(value)
 
 
 @register.filter

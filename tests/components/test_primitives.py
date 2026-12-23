@@ -94,7 +94,7 @@ PRIMITIVE_DEFAULTS = [
     ),
     pytest.param(
         '<c-panel-callout tone="warning" title="Careful" class="mt-2">Body</c-panel-callout>',
-        ["bg-warning/10", "border-warning/20", "Careful", "mt-2", "Body"],
+        ['data-tone="warning"', "Careful", "mt-2", "Body"],
         id="panel-callout",
     ),
     pytest.param(

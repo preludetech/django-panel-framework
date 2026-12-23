@@ -227,18 +227,42 @@ def test_every_component_has_at_least_one_example_id(
 ROLE_BY_TONE = {"info": None, "warning": None, "error": "alert", "success": "status"}
 
 
-@pytest.mark.parametrize("tone", ["info", "warning", "error", "success"])
-def test_reference_shows_a_callout_in_each_tone(tone: str) -> None:
-    """The reference page shows one `c-panel-callout` per tone."""
-    html = _render_examples()
-    block = html[html.index(f'id="callout-{tone}"') :]
-    block = block[: block.index("</div>")]
-    role = ROLE_BY_TONE[tone]
+def _reference_document() -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(_render_examples())
 
-    if role is None:
-        assert "role=" not in block
-    else:
-        assert f'role="{role}"' in block
+
+@pytest.mark.parametrize("tone", ["info", "warning", "error", "success"])
+def test_reference_shows_a_callout_in_a_card_in_each_tone(tone: str) -> None:
+    """Each tone shows both with and without a title."""
+    callouts = _reference_document().xpath(
+        f'//*[@data-panel-box]//div[@id="callout-{tone}"]//*[@data-tone="{tone}"]'
+    )
+
+    assert [bool(callout.xpath("./strong")) for callout in callouts] == [False, True]
+    assert [callout.get("role") for callout in callouts] == [ROLE_BY_TONE[tone]] * 2
+
+
+@pytest.mark.parametrize(
+    ("example_id", "inside"),
+    [
+        ("callout-two-lines", ".//*[@data-tone]"),
+        ("callout-list", ".//*[@data-tone]/ul/li[2]"),
+        ("callout-action", ".//*[@data-tone]//button"),
+        ("callout-table", ".//*[@data-tone]/following::table"),
+    ],
+)
+def test_reference_shows_each_shape_of_a_callout_in_a_card(
+    example_id: str, inside: str
+) -> None:
+    (example,) = _reference_document().xpath(f'//div[@id="{example_id}"]')
+
+    assert example.xpath(inside)
+
+
+def test_reference_gives_every_callout_an_element_of_its_own() -> None:
+    callouts = _reference_document().xpath('//section[./h2="Callout"]//*[@data-tone]')
+
+    assert len(callouts) == len({callout.getparent() for callout in callouts})
 
 
 def _example_block(html: str, example_id: str) -> str:
@@ -293,20 +317,6 @@ def test_no_file_field_dialog_example_can_post() -> None:
     html = _render_examples()
     for example_id in ("file-field-dialog", "file-field-error"):
         assert "hx-post" not in _example_block(html, example_id)
-
-
-@pytest.mark.parametrize("tone", ["info", "error", "success"])
-def test_reference_callout_wrapper_spaces_its_explanatory_line_from_the_callout(
-    tone: str,
-) -> None:
-    """The callout has no outer margin, so a wrapper holding an explanatory line
-    above it must space its children or the line touches the callout."""
-    from lxml import html as lxml_html
-
-    root = lxml_html.fromstring(_render_examples())
-    (wrapper,) = root.xpath(f'//div[@id="callout-{tone}"]')
-    assert wrapper.xpath("./p")
-    assert "space-y-" in wrapper.get("class", "")
 
 
 @pytest.mark.parametrize("state", ["default", "empty", "cap", "table"])

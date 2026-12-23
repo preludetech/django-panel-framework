@@ -1128,7 +1128,7 @@ def test_confirm_is_disabled_when_nothing_would_change(
     # One warning callout says nothing will change and lists why; the dialog
     # has no "Mark 0 processed" sentence or title beside it.
     (reason,) = document.cssselect("#bulk-confirm-reason")
-    assert "bg-warning/10" in reason.get("class").split()
+    assert reason.get("data-tone") == "warning"
     assert submit.get("aria-describedby") == "bulk-confirm-reason"
     assert [li.text_content() for li in reason.cssselect("[data-skip-reasons] li")] == [
         "2 are already processed and will be skipped."
@@ -2418,7 +2418,7 @@ def test_nothing_to_change_is_a_warning_and_a_refused_request_an_error() -> None
     assert refused.context()["confirm_disabled"] is True
 
     (warning,) = _render_confirmation_of(nothing).cssselect("#bulk-confirm-reason")
-    assert "bg-warning/10" in warning.get("class").split()
+    assert warning.get("data-tone") == "warning"
     assert warning.get("role") != "alert"
     assert len(warning.cssselect("[data-skip-reasons] li")) == 1
 

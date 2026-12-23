@@ -546,28 +546,52 @@ somewhere on the page to land.
     <section class="space-y-6">
         <h2>Callout</h2>
 
-        <div id="callout-info" class="space-y-2">
-            <p class="text-sm text-muted">A toned status box inside a page, panel or dialog. <code>tone</code> is <code>info</code> (default), <code>success</code>, <code>warning</code> or <code>error</code>; <code>title</code> adds a bold first line. A host project's own callout replaces this one, so the framework never calls the host's <code>&lt;c-callout&gt;</code> directly.</p>
-            <c-panel-callout tone="info" title="Heads up">Changes apply to new enrolments only.</c-panel-callout>
+        <div id="callout-card" class="space-y-2">
+            <p class="text-sm text-muted">Use <code>c-panel-callout</code> for a message inside a panel or card body, a quick view or sheet, or above a table's rows.</p>
+            <c-panel-card title="Callout in a card">
+                <div class="space-y-4">
+                    <div id="callout-error" class="space-y-4">
+                        <div><c-panel-callout tone="error">The service refused the last request.</c-panel-callout></div>
+                        <div><c-panel-callout tone="error" title="Transcription has stopped">Check the key, then try again.</c-panel-callout></div>
+                    </div>
+                    <div id="callout-warning" class="space-y-4">
+                        <div><c-panel-callout tone="warning">Transcription is not set up on this site.</c-panel-callout></div>
+                        <div><c-panel-callout tone="warning" title="Check before continuing">This cohort has learners still in progress.</c-panel-callout></div>
+                    </div>
+                    <div id="callout-info" class="space-y-4">
+                        <div><c-panel-callout tone="info">Changes apply to new enrolments only.</c-panel-callout></div>
+                        <div><c-panel-callout tone="info" title="Heads up">Prices update at midnight.</c-panel-callout></div>
+                    </div>
+                    <div id="callout-success" class="space-y-4">
+                        <div><c-panel-callout tone="success">Changes saved.</c-panel-callout></div>
+                        <div><c-panel-callout tone="success" title="Import finished">482 people were added.</c-panel-callout></div>
+                    </div>
+                    <div id="callout-two-lines" class="max-w-xs">
+                        <c-panel-callout tone="warning">The last message could not be delivered to this number. It may not be able to receive messages.</c-panel-callout>
+                    </div>
+                    <div id="callout-list">
+                        <c-panel-callout tone="error"><p>Your changes could not be saved. Two things need fixing first:</p><ul><li>The name is already taken.</li><li>The end date is before the start date.</li></ul></c-panel-callout>
+                    </div>
+                    <div id="callout-action">
+                        <c-panel-callout tone="info"><p>Voice notes longer than ten minutes are not transcribed.</p><div><c-panel-button variant="secondary" size="small">Change the limit</c-panel-button></div></c-panel-callout>
+                    </div>
+                </div>
+            </c-panel-card>
         </div>
 
-        <div id="callout-warning">
-            <c-panel-callout tone="warning" title="Check before continuing">This cohort has learners still in progress.</c-panel-callout>
-        </div>
-
-        <div id="callout-error" class="space-y-2">
-            <p class="text-sm text-muted">An <code>error</code> callout is an alert, so a screen reader announces it when it appears.</p>
-            <c-panel-callout tone="error" title="Could not save">The name is already taken.</c-panel-callout>
-        </div>
-
-        <div id="callout-request-error" class="space-y-2">
-            <p class="text-sm text-muted">A failed request shows in the same callout: a form or dialog includes <code>partials/request_error.html</code>, hidden until the request fails, and the script sets its text. It is shown here as it looks after a failure.</p>
-            <c-panel-callout tone="error"><p>Your changes could not be saved. Try again.</p></c-panel-callout>
-        </div>
-
-        <div id="callout-success" class="space-y-2">
-            <p class="text-sm text-muted">A <code>success</code> callout is a status, announced the same way.</p>
-            <c-panel-callout tone="success">Changes saved.</c-panel-callout>
+        <div id="callout-table">
+            <c-panel-card flush="true">
+                <div class="px-4 pt-4 pb-2 sm:px-6 sm:pt-6">
+                    <c-panel-callout tone="info">An import is still running. New people appear here as it adds them.</c-panel-callout>
+                </div>
+                <c-panel-table caption="People being imported">
+                    <c-slot name="head">
+                        <tr><th scope="col">Name</th><th scope="col">Email</th></tr>
+                    </c-slot>
+                    <tr><td>Thandi Nkosi</td><td>thandi@example.com</td></tr>
+                    <tr><td>Pieter Botha</td><td>pieter@example.com</td></tr>
+                </c-panel-table>
+            </c-panel-card>
         </div>
     </section>
 

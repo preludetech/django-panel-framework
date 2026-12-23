@@ -1841,7 +1841,7 @@ def test_a_disabled_confirm_reason_is_a_warning_callout(
     document = _render_confirm(StubConfirmAction(), disabled="Pick one first.")
 
     (reason,) = document.cssselect("#confirm-disabled-reason")
-    assert "bg-warning/10" in reason.get("class")
+    assert reason.get("data-tone") == "warning"
 
 
 @pytest.mark.django_db

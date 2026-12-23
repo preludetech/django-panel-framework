@@ -112,7 +112,7 @@ def test_file_upload_dialog_flow(
     aborted request and a scripted 403 show the generic error; that a response
     carrying a toast adds no request error; that Escape closes a clean dialog,
     asks before discarding a chosen file and closes after the file is cleared;
-    that the alert is the error callout, a tinted box with its icon; and that a 404
+    that the alert is the error callout, toned text with no box or icon; and that a 404
     reloads the page with no error alert.
     """
     stub = make_stub()

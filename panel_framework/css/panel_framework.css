@@ -150,6 +150,24 @@
         @apply text-xs px-2 py-0.5
     }
 
+    /* A host's error colour can be too pale for small text on white, so the
+     * error text is mixed with black until it meets WCAG AA. */
+    .panel-tone-error {
+        color: color-mix(in srgb, var(--color-error) 78%, black);
+    }
+
+    .panel-tone-warning {
+        @apply text-on-warning-light
+    }
+
+    .panel-tone-info {
+        @apply text-on-info-light
+    }
+
+    .panel-tone-success {
+        @apply text-on-success-light
+    }
+
     .panel-btn {
         @apply inline-flex items-center justify-center gap-2 px-6 py-2 font-medium rounded-md
                focus:outline-none focus:ring-2 focus:ring-offset-2

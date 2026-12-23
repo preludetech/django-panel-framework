@@ -61,18 +61,48 @@ def assert_canvas_holds_only_boxes(page: Page) -> None:
 
 
 def assert_is_error_callout(alert: Locator) -> None:
-    """`alert` is the request-error callout: a tinted box with its icon.
-
-    A failed request used to show as a bare red line.
-    """
+    """`alert` is the request-error callout: toned text, with no box and no icon."""
     expect(alert).to_be_visible()
-    is_holder, background, icons = alert.evaluate(
+    is_holder, background, icons, colour, text_colour = alert.evaluate(
         """el => [
             el.hasAttribute("data-request-error"),
             getComputedStyle(el).backgroundColor,
             el.querySelectorAll("svg").length,
+            getComputedStyle(el).color,
+            (() => {
+                const probe = el.parentElement.appendChild(document.createElement("i"));
+                probe.style.color = "var(--color-on-surface)";
+                const normal = getComputedStyle(probe).color;
+                probe.remove();
+                return normal;
+            })(),
         ]"""
     )
     assert is_holder, "the alert is not the request-error callout"
-    assert background != "rgba(0, 0, 0, 0)", "the error callout has no tint"
-    assert icons == 1, "the error callout has no icon"
+    assert background == "rgba(0, 0, 0, 0)", "the error callout has a tint"
+    assert icons == 0, "the error callout has an icon"
+    assert colour != text_colour, "the error text is not in the error colour"
+
+
+# A computed colour can be written as rgb(), oklch() or color(srgb ...), so it
+# is painted and read back as bytes instead of parsed.
+_PAINTED_RGB = """colour => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d");
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+}"""
+
+
+def _linear(channel: int) -> float:
+    value = channel / 255
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def contrast_with_white(page: Page, colour: str) -> float:
+    """The WCAG contrast ratio of a computed CSS `colour` against white."""
+    red, green, blue = (_linear(c) for c in page.evaluate(_PAINTED_RGB, colour))
+    luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    return 1.05 / (luminance + 0.05)
