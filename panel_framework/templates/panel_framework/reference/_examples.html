@@ -703,6 +703,18 @@ somewhere on the page to land.
                         </c-panel-callout-page>
                     </div>
                 </div>
+                <div id="callout-page-merged">
+                    <c-panel-callout-page tone="error" title="5 mailboxes have stopped syncing">
+                        <ul>
+                            <li>amina@example.com</li>
+                            <li>pieter@example.com</li>
+                            <li>sales@example.com</li>
+                            <li>support@example.com</li>
+                            <li>thandi@example.com</li>
+                        </ul>
+                        <c-slot name="action"><c-panel-button variant="secondary" size="small" href="#callout-page">Reconnect</c-panel-button></c-slot>
+                    </c-panel-callout-page>
+                </div>
                 <div id="callout-page-two-lines" class="max-w-md">
                     <c-panel-callout-page tone="warning">The last message could not be delivered to this number. It may not be able to receive messages.</c-panel-callout-page>
                 </div>

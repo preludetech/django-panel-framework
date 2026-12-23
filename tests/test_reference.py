@@ -323,6 +323,12 @@ def test_reference_shows_a_page_callout_with_a_two_line_message() -> None:
     assert example.xpath(".//*[@data-panel-box][@data-tone]")
 
 
+def test_reference_shows_a_merged_notice_with_five_items() -> None:
+    (example,) = _reference_document().xpath('//div[@id="callout-page-merged"]')
+
+    assert len(example.xpath(".//*[@data-panel-box]//ul/li")) == 5
+
+
 def test_reference_gives_every_callout_an_element_of_its_own() -> None:
     callouts = _reference_document().xpath('//section[./h2="Callout"]//*[@data-tone]')
 

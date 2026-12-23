@@ -1,7 +1,9 @@
 {% load panel_tags %}
 {% comment %}
 The host's shell notices, from the callable named by PANEL_FRAMEWORK_SHELL_NOTICES:
-one page callout each, with its link button as the card's action.
+one page callout each, with its link button as the card's action. A notice that
+merges several about one problem has a title and a list of their items in place
+of a text.
 views/_main_base.html draws them under the header band, at the top of the canvas,
 inside #main-content, so every swap of the page content redraws them. With no
 notices nothing renders, so the canvas keeps its own spacing.
@@ -10,14 +12,22 @@ notices nothing renders, so the canvas keeps its own spacing.
 {% if notices %}
 <div id="shell-notices" class="space-y-3">
     {% for notice in notices %}
-        <c-panel-callout-page :tone="notice.tone">
-            <p>{{ notice.text }}</p>
-            <c-slot name="action">
-                {% if notice.link_url and notice.link_label %}
-                    <c-panel-button variant="secondary" size="small" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
+        {% with title=notice.title|default:"" %}
+            <c-panel-callout-page :tone="notice.tone" :title="title">
+                {% if notice.items %}
+                    <ul>
+                        {% for item in notice.items %}<li>{{ item }}</li>{% endfor %}
+                    </ul>
+                {% else %}
+                    <p>{{ notice.text }}</p>
                 {% endif %}
-            </c-slot>
-        </c-panel-callout-page>
+                <c-slot name="action">
+                    {% if notice.link_url and notice.link_label %}
+                        <c-panel-button variant="secondary" size="small" :href="notice.link_url">{{ notice.link_label }}</c-panel-button>
+                    {% endif %}
+                </c-slot>
+            </c-panel-callout-page>
+        {% endwith %}
     {% endfor %}
 </div>
 {% endif %}

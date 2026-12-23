@@ -77,6 +77,50 @@ def test_notice_shows_under_the_page_heading(
         assert_canvas_holds_only_boxes(page)
 
 
+def test_merged_notices_list_their_items_most_severe_first(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+    settings: SettingsWrapper,
+) -> None:
+    settings.PANEL_FRAMEWORK_SHELL_NOTICES = (
+        "tests.shell_notice_providers.two_problem_notices"
+    )
+    page.goto(f"{live_server.url}{_SECTION_PATH}")
+    notices = page.locator("#shell-notices")
+    mailboxes = notices.get_by_role("status").filter(
+        has_text="5 mailboxes have stopped syncing"
+    )
+    imports = notices.get_by_role("status").filter(has_text="2 imports have failed")
+    items = mailboxes.get_by_role("listitem")
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        width = viewport["width"]
+        expect(items).to_have_count(5)
+        assert _box(mailboxes)["y"] < _box(imports)["y"], (
+            f"the error is not above the warning at {width}px"
+        )
+        boxes = [_box(item) for item in items.all()]
+        if width < 768:
+            assert len({box["x"] for box in boxes}) == 1, (
+                f"the list is not one column at {width}px"
+            )
+            assert len({box["y"] for box in boxes}) == len(boxes), (
+                f"two items share a line at {width}px"
+            )
+        else:
+            assert boxes[1]["x"] > boxes[0]["x"], (
+                f"the list does not run across the page at {width}px"
+            )
+            assert boxes[1]["y"] == boxes[0]["y"], (
+                f"the first two items are not on one row at {width}px"
+            )
+        assert_no_horizontal_overflow(page)
+        assert_canvas_holds_only_boxes(page)
+
+
 def test_each_page_callout_tone_has_its_own_left_edge(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,

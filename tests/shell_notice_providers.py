@@ -10,6 +10,48 @@ from panel_framework.shell_notices import ShellNotice
 
 NOT_CALLABLE = "not a callable"
 
+#: What `supplied_notices` returns. A test replaces it.
+SUPPLIED: Sequence[ShellNotice] = ()
+
+MAILBOXES = (
+    "amina@example.com",
+    "pieter@example.com",
+    "<sales>@example.com",
+    "support@example.com",
+    "thandi@example.com",
+)
+
+
+def supplied_notices(request: HttpRequest) -> Sequence[ShellNotice]:
+    return SUPPLIED
+
+
+def two_problem_notices(request: HttpRequest) -> Sequence[ShellNotice]:
+    """Two failed imports, then five stopped mailboxes: the less severe comes first."""
+    imports = [
+        ShellNotice(
+            "warning",
+            f"{name} has failed.",
+            problem="imports",
+            item=name,
+            several="{count} imports have failed",
+        )
+        for name in ("leads.csv", "members.csv")
+    ]
+    mailboxes = [
+        ShellNotice(
+            "error",
+            f"{address} has stopped syncing.",
+            "Reconnect",
+            "/test-panel/tabbed/tabbed",
+            problem="mailboxes",
+            item=address,
+            several="{count} mailboxes have stopped syncing",
+        )
+        for address in MAILBOXES
+    ]
+    return [*imports, *mailboxes]
+
 
 def reconnect_notice(request: HttpRequest) -> Sequence[ShellNotice]:
     return [
