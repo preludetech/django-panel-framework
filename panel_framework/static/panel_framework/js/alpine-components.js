@@ -1903,7 +1903,8 @@ document.addEventListener("alpine:init", () => {
     // each to data-reorder-url. The region is the request's source and target:
     // with bulk actions the table sits in a form, whose fields htmx would add
     // to a POST from inside it. The action's events refresh the region, which
-    // also lifts the lock that holds off a second move meanwhile. A move that
+    // also lifts the lock that holds off a second move meanwhile; a refresh that
+    // ends without replacing the region has its lock lifted here. A move that
     // is not saved goes back, the region is fetched again from
     // data-reorder-refresh-url, and the region says so.
     Alpine.data("tableReorder", () => ({
@@ -1912,6 +1913,8 @@ document.addEventListener("alpine:init", () => {
         _reorderHandlers: [],
         // Puts back the item of the move being saved.
         _reorderRevert: null,
+        // True from a saved move until the next one.
+        _reorderSaved: false,
         init() {
             this._root = this.$el;
             this._reorderRegion = this.$el.closest("[data-table-region]");
@@ -1925,7 +1928,20 @@ document.addEventListener("alpine:init", () => {
                 event.stopPropagation();
                 event.detail.shouldSwap = false;
                 event.detail.isError = false;
-                if (event.detail.xhr.status !== 204) this.failMove();
+                if (event.detail.xhr.status === 204) this._reorderSaved = true;
+                else this.failMove();
+            });
+            // The refresh a saved move asks for names a target and no source,
+            // so htmx fires its events on the body, not on the region. A lost
+            // connection, a timeout or an error status ends it with the region
+            // still in place. The move is saved, so nothing is put back.
+            on(document.body, "htmx:afterRequest", (event) => {
+                const { requestConfig, target } = event.detail;
+                const refreshed =
+                    requestConfig?.verb === "get" && target?.contains(this._reorderRegion);
+                if (this._reorderSaved && refreshed && this._reorderRegion.isConnected) {
+                    this.setSaving(false);
+                }
             });
             ["htmx:sendError", "htmx:timeout"].forEach((type) => {
                 on(this._reorderRegion, type, (event) => {
@@ -1948,6 +1964,7 @@ document.addEventListener("alpine:init", () => {
             const holder = this._reorderRegion.querySelector(":scope > [data-request-error]");
             if (holder) holder.hidden = true;
             this._reorderRevert = revert;
+            this._reorderSaved = false;
             this.setSaving(true);
             htmx.ajax("POST", reorderUrl, {
                 source: this._reorderRegion,

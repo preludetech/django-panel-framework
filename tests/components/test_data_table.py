@@ -936,6 +936,7 @@ def test_a_reorderable_table_tells_its_components_where_to_post(
     assert layout.get("data-reorder-url") == "/p/__actions/reorder_sortable"
     assert layout.get("data-reorder-row-param") == "sortable"
     assert layout.get("data-reorder-anchor-param") == "anchor"
+    assert layout.get("data-reorder-refresh-url") == "/p"
     engine = region.cssselect('[x-data="panelSortable"]')[0]
     assert len(engine.cssselect("[data-sortable-marker]")) == 1
 
@@ -955,8 +956,6 @@ def test_a_reorderable_table_holds_a_hidden_message_for_a_move_not_saved(
         holder.get("data-request-error-message")
         == "The new order was not saved. Try again."
     )
-    layout = region.cssselect("[data-table-layout]")[0]
-    assert layout.get("data-reorder-refresh-url") == "/p"
 
 
 def test_the_empty_row_of_a_reorderable_table_spans_the_handle_column(

@@ -58,6 +58,18 @@ def _fail(route: Route, *, status: int | None, body: str) -> None:
         route.fulfill(status=status, body=body, content_type="text/html")
 
 
+def _abort_refresh(route: Route) -> None:
+    """Lets a move through and loses the refresh that follows it."""
+    if route.request.method == "GET":
+        route.abort()
+    else:
+        route.fallback()
+
+
+def _is_list_url(url: str) -> bool:
+    return "/reorder/sortables" in url
+
+
 def _rows(page: Page) -> Locator:
     return page.locator("tbody tr[data-sortable-item]")
 
@@ -163,6 +175,21 @@ def test_a_dragged_row_keeps_its_new_place(
     expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Pinned", "Bravo"])
     expect(message).to_have_count(0)
     assert len(moves) == 1
+
+    # A saved move whose refresh is lost stays where it was dropped, and the
+    # table takes the next one.
+    page.route(_is_list_url, _abort_refresh)
+    _drag(page, "Bravo", onto="Alpha", half="upper")
+    with page.expect_event("requestfailed", lambda r: r.method == "GET"):
+        page.mouse.up()
+    expect(busy, "a lost refresh unlocks the table").to_have_count(0)
+    expect(_rows(page)).to_have_text(["Bravo", "Alpha", "Charlie", "Pinned"])
+    expect(message, "a saved move shows no message").to_have_count(0)
+    page.unroute(_is_list_url)
+    _drag(page, "Bravo", onto="Pinned", half="lower")
+    with page.expect_response(_answers_a_refresh):
+        page.mouse.up()
+    expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Pinned", "Bravo"])
 
     search = page.get_by_role("searchbox")
     search.fill("a")
