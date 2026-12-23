@@ -68,6 +68,8 @@ from panel_framework.panels import (
     EditableListPanel,
     EditableListSummary,
     EditorLayout,
+    EntryBackground,
+    EntryPlacement,
     EntryStreamPanel,
     FormPanel,
     Panel,
@@ -2272,6 +2274,17 @@ class StubStreamPanel(EntryStreamPanel):
         sides = self.table_query.filters.get("side", [])
         rows = [row for row in self.rows if not sides or row.side in sides]
         return sorted(rows, key=lambda row: row.at, reverse=True)
+
+    def get_entry_time(self, row: object) -> datetime:
+        return cast(StubStreamRow, row).at
+
+    def get_entry_placement(self, row: object) -> EntryPlacement:
+        placements: dict[str, EntryPlacement] = {"b": "end", "c": "centre"}
+        return placements.get(cast(StubStreamRow, row).side, "start")
+
+    def get_entry_background(self, row: object) -> EntryBackground:
+        backgrounds: dict[str, EntryBackground] = {"b": "own", "c": "private"}
+        return backgrounds.get(cast(StubStreamRow, row).side, "neutral")
 
 
 class StubStreamConfig(RecordingCapabilityConfig, BaseViewConfig):

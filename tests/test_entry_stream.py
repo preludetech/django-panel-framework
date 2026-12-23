@@ -9,6 +9,7 @@ import pytest
 
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponse, StreamingHttpResponse
+from django.utils import timezone
 
 from tests.stub_panels import (
     STREAM_CONFIG,
@@ -173,6 +174,81 @@ def test_load_older_asks_for_one_more_page_and_keeps_the_filter() -> None:
 
 def test_there_is_no_load_older_link_when_everything_shows() -> None:
     assert _region(**{"stream-page": "3"}).cssselect("[data-entry-stream-older]") == []
+
+
+def _row(number: int, at: datetime, side: str = "a") -> StubStreamRow:
+    return StubStreamRow(number, at, f"message-{number}", side, "x")
+
+
+@pytest.mark.parametrize(
+    ("side", "shown_as"),
+    [
+        ("a", ("start", "neutral")),
+        ("b", ("end", "own")),
+        ("c", ("centre", "private")),
+    ],
+)
+def test_an_entry_carries_its_placement_and_background(
+    monkeypatch: pytest.MonkeyPatch, side: str, shown_as: tuple[str, str]
+) -> None:
+    _set_rows(monkeypatch, [_row(1, datetime(2026, 3, 2, 9, 0, tzinfo=UTC), side)])
+
+    [article] = _region().cssselect("article[data-entry]")
+
+    assert (article.get("data-placement"), article.get("data-background")) == shown_as
+
+
+def test_an_entry_is_on_the_start_side_and_neutral_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delattr(StubStreamPanel, "get_entry_placement")
+    monkeypatch.delattr(StubStreamPanel, "get_entry_background")
+
+    [article, *_] = _region().cssselect("article[data-entry]")
+
+    assert (article.get("data-placement"), article.get("data-background")) == (
+        "start",
+        "neutral",
+    )
+
+
+def _day_dividers(region: lxml.html.HtmlElement) -> list[tuple[str, str, str]]:
+    """Each divider as its date, its words and the id of the entry it precedes."""
+    return [
+        (
+            divider.get("datetime"),
+            divider.text_content().strip(),
+            divider.getnext().get("id"),
+        )
+        for divider in region.cssselect("ol > li > time[data-entry-day]")
+    ]
+
+
+def test_a_divider_starts_each_day_of_the_current_time_zone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Two hours ahead of UTC, so local midnight falls at 22:00 UTC.
+    _set_rows(
+        monkeypatch,
+        [
+            _row(1, datetime(2026, 3, 2, 21, 59, tzinfo=UTC)),
+            _row(2, datetime(2026, 3, 2, 22, 1, tzinfo=UTC)),
+        ],
+    )
+
+    with timezone.override("Africa/Johannesburg"):
+        region = _region()
+
+    assert _day_dividers(region) == [
+        ("2026-03-02", "Mon 2 Mar 2026", f"{REGION_ID}-entry-1"),
+        ("2026-03-03", "Tue 3 Mar 2026", f"{REGION_ID}-entry-2"),
+    ]
+
+
+def test_a_day_has_one_divider_before_its_first_entry_shown() -> None:
+    assert _day_dividers(_region()) == [
+        ("2026-03-02", "Mon 2 Mar 2026", f"{REGION_ID}-entry-5")
+    ]
 
 
 def test_a_region_response_carries_the_panel_header_out_of_band() -> None:

@@ -69,6 +69,41 @@ def test_the_stream_opens_at_its_end(
         assert_canvas_holds_only_boxes(page)
 
 
+def _side_offsets(page: Page, placement: str) -> tuple[float, float]:
+    """The space left and right of the newest entry of `placement`, in the list."""
+    left, right = (
+        _box(page)
+        .locator(f"article[data-placement={placement}]")
+        .last.evaluate(
+            """article => {
+                const list = article.closest("ol").getBoundingClientRect();
+                const entry = article.getBoundingClientRect();
+                return [entry.left - list.left, list.right - entry.right];
+            }"""
+        )
+    )
+    return left, right
+
+
+def test_each_side_keeps_its_offset_on_a_phone(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
+    sign_in_as_staff(page, live_server)
+    resize_viewport(page, min(QA_VIEWPORTS, key=lambda viewport: viewport["width"]))
+    page.goto(f"{live_server.url}{_PATH}")
+
+    start_left, start_right = _side_offsets(page, "start")
+    end_left, end_right = _side_offsets(page, "end")
+
+    assert start_left < 1 and start_right > 8, "the start side is not offset"
+    assert end_right < 1 and end_left > 8, "the end side is not offset"
+    assert_no_horizontal_overflow(page)
+
+
 def test_the_stream_works_without_javascript(
     browser: Browser,
     live_server: pytest_django.live_server_helper.LiveServer,

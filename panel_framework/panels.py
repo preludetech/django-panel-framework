@@ -22,6 +22,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import Page, Paginator
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest
+from django.utils.timezone import localtime
 
 from panel_framework.actions import (
     EditableListAddAction,
@@ -50,6 +51,8 @@ __all__ = [
     "EditableListPanel",
     "EditableListSummary",
     "EditorLayout",
+    "EntryBackground",
+    "EntryPlacement",
     "EntryStreamPanel",
     "FormPanel",
     "InstanceDetailsPanel",
@@ -846,6 +849,14 @@ class DataTablePanel(Panel):
         return context
 
 
+#: Where an entry of a stream sits across its box.
+EntryPlacement = Literal["start", "end", "centre"]
+
+#: The surface an entry of a stream is drawn on: anyone's, the reader's own
+#: side's, or one that only the reader's side can see.
+EntryBackground = Literal["neutral", "own", "private"]
+
+
 @dataclass(frozen=True)
 class StreamEntry:
     """One entry as the stream's template reads it."""
@@ -856,6 +867,10 @@ class StreamEntry:
     id: str
     #: The entry's accessible name.
     label: str
+    placement: EntryPlacement
+    background: EntryBackground
+    #: The entry's date when it is the first one shown from that day, else None.
+    new_day: datetime.date | None
 
 
 class EntryStreamPanel(DataTablePanel):
@@ -866,6 +881,9 @@ class EntryStreamPanel(DataTablePanel):
     key (`row_key_of`). The page number in the address says how many pages of
     the newest entries show together, so "Load older" widens what is on screen
     and every later request of the same address renders all of it.
+
+    A divider starts each day of the current time zone, read from
+    `get_entry_time()`, the moment a row is sorted on.
     """
 
     template_name = "panel_framework/panels/entry_stream.html"
@@ -876,6 +894,15 @@ class EntryStreamPanel(DataTablePanel):
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         raise NotImplementedError
+
+    def get_entry_time(self, row: object) -> datetime.datetime:
+        raise NotImplementedError
+
+    def get_entry_placement(self, row: object) -> EntryPlacement:
+        return "start"
+
+    def get_entry_background(self, row: object) -> EntryBackground:
+        return "neutral"
 
     @property
     def _pages_asked(self) -> int:
@@ -911,7 +938,7 @@ class EntryStreamPanel(DataTablePanel):
             )
         return count_phrase(total, self.noun_singular(request), self.noun(request))
 
-    def _entry(self, row: object) -> StreamEntry:
+    def _entry(self, row: object, new_day: datetime.date | None) -> StreamEntry:
         key = row_key_of(row)
         if not key:
             raise ImproperlyConfigured(
@@ -922,7 +949,20 @@ class EntryStreamPanel(DataTablePanel):
             object=row,
             id=f"{self.region_id}-entry-{quote(key, safe=':.')}",
             label=self.data_table.get_row_label(row),
+            placement=self.get_entry_placement(row),
+            background=self.get_entry_background(row),
+            new_day=new_day,
         )
+
+    def _entries(self) -> list[StreamEntry]:
+        """The entries on screen, oldest first."""
+        entries: list[StreamEntry] = []
+        day: datetime.date | None = None
+        for row in reversed(self._page_obj.object_list):
+            date = localtime(self.get_entry_time(row)).date()
+            entries.append(self._entry(row, date if date != day else None))
+            day = date
+        return entries
 
     def _older_changes(self) -> dict[str, object] | None:
         """The query changes "Load older" links to: at least one page more than
@@ -936,9 +976,7 @@ class EntryStreamPanel(DataTablePanel):
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
-        context["entries"] = [
-            self._entry(row) for row in reversed(self._page_obj.object_list)
-        ]
+        context["entries"] = self._entries()
         context["entry_template_name"] = self.entry_template_name
         context["older_changes"] = self._older_changes()
         return context

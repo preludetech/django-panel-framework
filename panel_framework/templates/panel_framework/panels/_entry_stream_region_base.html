@@ -14,8 +14,9 @@ it at its end in CSS alone, so it does so with JavaScript off too.
                 {% if older_changes %}{% include "panel_framework/partials/load_older.html" %}{% endif %}
                 <ol class="ml-0 flex list-none flex-col gap-3">
                     {% for entry in entries %}
-                        <li>
-                            <article id="{{ entry.id }}" data-entry aria-label="{{ entry.label }}" class="min-w-0 wrap-anywhere">
+                        <li class="flex min-w-0 flex-col gap-3">
+                            {% if entry.new_day %}<time datetime="{{ entry.new_day|date:'Y-m-d' }}" data-entry-day class="self-center text-sm text-muted">{{ entry.new_day|date:"D j M Y" }}</time>{% endif %}
+                            <article id="{{ entry.id }}" data-entry data-placement="{{ entry.placement }}" data-background="{{ entry.background }}" aria-label="{{ entry.label }}" class="min-w-0 rounded-lg px-3 py-2 wrap-anywhere md:max-w-3/4 forced-colors:border {% if entry.placement == "centre" %}self-center max-w-full{% elif entry.placement == "end" %}self-end max-md:w-11/12{% else %}self-start max-md:w-11/12{% endif %} {% if entry.background == "own" %}bg-primary/10{% elif entry.background == "private" %}bg-warning-light text-on-warning-light{% else %}bg-surface-2{% endif %}">
                                 {% include entry_template_name with object=entry.object %}
                             </article>
                         </li>
