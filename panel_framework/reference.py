@@ -29,6 +29,7 @@ from django.utils.safestring import SafeString
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
     FormPanelAction,
+    ReorderRowAction,
     count_phrase,
     field_error_count,
 )
@@ -48,6 +49,7 @@ from panel_framework.panels import (
     editable_list_entry,
     entry_count_text,
     neighbour_index,
+    reorder_region_context,
     table_region_context,
 )
 from panel_framework.tables import Column, DataTable, TableQuery
@@ -167,27 +169,32 @@ EXAMPLE_CONTEXT: dict[str, object] = {
 @dataclass(frozen=True)
 class ExampleItem:
     """One row of an example table: a name, a status, a longer description
-    for the row detail and the rows nested under it."""
+    for the row detail, the rows nested under it and the key that names it
+    in a reorderable table."""
 
     name: str
     status: str
     description: str = ""
     kind: str = "item"
     children: tuple[ExampleItem, ...] = ()
+    pk: str = ""
 
 
 EXAMPLE_ITEMS: list[ExampleItem] = [
     ExampleItem(
+        pk="1",
         name="Quarterly report",
         status="Published",
         description="Totals for the quarter, with a breakdown by team.",
     ),
     ExampleItem(
+        pk="2",
         name="Onboarding checklist",
         status="Draft",
         description="Steps a new member completes in their first week.",
     ),
     ExampleItem(
+        pk="3",
         name="Annual review",
         status="Archived",
         description="The year in figures, kept for reference.",
@@ -261,6 +268,15 @@ class ChildRowsExampleTable(_ExampleTable):
         return None
 
 
+class _ExampleReorderAction(ReorderRowAction):
+    action_name = "reorder_example"
+    row_param = "item"
+
+
+class ReorderExampleTable(_ExampleTable):
+    reorder_action = "reorder_example"
+
+
 class CompactExampleTable(_ExampleTable):
     compact = True
 
@@ -292,9 +308,11 @@ def _render_table(
     rows: Sequence[object],
     key: str,
     region_id: str,
+    reorder_action: ReorderRowAction | None = None,
 ) -> SafeString:
     """The table's region as a host gets it: the framework's own context and
-    template, over `rows`."""
+    template, over `rows`. A `reorder_action` draws the handles and arrows of
+    a reorderable table with nowhere to post, so no move is saved."""
     query = table.parse_query(request, key)
     context = table.get_context(
         request,
@@ -314,8 +332,16 @@ def _render_table(
                 cast(Page, context["page_obj"]), table.noun_singular, table.noun
             ),
             bulk_entries=no_bulk_actions,
+            has_reorder_cell=reorder_action is not None,
         )
     )
+    if reorder_action:
+        context["reorder"] = reorder_region_context(
+            table,
+            cast(list[dict[str, object]], context["rows"]),
+            reorder_action,
+            "",
+        )
     return render_to_string(
         "panel_framework/panels/data_table_region.html",
         {**context, "request": request},
@@ -574,6 +600,14 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             EXAMPLE_NESTED_ITEMS,
             "childrows",
             "data-table-child-rows-region",
+        ),
+        "reorder": _render_table(
+            request,
+            ReorderExampleTable,
+            EXAMPLE_ITEMS,
+            "reorder",
+            "data-table-reorder-region",
+            _ExampleReorderAction(),
         ),
         "compact": _render_table(
             request,

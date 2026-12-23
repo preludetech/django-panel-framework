@@ -19,8 +19,10 @@ from panel_framework.actions import PanelAction
 from panel_framework.bulk_actions import BulkAction
 from panel_framework.context import PanelContext
 from panel_framework.panels import DataTablePanel
+from panel_framework.row_keys import RowKey
 from panel_framework.tables import ExportColumn
 from tests.helpers import make_stub, make_stub_sortable
+from tests.stub_models import StubSortable
 from tests.stub_panels import (
     RecordingCapabilityConfig,
     StubArchiveBulkAction,
@@ -33,6 +35,7 @@ from tests.stub_panels import (
     StubCompactTablePanel,
     StubDataTablePanel,
     StubDetailDataTable,
+    StubDetailSortableDataTable,
     StubDetailTablePanel,
     StubDiscardBulkAction,
     StubExportBulkAction,
@@ -41,6 +44,7 @@ from tests.stub_panels import (
     StubPlainDataTable,
     StubPurgeBulkAction,
     StubRecordedBulkAction,
+    StubReorderAction,
     StubSequenceTablePanel,
     StubSortableDataTable,
     StubSortableTablePanel,
@@ -1043,12 +1047,8 @@ def test_the_arrows_that_lead_off_the_list_are_disabled(
         False,
         True,
     ]
-    assert [arrow.get("x-on:click") for arrow in arrows] == [
-        None,
-        "step",
-        "step",
-        None,
-    ]
+    # A move can switch a disabled arrow back on, so each one is wired.
+    assert [arrow.get("x-on:click") for arrow in arrows] == ["step"] * 4
 
 
 class _TemplatedSortableDataTable(StubSortableDataTable):
@@ -1162,3 +1162,83 @@ def test_the_section_list_of_a_reorderable_table_is_wired(
 
     region = lxml.html.fromstring(response.content.decode())
     assert region.cssselect("[data-reorder-url]")
+
+
+class _RowModelReorderAction(StubReorderAction):
+    row_model = StubSortable
+
+
+class _RowModelSortableTablePanel(StubSortableTablePanel):
+    def get_actions(self) -> list[PanelAction]:
+        return [_RowModelReorderAction()]
+
+
+def test_rows_of_a_move_over_several_models_are_named_by_their_row_keys(
+    mock_site_context: Site,
+) -> None:
+    only = make_stub_sortable("only", 1)
+
+    region = _sortable_region(_RowModelSortableTablePanel)
+
+    items = region.cssselect("[data-sortable-item]")
+    assert [item.get("data-sortable-item") for item in items] == [
+        str(RowKey.of(only)),
+        str(RowKey.of(only)),
+    ]
+
+
+class _DetailSortableTablePanel(StubSortableTablePanel):
+    data_table = StubDetailSortableDataTable
+
+
+class _BulkDetailSortableTablePanel(_DetailSortableTablePanel):
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+
+@pytest.mark.parametrize(
+    ("panel_class", "row_cells", "detail_cells"),
+    [
+        (_DetailSortableTablePanel, 3, ["1", "1", "1"]),
+        (_BulkDetailSortableTablePanel, 4, ["1", "1", "1", "1"]),
+    ],
+    ids=["row-detail", "row-detail-and-bulk-actions"],
+)
+def test_a_detail_row_of_a_reorderable_table_lines_up_under_its_row(
+    mock_site_context: Site,
+    panel_class: type[DataTablePanel],
+    row_cells: int,
+    detail_cells: list[str],
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(panel_class)
+
+    [row] = region.cssselect("tbody tr[data-sortable-item]")
+    [detail] = region.cssselect("tbody tr[data-row-detail]")
+    assert len(row.findall("td")) == row_cells
+    assert [cell.get("colspan", "1") for cell in detail.findall("td")] == detail_cells
+    assert detail.get("data-sortable-item") is None
+    assert detail.findall("td")[0].text_content().strip() == ""
+
+
+class _NoteSortableDataTable(StubSortableDataTable):
+    @staticmethod
+    def get_row_template_name(row: object) -> str | None:
+        return "panel_framework/test_row_template.html"
+
+
+class _NoteSortableTablePanel(StubSortableTablePanel):
+    data_table = _NoteSortableDataTable
+
+
+def test_a_row_template_row_of_a_reorderable_table_leads_with_a_handle(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(_NoteSortableTablePanel)
+
+    [row] = region.cssselect("tbody tr[data-sortable-item]")
+    assert len(row.cssselect("td:first-child [data-sortable-handle]")) == 1
+    assert [cell.get("colspan", "1") for cell in row.findall("td")] == ["1", "1"]

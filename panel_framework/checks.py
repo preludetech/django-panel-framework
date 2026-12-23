@@ -37,6 +37,7 @@ _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
 EDITABLE_LIST_PANEL_ERROR_ID = "panel_framework.E009"
 EDITOR_LAYOUT_ERROR_ID = "panel_framework.E011"
 POLL_SECONDS_ERROR_ID = "panel_framework.E012"
+REORDER_TABLE_ERROR_ID = "panel_framework.E013"
 
 # Backends that run a task inline or never: Django's own and the django_tasks
 # backport's. The backport is optional, so a path that does not import is
@@ -277,6 +278,8 @@ def check_panels(
         errors.extend(table_key_errors(config_class))
         errors.extend(filter_key_errors(config_class))
         errors.extend(default_sort_errors(config_class))
+    for table_class in _tables_to_check_for_reordering():
+        errors.extend(reorder_errors(table_class))
     return errors
 
 
@@ -510,6 +513,48 @@ def default_sort_errors(cls: type) -> list[CheckMessage]:
             id="panel_framework.E008",
             obj=cls,
         )
+    ]
+
+
+def _tables_to_check_for_reordering() -> list[type[DataTable]]:
+    """Every table a panel or list config names, plus every `DataTable`
+    subclass with no subclasses of its own, which reaches a table only a list
+    tab names. A shared base that nothing names is left out: it may rely on
+    attributes that only its subclasses set."""
+    bound = [
+        table
+        for base in (Panel, ListViewConfig)
+        for cls in _all_subclasses(base)
+        if (table := _reachable_data_table(cls)) is not None
+    ]
+    leaves = [
+        table for table in _all_subclasses(DataTable) if not table.__subclasses__()
+    ]
+    return list(dict.fromkeys([*bound, *leaves]))
+
+
+def reorder_errors(table: type[DataTable]) -> list[CheckMessage]:
+    """Report what a table with `reorder_action` declares that contradicts a
+    stored order: another way to sort the rows, or rows nested under a group,
+    where "before" and "after" have no single order to act on."""
+    if not table.reorder_action:
+        return []
+    offences: list[str] = []
+    if any(column.sortable for column in table.get_columns()):
+        offences.append("has a sortable column")
+    if table.default_sort:
+        offences.append("has a default_sort")
+    if table.has_child_rows:
+        offences.append("sets has_child_rows")
+    return [
+        Error(
+            f"{table.__name__} sets reorder_action and {offence}.",
+            hint="A reorderable table shows its rows in their stored order, in "
+            "one flat list. Remove that declaration or reorder_action.",
+            id=REORDER_TABLE_ERROR_ID,
+            obj=table,
+        )
+        for offence in offences
     ]
 
 

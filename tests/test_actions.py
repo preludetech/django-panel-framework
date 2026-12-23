@@ -50,6 +50,7 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import REASON_LENGTH, ReasonForm
 from panel_framework.panels import Panel
+from panel_framework.row_keys import RowKey
 from panel_framework.views import (
     SectionConfigBase,
     _handle_action,
@@ -3570,3 +3571,44 @@ def test_reorder_row_action_leaves_perform_to_the_subclass() -> None:
         ReorderRowAction().perform(
             _ctx(RequestFactory().post("/")), StubModel(), StubModel(), "before"
         )
+
+
+class _RowModelReorderAction(StubReorderAction):
+    row_model = StubSortable
+
+
+@pytest.mark.django_db
+def test_a_move_over_several_models_takes_row_keys(
+    sortable_rows: list[StubSortable],
+) -> None:
+    a, _, c = sortable_rows
+    data = {
+        "sortable": str(RowKey.of(c)),
+        "anchor": str(RowKey.of(a)),
+        "position": "before",
+    }
+
+    response = _RowModelReorderAction().handle_submit(
+        _ctx(RequestFactory().post("/", data))
+    )
+
+    assert response.status_code == 204
+    assert _sortable_names() == ["c", "a", "b"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field", ["sortable", "anchor"])
+def test_a_bare_pk_names_no_row_of_a_move_over_several_models(
+    sortable_rows: list[StubSortable], field: str
+) -> None:
+    a, _, c = sortable_rows
+    data = {
+        "sortable": str(RowKey.of(c)),
+        "anchor": str(RowKey.of(a)),
+        "position": "before",
+    }
+    data[field] = str(a.pk)
+    ctx = _ctx(RequestFactory().post("/", data))
+
+    with pytest.raises(Http404):
+        _RowModelReorderAction().handle_submit(ctx)

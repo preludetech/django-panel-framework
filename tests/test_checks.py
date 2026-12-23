@@ -14,6 +14,7 @@ from django import forms
 from django.contrib.sites.models import Site
 from django.core.checks import CheckMessage, run_checks
 from django.core.management import call_command
+from django.http import HttpRequest
 from django.tasks.backends.immediate import ImmediateBackend
 from django.test import override_settings
 
@@ -21,6 +22,7 @@ from panel_framework.checks import (
     REQUIRED_ICON_NAMES,
     SHELL_PARENT_PROCESSOR,
     check_icon_names,
+    check_panels,
     check_shell_parent_processor,
     check_site_resolver,
     check_task_backend,
@@ -29,6 +31,7 @@ from panel_framework.checks import (
     editor_layout_errors,
     filter_key_errors,
     panel_errors,
+    reorder_errors,
     table_key_errors,
 )
 from panel_framework.filters import BooleanFilter, TableFilter
@@ -39,10 +42,16 @@ from panel_framework.panels import (
     Panel,
     PanelStack,
 )
-from panel_framework.views import ListViewConfig
+from panel_framework.tables import Column
+from panel_framework.views import ListTab, ListViewConfig
 from tests.helpers import make_site
 from tests.stub_models import StubChild, StubEntry, StubModel
-from tests.stub_panels import StubDataTable
+from tests.stub_panels import (
+    StubDataTable,
+    StubReorderConfig,
+    StubSortableDataTable,
+    StubSortableTablePanel,
+)
 
 
 def test_unknown_field_name_raises_e001() -> None:
@@ -908,3 +917,103 @@ def test_the_shell_parent_warning_is_registered_with_run_checks(
     _templates_with_processors(settings, [])
 
     assert "panel_framework.W004" in {message.id for message in run_checks()}
+
+
+def _sortable_column() -> list[Column]:
+    return [
+        Column(
+            header="Name",
+            template_name="cotton/data-table-cells/text.html",
+            attr="name",
+            sortable=True,
+        )
+    ]
+
+
+def _e013_tables() -> set[object]:
+    return {
+        error.obj
+        for error in check_panels(app_configs=None)
+        if error.id == "panel_framework.E013"
+    }
+
+
+@pytest.mark.parametrize(
+    ("attributes", "offence"),
+    [
+        ({"get_columns": staticmethod(_sortable_column)}, "a sortable column"),
+        ({"default_sort": "name"}, "a default_sort"),
+        ({"has_child_rows": True}, "has_child_rows"),
+    ],
+    ids=["sortable-column", "default-sort", "child-rows"],
+)
+def test_a_reorderable_table_that_contradicts_a_stored_order_raises_e013(
+    attributes: dict[str, object], offence: str
+) -> None:
+    table = type("_Table", (StubSortableDataTable,), attributes)
+
+    [error] = reorder_errors(table)
+
+    assert error.id == "panel_framework.E013"
+    assert offence in error.msg
+
+
+def test_a_reorderable_table_in_stored_order_raises_no_error() -> None:
+    assert reorder_errors(StubSortableDataTable) == []
+
+
+def test_a_table_that_is_not_reorderable_may_be_sorted() -> None:
+    class _Table(StubDataTable):
+        default_sort = "name"
+
+        @staticmethod
+        def get_columns() -> list[Column]:
+            return _sortable_column()
+
+    assert reorder_errors(_Table) == []
+
+
+def test_a_shared_table_base_is_left_to_its_subclasses() -> None:
+    class _Base(StubSortableDataTable):
+        columns: list[Column]
+
+        @classmethod
+        def get_columns(cls) -> list[Column]:
+            return cls.columns
+
+    class _Table(_Base):
+        columns = _sortable_column()
+
+    reported = _e013_tables()
+
+    assert _Table in reported
+    assert _Base not in reported
+
+
+def test_a_table_only_a_list_tab_names_is_checked() -> None:
+    class _Table(StubSortableDataTable):
+        default_sort = "name"
+
+    class _Config(StubReorderConfig):
+        list_view = None
+
+        @classmethod
+        def get_list_tabs(cls, request: HttpRequest) -> list[ListTab]:
+            return [
+                ListTab(name="all", label="All", list_view=_Table, table_key="tabbed")
+            ]
+
+    assert _Table in _e013_tables()
+
+
+def test_a_table_a_panel_names_is_checked_though_it_has_subclasses() -> None:
+    class _Table(StubSortableDataTable):
+        default_sort = "name"
+
+    class _Subclass(_Table):
+        default_sort = ""
+
+    class _Panel(StubSortableTablePanel):
+        data_table = _Table
+
+    assert _Table in _e013_tables()

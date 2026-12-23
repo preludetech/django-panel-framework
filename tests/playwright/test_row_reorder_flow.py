@@ -8,6 +8,7 @@ The stub list view has no authentication, so the flow needs no login.
 from __future__ import annotations
 
 from functools import partial
+from urllib.parse import parse_qs
 
 import pytest
 import pytest_django.live_server_helper
@@ -23,6 +24,7 @@ from tests.playwright.helpers import (
     assert_no_horizontal_overflow,
     resize_viewport,
 )
+from tests.stub_models import StubSortable
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -199,6 +201,146 @@ def _move_from_the_keyboard(page: Page, list_url: str, moves: list[Request]) -> 
     page.keyboard.press("ArrowDown")
     page.wait_for_function(f"before => {top} < before", arg=before)
     page.set_viewport_size({"width": 1280, "height": 720})
+
+
+# Each table row's name beside the text of the row under it.
+_ROWS_WITH_DETAILS = """() => Array.from(
+    document.querySelectorAll("tbody tr[data-sortable-item]"),
+    (row) => [row.dataset.sortableLabel, row.nextElementSibling.textContent.trim()],
+)"""
+
+
+def _with_details(*names: str) -> list[list[str]]:
+    return [[name, f"Detail for {name}"] for name in names]
+
+
+def _more_about(page: Page, name: str) -> Locator:
+    return page.get_by_role("button", name=f"More about {name}")
+
+
+def _move_rows_with_details(page: Page, url: str) -> None:
+    """Starts from Alpha, Charlie, Pinned, Bravo and leaves that order."""
+    start = ["Alpha", "Charlie", "Pinned", "Bravo"]
+    busy = page.locator("[data-table-region][aria-busy]")
+    page.goto(url)
+    _more_about(page, "Charlie").click()
+    detail = page.locator("tbody").get_by_text("Detail for Charlie")
+    expect(detail).to_be_visible()
+
+    # The landing line goes below a row's open detail, not between the two.
+    _drag(page, "Alpha", onto="Charlie", half="lower")
+    marker = page.locator("[role=region] [data-sortable-marker]").bounding_box()
+    box = page.locator("tbody tr[data-row-detail]:visible").bounding_box()
+    assert marker is not None
+    assert box is not None
+    assert marker["y"] >= box["y"] + box["height"] - 2
+    target = _row(page, "Alpha").bounding_box()
+    assert target is not None
+    page.mouse.move(target["x"] + 20, target["y"] + 2)
+    page.mouse.up()
+
+    # To the last place, then back above a row, with the detail open.
+    for onto, half, order in [
+        ("Bravo", "lower", ["Alpha", "Pinned", "Bravo", "Charlie"]),
+        ("Pinned", "upper", start),
+    ]:
+        held = HeldRoutes(page, _MOVES)
+        _drag(page, "Charlie", onto=onto, half=half)
+        page.mouse.up()
+        held.wait_for_count(1)
+        assert page.evaluate(_ROWS_WITH_DETAILS) == _with_details(*order)
+        expect(detail, "the open detail went along").to_be_visible()
+        held.release_all_and_stop_holding()
+        expect(busy).to_have_count(0)
+        page.reload()
+        expect(_rows(page)).to_have_text(order)
+        _more_about(page, "Charlie").click()
+
+    # With the refresh failing too, the row and its detail are both put back.
+    page.route("**/*", lambda route: route.abort())
+    _drag(page, "Charlie", onto="Alpha", half="upper")
+    page.mouse.up()
+    expect(page.get_by_role("alert").filter(has_text=_NOT_SAVED)).to_have_count(1)
+    assert page.evaluate(_ROWS_WITH_DETAILS) == _with_details(*start)
+    page.unroute("**/*")
+
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(url)
+    names = page.locator("li[data-sortable-item] [data-card-primary-line]")
+    _more_about(page, "Alpha").click()
+    expect(page.locator("li").get_by_text("Detail for Alpha")).to_be_visible()
+    with page.expect_response(_answers_a_move):
+        _arrow(page, "Alpha", "down").click()
+    page.reload()
+    expect(names).to_have_text(["Charlie", "Alpha", "Pinned", "Bravo"])
+    _more_about(page, "Alpha").click()
+    with page.expect_response(_answers_a_move):
+        _arrow(page, "Alpha", "up").click()
+    page.reload()
+    expect(names).to_have_text(start)
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+
+def _move_with_bulk_actions(page: Page, url: str) -> None:
+    """Starts from Alpha, Charlie, Pinned, Bravo and leaves that order."""
+    page.goto(url)
+    page.get_by_role("checkbox", name="Select Bravo").check()
+    with page.expect_request(_is_move) as move:
+        _drag(page, "Bravo", onto="Alpha", half="upper")
+        page.mouse.up()
+    assert set(parse_qs(move.value.post_data)) == {"sortable", "anchor", "position"}
+    expect(page.locator("[data-table-region][aria-busy]")).to_have_count(0)
+    page.reload()
+    expect(_rows(page)).to_have_text(["Bravo", "Alpha", "Charlie", "Pinned"])
+    _drag(page, "Bravo", onto="Pinned", half="lower")
+    with page.expect_response(_answers_a_move):
+        page.mouse.up()
+    page.reload()
+    expect(_rows(page)).to_have_text(["Alpha", "Charlie", "Pinned", "Bravo"])
+
+
+def _is_poll(request: Request) -> bool:
+    return "x-panel-poll-marker" in request.headers
+
+
+def _move_on_a_polled_table(page: Page, url: str) -> None:
+    """Starts from Alpha, Charlie, Pinned, Bravo and leaves that order."""
+    start = ["Alpha", "Charlie", "Pinned", "Bravo"]
+    lifted = page.locator("[data-sortable-dragging]")
+    page.goto(url)
+    expect(_rows(page)).to_have_text(start)
+    # A poll is already out when the drag starts, with a new row in its answer.
+    make_stub_sortable("Delta", 10)
+    held = HeldRoutes(page, "**/reorder/poll-sortables**", fetch=True, only=_is_poll)
+    held.wait_for_count(1)
+    _drag(page, "Alpha", onto="Charlie", half="lower")
+    page.evaluate(
+        """() => document.addEventListener(
+            "htmx:afterRequest", () => { window.pollAnswered = true; })"""
+    )
+    held.release_all_and_stop_holding()
+    page.wait_for_function("window.pollAnswered")
+    expect(lifted, "the answer leaves the table alone").to_have_count(1)
+    expect(_rows(page)).to_have_text(start)
+
+    # A poll that comes due during the drag is not sent.
+    polls: list[Request] = []
+    record = lambda r: polls.append(r) if _is_poll(r) else None  # noqa: E731
+    page.on("request", record)
+    page.locator('[x-data="panelPoller"]').dispatch_event("refresh")
+    expect(lifted).to_have_count(1)
+    assert polls == []
+    page.remove_listener("request", record)
+
+    # Dropped where it started, the table takes the new row at the next poll.
+    handle = _handle(page, "Alpha").bounding_box()
+    row = _row(page, "Alpha").bounding_box()
+    assert handle is not None
+    assert row is not None
+    page.mouse.move(handle["x"], row["y"] + 2)
+    page.mouse.up()
+    expect(_rows(page)).to_have_text([*start, "Delta"])
+    StubSortable.objects.filter(name="Delta").delete()
 
 
 def _cards(page: Page) -> Locator:
@@ -432,6 +574,12 @@ def test_a_moved_row_keeps_its_new_place(
     page.mouse.up()
     expect(message, "the message is scrolled into view").to_be_in_viewport(ratio=1)
     page.unroute(_MOVES)
+
+    page.set_viewport_size({"width": 1280, "height": 720})
+    lists = f"{live_server.url}/test-panel/reorder"
+    _move_rows_with_details(page, f"{lists}/detail-sortables/")
+    _move_with_bulk_actions(page, f"{lists}/bulk-sortables/")
+    _move_on_a_polled_table(page, f"{lists}/poll-sortables/")
 
     _move_on_cards(page, f"{live_server.url}{_LIST_PATH}", moves)
 

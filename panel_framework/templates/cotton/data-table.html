@@ -150,7 +150,8 @@
                 <tbody{% if align_top %} class="align-top"{% endif %}>
                     {% if rows %}
                         {% for row in rows %}
-                            <tr{% if row.row_template_name or reorder %} class="{% if row.row_template_name %}hover:bg-transparent{% endif %}{% if reorder %} data-sortable-dragging:relative data-sortable-dragging:z-10 data-sortable-dragging:translate-y-(--sortable-offset) data-sortable-dragging:bg-surface-2 data-sortable-dragging:shadow-lg{% endif %}"{% endif %}{% if has_child_rows %} id="{{ row.row_id }}"{% if row.parent_ids %} x-show="shown" data-parents="{{ row.parent_ids|join:' ' }}"{% endif %}{% endif %}{% if reorder %} data-sortable-item="{{ row.reorder_key }}" data-sortable-label="{{ row.label }}"{% endif %}>
+                            <tr{% if row.row_template_name or reorder %} class="{% if row.row_template_name %}hover:bg-transparent{% endif %}{% if reorder %} data-sortable-dragging:relative data-sortable-dragging:z-10 data-sortable-dragging:translate-y-(--sortable-offset) data-sortable-dragging:bg-surface-2 data-sortable-dragging:shadow-lg{% endif %}"{% endif %}{% if has_child_rows %} id="{{ row.row_id }}"{% if row.parent_ids %} x-show="shown" data-parents="{{ row.parent_ids|join:' ' }}"{% endif %}{% endif %}{% if reorder %} data-sortable-item="{{ row.reorder_key }}" data-sortable-label="{{ row.label }}"{% endif %}>{% if reorder %}
+                                    <td class="w-0 py-2 pr-0">{% if row.reorderable %}{% include "panel_framework/partials/sortable_handle.html" with size_class="-my-1 size-8" %}{% endif %}</td>{% endif %}
                                 {% if row.row_template_name %}
                                     {% comment %}A note is not a record: it keeps the selection and toggle cells, empty.{% endcomment %}
                                     {% if bulk_actions %}<td></td>{% endif %}
@@ -162,8 +163,7 @@
                                             {% include row.row_template_name with object=row.object row=row %}
                                         </div>
                                     </td>
-                                {% else %}{% if reorder %}
-                                    <td class="w-0 py-2 pr-0">{% if row.reorderable %}{% include "panel_framework/partials/sortable_handle.html" with size_class="-my-1 size-8" %}{% endif %}</td>{% endif %}
+                                {% else %}
                                 {% if bulk_actions %}
                                     <td>
                                         <input type="checkbox"
@@ -214,10 +214,11 @@
                                 {% endif %}
                             </tr>
                             {% if row.has_row_detail %}
-                                <tr hidden data-row-detail id="{{ region_id }}-detail-{{ forloop.counter }}">
+                                <tr hidden data-row-detail id="{{ region_id }}-detail-{{ forloop.counter }}">{% if reorder %}
+                                    <td></td>{% endif %}
                                     {% if bulk_actions %}<td></td>{% endif %}
                                     <td></td>
-                                    <td colspan="{% if bulk_actions %}{{ table_colspan|add:-2 }}{% else %}{{ table_colspan|add:-1 }}{% endif %}">
+                                    <td colspan="{% if reorder %}{% if bulk_actions %}{{ table_colspan|add:-3 }}{% else %}{{ table_colspan|add:-2 }}{% endif %}{% elif bulk_actions %}{{ table_colspan|add:-2 }}{% else %}{{ table_colspan|add:-1 }}{% endif %}">
                                         {% include row_detail_template_name with object=row.object %}
                                     </td>
                                 </tr>

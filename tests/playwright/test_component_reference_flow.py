@@ -149,6 +149,44 @@ def test_component_reference_flow(
     expect(group_chevron).to_have_attribute("aria-expanded", "true")
     expect(nested_row).to_be_visible()
 
+    # The reorderable example moves its rows and cards, and saves nothing.
+    example = page.locator("#data-table-reorder")
+    rows = example.locator("tbody tr[data-sortable-item]")
+    names = [row.get_attribute("data-sortable-label") for row in rows.all()]
+    posts: list[str] = []
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+    handle = example.get_by_role("button", name="Reorder Annual review")
+    handle.scroll_into_view_if_needed()
+    grip = handle.bounding_box()
+    first = rows.first.bounding_box()
+    assert grip is not None
+    assert first is not None
+    x = grip["x"] + grip["width"] / 2
+    page.mouse.move(x, grip["y"] + grip["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(x, first["y"] + 2, steps=8)
+    page.mouse.up()
+    moved = [names[2], names[0], names[1]]
+    for place, name in enumerate(moved):
+        expect(rows.nth(place)).to_have_attribute("data-sortable-label", name)
+    expect(example.locator("[data-sortable-disabled], [aria-busy]")).to_have_count(0)
+
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    cards = example.locator("li[data-sortable-item]")
+    down = example.get_by_role("button", name=f"Move {names[0]} down")
+    up = example.get_by_role("button", name=f"Move {names[0]} up")
+    expect(up).to_be_disabled()
+    down.click()
+    expect(cards.nth(1)).to_have_attribute("data-sortable-label", names[0])
+    expect(up, "no longer first, so it can go up").to_be_enabled()
+    down.click()
+    expect(down, "now last").to_be_disabled()
+    up.click()
+    up.click()
+    expect(cards.first).to_have_attribute("data-sortable-label", names[0])
+    expect(up).to_be_disabled()
+    assert posts == []
+
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)

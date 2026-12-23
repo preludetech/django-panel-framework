@@ -281,10 +281,13 @@ class PanelAction:
         `row_param` names, for a row-scoped action."""
         if self.row_param is None:
             return {}
-        row = self.get_row(ctx)
+        return {self.row_param: self.get_row_value(self.get_row(ctx))}
+
+    def get_row_value(self, row: object) -> str:
+        """The value `row_param` carries to name `row`."""
         if self.row_model:
-            return {self.row_param: str(RowKey.of(cast(Model, row)))}
-        return {self.row_param: str(cast(_Row, row).pk)}
+            return str(RowKey.of(cast(Model, row)))
+        return str(cast(_Row, row).pk)
 
     def get_capability(self, ctx: PanelContext) -> str | None:
         return self.capability

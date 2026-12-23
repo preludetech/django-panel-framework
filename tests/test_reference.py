@@ -135,6 +135,7 @@ def test_examples_partial_has_no_duplicate_ids() -> None:
         "data-table-child-rows",
         "data-table-compact",
         "data-table-end-note",
+        "data-table-reorder",
         "data-table-post-button",
         "data-table-polling",
     ],
@@ -364,3 +365,14 @@ def test_reference_tab_counts_example_shows_labelled_and_plain_counts() -> None:
         '//span[not(@aria-hidden) and normalize-space(text())="4"]'
     )
     assert len(visible_counts) == 1
+
+
+def test_reference_reorder_example_offers_moves_with_nowhere_to_post() -> None:
+    document = lxml.html.fromstring(_render_examples())
+
+    [example] = document.cssselect("#data-table-reorder")
+
+    assert len(example.cssselect("tbody [data-sortable-handle]")) == 3
+    assert len(example.cssselect("ul [data-direction]")) == 6
+    assert example.cssselect("[data-reorder-url]") == []
+    assert "Moves in this example are not saved." in example.text_content()

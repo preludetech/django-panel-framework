@@ -2143,4 +2143,44 @@ class StubReorderConfig(RecordingCapabilityConfig, ListViewConfig):
         return [StubReorderAction()]
 
 
-REORDER_CONFIG = [NavGroup("Reorder", [StubReorderConfig])]
+class StubDetailSortableDataTable(StubSortableDataTable):
+    """The reorderable table with a row detail on every row."""
+
+    row_detail_template_name = "panel_framework/test_row_detail.html"
+
+
+class StubDetailReorderConfig(StubReorderConfig):
+    url_name = "detail-sortables"
+    menu_label = "Detail sortables"
+    list_view = StubDetailSortableDataTable
+    table_key = "detailsortables"
+
+
+class StubBulkReorderConfig(StubReorderConfig):
+    url_name = "bulk-sortables"
+    menu_label = "Bulk sortables"
+    table_key = "bulksortables"
+
+    @classmethod
+    def get_bulk_actions(cls, request: HttpRequest) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+
+class StubPollReorderConfig(StubReorderConfig):
+    url_name = "poll-sortables"
+    menu_label = "Poll sortables"
+    table_key = "pollsortables"
+    poll_seconds = 1
+
+
+REORDER_CONFIG = [
+    NavGroup(
+        "Reorder",
+        [
+            StubReorderConfig,
+            StubDetailReorderConfig,
+            StubBulkReorderConfig,
+            StubPollReorderConfig,
+        ],
+    )
+]

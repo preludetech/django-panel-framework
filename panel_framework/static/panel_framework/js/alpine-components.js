@@ -1870,6 +1870,26 @@ document.addEventListener("alpine:init", () => {
         keyOf(item) {
             return item.getAttribute(this._root.dataset.keyAttribute);
         },
+        // The item and what belongs to it: the siblings after it that are not
+        // items, such as a table row's detail row.
+        groupOf(item) {
+            const selector = this._root.dataset.itemSelector;
+            const group = [item];
+            let next = item.nextElementSibling;
+            while (next && !next.matches(selector)) {
+                group.push(next);
+                next = next.nextElementSibling;
+            }
+            return group;
+        },
+        // How far down the screen the item's shown group reaches.
+        bottomOf(item) {
+            return Math.max(
+                ...this.groupOf(item)
+                    .filter((element) => element.getClientRects().length > 0)
+                    .map((element) => element.getBoundingClientRect().bottom),
+            );
+        },
         grab(event) {
             const handle = event.target.closest(this._root.dataset.handleSelector);
             if (!handle || event.button !== 0) return;
@@ -2025,7 +2045,7 @@ document.addEventListener("alpine:init", () => {
             if (!marker || !this.others.length) return;
             const edge =
                 this.slot > 0
-                    ? this.others[this.slot - 1].getBoundingClientRect().bottom
+                    ? this.bottomOf(this.others[this.slot - 1])
                     : this.others[0].getBoundingClientRect().top;
             const top = edge - this._root.getBoundingClientRect().top + this._root.scrollTop;
             marker.style.setProperty("--sortable-marker-top", `${top - 1}px`);
@@ -2071,23 +2091,39 @@ document.addEventListener("alpine:init", () => {
             this.scrollFrame = null;
             this.scroller = null;
         },
-        // Puts the item `slot` other items from the top and returns the
-        // function that puts it back. Moving an element blurs what is in it,
-        // so each move focuses the handle again.
+        // Puts the item `slot` other items from the top, with its group, and
+        // returns the function that puts it back. Moving an element blurs what
+        // is in it, so each move focuses the handle again.
         moveInDom(item, slot) {
             const others = this.items().filter((other) => other !== item);
-            const { parentNode, nextSibling } = item;
-            const refocus = () =>
+            const group = this.groupOf(item);
+            const { parentNode } = item;
+            const { nextSibling } = group[group.length - 1];
+            const settle = () => {
+                this.syncEnds();
                 item
                     .querySelector(this._root.dataset.handleSelector)
                     ?.focus({ preventScroll: true });
-            if (slot < others.length) others[slot].before(item);
-            else others[others.length - 1].after(item);
-            refocus();
-            return () => {
-                parentNode.insertBefore(item, nextSibling);
-                refocus();
             };
+            if (slot < others.length) others[slot].before(...group);
+            else this.groupOf(others[others.length - 1]).at(-1).after(...group);
+            settle();
+            return () => {
+                group.forEach((element) => parentNode.insertBefore(element, nextSibling));
+                settle();
+            };
+        },
+        // An up or down button is off on the item with nowhere to go that way.
+        // A list that saves nothing is never rendered again, so a move sets
+        // this itself.
+        syncEnds() {
+            const items = this.items();
+            items.forEach((item, index) => {
+                item.querySelector('[data-direction="up"]')
+                    ?.toggleAttribute("disabled", index === 0);
+                item.querySelector('[data-direction="down"]')
+                    ?.toggleAttribute("disabled", index === items.length - 1);
+            });
         },
     }));
 
@@ -2204,7 +2240,7 @@ document.addEventListener("alpine:init", () => {
     // saw: the region's own, or the prompt's while one is shown. An unchanged
     // marker gets a 204. A new one swaps the region in place, or fills the
     // prompt slot with a button when the region shows a later page or a
-    // filter. While audio or video plays in the region no poll is sent and no
+    // filter. While a row or card is being moved, or audio or video plays in the region no poll is sent and no
     // poll's answer is swapped in. The CSP build passes no arguments, so every value travels in a
     // data attribute. `$root`, not `$el`: the prompt's click handler runs with
     // `$el` on the button.
@@ -2217,11 +2253,13 @@ document.addEventListener("alpine:init", () => {
             const on = (type, handler) =>
                 trackListener(this._handlers, this.$root, type, handler);
             on("refresh", () => this.poll());
-            // Playback can start after a poll has gone out. Dropping its
-            // answer leaves the region's marker as it was, so the next poll
+            // Playback or a move can start after a poll has gone out. Dropping
+            // its answer leaves the region's marker as it was, so the next poll
             // asks again.
             on("htmx:beforeSwap", (event) => {
-                if (this.isPoll(event) && this.playing()) event.detail.shouldSwap = false;
+                if (this.isPoll(event) && (this.playing() || this.dragging())) {
+                    event.detail.shouldSwap = false;
+                }
             });
             this.poller = visibilityPoller(
                 Number(this.$root.dataset.pollSeconds),
@@ -2245,14 +2283,19 @@ document.addEventListener("alpine:init", () => {
         slot() {
             return document.getElementById(`${this.$root.dataset.pollRegion}-poll-prompt`);
         },
-        // A tick is skipped while a modal dialog is open or a request made
-        // from this panel is still running.
+        // A tick is skipped while a modal dialog is open, a row or card of
+        // this panel is being moved or a request made from it is still running.
         busy() {
             return (
+                this.dragging() ||
                 document.querySelector("dialog:modal") !== null ||
                 this.$root.classList.contains("htmx-request") ||
                 this.$root.querySelector(".htmx-request") !== null
             );
+        },
+        // Swapping the region would take the table from under the move.
+        dragging() {
+            return this.$root.querySelector("[data-sortable-dragging]") !== null;
         },
         // Media that is playing in the region would stop if the region were replaced.
         playing() {

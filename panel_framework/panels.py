@@ -172,8 +172,8 @@ def reorder_region_context(
     and `reorderable` on each row dict and returns the value of the region's
     `reorder`. An empty `url` leaves the moves unsaved."""
     for row in rows:
-        record = cast(Model, row["object"])
-        row["reorder_key"] = str(record.pk)
+        record = row["object"]
+        row["reorder_key"] = action.get_row_value(record)
         row["reorderable"] = table.is_row_reorderable(record)
     return {
         "url": url,
