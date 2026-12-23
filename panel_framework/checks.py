@@ -71,6 +71,7 @@ REQUIRED_ICON_NAMES: frozenset[str] = frozenset(
         "open_page",
         "previous",
         "quick_view",
+        "reorder",
         "retry",
         "search",
         "settings",

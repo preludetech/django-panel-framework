@@ -662,6 +662,11 @@ class ListViewPanel(DataTablePanel):
     def get_actions(self) -> list[PanelAction]:
         return self.actions
 
+    def table_refresh_events(self) -> tuple[str, ...]:
+        if self.tab is not None:
+            return self.tab.refresh_events
+        return self.config.refresh_events
+
     def get_bulk_actions(self) -> list[BulkAction]:
         return self.bulk_actions
 

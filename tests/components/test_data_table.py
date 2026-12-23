@@ -9,14 +9,20 @@ import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model
 from django.template.loader import render_to_string
+from django.test import Client, RequestFactory
+from django.urls import reverse
 
+from panel_framework.actions import PanelAction
 from panel_framework.bulk_actions import BulkAction
+from panel_framework.context import PanelContext
 from panel_framework.panels import DataTablePanel
 from panel_framework.tables import ExportColumn
-from tests.helpers import make_stub
+from tests.helpers import make_stub, make_stub_sortable
 from tests.stub_panels import (
+    RecordingCapabilityConfig,
     StubArchiveBulkAction,
     StubBTablePanel,
     StubBulkAction,
@@ -25,7 +31,6 @@ from tests.stub_panels import (
     StubClassifyingBulkAction,
     StubCollapsedChildRowsTablePanel,
     StubCompactTablePanel,
-    StubTopAlignedTablePanel,
     StubDataTablePanel,
     StubDetailDataTable,
     StubDetailTablePanel,
@@ -37,6 +42,9 @@ from tests.stub_panels import (
     StubPurgeBulkAction,
     StubRecordedBulkAction,
     StubSequenceTablePanel,
+    StubSortableDataTable,
+    StubSortableTablePanel,
+    StubTopAlignedTablePanel,
 )
 from tests.test_tables import _bind_table_panel
 
@@ -873,3 +881,149 @@ def test_a_default_table_body_carries_no_alignment_class(
     document = _render(StubSequenceTablePanel)
 
     assert document.cssselect("tbody")[0].get("class") is None
+
+
+# -- Reordering ----------------------------------------------------------
+
+
+def _sortable_region(panel_class: type[DataTablePanel]) -> lxml.html.HtmlElement:
+    request = RequestFactory().get("/p")
+    panel = panel_class(
+        PanelContext(
+            request=request,
+            instance=None,
+            base_url="/p",
+            name="",
+            config=RecordingCapabilityConfig,
+            page_url="/p",
+        )
+    )
+    return lxml.html.fromstring(
+        render_to_string(
+            panel.region_template_name, panel.get_context_data(), request=request
+        )
+    )
+
+
+def test_a_reorderable_table_leads_each_row_with_a_handle_where_the_row_moves(
+    mock_site_context: Site,
+) -> None:
+    free = make_stub_sortable("free", 1)
+    pinned = make_stub_sortable("pinned", 2, is_pinned=True)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    rows = region.cssselect("tbody tr")
+    assert [row.get("data-sortable-item") for row in rows] == [
+        str(free.pk),
+        str(pinned.pk),
+    ]
+    assert [row.get("data-sortable-label") for row in rows] == ["free", "pinned"]
+    handles = [row.cssselect("td:first-child [data-sortable-handle]") for row in rows]
+    assert [button.get("aria-label") for button in handles[0]] == ["Reorder free"]
+    assert handles[1] == []
+    assert [len(row.findall("td")) for row in rows] == [2, 2]
+    header = region.cssselect("thead th")[0]
+    assert header.text_content().strip() == "Reorder"
+
+
+def test_a_reorderable_table_tells_its_components_where_to_post(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    layout = region.cssselect("[data-table-layout]")[0]
+    assert layout.get("x-data") == "tableReorder"
+    assert layout.get("data-reorder-url") == "/p/__actions/reorder_sortable"
+    assert layout.get("data-reorder-row-param") == "sortable"
+    assert layout.get("data-reorder-anchor-param") == "anchor"
+    engine = region.cssselect('[x-data="panelSortable"]')[0]
+    assert len(engine.cssselect("[data-sortable-marker]")) == 1
+
+
+def test_the_empty_row_of_a_reorderable_table_spans_the_handle_column(
+    mock_site_context: Site,
+) -> None:
+    region = _sortable_region(StubSortableTablePanel)
+
+    assert region.cssselect("tbody td")[0].get("colspan") == "2"
+
+
+def test_a_table_the_request_may_not_reorder_renders_no_reorder_markup(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+    RecordingCapabilityConfig.reset(answer=False)
+
+    region = _sortable_region(StubSortableTablePanel)
+
+    assert region.cssselect("[data-sortable-handle], [data-sortable-item]") == []
+    assert region.cssselect("[data-reorder-url], [data-sortable-marker]") == []
+    assert len(region.cssselect("thead th")) == 1
+
+
+class _PlainSortableDataTable(StubSortableDataTable):
+    reorder_action = None
+
+
+class _PlainSortableTablePanel(StubSortableTablePanel):
+    data_table = _PlainSortableDataTable
+
+
+def test_a_table_without_a_reorder_action_renders_no_reorder_markup(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("only", 1)
+
+    region = _sortable_region(_PlainSortableTablePanel)
+
+    assert region.cssselect("[data-sortable-handle], [data-sortable-item]") == []
+    assert region.cssselect("[data-reorder-url], [data-sortable-marker]") == []
+
+
+class _MisnamedDataTable(StubSortableDataTable):
+    reorder_action = "no_such_action"
+
+
+class _MisnamedTablePanel(StubSortableTablePanel):
+    data_table = _MisnamedDataTable
+
+
+class _DeafTablePanel(StubSortableTablePanel):
+    refresh_events = ("somethingElse",)
+
+
+class _OtherActionTablePanel(StubSortableTablePanel):
+    def get_actions(self) -> list[PanelAction]:
+        action = PanelAction()
+        action.action_name = "reorder_sortable"
+        action.renders_in_footer = False
+        return [action]
+
+
+@pytest.mark.parametrize(
+    "panel_class", [_MisnamedTablePanel, _DeafTablePanel, _OtherActionTablePanel]
+)
+@pytest.mark.parametrize("answer", [True, False])
+def test_a_misconfigured_reorderable_table_is_refused_for_every_user(
+    mock_site_context: Site, panel_class: type[DataTablePanel], answer: bool
+) -> None:
+    RecordingCapabilityConfig.reset(answer=answer)
+
+    with pytest.raises(ImproperlyConfigured, match="reorder_action"):
+        _sortable_region(panel_class)
+
+
+def test_the_section_list_of_a_reorderable_table_is_wired(
+    mock_site_context: Site,
+) -> None:
+    """A section's list panel takes its refresh events from the section."""
+    make_stub_sortable("only", 1)
+    url = reverse("panel_framework_test:reorder", kwargs={"path_string": "sortables/"})
+
+    response = Client().get(url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="x-table")
+
+    region = lxml.html.fromstring(response.content.decode())
+    assert region.cssselect("[data-reorder-url]")

@@ -21,7 +21,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.template.loader import render_to_string
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.urls import reverse
 
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
@@ -36,6 +37,7 @@ from panel_framework.actions import (
     PanelAction,
     PostOnClickAction,
     ReasonMixin,
+    ReorderRowAction,
     changed_response,
     count_noun,
     current_page_within,
@@ -64,13 +66,21 @@ from tests.helpers import (
     make_stub_file,
     make_stub_protected_child,
     make_stub_restricted_child,
+    make_stub_sortable,
 )
-from tests.stub_models import StubEntry, StubFileModel, StubGrandchild, StubModel
+from tests.stub_models import (
+    StubEntry,
+    StubFileModel,
+    StubGrandchild,
+    StubModel,
+    StubSortable,
+)
 from tests.stub_panels import (
     RecordingCapabilityConfig,
     StubCappedEditableListPanel,
     StubEditableListPanel,
     StubReadOnlyAction,
+    StubReorderAction,
 )
 from tests.view_helpers import fetch
 
@@ -3426,3 +3436,137 @@ def test_a_denied_post_on_click_action_sets_no_event_header(
 
     assert isinstance(response, HttpResponse)
     assert "HX-Trigger" not in response
+
+
+# -- ReorderRowAction ----------------------------------------------------
+
+_REORDER_PATH = "sortables/__actions/reorder_sortable"
+
+
+def _post_move(data: Mapping[str, object], path: str = _REORDER_PATH) -> HttpResponse:
+    url = reverse("panel_framework_test:reorder", kwargs={"path_string": path})
+    return cast(HttpResponse, Client().post(url, data, HTTP_HX_REQUEST="true"))
+
+
+def _sortable_names() -> list[str]:
+    return list(
+        StubSortable.objects.order_by("position", "pk").values_list("name", flat=True)
+    )
+
+
+@pytest.fixture
+def sortable_rows(mock_site_context: Site) -> list[StubSortable]:
+    return [make_stub_sortable(name, n) for n, name in enumerate("abc", start=1)]
+
+
+@pytest.mark.django_db
+def test_a_move_answers_204_with_its_events_and_leaves_dialogs_open(
+    sortable_rows: list[StubSortable],
+) -> None:
+    a, _, c = sortable_rows
+
+    response = _post_move({"sortable": c.pk, "anchor": a.pk, "position": "before"})
+
+    assert response.status_code == 204
+    assert json.loads(response["HX-Trigger"]) == {
+        "sortableChanged": {"ids": [str(c.pk)]}
+    }
+    assert _sortable_names() == ["c", "a", "b"]
+
+
+class _RecordingReorderAction(StubReorderAction):
+    def perform(
+        self, ctx: PanelContext, row: Model, anchor: Model, position: str
+    ) -> Model | None:
+        ctx.loaded["performed"] = (row, anchor, position)
+        return row
+
+
+@pytest.mark.django_db
+def test_perform_receives_the_row_the_anchor_and_the_position(
+    sortable_rows: list[StubSortable],
+) -> None:
+    a, b, _ = sortable_rows
+    data = {"sortable": a.pk, "anchor": b.pk, "position": "after"}
+    ctx = _ctx(RequestFactory().post("/", data))
+
+    _RecordingReorderAction().handle_submit(ctx)
+
+    assert ctx.loaded["performed"] == (a, b, "after")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("anchor", ["999999", "not-a-number", "", "archived"])
+def test_an_anchor_that_names_no_row_is_a_404(
+    sortable_rows: list[StubSortable], anchor: str
+) -> None:
+    archived = make_stub_sortable("gone", 4, is_archived=True)
+    value = str(archived.pk) if anchor == "archived" else anchor
+    data = {"sortable": sortable_rows[0].pk, "anchor": value, "position": "after"}
+
+    response = _post_move(data)
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("anchor_index", "position"),
+    [(1, "beside"), (1, ""), (0, "after")],
+    ids=["unknown-position", "no-position", "beside-itself"],
+)
+def test_a_move_that_makes_no_sense_is_a_bare_422(
+    sortable_rows: list[StubSortable], anchor_index: int, position: str
+) -> None:
+    data = {
+        "sortable": sortable_rows[0].pk,
+        "anchor": sortable_rows[anchor_index].pk,
+        "position": position,
+    }
+
+    response = _post_move(data)
+
+    assert response.status_code == 422
+    assert "HX-Trigger" not in response
+
+
+@pytest.mark.django_db
+def test_a_move_perform_refuses_is_a_bare_422(
+    sortable_rows: list[StubSortable],
+) -> None:
+    pinned = make_stub_sortable("pinned", 4, is_pinned=True)
+    data = {"sortable": pinned.pk, "anchor": sortable_rows[0].pk, "position": "before"}
+
+    response = _post_move(data)
+
+    assert response.status_code == 422
+    assert "HX-Trigger" not in response
+
+
+@pytest.mark.django_db
+def test_a_get_of_a_reorder_action_is_not_allowed(mock_site_context: Site) -> None:
+    url = reverse("panel_framework_test:reorder", kwargs={"path_string": _REORDER_PATH})
+
+    response = Client().get(url, HTTP_HX_REQUEST="true")
+
+    assert response.status_code == 405
+
+
+@pytest.mark.django_db
+def test_a_move_without_the_capability_is_a_403_and_moves_nothing(
+    sortable_rows: list[StubSortable],
+) -> None:
+    a, _, c = sortable_rows
+    RecordingCapabilityConfig.reset(answer=False)
+
+    response = _post_move({"sortable": c.pk, "anchor": a.pk, "position": "before"})
+
+    assert response.status_code == 403
+    assert _sortable_names() == ["a", "b", "c"]
+
+
+def test_reorder_row_action_leaves_perform_to_the_subclass() -> None:
+    with pytest.raises(NotImplementedError):
+        ReorderRowAction().perform(
+            _ctx(RequestFactory().post("/")), StubModel(), StubModel(), "before"
+        )

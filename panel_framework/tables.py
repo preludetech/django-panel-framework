@@ -307,6 +307,11 @@ class DataTable:
     #: Rows per page. None means the project's PANEL_TABLE_PAGE_SIZE.
     page_size: int | None = None
     search_fields: list[str] = []
+    #: The action name of a `ReorderRowAction` on the table's panel. Set, staff
+    #: who may run it drag rows into a new order and the table holds every row
+    #: on one page. The order shown is `get_queryset`'s, so order it by the
+    #: stored position.
+    reorder_action: str | None = None
     #: A template that replaces the default card body (the primary/secondary
     #: cell rendering) below md, for a denser layout than the generic card
     #: gives. `None` keeps the default.
@@ -544,6 +549,12 @@ class DataTable:
             queryset = queryset.order_by(query.sort, *tail, "pk")
         return queryset
 
+    @staticmethod
+    def is_row_reorderable(row: object) -> bool:
+        """Whether this row can be moved, on a table with `reorder_action`. A
+        row that cannot has no handle, though others can be dropped beside it."""
+        return True
+
     @classmethod
     def get_page_size(cls) -> int:
         """Rows per page: the table's own `page_size`, else the project default."""
@@ -558,7 +569,12 @@ class DataTable:
         queryset: QuerySet | Sequence[object],
         query: TableQuery,
     ) -> Page:
-        """Paginate `queryset`, already searched and sorted, to `query.page`."""
+        """Paginate `queryset`, already searched and sorted, to `query.page`.
+        A table with `reorder_action` puts every row on one page, since a row
+        cannot be dragged to a page that is not shown."""
+        if cls.reorder_action:
+            rows = list(queryset)
+            return Paginator(rows, max(len(rows), 1)).get_page(1)
         return Paginator(queryset, cls.get_page_size()).get_page(query.page)
 
     @classmethod

@@ -152,6 +152,22 @@ class StubEntryRestrictedChild(models.Model):
         return f"StubEntryRestrictedChild({self.pk})"
 
 
+class StubSortable(models.Model):
+    """A record with a stored position, for reorderable tables. A pinned one
+    cannot be moved; an archived one is outside every table and action."""
+
+    name = models.CharField(max_length=120)
+    position = models.IntegerField()
+    is_pinned = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+
+    class Meta:
+        app_label = "panel_framework"
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Workspace(models.Model):
     """A scope a user can work inside, for the scoped-interface tests."""
 

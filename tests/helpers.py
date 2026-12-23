@@ -27,6 +27,7 @@ from tests.stub_models import (
     StubModel,
     StubProtectedChild,
     StubRestrictedChild,
+    StubSortable,
     Workspace,
     WorkspaceMember,
 )
@@ -108,6 +109,14 @@ def make_stub_file(**kwargs: object) -> StubFileModel:
     """Create a StubFileModel for tests. ``name`` defaults to a unique value."""
     kwargs.setdefault("name", f"stub-file-{next(_counter)}")
     return cast(StubFileModel, StubFileModel.objects.create(**kwargs))
+
+
+def make_stub_sortable(name: str, position: int, **kwargs: object) -> StubSortable:
+    """Create a StubSortable at `position`."""
+    return cast(
+        StubSortable,
+        StubSortable.objects.create(name=name, position=position, **kwargs),
+    )
 
 
 def use_temp_file_storage(

@@ -371,6 +371,7 @@ next
 open_page
 previous
 quick_view
+reorder
 retry
 search
 settings

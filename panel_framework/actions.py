@@ -60,6 +60,7 @@ __all__ = [
     "PostOnClickAction",
     "ReasonMixin",
     "RefreshScope",
+    "ReorderRowAction",
     "changed_response",
     "count_noun",
     "count_phrase",
@@ -131,10 +132,13 @@ def current_page_within(request: HttpRequest, root: str) -> str:
     return root
 
 
-def changed_response(events: dict[str, list[str]]) -> HttpResponse:
-    """204 that closes the modal and fires the domain events."""
+def changed_response(
+    events: dict[str, list[str]], *, close_modal: bool = True
+) -> HttpResponse:
+    """204 that fires the domain events and, unless `close_modal` is False,
+    closes the modal."""
     response = HttpResponse(status=204)
-    response["HX-Trigger"] = build_hx_trigger(events, close_modal=True)
+    response["HX-Trigger"] = build_hx_trigger(events, close_modal=close_modal)
     return response
 
 
@@ -434,6 +438,55 @@ class PostOnClickAction(PanelAction):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         instance = self.perform(ctx)
         return changed_response(self.get_success_events(instance))
+
+
+class ReorderRowAction(PanelAction):
+    """Moves one row of a table directly before or after another.
+
+    A table names it in `reorder_action`. The POST carries the row in
+    `row_param`, the row it was dropped beside in `anchor_param`, and
+    `position`. A move the action refuses answers a bare 422.
+    """
+
+    label = "Reorder"
+    renders_in_footer = False
+    anchor_param: str = "anchor"
+
+    def get_anchor_object(self, ctx: PanelContext) -> Model:
+        """The row `anchor_param` names, looked up as the moved row is."""
+        value = ctx.request.POST.get(self.anchor_param, "")
+        return cast(
+            Model,
+            ctx.once(
+                (type(self), ctx.base_url, self.anchor_param, value),
+                lambda: self.find_row(ctx, value),
+            ),
+        )
+
+    def perform(
+        self,
+        ctx: PanelContext,
+        row: Model,
+        anchor: Model,
+        position: Literal["before", "after"],
+    ) -> Model | None:
+        """Moves `row` beside `anchor` and returns the changed row. Raising
+        `ValidationError` refuses the move."""
+        raise NotImplementedError
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        row = self.get_row_object(ctx)
+        anchor = self.get_anchor_object(ctx)
+        position = ctx.request.POST.get("position", "")
+        if position not in ("before", "after") or anchor.pk == row.pk:
+            return HttpResponse(status=422)
+        try:
+            changed = self.perform(
+                ctx, row, anchor, cast(Literal["before", "after"], position)
+            )
+        except ValidationError:
+            return HttpResponse(status=422)
+        return changed_response(self.get_success_events(changed), close_modal=False)
 
 
 class ModalPanelAction(PanelAction):

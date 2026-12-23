@@ -26,6 +26,7 @@ from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.db.models import Field, Model, QuerySet
 from django.http import HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404
@@ -43,6 +44,7 @@ from panel_framework.actions import (
     PanelAction,
     ReasonMixin,
     RefreshScope,
+    ReorderRowAction,
     changed_response,
 )
 from panel_framework.bulk_actions import (
@@ -2051,3 +2053,94 @@ def unreachable_workspace_create_form() -> type[forms.ModelForm]:
             return super().save(commit=commit)
 
     return UnreachableWorkspaceCreateForm
+
+
+def _sortable_model() -> type[Model]:
+    from tests.stub_models import StubSortable
+
+    return StubSortable
+
+
+def _sortables() -> QuerySet:
+    return (
+        _sortable_model().objects.filter(is_archived=False).order_by("position", "pk")
+    )
+
+
+class StubReorderAction(ReorderRowAction):
+    """Renumbers the stored positions. A pinned row refuses to move."""
+
+    action_name = "reorder_sortable"
+    row_param = "sortable"
+    capability = "panel_framework.change_stubsortable"
+    success_events = ("sortableChanged",)
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        # The list has no scope of its own; the config's canned answer decides.
+        return _sortable_model()()
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _sortables()
+
+    def perform(
+        self, ctx: PanelContext, row: Model, anchor: Model, position: str
+    ) -> Model | None:
+        if row.is_pinned:
+            raise ValidationError("A pinned row can't be moved.")
+        rows = [other for other in _sortables() if other.pk != row.pk]
+        index = rows.index(anchor)
+        rows.insert(index if position == "before" else index + 1, row)
+        for number, each in enumerate(rows, start=1):
+            each.position = number
+        _sortable_model().objects.bulk_update(rows, ["position"])
+        return row
+
+
+class StubSortableDataTable(DataTable):
+    search_fields = ["name"]
+    reorder_action = "reorder_sortable"
+
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return _sortables()
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                template_name="cotton/data-table-cells/text.html",
+                attr="name",
+                card="primary",
+            )
+        ]
+
+    @staticmethod
+    def is_row_reorderable(row: object) -> bool:
+        return not row.is_pinned
+
+
+class StubSortableTablePanel(DataTablePanel):
+    title = "Sortables"
+    data_table = StubSortableDataTable
+    table_key = "sortables"
+    refresh_events = ("sortableChanged",)
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubReorderAction()]
+
+
+class StubReorderConfig(RecordingCapabilityConfig, ListViewConfig):
+    url_name = "sortables"
+    menu_label = "Sortables"
+    list_view = StubSortableDataTable
+    table_key = "sortables"
+    refresh_events = ("sortableChanged",)
+    instance_view = None
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return [StubReorderAction()]
+
+
+REORDER_CONFIG = [NavGroup("Reorder", [StubReorderConfig])]

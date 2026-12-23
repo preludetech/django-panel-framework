@@ -29,6 +29,7 @@ from panel_framework.actions import (
     EditAction,
     FormPanelAction,
     PanelAction,
+    ReorderRowAction,
     count_noun,
     count_phrase,
 )
@@ -136,6 +137,7 @@ def table_region_context(
     noun: str,
     entry_count: str,
     bulk_entries: list[BulkActionEntry],
+    has_reorder_cell: bool = False,
 ) -> dict[str, object]:
     """What the table region reads beyond `DataTable.get_context`: the
     noun, the footer count, the bulk actions and the column span a
@@ -149,12 +151,34 @@ def table_region_context(
         "bulk_actions": bulk_entries,
         "promoted_bulk_actions": promoted,
         "overflow_bulk_actions": overflow,
+        "reorder": {},
         # Every column a full-width cell must span: the data columns, the
-        # toggle column when rows have a detail, and the selection column
-        # when bulk actions render.
+        # toggle column when rows have a detail, the selection column when
+        # bulk actions render, and the column of drag handles.
         "table_colspan": len(columns)
         + (1 if table.row_detail_template_name else 0)
-        + (1 if bulk_entries else 0),
+        + (1 if bulk_entries else 0)
+        + (1 if has_reorder_cell else 0),
+    }
+
+
+def reorder_region_context(
+    table: type[DataTable],
+    rows: list[dict[str, object]],
+    action: ReorderRowAction,
+    url: str,
+) -> dict[str, str | None]:
+    """What the templates read to make `rows` reorderable: sets `reorder_key`
+    and `reorderable` on each row dict and returns the value of the region's
+    `reorder`. An empty `url` leaves the moves unsaved."""
+    for row in rows:
+        record = cast(Model, row["object"])
+        row["reorder_key"] = str(record.pk)
+        row["reorderable"] = table.is_row_reorderable(record)
+    return {
+        "url": url,
+        "row_param": action.row_param,
+        "anchor_param": action.anchor_param,
     }
 
 
@@ -716,6 +740,33 @@ class DataTablePanel(Panel):
         )
         return query, self.data_table.filter_queryset(request, rows, query)
 
+    def table_refresh_events(self) -> tuple[str, ...]:
+        """The domain events that refresh this panel's table."""
+        return self.refresh_events
+
+    def _reorder_action(self) -> ReorderRowAction | None:
+        """The action `reorder_action` names, checked against the table and the
+        panel, or None on a table that is not reorderable."""
+        name = self.data_table.reorder_action
+        if not name:
+            return None
+        action = next(
+            (action for action in self.get_actions() if action.action_name == name),
+            None,
+        )
+        if not isinstance(action, ReorderRowAction):
+            raise ImproperlyConfigured(
+                f"{self.data_table.__name__} sets `reorder_action` to {name!r}, "
+                f"which names no ReorderRowAction of {type(self).__name__}."
+            )
+        if not set(action.success_events) & set(self.table_refresh_events()):
+            raise ImproperlyConfigured(
+                f"{self.data_table.__name__} sets `reorder_action` to {name!r}, "
+                "whose success_events include none of the events that refresh "
+                "the table, so it would never show the saved order."
+            )
+        return action
+
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
         query, rows, is_sequence = self._narrowed
@@ -752,6 +803,11 @@ class DataTablePanel(Panel):
             for action in bulk_actions
             if action.has_permission(self.request)
         ]
+        reorder_action = self._reorder_action()
+        reorder_url = ""
+        if reorder_action:
+            urls = cast(dict[str, str], context["row_action_urls"])
+            reorder_url = urls.get(reorder_action.action_name, "")
         context.update(
             table_region_context(
                 self.data_table,
@@ -761,8 +817,16 @@ class DataTablePanel(Panel):
                     self.request, cast(Page, context["page_obj"])
                 ),
                 bulk_entries=entries,
+                has_reorder_cell=bool(reorder_url),
             )
         )
+        if reorder_action and reorder_url:
+            context["reorder"] = reorder_region_context(
+                self.data_table,
+                cast(list[dict[str, object]], context["rows"]),
+                reorder_action,
+                reorder_url,
+            )
         context["header_template_name"] = self.header_template_name
         # An empty page with every filter at its default is "nothing yet"
         # only when the scope itself is empty; otherwise the defaults are

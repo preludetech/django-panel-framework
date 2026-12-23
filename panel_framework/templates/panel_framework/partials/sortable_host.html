@@ -1,0 +1,8 @@
+{% comment %}
+What each panelSortable root holds once: the line that shows where a dragged
+item will land. The root is `relative`, and the component moves the line with
+--sortable-marker-top.
+{% endcomment %}<div data-sortable-marker
+     hidden
+     aria-hidden="true"
+     class="pointer-events-none absolute inset-x-0 top-(--sortable-marker-top) z-20 h-0.5 bg-primary"></div>

@@ -1723,6 +1723,197 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Reorders the items of its root by dragging a handle, with a mouse, pen or
+    // finger. data-item-selector, data-handle-selector and data-key-attribute
+    // on the root say what an item, its handle and its key are. An item with
+    // no handle never moves, but others can be dropped beside it. No element
+    // moves until the drop, which dispatches a bubbling sortableMove event
+    // with detail {key, anchor, position, revert}: the item went "before" or
+    // "after" the item keyed anchor, and revert() puts it back.
+    //
+    // Every piece of state is declared here: an undeclared name is written to
+    // the outermost x-data scope, where two instances would share it. _root is
+    // kept because $el inside a handler is the element that was clicked.
+    Alpine.data("panelSortable", () => ({
+        _root: null,
+        _handlers: [],
+        // The item being dragged, every other item in order, the item's
+        // starting index and the number of others above the landing place.
+        item: null,
+        others: [],
+        start: 0,
+        slot: 0,
+        handle: null,
+        pointerId: null,
+        startY: 0,
+        // How far up and down the item may be moved from its own place.
+        lowest: 0,
+        highest: 0,
+        init() {
+            this._root = this.$el;
+            const on = (type, handler) =>
+                trackListener(this._handlers, this._root, type, handler);
+            on("pointerdown", (event) => this.grab(event));
+            on("pointermove", (event) => this.drag(event));
+            on("pointerup", (event) => {
+                if (event.pointerId === this.pointerId) this.drop();
+            });
+            on("pointercancel", (event) => {
+                if (event.pointerId === this.pointerId) this.release();
+            });
+        },
+        destroy() {
+            this._handlers.forEach(([target, type, handler, options]) => {
+                target.removeEventListener(type, handler, options);
+            });
+            this._handlers = [];
+            this.release();
+        },
+        items() {
+            const selector = this._root.dataset.itemSelector;
+            return Array.from(this._root.querySelectorAll(selector)).filter(
+                (item) => item.getClientRects().length > 0,
+            );
+        },
+        keyOf(item) {
+            return item.getAttribute(this._root.dataset.keyAttribute);
+        },
+        grab(event) {
+            const handle = event.target.closest(this._root.dataset.handleSelector);
+            if (!handle || event.button !== 0 || this.item) return;
+            // Keeps the press from starting a text selection.
+            event.preventDefault();
+            // Safari gives a pressed button no focus of its own.
+            handle.focus({ preventScroll: true });
+            handle.setPointerCapture(event.pointerId);
+            this.handle = handle;
+            this.pointerId = event.pointerId;
+            this.startY = event.clientY;
+            this.pickUp(handle.closest(this._root.dataset.itemSelector));
+        },
+        pickUp(item) {
+            const items = this.items();
+            this.item = item;
+            this.others = items.filter((other) => other !== item);
+            this.start = this.slot = items.indexOf(item);
+            const box = item.getBoundingClientRect();
+            this.lowest = items[0].getBoundingClientRect().top - box.top;
+            this.highest = items[items.length - 1].getBoundingClientRect().bottom - box.bottom;
+            item.setAttribute("data-sortable-dragging", "");
+        },
+        drag(event) {
+            if (!this.item || event.pointerId !== this.pointerId) return;
+            this.slot = this.others.filter((other) => {
+                const box = other.getBoundingClientRect();
+                return box.top + box.height / 2 < event.clientY;
+            }).length;
+            this.follow(event.clientY - this.startY);
+            this.showMarker();
+        },
+        // The item follows the pointer no further than the list reaches: past
+        // its end it would give a scrolling root something new to scroll to.
+        follow(distance) {
+            const offset = Math.min(Math.max(distance, this.lowest), this.highest);
+            this.item.style.setProperty("--sortable-offset", `${offset}px`);
+        },
+        showMarker() {
+            const marker = this._root.querySelector("[data-sortable-marker]");
+            if (!marker || !this.others.length) return;
+            const edge =
+                this.slot > 0
+                    ? this.others[this.slot - 1].getBoundingClientRect().bottom
+                    : this.others[0].getBoundingClientRect().top;
+            const top = edge - this._root.getBoundingClientRect().top + this._root.scrollTop;
+            marker.style.setProperty("--sortable-marker-top", `${top - 1}px`);
+            marker.hidden = false;
+        },
+        anchorFor(slot) {
+            return slot > 0
+                ? { anchor: this.keyOf(this.others[slot - 1]), position: "after" }
+                : { anchor: this.keyOf(this.others[0]), position: "before" };
+        },
+        drop() {
+            const { item, start, slot } = this;
+            if (!item) return;
+            const move = this.others.length ? this.anchorFor(slot) : null;
+            this.release();
+            if (slot === start || !move) return;
+            const revert = this.moveInDom(item, slot);
+            this._root.dispatchEvent(
+                new CustomEvent("sortableMove", {
+                    bubbles: true,
+                    detail: { key: this.keyOf(item), ...move, revert },
+                }),
+            );
+        },
+        // Ends a drag without moving anything.
+        release() {
+            if (this.handle?.hasPointerCapture(this.pointerId)) {
+                this.handle.releasePointerCapture(this.pointerId);
+            }
+            if (this.item) {
+                this.item.removeAttribute("data-sortable-dragging");
+                this.item.style.removeProperty("--sortable-offset");
+            }
+            const marker = this._root.querySelector("[data-sortable-marker]");
+            if (marker) marker.hidden = true;
+            this.item = null;
+            this.others = [];
+            this.handle = null;
+            this.pointerId = null;
+        },
+        // Puts the item `slot` other items from the top and returns the
+        // function that puts it back. Moving an element blurs what is in it,
+        // so each move focuses the handle again.
+        moveInDom(item, slot) {
+            const others = this.items().filter((other) => other !== item);
+            const { parentNode, nextSibling } = item;
+            const refocus = () =>
+                item
+                    .querySelector(this._root.dataset.handleSelector)
+                    ?.focus({ preventScroll: true });
+            if (slot < others.length) others[slot].before(item);
+            else others[others.length - 1].after(item);
+            refocus();
+            return () => {
+                parentNode.insertBefore(item, nextSibling);
+                refocus();
+            };
+        },
+    }));
+
+    // Saves the moves panelSortable reports inside a table region, by posting
+    // each to data-reorder-url. The region is the request's source and target:
+    // with bulk actions the table sits in a form, whose fields htmx would add
+    // to a POST from inside it. The action's events refresh the region.
+    Alpine.data("tableReorder", () => ({
+        _root: null,
+        _reorderRegion: null,
+        _reorderHandlers: [],
+        init() {
+            this._root = this.$el;
+            this._reorderRegion = this.$el.closest("[data-table-region]");
+            trackListener(this._reorderHandlers, this.$el, "sortableMove", (event) =>
+                this.saveMove(event.detail),
+            );
+        },
+        destroy() {
+            this._reorderHandlers.forEach(([target, type, handler, options]) => {
+                target.removeEventListener(type, handler, options);
+            });
+            this._reorderHandlers = [];
+        },
+        saveMove({ key, anchor, position }) {
+            const { reorderUrl, reorderRowParam, reorderAnchorParam } = this._root.dataset;
+            htmx.ajax("POST", reorderUrl, {
+                source: this._reorderRegion,
+                target: this._reorderRegion,
+                swap: "none",
+                values: { [reorderRowParam]: key, [reorderAnchorParam]: anchor, position },
+            });
+        },
+    }));
+
     // Polls a panel's region (Panel.poll_seconds). It sits on the panel's
     // <section>, which a region swap leaves in place, with the prompt slot and
     // the status line beside the card. visibilityPoller drives it, so it

@@ -46,7 +46,7 @@ from panel_framework.views import (
     SectionConfig,
     SectionConfigBase,
 )
-from tests.helpers import make_stub
+from tests.helpers import make_stub, make_stub_sortable
 from tests.stub_panels import (
     StubBulkAction,
     StubChildRowsDataTable,
@@ -61,6 +61,7 @@ from tests.stub_panels import (
     StubSequenceDataTable,
     StubSequenceRow,
     StubSequenceTablePanel,
+    StubSortableDataTable,
 )
 from tests.view_helpers import call_view, fetch, make_request
 
@@ -2738,3 +2739,33 @@ def test_an_end_note_shows_under_the_no_results_message(
 
     (note,) = document.cssselect('table [data-testid="table-end-note"]')
     assert note.text_content().strip() == "History starts on 1 May 2026."
+
+
+def test_every_row_is_reorderable_by_default() -> None:
+    assert DataTable.is_row_reorderable(object()) is True
+
+
+@pytest.mark.django_db
+def test_a_reorderable_table_holds_every_row_on_one_page() -> None:
+    for number in range(StubSortableDataTable.get_page_size() + 3):
+        make_stub_sortable(f"row-{number}", number)
+    request = RequestFactory().get("/")
+    rows = StubSortableDataTable.get_queryset(request)
+    query = StubSortableDataTable.parse_query(request, "sortables")
+
+    page = StubSortableDataTable.get_rows(request, rows, query)
+
+    assert len(page.object_list) == StubSortableDataTable.get_page_size() + 3
+    assert page.paginator.num_pages == 1
+
+
+@pytest.mark.django_db
+def test_an_empty_reorderable_table_is_one_empty_page() -> None:
+    request = RequestFactory().get("/")
+    rows = StubSortableDataTable.get_queryset(request)
+    query = StubSortableDataTable.parse_query(request, "sortables")
+
+    page = StubSortableDataTable.get_rows(request, rows, query)
+
+    assert list(page.object_list) == []
+    assert page.paginator.num_pages == 1

@@ -29,6 +29,7 @@ from tests.stub_models import (
     StubModel,
     StubProtectedChild,
     StubRestrictedChild,
+    StubSortable,
     Workspace,
     WorkspaceMember,
 )
@@ -59,6 +60,7 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
     app_models["stubentryprotectedchild"] = StubEntryProtectedChild
     app_models["stubrestrictedchild"] = StubRestrictedChild
     app_models["stubentryrestrictedchild"] = StubEntryRestrictedChild
+    app_models["stubsortable"] = StubSortable
     app_models["workspace"] = Workspace
     app_models["workspacemember"] = WorkspaceMember
 
@@ -75,6 +77,7 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
         StubEntryProtectedChild,
         StubRestrictedChild,
         StubEntryRestrictedChild,
+        StubSortable,
         Workspace,
         WorkspaceMember,
     ]
@@ -110,6 +113,7 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
             editor.delete_model(model)
     app_models.pop("workspacemember", None)
     app_models.pop("workspace", None)
+    app_models.pop("stubsortable", None)
     app_models.pop("stubentryrestrictedchild", None)
     app_models.pop("stubrestrictedchild", None)
     app_models.pop("stubentryprotectedchild", None)

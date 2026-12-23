@@ -1,0 +1,11 @@
+{% comment %}
+The handle a row is dragged by, run by the panelSortable Alpine component.
+Context: row (the row dict) and size_class (the button's size and margins).
+x-cloak keeps it hidden without JavaScript, where it could do nothing.
+{% endcomment %}<button type="button"
+        class="{{ size_class }} inline-flex shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-full text-muted hover:text-on-surface"
+        data-sortable-handle
+        x-cloak
+        aria-label="Reorder {{ row.label }}">
+    <span aria-hidden="true" class="inline-flex"><c-panel-icon name="reorder" class="size-4" /></span>
+</button>
