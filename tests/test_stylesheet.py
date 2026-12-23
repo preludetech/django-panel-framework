@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -72,7 +73,10 @@ def test_the_standalone_build_shows_row_details_with_scripting_off() -> None:
     rules = css.index("@media (scripting:none){tr[data-row-detail][hidden]")
     base = css.rindex("@layer base{", 0, rules)
     assert _brace_depth_at(css, rules) == _brace_depth_at(css, base) + 1
-    assert "div[data-row-detail][hidden]{display:block!important}" in css
+    # The build merges rules that share a declaration into one selector list.
+    assert re.search(
+        r"div\[data-row-detail\]\[hidden\][^{}]*\{display:block!important\}", css
+    )
 
 
 def test_a_build_from_the_generated_imports_carries_the_layout_without_element_rules(
