@@ -1,0 +1,15 @@
+{% comment %}
+One entry of the reference page's entry stream example. `object` is an
+ExampleMessage.
+{% endcomment %}
+<p class="text-sm text-muted">{{ object.author }} · {{ object.time }}</p>
+{% if object.more %}
+    <p data-entry-short>{{ object.text }}</p>
+    <div data-entry-full hidden>
+        <p>{{ object.text }}</p>
+        <p>{{ object.more }}</p>
+    </div>
+    {% include "panel_framework/partials/entry_toggle.html" with label=entry.label %}
+{% else %}
+    <p>{{ object.text }}</p>
+{% endif %}

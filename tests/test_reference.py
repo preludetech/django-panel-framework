@@ -62,6 +62,7 @@ COMPONENT_NAMES = [
     "editable-list",
     "editor-layout",
     "data-table",
+    "entry-stream",
 ]
 
 
@@ -376,3 +377,38 @@ def test_reference_reorder_example_offers_moves_with_nowhere_to_post() -> None:
     assert len(example.cssselect("ul [data-direction]")) == 6
     assert example.cssselect("[data-reorder-url]") == []
     assert "Moves in this example are not saved." in example.text_content()
+
+
+def _entry_stream_example() -> lxml.html.HtmlElement:
+    root = lxml.html.fromstring(_render_examples())
+    (example,) = root.xpath('//div[@id="entry-stream-default"]')
+    return example
+
+
+def test_reference_entry_stream_example_shows_every_placement() -> None:
+    placements = _entry_stream_example().xpath(".//article/@data-placement")
+
+    assert set(placements) == {"start", "end", "centre"}
+
+
+def test_reference_entry_stream_example_shows_every_background() -> None:
+    backgrounds = _entry_stream_example().xpath(".//article/@data-background")
+
+    assert set(backgrounds) == {"neutral", "own", "private"}
+
+
+def test_reference_entry_stream_example_divides_its_two_days() -> None:
+    days = _entry_stream_example().xpath(".//time[@data-entry-day]/@datetime")
+
+    assert days == ["2026-03-02", "2026-03-03"]
+
+
+def test_reference_entry_stream_example_has_one_expandable_entry() -> None:
+    toggles = _entry_stream_example().xpath(".//*[@data-entry-toggle]")
+
+    assert len(toggles) == 1
+
+
+def test_reference_entry_stream_example_has_no_load_older_link() -> None:
+    """The page has no panel to answer the request."""
+    assert not _entry_stream_example().xpath(".//*[@data-entry-stream-older]")

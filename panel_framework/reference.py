@@ -1,8 +1,8 @@
 """The component reference page: every panel_framework component, every state.
 
 Static example data only, so the page carries no model access and no query
-cost of its own. The table, lazy-panel, reason-dialog and after-fields dialog
-examples are drawn by the framework's own classes and templates from that static
+cost of its own. The table, entry stream, lazy-panel, reason-dialog and after-fields
+dialog examples are drawn by the framework's own classes and templates from that static
 data. `component_reference` is the one view; `config/urls.py`
 includes it only under `if settings.DEBUG:`, and the isolated test URLconf
 (`tests/urls.py`) exposes the same view unconditionally so it can be tested
@@ -44,6 +44,7 @@ from panel_framework.forms import ReasonForm
 from panel_framework.panels import (
     BulkActionEntry,
     EditableListSummary,
+    StreamEntry,
     TabCount,
     editable_list_cap_line,
     editable_list_entry,
@@ -219,6 +220,76 @@ EXAMPLE_NESTED_ITEMS: list[ExampleItem] = [
         ),
     ),
     ExampleItem(name="Appendix", status="Draft"),
+]
+
+
+@dataclass(frozen=True)
+class ExampleMessage:
+    """One row of the example entry stream. `more` is the rest of a text too
+    long to show whole."""
+
+    author: str
+    time: str
+    text: str
+    more: str = ""
+
+
+_STREAM_REGION_ID = "entry-stream-default-region"
+
+#: Oldest first, as a stream shows them.
+EXAMPLE_STREAM_ENTRIES: list[StreamEntry] = [
+    StreamEntry(
+        object=ExampleMessage(
+            author="Thandi Mokoena",
+            time="09:12",
+            text="Has the quarterly report gone out yet?",
+        ),
+        id=f"{_STREAM_REGION_ID}-entry-1",
+        label="Thandi Mokoena at 09:12",
+        placement="start",
+        background="neutral",
+        new_day=datetime.date(2026, 3, 2),
+    ),
+    StreamEntry(
+        object=ExampleMessage(
+            author="You",
+            time="09:40",
+            text="Not yet. It goes out tomorrow, with the totals for each team.",
+            more=(
+                "The breakdown is still being checked. I will send you the link "
+                "as soon as it is published."
+            ),
+        ),
+        id=f"{_STREAM_REGION_ID}-entry-2",
+        label="You at 09:40",
+        placement="end",
+        background="own",
+        new_day=None,
+    ),
+    StreamEntry(
+        object=ExampleMessage(
+            author="Private note",
+            time="08:05",
+            text="Thandi presents these figures on Friday.",
+        ),
+        id=f"{_STREAM_REGION_ID}-entry-3",
+        label="Private note at 08:05",
+        placement="centre",
+        background="private",
+        new_day=datetime.date(2026, 3, 3),
+    ),
+    StreamEntry(
+        object=ExampleMessage(
+            author="Thandi Mokoena",
+            time="10:30",
+            text="Got it, thank you.",
+        ),
+        id=f"{_STREAM_REGION_ID}-entry-4",
+        label="Thandi Mokoena at 10:30",
+        placement="start",
+        background="neutral",
+        new_day=None,
+    ),
 ]
 
 
@@ -513,6 +584,25 @@ def _render_editable_list(
     return render_to_string("panel_framework/panels/editable_list.html", context)
 
 
+def _render_entry_stream() -> SafeString:
+    """The entry stream panel's region template over static data: one page of
+    entries, with no polling and no "Load older", since the page has no panel
+    to answer a request."""
+    entry_total = len(EXAMPLE_STREAM_ENTRIES)
+    context: dict[str, object] = {
+        "panel": {"poll_marker": "", "poll_prompt_label": "New items"},
+        "region_id": _STREAM_REGION_ID,
+        "title": "Example conversation",
+        "oldest_entry": "",
+        "toolbar": [],
+        "entries": EXAMPLE_STREAM_ENTRIES,
+        "entry_template_name": "panel_framework/reference/_stream_entry.html",
+        "older_changes": None,
+        "entry_count": count_phrase(entry_total, "entry", "entries"),
+    }
+    return render_to_string("panel_framework/panels/entry_stream_region.html", context)
+
+
 class _EditorForm(forms.Form):
     title = forms.CharField(label="Title", initial="Welcome to the course")
     alignment = forms.ChoiceField(
@@ -560,9 +650,9 @@ def _render_tab_counts() -> SafeString:
 
 
 def example_context(request: HttpRequest) -> dict[str, object]:
-    """Every example's context. The table, lazy-panel and dialog examples
-    are rendered by the framework's own classes, so the page shows what a
-    host gets rather than a copy that can drift."""
+    """Every example's context. The table, entry stream, lazy-panel and dialog
+    examples are rendered by the framework's own classes and templates, so the
+    page shows what a host gets rather than a copy that can drift."""
     choices = [("duplicate", "Duplicate"), ("out_of_date", "Out of date")]
     reason_dialogs = {
         "required": _render_reason_dialog(
@@ -655,6 +745,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         **EXAMPLE_CONTEXT,
         "editable_lists": editable_lists,
         "editor_layout": _render_editor_layout(),
+        "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,
         "after_fields_dialog": _render_after_fields_dialog(request),

@@ -70,7 +70,22 @@ def test_component_reference_flow(
     # A rejected cookie would land on the admin login instead.
     expect(page).to_have_url(re.compile(r"/test-panel/components/$"))
     # `> h2` excludes the card examples' own titles, which are nested in cards.
-    expect(page.locator("section > h2")).to_have_count(26)
+    expect(page.locator("section > h2")).to_have_count(27)
+
+    # The entry stream example sits far down the page, which must not scroll to
+    # it as it starts. Its button for new entries loses its cloak once it has.
+    stream = page.locator("#entry-stream-default")
+    expect(stream.locator("[data-entry-stream-new]")).not_to_have_attribute(
+        "x-cloak", ""
+    )
+    expect(stream).not_to_be_in_viewport()
+
+    show_more = stream.locator("[data-entry-toggle]")
+    full_text = stream.locator("[data-entry-full]")
+    expect(full_text).to_be_hidden()
+    show_more.click()
+    expect(show_more).to_have_attribute("aria-expanded", "true")
+    expect(full_text).to_be_visible()
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an
