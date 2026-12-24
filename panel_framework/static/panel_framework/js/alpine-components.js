@@ -3233,7 +3233,9 @@ document.addEventListener("alpine:init", () => {
     // With data-child-rows-on-open the page holds no rows for a closed group.
     // Opening one shows a loading row, fetches the rows from data-children-url
     // and puts them in both layouts. The server renders each group's state, so
-    // the toggles' aria-expanded is where this one starts.
+    // the toggles' aria-expanded is where this one starts. A fetch that fails
+    // for any reason leaves an error row in place of the loading row, and the
+    // rows are fetched again by its button or by closing and opening the group.
     Alpine.data("childRows", () => ({
         collapsed: {},
         announcement: "",
@@ -3291,29 +3293,41 @@ document.addEventListener("alpine:init", () => {
             }
         },
         // A group that is loading or loaded has rows naming it, and is not
-        // fetched again.
+        // fetched again. An error row is taken away first, so it does not count.
         fetchRows(button) {
             const rowId = button.dataset.row;
+            this.removeStatusRows("data-child-rows-error", rowId);
             if (this._root.querySelector(`[data-parents~="${rowId}"]`)) return;
-            this.showLoadingRows(rowId);
+            this.addStatusRows("data-child-rows-status", rowId);
             // The target is named so that the button does not inherit the
-            // panel's own, which is the whole region.
+            // panel's own, which is the whole region. The title of a whole page
+            // answered in place of the rows is left alone.
             htmx
                 .ajax("GET", this._childrenUrl + button.dataset.groupKey, {
                     source: button,
                     target: button,
-                    swap: "none",
+                    swap: "none ignoreTitle:true",
                 })
                 // A request that gets no answer rejects; htmx:afterRequest
                 // still fires for it.
                 .catch(() => {});
         },
-        showLoadingRows(rowId) {
+        // Focus moves to the group's toggle before the error row, and the
+        // button in it, are removed.
+        retry(event) {
+            const row = event.currentTarget.closest("[data-child-rows-error]");
+            const rowId = row.dataset.parents.split(" ").at(-1);
+            const suffix = row.matches("li") ? "-card" : "";
+            const toggle = this._root.querySelector(`[id="${rowId}${suffix}"] [data-row]`);
+            toggle.focus();
+            this.fetchRows(toggle);
+        },
+        // Puts a copy of the status template named by `attribute` under the
+        // group row in each layout, and announces its message.
+        addStatusRows(attribute, rowId) {
             for (const [layout, suffix] of [["table", ""], ["cards", "-card"]]) {
                 const group = this._root.querySelector(`[id="${rowId}${suffix}"]`);
-                const template = this._root.querySelector(
-                    `template[data-child-rows-status="${layout}"]`,
-                );
+                const template = this._root.querySelector(`template[${attribute}="${layout}"]`);
                 const row = template.content.firstElementChild.cloneNode(true);
                 const parents = (group.dataset.parents || "").split(" ").filter(Boolean);
                 parents.push(rowId);
@@ -3322,22 +3336,34 @@ document.addEventListener("alpine:init", () => {
                 const indent = ["ps-8", "ps-12", "ps-16"][Math.min(parents.length, 3) - 1];
                 (row.querySelector("td") || row).classList.add(indent);
                 group.after(row);
-                this.announcement = row.textContent.trim();
+                this.announcement = row
+                    .querySelector("[data-child-rows-message]")
+                    .textContent.trim();
             }
+        },
+        removeStatusRows(rowAttribute, rowId) {
+            const rows = this._root.querySelectorAll(`[${rowAttribute}][data-parents$="${rowId}"]`);
+            for (const row of rows) row.remove();
         },
         onChildRows(event) {
             const { elt: button, xhr, successful } = event.detail;
             // A swapped region is detached from the page, and its late answers
             // change nothing.
-            if (!successful || !button.matches("[data-group-key]")) return;
-            if (!this._root.isConnected) return;
-            const answer = new DOMParser().parseFromString(xhr.responseText, "text/html");
-            const [table, cards] = ["table", "cards"].map((layout) =>
-                answer.querySelector(`template[data-child-rows="${layout}"]`),
-            );
-            // A page answered with 200, such as a login page, has neither.
-            if (!table || !cards) return;
+            if (!button.matches("[data-group-key]") || !this._root.isConnected) return;
             const rowId = button.dataset.row;
+            const answer = successful
+                ? new DOMParser().parseFromString(xhr.responseText, "text/html")
+                : null;
+            const [table, cards] = ["table", "cards"].map((layout) =>
+                answer?.querySelector(`template[data-child-rows="${layout}"]`),
+            );
+            // A page answered with 200, such as a login page, has neither, and
+            // nor does a 404 fragment that htmx counts as a success.
+            if (!table || !cards) {
+                this.removeStatusRows("data-child-rows-loading", rowId);
+                this.addStatusRows("data-child-rows-failed", rowId);
+                return;
+            }
             // Read before the rows are inserted, so a nested group's toggle is
             // closed from its first paint.
             this.readGroups(table.content);

@@ -1,18 +1,35 @@
 {% comment %}
-What the childRows component shows while a group's rows are fetched: the live
-region that announces it, and the loading row of each layout, which the
-component clones under the group row. It sets the clone's data-parents and
-depth indent. Context: table_colspan.
-{% endcomment %}
+What the childRows component shows while a group's rows are fetched, and when
+they are not: the live region that announces it, and the loading row and error
+row of each layout, which the component clones under the group row. It sets the
+clone's data-parents and depth indent. The component announces the text of
+data-child-rows-message. Context: table_colspan.
+{% endcomment %}{% partialdef child-rows-error %}<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span data-child-rows-message class="text-error">These rows did not load. Try again, or reload the page.</span>
+    <c-data-table-actions>
+        <c-panel-button-table-cell x-on:click="retry">Try again</c-panel-button-table-cell>
+    </c-data-table-actions>
+</div>{% endpartialdef %}
 <span role="status" class="sr-only" x-text="announcement"></span>
 <template data-child-rows-status="table">
     <tr data-child-rows-loading class="hover:bg-transparent" x-show="shown">
-        <td colspan="{{ table_colspan }}" class="text-muted"><div class="ps-10">Loading rows…</div></td>
+        <td colspan="{{ table_colspan }}" class="text-muted"><div data-child-rows-message class="ps-10">Loading rows…</div></td>
     </tr>
 </template>
 <template data-child-rows-status="cards">
     <li data-child-rows-loading class="flex gap-3 px-4 py-4 sm:px-6" x-show="shown">
         <span class="w-6 shrink-0"></span>
-        <div class="min-w-0 flex-1 py-1 text-muted">Loading rows…</div>
+        <div data-child-rows-message class="min-w-0 flex-1 py-1 text-muted">Loading rows…</div>
+    </li>
+</template>
+<template data-child-rows-failed="table">
+    <tr data-child-rows-error class="hover:bg-transparent" x-show="shown">
+        <td colspan="{{ table_colspan }}"><div class="ps-10">{% partial child-rows-error %}</div></td>
+    </tr>
+</template>
+<template data-child-rows-failed="cards">
+    <li data-child-rows-error class="flex gap-3 px-4 py-4 sm:px-6" x-show="shown">
+        <span class="w-6 shrink-0"></span>
+        <div class="min-w-0 flex-1 py-1">{% partial child-rows-error %}</div>
     </li>
 </template>
