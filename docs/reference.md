@@ -9,7 +9,7 @@ All optional.
 | `BULK_BACKGROUND_THRESHOLD` | `250` | A bulk action over more objects than this runs in a background task. |
 | `PANEL_TABLE_PAGE_SIZE` | `10` | Rows per page for a table with no `page_size` of its own. |
 | `PANEL_FRAMEWORK_SITE_RESOLVER` | `panel_framework.sites.current_site_or_none` | Dotted path of a callable that takes the request and returns its `Site`, or `None`. A project serving several sites from one process must set its own. |
-| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None, link_url=None)`. Each draws as a one-line callout, announced as a status, under the page title at the top of the canvas on every shell page, and is redrawn with the page content. Unset draws nothing. |
+| `PANEL_FRAMEWORK_SHELL_NOTICES` | `None` | Dotted path of a callable that takes the request and returns a sequence of [`ShellNotice`](../panel_framework/shell_notices.py)s. They show as page callouts under the page title on every shell page (see "Shell notices" under "Host requirements"). Unset draws nothing. |
 
 ## Host requirements
 
@@ -44,9 +44,21 @@ reports each one that is missing. `manage.py check` runs them. An id in
   `ImproperlyConfigured`. The default honours `settings.SITE_ID` over the host name, so a project
   serving several sites from one process sets its own resolver.
 - **Shell notices.** `PANEL_FRAMEWORK_SHELL_NOTICES` names a callable that takes the request and
-  returns the `ShellNotice`s to show under the page title and tabs. They sit in `#shell-notices`,
-  inside `#main-content`, and swap with it. An unimportable or non-callable path raises
-  `ImproperlyConfigured` when the notices are resolved.
+  returns the [`ShellNotice`](../panel_framework/shell_notices.py)s to show under the page title
+  and tabs. Each draws as a page callout, announced as a status, in `#shell-notices`, inside
+  `#main-content`, and swaps with it.
+  - Notices with the same `problem` are about the same thing. Two or more of them become one
+    callout, headed by `several` with `{count}` filled in, over a list of their `item`s. The most
+    severe of them gives the tone and `several`, the first one on a tie. A notice that is alone in
+    its `problem`, or has none, shows its own `text`.
+  - Callouts are ordered `error`, `warning`, `info`, `success`, and an unknown tone counts as
+    `info`. Equal tones keep your callable's order, with a merged callout where its first notice
+    stood.
+  - Building a notice raises `ValueError` if it sets `problem` without both `item` and `several`,
+    or a `several` without `{count}`.
+  - Resolving the notices raises `ImproperlyConfigured` if the path is not a string, cannot be
+    imported or is not callable, or if notices with one `problem` differ in `link_label` or
+    `link_url`. A merged callout has only one button.
 - **A durable task backend.** A bulk action over `BULK_BACKGROUND_THRESHOLD` rows runs as a
   background task. Set `TASKS["default"]["BACKEND"]` to a durable backend and run a worker.
 - **Housekeeping.** The framework schedules nothing. `panel_framework.housekeeping` holds the
@@ -250,10 +262,12 @@ and the host scopes its lookup to what the request may reach.
 ### Layout inside a panel
 
 A page has three layers: the header band (`.panel-surface`), the canvas (`.panel-canvas`) and the
-cards on it. The canvas holds boxes only (a `c-panel-card`, a boxed `c-panel-stat-tile` or a table
-panel), so a notice, a date line or a button goes inside the card it is about. Each panel does
-one job: a tab with several jobs is a `PanelStack` with one panel per job. A panel's title is the
-only heading for its job, and nothing inside a card is boxed again.
+cards on it. The canvas holds boxes only (a `c-panel-card`, a boxed `c-panel-stat-tile`, a table
+panel or a `c-panel-callout-page`), so a date line or a button goes inside the card it is about. A
+notice about one card goes inside it too, and a notice about the whole page is a
+`c-panel-callout-page`. Each panel does one job: a tab with several jobs is a `PanelStack` with one
+panel per job. A panel's title is the only heading for its job, and nothing inside a card is boxed
+again.
 
 ## Scoped interfaces
 
@@ -829,9 +843,11 @@ neither), and a reverse-proxy body limit at or above the largest accepted file. 
 accept Django's `(data, files)` arguments, because `FormPanelAction.get_form_kwargs` passes
 `files`.
 
-A request that fails with nothing to swap in (a 413, a 5xx, a network error) shows an error
-callout and Save works again. A response that carries a toast of its own gets no framework
-message. A host that shows a failed response some other way sets
+A request that fails with nothing to swap in (a 413, a 5xx, a network error) shows an error form
+callout and Save works again. The callout is at the top of the dialog body, or above the fields of
+an inline form, and it takes the place of the other form callouts there until the next request. A
+live form shows the failure only in the save status in its card footer. A response that carries a
+toast of its own gets no framework message. A host that shows a failed response some other way sets
 `event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler.
 
 ### Picking a row by searching
@@ -926,12 +942,18 @@ a dirty form. A dialog's loading text ends in the ellipsis character, and its `h
 `find button[type='submit']`.
 
 A confirm that deletes, or makes a change that cannot be undone, is `error`; one that flips a
-reversible state is `primary`. The action's `confirm_variant` sets it. A notice anywhere on a framework page is `c-panel-callout` with a `tone`
-(`info`, `warning`, `error` or `success`) and a `title`, and a message a script fills in goes in
-`partials/request_error.html`. A confirm that would change nothing is disabled, with its reason in
-a warning callout the confirm names with `aria-describedby`. Only a dialog's body scrolls. A
-fragment opts in to the wide size with `data-modal-size="wide"` on its root, or to `"full"`, which fills the screen, for a document with a
-second column beside it.
+reversible state is `primary`. The action's `confirm_variant` sets it.
+
+The callout component depends on where the message sits: see
+[Callouts by place](../panel_framework/CUSTOMISING.md#callouts-by-place). A message a script fills
+in goes in `partials/request_error.html`. The confirm, delete, form and bulk dialogs show at most
+one of their own messages at the top of the body, the most severe one. A message under a field is
+not counted, and neither is a callout your template adds. A confirm that would change nothing is
+disabled, and its button names the message that says why with `aria-describedby`: the disabled
+reason, or the refusal or reason error that replaces it.
+
+Only a dialog's body scrolls. A fragment opts in to the wide size with `data-modal-size="wide"` on
+its root, or to `"full"`, which fills the screen, for a document with a second column beside it.
 
 A dialog that shows a file holds `c-panel-file-preview` in a wide body, directly or inside a
 `c-panel-lazy-region`. A PDF frame shrinks to keep what follows it in view, down to a minimum
@@ -1014,10 +1036,11 @@ an allowed set) is an argument.
 
 - `panel_framework.testing.template_rules` checks templates: hand-styled control links, anchors
   without classes, hand-written tables, buttons setting their own size, hand-drawn alerts,
-  request-error holders, and the dialog rules (`dialogs_missing_a_part`,
-  `dialogs_with_a_footer_inside_the_body`, `dialogs_padding_their_own_body`,
-  `dialogs_using_a_button_group`, `dialogs_declaring_the_wide_size`, `dialog_footer_problems`). Its
-  `__all__` is the full list.
+  request-error holders, callouts in the wrong place (`block_callouts_in_rows_or_fields`,
+  `stacked_callouts`, `callouts_styled_by_the_caller`), and the dialog rules
+  (`dialogs_missing_a_part`, `dialogs_with_a_footer_inside_the_body`,
+  `dialogs_padding_their_own_body`, `dialogs_using_a_button_group`,
+  `dialogs_declaring_the_wide_size`, `dialog_footer_problems`). Its `__all__` is the full list.
 - `panel_framework.testing.action_rules` checks actions. `subclasses_of(PanelAction)` gathers every
   subclass, and `add_actions_not_in_header` fails an action whose label starts with an add verb and
   that renders in the footer. A class a project exempts is named by its dotted path.
