@@ -7,6 +7,45 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table-card.html
+  - cotton/data-table.html
+  - panel_framework/child_rows_response.html
+  - panel_framework/panels/_data_table_region_base.html
+  - panel_framework/partials/child_rows_status.html
+  - panel_framework/partials/child_rows_toggle.html
+  - panel_framework/partials/row_indent.html
+  - panel_framework/partials/table_row.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `DataTable.child_rows_on_open`, default `False`. A table that sets it leaves a closed group's rows out of the page and fetches them when the group is opened, showing "Loading rows…" meanwhile. A failed fetch leaves an error row with "Try again", with no dialog and no page reload. Both rows line up with the child rows. `?<table_key>-all=1` renders every row. No table changes until it sets this. See "Row detail, child rows and computed rows" in `docs/reference.md`.
+- `DataTable.get_group_key(row)`, the hook an opted-in table names its group rows with.
+- In an opted-in table, open groups stay open over a refresh, sort, filter or page change. The request names them in the `X-Panel-Open-Groups` header, at most 200, so the ones opened longest ago come back closed. Panel responses vary on that header.
+- A "Show all rows" link for readers without JavaScript, above an opted-in table that has rows left out.
+- Cell, card and note-row templates get `group_id` and `group_open`, and the `childRows` component gains `whileClosed`, `whileOpen` and `openGroup`.
+
+### Changed
+
+- `children` and `all` are reserved filter keys, so `manage.py check` reports `panel_framework.E007` for a filter that uses either.
+- The markup of a data table's row moved from `cotton/data-table.html` to `panel_framework/partials/table_row.html`.
+- `DataTable.get_context` takes `open_groups`, which `DataTablePanel` passes on every render.
+- From `sm` up, child rows shown as cards are indented further, in every table with child rows.
+
+### Fixed
+
+- A link that holds focus keeps it when its table region refreshes, such as a dialog's trigger focused again before the refresh arrived.
+
+Upgrade: a host that shadows `cotton/data-table.html` reviews it, and moves any row markup it changed to an override of `panel_framework/partials/table_row.html`; an old override cannot open the groups of an opted-in table. The same holds for one that shadows `cotton/data-table-card.html` or `partials/child_rows_toggle.html`: the chevron is drawn for `row.is_group` and `aria-expanded` follows `row.is_open`. One that shadows `panels/_data_table_region_base.html` passes `child_rows_on_open` and `all_rows_changes` on to `c-data-table`. One that shadows `partials/row_indent.html` adds the wider indent for `in_cards`. A host that renders `<c-data-table-card>` with its own row objects gives a group row `is_group`. A host that overrides `DataTable.get_context` accepts `open_groups` and passes it on. A host with a filter keyed `children` or `all` renames it, with any link that sets it. A host with its own Tailwind build rebuilds it.
+
 ## [0.40.2] - 2026-12-25
 
 ```yaml

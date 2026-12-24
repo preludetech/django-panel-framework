@@ -560,9 +560,9 @@ What an override changes:
 ## Overriding a reorderable table
 
 For when a table suits reordering and how to turn it on, see "Row reordering" in
-`docs/reference.md`. An override of `cotton/data-table.html`, `cotton/data-table-card.html` or the
-`partials/sortable_*.html` pieces keeps these hooks, which the `panelSortable` and `tableReorder`
-Alpine components and their styles depend on.
+`docs/reference.md`. An override of `cotton/data-table.html`, `cotton/data-table-card.html`,
+`partials/table_row.html` or the `partials/sortable_*.html` pieces keeps these hooks, which the
+`panelSortable` and `tableReorder` Alpine components and their styles depend on.
 
 The containers:
 
