@@ -9,5 +9,5 @@ results (a SearchResults), no_results_message.
 {% if results.searched and not results.options %}
     <p class="px-3 py-2 text-sm text-muted">{{ no_results_message }}</p>
 {% elif results.more %}
-    <p class="px-3 py-2 text-sm text-muted">More matches, keep typing</p>
+    <p class="px-3 py-2 text-sm text-muted" data-testid="search-more">More matches, keep typing</p>
 {% endif %}

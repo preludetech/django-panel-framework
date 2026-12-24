@@ -15,6 +15,7 @@ from playwright.sync_api import Locator, Page, Route, expect
 from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub
+from tests.stub_models import StubModel
 from tests.stub_panels import StubCountAction
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
@@ -23,9 +24,9 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 def _open_count_dialog(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
+    stub: StubModel,
     settle_delay: int = 20,
 ) -> Locator:
-    stub = make_stub("Ada Lovelace")
     page.goto(f"{live_server.url}/test-panel/framework/stubs/{stub.pk}/__tabs/count")
     page.evaluate("delay => (htmx.config.defaultSettleDelay = delay)", settle_delay)
     page.get_by_role("link", name="Count", exact=True).last.click()
@@ -34,20 +35,11 @@ def _open_count_dialog(
     return modal
 
 
-@pytest.mark.parametrize("settle_delay", [20, 600], ids=["settled", "settling"])
-def test_a_submit_during_a_dialog_refresh_still_closes_the_dialog(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    settle_delay: int,
+def _check_a_submit_during_a_refresh_closes_the_dialog(
+    page: Page, modal: Locator
 ) -> None:
     """The refresh answered while the save was out and replaced the form, so the
-    save's close event was lost and the dialog stayed open over a finished save.
-    htmx forgets a request sent before the dialog settled, so that one is a case."""
-    monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
-    modal = _open_count_dialog(page, live_server, settle_delay)
+    save's close event was lost and the dialog stayed open over a finished save."""
     held: dict[str, Route] = {}
 
     def hold(route: Route) -> None:
@@ -77,20 +69,13 @@ def test_a_submit_during_a_dialog_refresh_still_closes_the_dialog(
     held["POST"].continue_()
 
     expect(modal).to_be_hidden()
+    page.unroute("**/__actions/count**")
 
 
-def test_typing_during_a_dialog_refresh_survives_the_refresh(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _check_typing_during_a_refresh_survives_it(page: Page, modal: Locator) -> None:
     """The refresh replaces the whole dialog body with the values it was sent,
     so a field typed in while it was out went back to its old value, and the
     caret was lost with the replaced field."""
-    monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
-    modal = _open_count_dialog(page, live_server)
     held: list[Route] = []
     page.route("**/__actions/count?*", lambda route: held.append(route))
     name = modal.get_by_label("Name")
@@ -113,6 +98,44 @@ def test_typing_during_a_dialog_refresh_survives_the_refresh(
     expect(note).to_be_focused()
     note.press_sequentially(" back")
     expect(note).to_have_value("call back")
+    page.unroute("**/__actions/count?*")
+
+
+def test_a_dialog_refresh_loses_nothing_the_user_does_meanwhile(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the refresh replacing the whole dialog: a submit still closes it,
+    typing survives, and changing a select raises no script error."""
+    monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
+    stub = make_stub("Ada Lovelace")
+
+    # htmx forgets a request sent before the dialog settled, so a long settle
+    # delay is a case of its own.
+    for settle_delay in (20, 600):
+        modal = _open_count_dialog(page, live_server, stub, settle_delay)
+        _check_a_submit_during_a_refresh_closes_the_dialog(page, modal)
+
+    modal = _open_count_dialog(page, live_server, stub)
+    _check_typing_during_a_refresh_survives_it(page, modal)
+
+    # Restoring focus after the refresh called setSelectionRange on the select,
+    # which has none, so a TypeError escaped and the rest of the swap handling
+    # did not run.
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    modal = _open_count_dialog(page, live_server, stub)
+    kind = modal.get_by_label("Kind")
+    kind.focus()
+    page.evaluate("window.oldKind = document.getElementById('id_kind')")
+    kind.select_option("b")
+    page.wait_for_function("document.getElementById('id_kind') !== window.oldKind")
+    page.evaluate("0")
+    assert errors == []
+    expect(modal.get_by_label("Kind")).to_be_focused()
 
 
 def test_a_second_change_during_a_refresh_is_the_one_that_shows(
@@ -121,7 +144,7 @@ def test_a_second_change_during_a_refresh_is_the_one_that_shows(
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
-    modal = _open_count_dialog(page, live_server)
+    modal = _open_count_dialog(page, live_server, make_stub("Ada Lovelace"))
     held: list[Route] = []
     # Never answered, so only a refresh that replaces it can update the region.
     page.route("**/__actions/count?*name=ada&*", lambda route: held.append(route))
@@ -134,28 +157,3 @@ def test_a_second_change_during_a_refresh_is_the_one_that_shows(
     name.press("Tab")
 
     expect(modal.locator("[data-match-count]")).to_have_text('0 stubs match "grace".')
-
-
-def test_changing_a_select_that_refreshes_the_dialog_raises_no_script_error(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Restoring focus after the refresh called setSelectionRange on the
-    select, which has none, so a TypeError escaped and the rest of the swap
-    handling did not run."""
-    monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
-    errors: list[str] = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    modal = _open_count_dialog(page, live_server)
-    kind = modal.get_by_label("Kind")
-    kind.focus()
-    page.evaluate("window.oldKind = document.getElementById('id_kind')")
-    kind.select_option("b")
-    page.wait_for_function("document.getElementById('id_kind') !== window.oldKind")
-
-    page.evaluate("0")
-    assert errors == []
-    expect(modal.get_by_label("Kind")).to_be_focused()

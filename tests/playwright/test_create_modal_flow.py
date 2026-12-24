@@ -14,7 +14,10 @@ from playwright.sync_api import Locator, Page, Route, expect
 from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub
-from tests.playwright.assertions import expect_no_nested_panel
+from tests.playwright.assertions import (
+    assert_canvas_holds_only_boxes,
+    expect_no_nested_panel,
+)
 from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
 from tests.stub_models import StubModel
 from tests.stub_panels import StubDataTable
@@ -71,6 +74,46 @@ def _name_cells(page: Page) -> Locator:
     return page.locator("#stubs-table tbody tr td:nth-child(2)")
 
 
+def _check_add_another_keeps_a_server_rendered_dialog_open(
+    page: Page, list_url: str
+) -> None:
+    """ "Add and add another" in a dialog the server rendered open keeps it open.
+
+    The page behind the dialog refreshed to a URL other than the action URL in
+    the address bar, which pushed history and closed the dialog, and the pushed
+    URL gained the action's `next` parameter.
+    """
+    action_url = f"{list_url}__actions/create_item?next={_LIST_PATH}"
+    page.goto(action_url)
+    modal = page.locator("#app-modal")
+    expect(modal).to_be_visible()
+    modal.get_by_label("Name").fill("Server open")
+
+    page.get_by_role("button", name="Add and add another").click()
+
+    expect(modal.get_by_text("Added Server open.")).to_be_visible()
+    expect(modal.get_by_label("Name")).to_have_value("")
+    expect(_name_cells(page).filter(has_text="Server open")).to_have_count(1)
+    assert page.url == action_url, (
+        f"the refresh behind the dialog moved the URL to {page.url}"
+    )
+    assert StubModel.objects.filter(name="Server open").count() == 1
+
+
+def _expect_discard_prompt(modal: Locator) -> None:
+    """The dialog has swapped to the discard prompt, named by its title, with a
+    body and both ways out."""
+    prompt = modal.locator("[data-discard-prompt]")
+    expect(prompt).to_be_visible()
+    title = prompt.locator("[data-discard-title]")
+    expect(title).not_to_have_text("")
+    expect(modal).to_have_accessible_name(title.inner_text())
+    expect(prompt.locator("[data-discard-body]")).to_be_visible()
+    expect(prompt.locator("[data-discard-body]")).not_to_have_text("")
+    expect(prompt.get_by_role("button", name="Keep editing")).to_be_visible()
+    expect(prompt.get_by_role("button", name="Discard")).to_be_visible()
+
+
 def test_create_modal_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -83,8 +126,9 @@ def test_create_modal_flow(
     taking focus, "Add and add another", backdrop and close-control behaviour,
     Enter submitting as Add, history entries after Add, the modal's layout at
     each viewport (wrapped footer actions stay right-aligned on a phone), both
-    submits disabling while the create POST is held, and a double-click on Add
-    posting once.
+    submits disabling while the create POST is held, a double-click on Add
+    posting once, and "Add and add another" keeping a server-rendered dialog
+    open. The list page shows nothing on the canvas outside a box.
     """
     page_size = StubDataTable.get_page_size()
     make_stub(name="Existing")
@@ -97,6 +141,7 @@ def test_create_modal_flow(
     page.goto(list_url)
     expect(page.locator("[data-panel=''] #stubs-table")).to_have_count(1)
     expect(create_button).to_have_count(1)
+    assert_canvas_holds_only_boxes(page)
 
     _check_settling_does_not_take_focus_back(page)
 
@@ -112,12 +157,9 @@ def test_create_modal_flow(
     name_field = _open_create_modal(page)
     name_field.fill("Dirty")
     page.keyboard.press("Escape")
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_visible()
+    _expect_discard_prompt(modal)
     expect(name_field).to_be_hidden()
     expect(page.get_by_role("button", name="Cancel")).to_be_hidden()
-    expect(
-        modal.get_by_text("The changes you made haven't been saved.")
-    ).to_be_visible()
     expect(page.get_by_role("button", name="Keep editing")).to_be_focused()
 
     # Keep editing brings the form back with its input.
@@ -129,7 +171,7 @@ def test_create_modal_flow(
 
     # A second Esc asks again instead of closing the dialog.
     page.keyboard.press("Escape")
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_visible()
+    _expect_discard_prompt(modal)
     page.get_by_role("button", name="Keep editing").click()
     expect(name_field).to_have_value("Dirty")
 
@@ -151,7 +193,7 @@ def test_create_modal_flow(
     name_field.fill("Dirty")
     page.get_by_role("button", name="Cancel").click()
     expect(modal).to_be_hidden()
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_hidden()
+    expect(modal.locator("[data-discard-prompt]")).to_be_hidden()
 
     # A duplicate name moves focus to the error summary.
     name_field = _open_create_modal(page)
@@ -199,7 +241,7 @@ def test_create_modal_flow(
     # The close control on a dirty form asks before closing.
     name_field.fill("Dirty")
     page.locator("#app-modal-body").get_by_role("button", name="Close").click()
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_visible()
+    _expect_discard_prompt(modal)
     page.get_by_role("button", name="Keep editing").click()
     expect(name_field).to_have_value("Dirty")
 
@@ -339,32 +381,4 @@ def test_create_modal_flow(
     )
     page.unroute("**/__actions/create_item")
 
-
-def test_add_another_keeps_a_server_rendered_dialog_open(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """ "Add and add another" in a dialog the server rendered open keeps it open.
-
-    The page behind the dialog refreshed to a URL other than the action URL in
-    the address bar, which pushed history and closed the dialog, and the pushed
-    URL gained the action's `next` parameter.
-    """
-    list_url = f"{live_server.url}{_LIST_PATH}"
-    action_url = f"{list_url}__actions/create_item?next={_LIST_PATH}"
-    page.goto(action_url)
-    modal = page.locator("#app-modal")
-    expect(modal).to_be_visible()
-    modal.get_by_label("Name").fill("Server open")
-
-    page.get_by_role("button", name="Add and add another").click()
-
-    expect(modal.get_by_text("Added Server open.")).to_be_visible()
-    expect(modal.get_by_label("Name")).to_have_value("")
-    expect(_name_cells(page).filter(has_text="Server open")).to_have_count(1)
-    assert page.url == action_url, (
-        f"the refresh behind the dialog moved the URL to {page.url}"
-    )
-    assert StubModel.objects.filter(name="Server open").count() == 1
+    _check_add_another_keeps_a_server_rendered_dialog_open(page, list_url)

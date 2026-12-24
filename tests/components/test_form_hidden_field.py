@@ -17,8 +17,9 @@ def _render(template: str, form: forms.Form, **extra: object) -> lxml.html.HtmlE
     return lxml.html.fromstring(f"<div>{html}</div>")
 
 
-def _wrappers(root: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
-    return root.cssselect(".form-field")
+def _wrapper(root: lxml.html.HtmlElement, name: str) -> lxml.html.HtmlElement:
+    (control,) = root.cssselect(f"input[name='{name}']")
+    return control.getparent()
 
 
 def test_a_hidden_field_wrapper_takes_no_space_in_the_stacked_form() -> None:
@@ -26,7 +27,8 @@ def test_a_hidden_field_wrapper_takes_no_space_in_the_stacked_form() -> None:
     spacing pushed the first visible field down by a gap."""
     root = _render("panel_framework/partials/form.html", _HiddenFirstForm())
 
-    hidden_wrapper, visible_wrapper = _wrappers(root)
+    hidden_wrapper = _wrapper(root, "token")
+    visible_wrapper = _wrapper(root, "name")
     assert hidden_wrapper.get("hidden") is not None
     assert hidden_wrapper.cssselect("input[type=hidden][name=token]")
     assert visible_wrapper.get("hidden") is None
@@ -37,9 +39,10 @@ def test_a_hidden_field_with_an_error_is_still_shown() -> None:
     form.is_valid()
     root = _render("panel_framework/partials/form.html", form)
 
-    hidden_wrapper = _wrappers(root)[0]
+    hidden_wrapper = _wrapper(root, "token")
     assert hidden_wrapper.get("hidden") is None
-    assert "This field is required" in hidden_wrapper.text_content()
+    (error,) = hidden_wrapper.cssselect("#id_token_error")
+    assert error.text_content().strip()
 
 
 def test_a_hidden_field_gets_no_show_what_changes_button() -> None:
@@ -50,9 +53,9 @@ def test_a_hidden_field_gets_no_show_what_changes_button() -> None:
         refresh_name="refresh",
     )
 
-    hidden_wrapper, visible_wrapper = _wrappers(root)
-    assert "Show what changes" not in lxml.html.tostring(hidden_wrapper).decode()
-    assert "Show what changes" in lxml.html.tostring(visible_wrapper).decode()
+    button = "noscript button[type='submit'][name='refresh']"
+    assert _wrapper(root, "token").cssselect(button) == []
+    assert len(_wrapper(root, "name").cssselect(button)) == 1
 
 
 class _OnlyHiddenForm(forms.Form):
@@ -64,7 +67,8 @@ class _NoFieldsForm(forms.Form):
 
 
 def _stack(root: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
-    return root.cssselect("div.space-y-4")[0]
+    """The element around all of a form's fields, the first thing it renders."""
+    return root[0]
 
 
 def test_a_form_with_only_hidden_fields_takes_no_space_for_its_stack() -> None:
@@ -98,7 +102,8 @@ def test_a_stack_with_only_a_hidden_field_error_is_shown() -> None:
     root = _render("panel_framework/partials/form.html", form)
 
     assert _stack(root).get("hidden") is None
-    assert "This field is required" in _stack(root).text_content()
+    (error,) = _stack(root).cssselect("#id_token_error")
+    assert error.text_content().strip()
 
 
 def test_a_stack_with_only_a_non_field_error_is_shown() -> None:

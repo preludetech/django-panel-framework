@@ -1,12 +1,12 @@
-"""Browser flow for the search choice field: a record picked with the keyboard
-alone, at each QA viewport. The stub views have no authentication, so the flow
+"""Browser flows for the search choice field: a record picked with the keyboard
+alone, at each QA viewport, and a search field that refreshes its form. The stub views have no authentication, so the flow
 needs no login."""
 
 from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from django.contrib.sites.models import Site
 
@@ -16,11 +16,49 @@ from tests.playwright.helpers import (
     assert_no_horizontal_overflow,
     resize_viewport,
 )
+from tests.stub_models import StubModel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
-def test_search_choice_is_picked_with_the_keyboard_only(
+def _check_results_are_readable(page: Page, tab_url: str) -> None:
+    """The open list used to be clipped at the footer of a short dialog, which
+    left about one result in view. Every one of five results is in view, with
+    the field alone in the dialog and with it last under enough fields that the
+    dialog scrolls, and the footer's buttons stay in view."""
+    page.goto(tab_url)
+
+    for viewport in ({"width": 1280, "height": 720}, {"width": 375, "height": 812}):
+        resize_viewport(page, viewport)
+        for trigger in ("Pick", "Pick after notes"):
+            where = f"{trigger} at {viewport['width']}px"
+            page.get_by_role("link", name=trigger, exact=True).and_(
+                page.locator("[aria-haspopup='dialog']")
+            ).click()
+            dialog = page.locator("#app-modal")
+            box = dialog.get_by_role("combobox")
+            options = dialog.get_by_role("option")
+
+            box.press_sequentially("ada")
+            expect(options).to_have_count(5)
+            for option in options.all():
+                expect(option, where).to_be_in_viewport(ratio=1)
+            for name in ("Cancel", "Save"):
+                expect(
+                    dialog.get_by_role("button", name=name, exact=True), where
+                ).to_be_in_viewport(ratio=1)
+            assert_no_horizontal_overflow(page)
+
+            dialog.locator("#app-modal-title").click()
+            expect(dialog.get_by_role("listbox"), where).to_be_hidden()
+            dialog.get_by_role("button", name="Cancel", exact=True).click()
+            discard = dialog.get_by_role("button", name="Discard")
+            if discard.is_visible():
+                discard.click()
+            expect(dialog, where).to_be_hidden()
+
+
+def test_search_choice_pick_and_read_results_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
@@ -29,13 +67,15 @@ def test_search_choice_is_picked_with_the_keyboard_only(
     """Type a term, Down twice, Enter and submit posts the second option's pk.
 
     Also proves the combobox attributes follow the highlight, that Escape
-    closes the list without closing the dialog, and that nothing overflows
-    the viewport at phone, tablet and desktop widths.
+    closes the list without closing the dialog, that nothing overflows the
+    viewport at phone, tablet and desktop widths, and that every result of a
+    longer list is in view.
     """
     host = make_stub("Host")
     make_stub("Ada Lovelace")
     picked = make_stub("Ada Lovelace the second")
-    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
+    tab_url = f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick"
+    page.goto(tab_url)
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
@@ -81,22 +121,25 @@ def test_search_choice_is_picked_with_the_keyboard_only(
         assert f"parent={picked.pk}" in (submitted.value.post_data or "")
         expect(dialog).to_be_hidden()
 
+    for number in range(3, 6):
+        make_stub(f"Ada Lovelace {number}")
+    _check_results_are_readable(page, tab_url)
 
-def test_picking_a_refresh_field_re_renders_the_dialog(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
+
+def _open_pick_dialog(page: Page, tab_url: str, trigger: str) -> Locator:
+    page.goto(tab_url)
+    page.get_by_role("link", name=trigger).and_(
+        page.locator("[aria-haspopup='dialog']")
+    ).click()
+    return page.locator("#app-modal")
+
+
+def _check_picking_re_renders_the_dialog(
+    page: Page, tab_url: str, picked: StubModel
 ) -> None:
     """A search field in refresh_on_change still searches as the user types, and
     picking an option re-renders the dialog with the pick kept."""
-    host = make_stub("Host")
-    picked = make_stub("Ada Lovelace")
-    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
-    page.get_by_role("link", name="Pick and preview").and_(
-        page.locator("[aria-haspopup='dialog']")
-    ).click()
-    dialog = page.locator("#app-modal")
+    dialog = _open_pick_dialog(page, tab_url, "Pick and preview")
     box = dialog.get_by_role("combobox")
 
     box.press_sequentially("ada")
@@ -110,22 +153,11 @@ def test_picking_a_refresh_field_re_renders_the_dialog(
     expect(dialog.locator("input[name=parent]")).to_have_value(str(picked.pk))
 
 
-def test_leaving_an_emptied_refresh_field_re_renders_the_dialog_once(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
+def _check_leaving_an_emptied_field_re_renders_once(page: Page, tab_url: str) -> None:
     """Emptying a picked search box used to send no refresh, so what depended on
     the old pick stayed on screen. Typing over a pick refreshes only on leaving
     the field, and a field with nothing picked never does."""
-    host = make_stub("Host")
-    make_stub("Ada Lovelace")
-    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
-    page.get_by_role("link", name="Pick and preview").and_(
-        page.locator("[aria-haspopup='dialog']")
-    ).click()
-    dialog = page.locator("#app-modal")
+    dialog = _open_pick_dialog(page, tab_url, "Pick and preview")
     box = dialog.get_by_role("combobox")
     options = dialog.get_by_role("option")
     picked_line = dialog.locator("[data-picked]")
@@ -182,22 +214,11 @@ def test_leaving_an_emptied_refresh_field_re_renders_the_dialog_once(
     assert len(refreshes) == 1, f"leaving with unpicked text: {refreshes}"
 
 
-def test_focus_stays_in_the_dialog_when_a_refresh_hides_the_focused_field(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
+def _check_focus_stays_when_a_refresh_hides_the_field(page: Page, tab_url: str) -> None:
     """Tab out of an emptied search box moves to a field that the refresh then
     turns into a hidden input. Focus used to fall to the page body, outside the
     dialog."""
-    host = make_stub("Host")
-    make_stub("Ada Lovelace")
-    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
-    page.get_by_role("link", name="Pick and keep").and_(
-        page.locator("[aria-haspopup='dialog']")
-    ).click()
-    dialog = page.locator("#app-modal")
+    dialog = _open_pick_dialog(page, tab_url, "Pick and keep")
     box = dialog.get_by_role("combobox", name="Parent")
     keep = dialog.get_by_role("combobox", name="Keep")
 
@@ -215,46 +236,16 @@ def test_focus_stays_in_the_dialog_when_a_refresh_hides_the_focused_field(
     expect(box).to_be_focused()
 
 
-def test_search_results_are_readable_in_a_dialog(
+def test_a_search_field_that_refreshes_the_form_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: None,
 ) -> None:
-    """The open list used to be clipped at the footer of a short dialog, which
-    left about one result in view. Every result is in view, with the field
-    alone in the dialog and with it last under enough fields that the dialog
-    scrolls, and the footer's buttons stay in view."""
     host = make_stub("Host")
-    for number in range(1, 6):
-        make_stub(f"Ada Lovelace {number}")
-    page.goto(f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick")
+    picked = make_stub("Ada Lovelace")
+    tab_url = f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick"
 
-    for viewport in ({"width": 1280, "height": 720}, {"width": 375, "height": 812}):
-        resize_viewport(page, viewport)
-        for trigger in ("Pick", "Pick after notes"):
-            where = f"{trigger} at {viewport['width']}px"
-            page.get_by_role("link", name=trigger, exact=True).and_(
-                page.locator("[aria-haspopup='dialog']")
-            ).click()
-            dialog = page.locator("#app-modal")
-            box = dialog.get_by_role("combobox")
-            options = dialog.get_by_role("option")
-
-            box.press_sequentially("ada")
-            expect(options).to_have_count(5)
-            for option in options.all():
-                expect(option, where).to_be_in_viewport(ratio=1)
-            for name in ("Cancel", "Save"):
-                expect(
-                    dialog.get_by_role("button", name=name, exact=True), where
-                ).to_be_in_viewport(ratio=1)
-            assert_no_horizontal_overflow(page)
-
-            dialog.locator("#app-modal-title").click()
-            expect(dialog.get_by_role("listbox"), where).to_be_hidden()
-            dialog.get_by_role("button", name="Cancel", exact=True).click()
-            discard = dialog.get_by_role("button", name="Discard")
-            if discard.is_visible():
-                discard.click()
-            expect(dialog, where).to_be_hidden()
+    _check_picking_re_renders_the_dialog(page, tab_url, picked)
+    _check_leaving_an_emptied_field_re_renders_once(page, tab_url)
+    _check_focus_stays_when_a_refresh_hides_the_field(page, tab_url)

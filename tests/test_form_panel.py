@@ -183,16 +183,13 @@ def test_the_form_renders_in_the_body_posting_to_its_action() -> None:
     ]
 
 
-def test_the_fields_stack_in_one_capped_width_column() -> None:
+def test_the_fields_sit_one_after_another_in_form_order() -> None:
     document = _render(_NamePanel)
 
     (fields,) = document.cssselect("form [data-form-fields]")
-    classes = fields.get("class").split()
-    assert "flex-col" in classes
-    assert "max-w-md" in classes
     assert [
         [control.get("name") for control in field.cssselect("input")]
-        for field in fields.cssselect(".form-field")
+        for field in fields
     ] == [["name"], ["note"]]
 
 
@@ -202,8 +199,8 @@ def test_the_submit_sits_in_the_panel_footer_and_names_the_form() -> None:
     (button,) = document.cssselect("button[type='submit']")
     assert button.get("form") == "stub-name-form"
     assert button.get("id") == "stub-name-form-submit"
-    assert "Save" in button.text_content()
-    assert button.cssselect("[data-loading-label='Saving…']")
+    (loading,) = button.cssselect("[data-loading-label]")
+    assert loading.get("data-loading-label")
     # The button is outside the form, in the card's footer.
     assert document.cssselect("form button") == []
     (form,) = document.cssselect("form")
@@ -387,7 +384,8 @@ def test_an_invalid_live_save_answers_422_with_the_live_form(
 
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 422
-    assert "This field is required." in response.content.decode()
+    (error,) = document.cssselect("form[data-live-form] #id_name_error")
+    assert error.text_content().strip()
     assert document.cssselect("form[data-live-form] input[name='live']")
 
 

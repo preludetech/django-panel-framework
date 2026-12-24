@@ -143,7 +143,8 @@ def test_a_search_with_more_matches_than_the_cap_answers_the_cap_and_a_more_matc
     response = _get(_PickAction(), {"parent__search": "match"})
 
     assert len(_option_labels(response)) == 3
-    assert _hint_lines(response) == ["More matches, keep typing"]
+    (hint,) = _root(response).xpath("//p")
+    assert hint.get("data-testid") == "search-more"
 
 
 @pytest.mark.django_db

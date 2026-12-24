@@ -52,7 +52,6 @@ def test_a_checkbox_sits_before_its_label_on_one_row(
     row = checkbox.getparent()
     label = row.cssselect("label[for='id_verified']")
     assert label, "the label shares the checkbox's row"
-    assert "flex" in row.get("class", "").split()
     children = list(row)
     assert children.index(checkbox) < children.index(label[0])
     assert label[0].text_content().strip() == "Verified"

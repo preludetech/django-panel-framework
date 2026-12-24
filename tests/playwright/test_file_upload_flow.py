@@ -92,9 +92,20 @@ def _submit_without_file(form: Locator, save: Locator) -> None:
     save.click()
 
 
-_TOO_LARGE_MESSAGE = "The file may be too large to upload. Choose a smaller file."
-_GENERIC_MESSAGE = "Your changes could not be saved. Try again."
-_FAILURES = [(413, _TOO_LARGE_MESSAGE), (500, _GENERIC_MESSAGE)]
+def _loading_text(save: Locator) -> str:
+    """The text the button shows while its request is out."""
+    label = save.locator("[data-loading-label]")
+    expect(label).to_be_visible()
+    expect(label).not_to_have_text("")
+    return label.inner_text().strip()
+
+
+def _request_error_text(alert: Locator) -> str:
+    """The text of `alert`, once it is the request-error holder with a message."""
+    expect(alert).to_be_visible()
+    expect(alert).to_have_attribute("data-request-error", "")
+    expect(alert).not_to_have_text("")
+    return alert.inner_text().strip()
 
 
 def test_file_upload_dialog_flow(
@@ -112,20 +123,21 @@ def test_file_upload_dialog_flow(
     aborted request and a scripted 403 show the generic error; that a response
     carrying a toast adds no request error; that Escape closes a clean dialog,
     asks before discarding a chosen file and closes after the file is cleared;
-    that the alert is the error callout, toned text with no box or icon; and that a 404
-    reloads the page with no error alert.
+    that the alert is the error callout, toned text with no box or icon; that a 404
+    reloads the page with no error alert; and that inside data-htmx-no-reload a
+    plain 403 or 404 does not. The tab shows nothing on the canvas outside a box.
     """
     stub = make_stub()
 
     _open_upload_tab(page, live_server, stub.pk)
+    expect(page.locator("#main-content")).to_be_visible()
+    assert_canvas_holds_only_boxes(page)
     held = _hold_requests(page, "upload")
     dialog = _open_dialog(page)
     save = _submit_button(dialog)
     _submit_with_file(dialog, save)
     expect(save, "button not disabled while a file uploads").to_be_disabled()
-    expect(save, "button text while a file uploads").to_have_text(
-        "Uploading…", use_inner_text=True
-    )
+    uploading_text = _loading_text(save)
     _held_request(page, held, 0).fulfill(status=204)
     _release_requests(page, "upload")
 
@@ -135,9 +147,8 @@ def test_file_upload_dialog_flow(
     save = _submit_button(dialog)
     _submit_without_file(dialog, save)
     expect(save, "button not disabled while saving without a file").to_be_disabled()
-    expect(save, "button text with no file chosen").to_have_text(
-        "Saving…", use_inner_text=True
-    )
+    saving_text = _loading_text(save)
+    assert saving_text != uploading_text, "a file upload reads like a plain save"
     _held_request(page, held, 0).fulfill(status=204)
     _release_requests(page, "upload")
 
@@ -146,20 +157,23 @@ def test_file_upload_dialog_flow(
     dialog = _open_dialog(page)
     save = _submit_button(dialog)
     _submit_with_file(dialog, save)
-    expect(save, "button text while a file uploads before failing").to_have_text(
-        "Uploading…", use_inner_text=True
-    )
+    expect(
+        save.locator("[data-loading-label]"),
+        "button text while a file uploads before failing",
+    ).to_have_text(uploading_text)
     _held_request(page, held, 0).fulfill(status=500)
     expect(save, "button not re-enabled after a failed upload").to_be_enabled()
     dialog.get_by_label("Attachment").set_input_files([])
     save.click()
-    expect(save, "button text after a failed upload is cleared").to_have_text(
-        "Saving…", use_inner_text=True
-    )
+    expect(
+        save.locator("[data-loading-label]"),
+        "button text after a failed upload is cleared",
+    ).to_have_text(saving_text)
     _held_request(page, held, 1).fulfill(status=204)
     _release_requests(page, "upload")
 
-    for status, message in _FAILURES:
+    error_texts: dict[int, str] = {}
+    for status in (413, 500):
         _open_upload_tab(page, live_server, stub.pk)
         held = _hold_requests(page, "upload")
         dialog = _open_dialog(page)
@@ -167,7 +181,7 @@ def test_file_upload_dialog_flow(
         _submit_with_file(dialog, save)
         _held_request(page, held, 0).fulfill(status=status, body="Server error")
         alert = dialog.get_by_role("alert")
-        expect(alert, f"alert text for a {status}").to_have_text(message)
+        error_texts[status] = _request_error_text(alert)
         expect(
             dialog.locator("[data-request-error]"),
             f"request error not focused after a {status}",
@@ -184,6 +198,9 @@ def test_file_upload_dialog_flow(
         ).to_be_hidden()
         _release_requests(page, "upload")
 
+    assert error_texts[413] != error_texts[500], "a too-large file reads as any error"
+    generic_text = error_texts[500]
+
     held = _hold_requests(page, "create_item")
     page.goto(f"{live_server.url}/test-panel/framework/stubs")
     page.get_by_role("link", name="Create Item").click()
@@ -194,7 +211,7 @@ def test_file_upload_dialog_flow(
     _held_request(page, held, 0).fulfill(status=500, body="Server error")
     expect(
         dialog.get_by_role("alert"), "generic error for a dialog with no file field"
-    ).to_have_text(_GENERIC_MESSAGE)
+    ).to_have_text(generic_text)
     _release_requests(page, "create_item")
 
     _open_upload_tab(page, live_server, stub.pk)
@@ -204,7 +221,7 @@ def test_file_upload_dialog_flow(
     _held_request(page, held, 0).abort()
     expect(
         dialog.get_by_role("alert"), "generic error for an aborted request"
-    ).to_have_text(_GENERIC_MESSAGE)
+    ).to_have_text(generic_text)
     _release_requests(page, "upload")
 
     _open_upload_tab(page, live_server, stub.pk)
@@ -217,7 +234,7 @@ def test_file_upload_dialog_flow(
     _held_request(page, held, 0).fulfill(status=403, body="Forbidden")
     expect(
         dialog.get_by_role("alert"), "generic error for a scripted 403"
-    ).to_have_text(_GENERIC_MESSAGE)
+    ).to_have_text(generic_text)
     expect(
         dialog.get_by_label("Title"), "title lost after a scripted 403"
     ).to_have_value("Notes")
@@ -239,7 +256,8 @@ def test_file_upload_dialog_flow(
         page.get_by_text("The server is busy."), "toast from the response not shown"
     ).to_be_attached()
     expect(
-        page.get_by_text(_GENERIC_MESSAGE), "request error added beside a toast"
+        page.locator("[data-request-error]:visible"),
+        "request error added beside a toast",
     ).to_have_count(0)
     _release_requests(page, "upload")
 
@@ -253,10 +271,14 @@ def test_file_upload_dialog_flow(
     attachment = dialog.get_by_label("Attachment")
     attachment.set_input_files(_FILE)
     page.keyboard.press("Escape")
-    expect(
-        page.get_by_role("dialog", name="Discard changes?"),
-        "Escape did not ask before discarding a chosen file",
-    ).to_be_visible()
+    prompt = dialog.locator("[data-discard-prompt]")
+    expect(prompt, "Escape did not ask before discarding a chosen file").to_be_visible()
+    expect(prompt.locator("[data-discard-title]")).not_to_have_text("")
+    expect(prompt.locator("[data-discard-body]")).not_to_have_text("")
+    expect(dialog).to_have_accessible_name(
+        prompt.locator("[data-discard-title]").inner_text()
+    )
+    expect(prompt.get_by_role("button", name="Discard")).to_be_visible()
     page.get_by_role("button", name="Keep editing").click()
     expect(dialog, "dialog closed after Keep editing").to_be_visible()
     assert attachment.evaluate("input => input.files[0].name") == "notes.txt", (
@@ -271,9 +293,9 @@ def test_file_upload_dialog_flow(
     page.keyboard.press("Escape")
     expect(dialog, "Escape did not close after the file was cleared").to_be_hidden()
     expect(
-        page.get_by_role("dialog", name="Discard changes?"),
+        dialog.locator("[data-discard-prompt]"),
         "Escape asked to discard after the file was cleared",
-    ).to_have_count(0)
+    ).to_be_hidden()
 
     _open_upload_tab(page, live_server, stub.pk)
     held = _hold_requests(page, "upload")
@@ -281,7 +303,7 @@ def test_file_upload_dialog_flow(
     _submit_with_file(dialog, _submit_button(dialog))
     _held_request(page, held, 0).fulfill(status=500, body="Server error")
     alert = dialog.get_by_role("alert")
-    expect(alert).to_have_text(_GENERIC_MESSAGE)
+    expect(alert).to_have_text(generic_text)
     assert_is_error_callout(alert)
     _release_requests(page, "upload")
 
@@ -292,25 +314,14 @@ def test_file_upload_dialog_flow(
     with page.expect_navigation():
         _held_request(page, held, 0).fulfill(status=404, body="Not found")
     expect(
-        page.get_by_text(_GENERIC_MESSAGE), "generic error shown after a 404 reload"
-    ).to_have_count(0)
-    expect(
-        page.get_by_text(_TOO_LARGE_MESSAGE), "too-large error shown after a 404 reload"
+        page.locator("[data-request-error]:visible"),
+        "request error shown after a 404 reload",
     ).to_have_count(0)
     _release_requests(page, "upload")
 
-
-def test_no_reload_marker_keeps_the_page_flow(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """Inside data-htmx-no-reload, a user's submit that gets a plain 403 or 404
-    leaves the page as it is: no reload, the typed title kept and the generic
-    error shown."""
-    stub = make_stub()
-
+    # Inside data-htmx-no-reload, a user's submit that gets a plain 403 or 404
+    # leaves the page as it is: no reload, the typed title kept and the generic
+    # error shown.
     for status in (403, 404):
         _open_upload_tab(page, live_server, stub.pk)
         page.evaluate(
@@ -326,7 +337,7 @@ def test_no_reload_marker_keeps_the_page_flow(
         _held_request(page, held, 0).fulfill(status=status, body="Gone")
         expect(
             dialog.get_by_role("alert"), f"generic error for a {status}"
-        ).to_have_text(_GENERIC_MESSAGE)
+        ).to_have_text(generic_text)
         expect(
             dialog.get_by_label("Title"), f"title lost after a {status}"
         ).to_have_value("Notes")
@@ -352,14 +363,14 @@ def test_file_upload_inline_flow(
     stub = make_stub()
 
     _open_upload_tab(page, live_server, stub.pk)
+    expect(page.locator("#main-content")).to_be_visible()
+    assert_canvas_holds_only_boxes(page)
     held = _hold_requests(page, "upload_inline")
     form = page.locator("#stub-upload-form")
     save = _inline_submit_button(page)
     _submit_with_file(form, save)
     expect(save, "inline Save not disabled while a file uploads").to_be_disabled()
-    expect(save, "inline Save text while a file uploads").to_have_text(
-        "Uploading…", use_inner_text=True
-    )
+    uploading_text = _loading_text(save)
     _held_request(page, held, 0).fulfill(status=204)
     _release_requests(page, "upload_inline")
 
@@ -369,63 +380,49 @@ def test_file_upload_inline_flow(
     expect(
         save, "inline Save not disabled while saving without a file"
     ).to_be_disabled()
-    expect(save, "inline Save text with no file chosen").to_have_text(
-        "Saving…", use_inner_text=True
-    )
+    saving_text = _loading_text(save)
+    assert saving_text != uploading_text, "a file upload reads like a plain save"
     _held_request(page, held, 0).fulfill(status=204)
     _release_requests(page, "upload_inline")
 
     _open_upload_tab(page, live_server, stub.pk)
     held = _hold_requests(page, "upload_inline")
     _submit_with_file(form, save)
-    expect(save, "inline Save text while a file uploads before failing").to_have_text(
-        "Uploading…", use_inner_text=True
-    )
+    expect(
+        save.locator("[data-loading-label]"),
+        "inline Save text while a file uploads before failing",
+    ).to_have_text(uploading_text)
     _held_request(page, held, 0).fulfill(status=500)
     expect(save, "inline Save not re-enabled after a failed upload").to_be_enabled()
     form.get_by_label("Attachment").set_input_files([])
     save.click()
-    expect(save, "inline Save text after a failed upload is cleared").to_have_text(
-        "Saving…", use_inner_text=True
-    )
+    expect(
+        save.locator("[data-loading-label]"),
+        "inline Save text after a failed upload is cleared",
+    ).to_have_text(saving_text)
     _held_request(page, held, 1).fulfill(status=204)
     _release_requests(page, "upload_inline")
 
-    for status, message in _FAILURES:
+    error_texts: dict[int, str] = {}
+    for status in (413, 500):
         _open_upload_tab(page, live_server, stub.pk)
         held = _hold_requests(page, "upload_inline")
         _submit_with_file(form, save)
         _held_request(page, held, 0).fulfill(status=status, body="Server error")
-        expect(
-            form.get_by_role("alert"), f"inline alert text for a {status}"
-        ).to_have_text(message)
+        error_texts[status] = _request_error_text(form.get_by_role("alert"))
         expect(
             form.get_by_label("Title"), f"inline title lost after a {status}"
         ).to_have_value("Notes")
         expect(save, f"inline Save not re-enabled after a {status}").to_be_enabled()
         _release_requests(page, "upload_inline")
 
+    assert error_texts[413] != error_texts[500], "a too-large file reads as any error"
+
     _open_upload_tab(page, live_server, stub.pk)
     held = _hold_requests(page, "upload_inline")
     _submit_with_file(form, save)
     _held_request(page, held, 0).fulfill(status=500, body="Server error")
     alert = form.get_by_role("alert")
-    expect(alert).to_have_text(_GENERIC_MESSAGE)
+    expect(alert).to_have_text(error_texts[500])
     assert_is_error_callout(alert)
     _release_requests(page, "upload_inline")
-
-
-def test_framework_pages_hold_only_boxes(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """A list page, a record page and a tab show nothing on the canvas
-    outside a card."""
-    stub = make_stub(name="Notes")
-
-    for path in ("stubs", f"stubs/{stub.pk}", f"stubs/{stub.pk}/__tabs/upload"):
-        page.goto(f"{live_server.url}/test-panel/framework/{path}")
-        expect(page.locator("#main-content")).to_be_visible()
-        assert_canvas_holds_only_boxes(page)

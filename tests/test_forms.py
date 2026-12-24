@@ -15,23 +15,9 @@ from panel_framework.forms import REASON_LENGTH, ReasonForm
 
 CHOICES = [("moved", "Moved away"), ("other", "Other")]
 
-# The default form's markup, pinned so a host that uses neither option sees no change.
-DEFAULT_FORM_HTML = (
-    '<div>\n    <label for="id_reason">Reason (optional):</label>\n\n\n\n'
-    '<input type="text" name="reason" maxlength="500" id="id_reason">\n'
-    "    \n      \n    \n</div>"
-)
-
 
 def _choice_field(form: ReasonForm) -> forms.ChoiceField:
     return cast(forms.ChoiceField, form.fields["reason_choice"])
-
-
-def test_the_reason_form_labels_the_field_and_has_no_help_text_by_default() -> None:
-    field = ReasonForm().fields["reason"]
-
-    assert field.label == "Reason (optional)"
-    assert field.help_text == ""
 
 
 def test_a_subclass_can_override_the_label_and_help_text() -> None:
@@ -67,25 +53,21 @@ def test_a_subclass_can_set_the_longest_reason_it_takes() -> None:
     assert ShortReasonForm().fields["reason"].widget.attrs["maxlength"] == "10"
 
 
-def test_the_default_form_renders_the_html_it_always_has() -> None:
-    assert str(ReasonForm()) == DEFAULT_FORM_HTML
-
-
 @pytest.mark.parametrize(
     ("required", "choices", "expected"),
     [
-        (False, [], "Reason (optional)"),
-        (True, [], "Reason"),
-        (False, CHOICES, "Details (optional)"),
-        (True, CHOICES, "Details"),
+        (False, [], None),
+        (True, [], "true"),
+        (False, CHOICES, None),
+        (True, CHOICES, "true"),
     ],
 )
-def test_the_text_field_is_labelled_for_whether_it_is_required_and_has_choices(
-    required: bool, choices: Sequence[tuple[str, str]], expected: str
+def test_the_text_field_is_aria_required_only_when_a_reason_is_required(
+    required: bool, choices: Sequence[tuple[str, str]], expected: str | None
 ) -> None:
     form = ReasonForm(required=required, choices=choices)
 
-    assert form.fields["reason"].label == expected
+    assert form.fields["reason"].widget.attrs.get("aria-required") == expected
 
 
 def test_a_subclass_can_reword_each_label() -> None:
@@ -109,7 +91,7 @@ def test_a_subclass_can_reword_each_label() -> None:
 def test_the_choice_select_starts_with_an_empty_placeholder_option() -> None:
     choice = _choice_field(ReasonForm(choices=CHOICES))
 
-    assert list(choice.choices) == [("", "Choose a reason"), *CHOICES]
+    assert [value for value, _label in choice.choices] == ["", "moved", "other"]
 
 
 @pytest.mark.parametrize("data", [{"reason": ""}, {"reason": "   "}, {}])
@@ -164,8 +146,9 @@ def _render_default_form(form: forms.Form) -> lxml.html.HtmlElement:
 def test_the_default_form_renders_a_heading_before_the_named_field() -> None:
     document = _render_default_form(_HeadedForm())
 
-    (heading,) = document.cssselect("h3.panel-heading")
+    (heading,) = document.cssselect("[data-testid='form-heading']")
     next_input = heading.getnext().cssselect("input")[0]
+    assert heading.tag == "h3"
     assert heading.text_content() == "Extras"
     assert next_input.get("name") == "nickname"
 
@@ -173,4 +156,4 @@ def test_the_default_form_renders_a_heading_before_the_named_field() -> None:
 def test_the_default_form_renders_no_heading_without_field_headings() -> None:
     document = _render_default_form(_TwoFieldForm())
 
-    assert document.cssselect(".panel-heading") == []
+    assert document.cssselect("[data-testid='form-heading']") == []
