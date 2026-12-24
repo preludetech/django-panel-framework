@@ -54,6 +54,8 @@ what the host's own templates, content and configuration decide.
   the date a card's figures are from is the card's description line.
 - Each panel does one job: no second heading for a different job, and content embedded in a panel
   shows no second header or rule.
+- An action that changes what a page title says is a text button directly after the title, not a
+  button at the right of the header or a settings panel.
 - A control sits beside the thing it changes. A settings panel holds only actions that have no
   home beside the thing they change.
 - A list value in a details panel has its bullets in line with the start of its label, and its

@@ -88,6 +88,15 @@ Two common changes:
   `alpine_components` block. Alpine's CSP build takes no inline expressions, so a component is
   registered from a script, and that script loads before Alpine.
 
+A template of yours that replaces one of these keeps what a page title's actions need:
+
+- `panel_framework/views/_instance_header.html` and `cotton/panel-page-header.html` keep the
+  `title_actions` slot, outside the heading element.
+- `cotton/modal-trigger.html` and the trigger partials in `panel_framework/partials/`
+  (`action_button.html`, `modal_trigger.html`, `post_trigger.html`) pass `id` and `aria_label` to the
+  button. The `id` returns focus to the trigger after a swap, and the `aria_label` is the action's
+  `accessible_name`. The context a trigger partial gets is in `docs/reference.md`, "Actions".
+
 Context the shell reads, all optional:
 
 - `site_name`, from a context processor of yours. The document title ends with it.
@@ -428,12 +437,13 @@ framework's JavaScript and stylesheet select on them.
 
 Notes that do not fit a row:
 
-- `panel-button`: a wrapper that draws its own button classes instead of `panel-btn` copies three
+- `panel-button`: a wrapper that draws its own button classes instead of `panel-btn` copies four
   framework rules onto them, or the framework's buttons lose them: the small size inside
   `.panel-data-table td` and `.panel-data-table-card`, the small size inside `[data-modal-footer]`
   below md (`max-md:px-2 max-md:py-1.5 max-md:text-sm`, with no height set, so the footer's buttons
-  match every other small button on a phone), and `whitespace-nowrap` inside
-  `.panel-data-table-actions`. A host whose button class differs copies them onto its own.
+  match every other small button on a phone), `whitespace-nowrap` inside
+  `.panel-data-table-actions`, and the `link` variant's minimum width below md
+  (`.panel-btn-link` in `css/panel_framework.css`). A host whose button class differs copies them onto its own.
 - `panel-button`: `tone="error"` adds `text-error` to the button, in a dropdown menu and outside
   one. The selection bar uses it for a destructive action below md. A wrapper keeps the colour.
 - `panel-button-table-cell`, `panel-button-footer`, `panel-button-header` and

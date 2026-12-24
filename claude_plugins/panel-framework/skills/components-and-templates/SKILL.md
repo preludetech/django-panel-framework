@@ -135,8 +135,9 @@ enforce this; the Alpine and button rules are in `panel-framework:actions-and-bu
   items sit close together: override the base list spacing (`space-y-1`, `py-0` on each item). The
   exception is a list of rows that each carry a title, a muted line and a bar: `space-y-2`, at
   least 8px, with no rule or box between rows.
-- On a phone a button is as wide as its label and as tall as at desktop; its 44px hit area is
-  invisible (`panel-framework:actions-and-bulk-actions`).
+- On a phone a button is as tall as at desktop and its 44px hit area is invisible. Its width
+  follows its label, down to the minimum for a `link` button
+  (`panel-framework:actions-and-bulk-actions`).
 - A standalone text link (a name alone on its line or in a row, not part of a sentence) gets an
   invisible 44px-tall hit area on a phone, the way a button does, and sits far enough from the
   control beside it (a quick view icon) that the two hit areas never overlap. A link inside a

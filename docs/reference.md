@@ -206,7 +206,11 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   a replaced instance" below.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`.
 - `InstanceView`: `get_actions()` returns the actions that belong to the instance as a whole.
-  `get_header_actions()` picks which of them the page header draws, all by default.
+  `get_header_actions()` picks which of them the page header draws at the right, all by default.
+  `get_title_actions()` picks those drawn directly after the title as text (`link`) buttons,
+  whatever their `variant`, for an action that changes what the title says; none by default. An
+  action it returns stays in `get_actions()`, which owns its URL, and `get_header_actions()` leaves
+  it out, or the header draws it twice.
   `header_refresh_events` names the events that make the header fetch itself again.
   `get_status_badge()` returns a `StatusBadge`, `get_stats()` returns `HeaderStat`s and
   `get_subtitle()` returns one line under the heading. `get_document_heading()` returns the first
@@ -417,7 +421,9 @@ To put content around the fields, extend `panel_framework/panels/form_panel.html
 A panel-level action renders in the card footer by default. A panel's add/create action (its label
 starts with Add, Create, Register, Import or New) sets `renders_in_header = True` and renders in the
 panel header, right of the heading. The footer is for a form's submit and for status lines. An
-action with `renders_in_footer = False` renders per row instead.
+action with `renders_in_footer = False` renders per row instead. Footer buttons that do not fit one
+row wrap onto a second. The page header's two places are chosen by the `InstanceView` (see
+"Views").
 
 ```python
 class RegisterForCourseAction(FormPanelAction):
@@ -698,6 +704,16 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 | `row_model` | the one model a row action acts on in a list over several models: `row_param` then carries a `RowKey`, and a key for another model, or a bare pk, is a 404 |
 | `get_hidden_fields(ctx)` | the name-to-value pairs the submit posts back as hidden inputs |
 
+An action whose label does not say what it acts on, such as "Edit" beside a title, sets
+`accessible_name`, which becomes the trigger's `aria-label`. Start it with the visible label
+("Edit course name" for "Edit"), so the name still matches what is on screen. It applies to the
+triggers `{% render_action %}` draws; a button a template writes passes its own `aria_label`.
+
+A `trigger_template_name` of your own draws its button with the `variant`, `aria_label` and
+`trigger_id` of its context: `{% render_action %}` sets the last two, the `id` htmx returns focus to
+after a swap, and replaces `variant` for a title action. A `get_trigger_context` override builds on
+`super()`'s.
+
 A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every
 fragment.
 
@@ -930,6 +946,8 @@ wrappers have no effect.
 - A request whose target is `#app-modal-body` clears the previous fragment and records its
   trigger. When the fragment lands, `appModal` calls `showModal()`. A `closeModal` event on
   `<body>` closes it, which is how a 204 success is seen.
+- A response with `HX-Reswap: none` never opens the dialog, so a save that sends `closeModal` and a
+  toast out of band leaves it closed.
 - Closing returns focus to the trigger, or to `#main-content` when a swap removed it. When a refresh
   replaced the region that held the trigger, focus goes to the same row's new trigger, matched by its
   `href`. The dialog

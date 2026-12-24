@@ -151,8 +151,10 @@ mounted through `panel_framework_view`.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`,
   usually a `PanelStack` or `TabSet`, bound to the instance on every request.
 - `InstanceView`: `get_actions()` holds the actions that belong to the instance as a whole and
-  owns their URLs. `get_header_actions()` picks which of them the page header draws (all, by
-  default), so a view can keep an action reachable while a Settings panel offers it instead.
+  owns their URLs. `get_header_actions()` picks which of them the page header draws at the right
+  (all, by default), and `get_title_actions()` which it draws directly after the title (none, by
+  default; see "Page header"). An action in neither stays reachable, so a Settings panel can offer
+  it instead.
   `header_refresh_events` names the domain events that make the header (stats and tab counts)
   fetch itself again.
 - `ListViewConfig.get_instance_redirect(request, pk)` returns the pk of the row that replaced a
@@ -217,8 +219,17 @@ record is reached from another page's row, so going back returns the reader to t
 
 - Its `badge` slot carries a state only when it differs from the default (Inactive, Pending).
 - Stats stay out when the tabs already count them.
-- No action sits in the header band's body. Each action lives with the thing it changes; the
-  header holds only the instance-wide actions `get_header_actions()` picks.
+- Each action lives with the thing it changes. The header holds only instance-wide actions, in
+  two places:
+  - An action that changes what the title says, such as editing the record's name, comes from
+    `get_title_actions()`. It draws as a text button directly after the title, before the badge,
+    opens a dialog, and sets `accessible_name` to say what it edits ("Edit course name"), starting
+    with its visible label. Leave it out of `get_header_actions()`, whose default returns every
+    action, or it draws twice. The record then has no Settings panel for its name.
+  - Every other one comes from `get_header_actions()` and sits at the right of the band.
+- A page template that writes its own `<c-panel-page-header>` passes title actions in the
+  `title_actions` slot, never inside `title`: the heading holds the title text alone, which a
+  rename replaces.
 - A list page opens with its heading and its toolbar, so the list starts at the top. Help lives
   in a dialog the page opens, or in the docs.
 - The browser tab title reads "<heading> — <scope> — <site>" and names each thing once. A record

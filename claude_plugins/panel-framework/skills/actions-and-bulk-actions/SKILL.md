@@ -185,6 +185,7 @@ A button's size and variant follow from where it sits:
 | --- | --- | --- |
 | Dialog footer (`<c-modal-footer>`) | default from `md` up, small below | Cancel `secondary`; the one confirm `primary`, or `error` when it deletes |
 | Panel header, panel footer, page header | small | `primary` for the panel's one main create action; `secondary` for the rest |
+| Beside a page title | small | `link`, whatever the action's `variant` |
 | Table row, card | small | `secondary`, a destructive action's trigger included; never `primary` or `error`: the red goes on its dialog's confirm |
 | Toolbar (Filter, Sort, Export), pager | small | `secondary` |
 | Selection bar | small | `ghost`, text only |
@@ -202,7 +203,8 @@ small below it. A panel holds at most one `primary` button outside a dialog.
   an invisible 44px-tall hit area and leaves its look alone, so a small button stays about 32px
   tall on a phone, a dialog footer's included (the footer's 16px padding holds the 6px the hit area
   reaches past the button). A text field is 44px tall on a phone. No template or button rule adds a
-  height to a button.
+  height to a button. A `link` button also keeps a 2.75rem minimum width below `md`, so a
+  one-word label such as "Edit" is still an easy touch target.
 - Buttons in a table cell or a card sit inside `<c-data-table-actions>`, which owns the gap. The
   buttons carry no margins.
 - A table row's buttons sit in columns by what they act on. A button for one item in a cell sits in
@@ -249,8 +251,8 @@ rule that no two buttons in a row share a bare verb.
   of "Add" in `submit_buttons` (`CreateInstanceAction` does).
 - A textarea that asks for one record per line is an import wearing a form's clothes. A list goes
   to an import page with a preview.
-- A record's own name is a field on its Settings panel, posted inline to the `edit` action
-  (`renders_in_footer = False`), not a dialog. Dialogs are for confirmations and multi-field forms.
+- A record's own name is edited in a dialog (an `EditAction`) opened from beside the page title:
+  `panel-framework:defining-a-panel`, "Page header".
 - A form in a panel is a `FormPanel`, which lays every form out the same way: the fields stacked one
   under another in a column capped at `max-w-md`, each with its label above, its help text and its
   error under it. Two fields never share a row and no field stretches to the panel's width. A panel
