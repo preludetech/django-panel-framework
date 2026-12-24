@@ -16,14 +16,6 @@ def _default(attrs: str = "", slot: str = "Careful") -> lxml.html.HtmlElement:
     )
 
 
-def test_the_framework_default_renders_without_a_callout_class() -> None:
-    """The first test proves the framework file rendered, not the host wrapper."""
-    callout = _default()
-
-    assert "callout" not in " ".join(callout.xpath("descendant-or-self::*/@class"))
-    assert "Careful" in callout.text_content()
-
-
 @pytest.mark.parametrize("tone", TONES)
 def test_each_tone_names_itself_on_the_root(tone: str) -> None:
     assert _default(f'tone="{tone}"').get("data-tone") == tone

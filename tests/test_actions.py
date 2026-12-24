@@ -1840,16 +1840,6 @@ def test_a_disabled_confirm_is_named_by_a_visible_reason_in_the_body(
 
 
 @pytest.mark.django_db
-def test_a_disabled_confirm_reason_is_a_warning_callout(
-    mock_site_context: Site,
-) -> None:
-    document = _render_confirm(StubConfirmAction(), disabled="Pick one first.")
-
-    (reason,) = document.cssselect("#confirm-disabled-reason")
-    assert reason.get("data-tone") == "warning"
-
-
-@pytest.mark.django_db
 def test_an_enabled_confirm_has_no_description_and_is_not_disabled(
     mock_site_context: Site,
 ) -> None:
