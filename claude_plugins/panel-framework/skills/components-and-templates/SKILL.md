@@ -15,7 +15,7 @@ directory, which is always current.
 - `panel_framework/templates/cotton/`: the cotton components. `data-table`, `data-table-card`,
   `data-table-actions` and `data-table-cells/` draw tables; `modal-header`, `modal-body`,
   `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs; the `panel-*` set draws
-  everything else (page, header, toolbar, card, file card, file preview, lazy region, list, callout,
+  everything else (page, header, toolbar, card, file card, file preview, entry disclosure, lazy region, list, callout,
   button, chip, badge, date, pagination, dropdown menu, skeleton, stat tiles, definition lists).
 - `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
   selection bar, empty state, modal host, quick view host, discard prompt, error summary,
@@ -71,6 +71,10 @@ template never includes a host component or template: it draws every control wit
 - A page whose forms must keep what the user typed puts `data-htmx-no-reload` in `wrapper_attrs`:
   inside it an unmarked 403 or 404 does not reload the page.
 
+A toast's card is `partials/toast_card.html`, drawn from `message` and `level` (`info` or `error`).
+Override it, not `partials/toast.html`, to restyle a toast: the error toast of a failed "Load older"
+is drawn from it too.
+
 ## Controls are components
 
 Framework templates draw their buttons, chips, callouts, dates, pagination and dropdown menus with
@@ -93,6 +97,10 @@ saves the page it lands on. The file itself is shown with `<c-panel-file-preview
 `kind` of `image` or `pdf`), and a slow region of a dialog or page is `<c-panel-lazy-region>`
 (`url`, `link_url`, `link_label`); `panel-framework:dialogs-and-quick-view` has what their views
 must answer.
+
+`<c-panel-entry-disclosure label="..." :entry_label="entry.label">` holds extra content inside an
+entry of an entry stream (`panel-framework:tables-and-filters`). It is a `<details>`, so it works
+without JavaScript, and the stream keeps it open through swaps. Use at most one per entry.
 
 Every anchor in a panel page is a control. The base layer underlines every `<a>`, and that
 underline means "a link inside prose", which these templates never hold. A control takes the
@@ -195,7 +203,7 @@ The framework registers its components in `panel_framework/js/alpine-components.
 `panel_framework/js/shell-components.js`. The CSP build of Alpine runs no inline expression, so a
 handler is a method name (`x-on:click="toggle"`), and every name a template binds is declared by
 its component. Components owned by another skill: `rowDetail`, `childRows`, `tableSelection`,
-`filterSearch` and the `bulkRuns` store are in `panel-framework:tables-and-filters`; `appModal` and
+`filterSearch`, `entryStream` and the `bulkRuns` store are in `panel-framework:tables-and-filters`; `appModal` and
 `quickView` are in `panel-framework:dialogs-and-quick-view`. The rest, with the template that
 mounts each:
 

@@ -14,21 +14,38 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - cotton/panel-entry-disclosure.html
+  - panel_framework/panels/_entry_stream_base.html
   - panel_framework/panels/_entry_stream_region_base.html
+  - panel_framework/panels/entry_stream.html
+  - panel_framework/panels/entry_stream_region.html
+  - panel_framework/partials/entry_toggle.html
+  - panel_framework/partials/load_older.html
+  - panel_framework/partials/table_empty.html
+  - panel_framework/partials/table_toolbar.html
   - panel_framework/partials/toast.html
   - panel_framework/partials/toast_card.html
+  - panel_framework/reference/_examples.html
+  - panel_framework/reference/_stream_entry.html
+  - panel_framework/table_response.html
 requires_settings_change: false
 requires_tailwind_rebuild: true
 ```
 
 ### Added
 
+- Entry streams. `EntryStreamPanel` (`panel_framework.panels`) shows computed rows as boxed entries in time order, the oldest at the top, in a scrolling box that opens at its end, with "Load older" in place of a pager. Its `data_table` is an `EntryStream` (`panel_framework.tables`), and one `entry_template_name` draws each entry. Polls and refreshes swap in place without moving a reader who has scrolled up. See "Entry streams" in `docs/reference.md`.
+- The `entryStream` Alpine component, and `panel_framework/partials/entry_toggle.html`, an entry's "Show more" button.
+- The `X-Panel-Oldest-Entry` request header, by which a poll, a refresh and "Load older" say how far back the entries on screen reach. A request that carries it adds no history step.
+- An entry stream example on the component reference page.
 - `panel_framework/partials/toast_card.html` draws one toast card from `message` and `level` (`info` or `error`), and `partials/toast.html` includes it. A host overrides it to draw its own card, which also covers the error toast an entry stream shows when "Load older" fails.
 - `<c-panel-entry-disclosure label="…" :entry_label="entry.label">` is a `<details>` inside an entry stream's entry. It opens without moving the entry's top, stays open through every swap and works without JavaScript.
 
-### Fixed
+### Changed
 
-- An entry stream's "New items" button stands on a surface, so the entries under it no longer show through.
+- `panel_framework/table_response.html` adds the announcement only when it is not empty.
+- "Clear all", the empty state's "Clear filters" or "Clear search", and the phone "Filter" button carry `data-clear-filters` and `data-table-sheet-trigger`, marks for tests to find them by.
+
+Upgrade: a host that shadows `partials/toast.html` with its own card moves that markup to `partials/toast_card.html`, or the error toast of a failed "Load older" keeps the default card. A host that shadows `table_response.html` guards its announcer include with `{% if announcement %}`. A host with its own Tailwind build rebuilds it.
 
 ## [0.37.0] - 2026-12-24
 

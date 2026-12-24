@@ -1,6 +1,6 @@
 ---
 name: tables-and-filters
-description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row detail and child rows, row reordering, sequence-backed tables, the selection bar, and the rowDetail, childRows and tableSelection Alpine components. Use when adding or changing a table, a column, a filter, a sort, drag-to-reorder rows, a table footer, an empty state or the selection bar."
+description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row detail and child rows, row reordering, sequence-backed tables, entry streams, the selection bar, and the rowDetail, childRows, tableSelection and entryStream Alpine components. Use when adding or changing a table, a column, a filter, a sort, drag-to-reorder rows, a conversation or activity history read from the newest entry, a table footer, an empty state or the selection bar."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -162,7 +162,40 @@ bulk actions. The section has no `model`.
 - `has_row_detail(row)` decides the detail per row, so it tells the models apart by `isinstance`.
 - A row action limited to one model sets `row_model`; see `actions-and-bulk-actions`.
 
+## Entry streams
+
+`EntryStreamPanel` shows computed rows as entries in time order, the oldest at the top, in a box that
+opens at its end. Its `data_table` is an `EntryStream`, which has no columns, and
+`entry_template_name` draws each row (`object`, with `entry.label`).
+
+- It is a sequence table (above): `get_row_sequence` returns the rows newest first and applies the
+  filters. The panel takes its `len()` and front slices, so make `len()` a count; a queryset's
+  loads every row.
+- `get_entry_time(row)` returns the aware datetime the rows are sorted on. Each row needs a `pk` or
+  is a model instance, since the row key names its element.
+- Set `get_row_label`, the entry's accessible name, and `get_poll_row_marker` for anything that
+  changes in place.
+- Choose an entry's side and surface with `get_entry_placement` and `get_entry_background`, never
+  with classes of your own.
+- Long content is a `data-entry-short` part and a `data-entry-full hidden` part plus
+  `panel_framework/partials/entry_toggle.html` with `label=entry.label`. Extra content is one
+  `<c-panel-entry-disclosure>` per entry. Write no script for either.
+
+It departs from the table rules on purpose: entries are boxed, "Load older" replaces the numbered
+pager (the count reads "Showing the newest N of M"), and every poll swaps in place, so there is no
+prompt above the card. A project adds none of these back.
+
+A poll, a refresh and "Load older" send `X-Panel-Oldest-Entry`, naming the oldest entry showing, so
+the server keeps it on screen as new ones arrive. A request without it, a page load or a filter
+change, starts a new view; `continues_view` tells them apart.
+
+The `entryStream` component keeps the reader's place and what they opened through swaps and offers
+new entries with a button. An override keeps the hooks in `panel_framework/CUSTOMISING.md`,
+"Overriding an entry stream". The worked example is `StubStreamPanel` in `tests/stub_panels.py`.
+
 ## Layout rules
+
+An entry stream has its own paging and boxes (see "Entry streams").
 
 - The footer states the entry count at the left, in line with the pager, on a single-page table
   too ("12 records", "Showing 1–10 of 80 records"). It renders from `entry_count`, so a table

@@ -149,7 +149,7 @@ strings joined by newlines and returns 16 hex characters.
   refresh, out-of-band parts included, and the rows that were open in a row detail are open again,
   matched by `data-row-key`. On any other page the response is only a button labelled
   `poll_prompt_label`, swapped into the panel's prompt slot, and clicking it loads the first page
-  with the current filters.
+  with the current filters. An `EntryStreamPanel` always swaps in place ([Entry streams](#entry-streams)).
 - New items are announced once, through a polite `role="status"` element that the panel renders
   from load.
 - The `panelPoller` Alpine component sits on the panel's `<section>`. `visibilityPoller` drives it,
@@ -574,6 +574,70 @@ is loaded and drawn at once.
 
 `panel_framework/CUSTOMISING.md` ("Overriding a reorderable table") lists the hooks a template
 override keeps.
+
+### Entry streams
+
+`panel_framework.panels.EntryStreamPanel` shows computed rows as entries in time order, the oldest at
+the top, in a box that scrolls and opens at its end. Use it for a history read from the latest
+backwards, such as a conversation. Its `data_table` is a `panel_framework.tables.EntryStream`, which
+has no columns: one template draws each entry.
+
+```python
+class MessageStream(EntryStream):
+    noun = "messages"
+    noun_singular = "message"
+
+
+class MessagesPanel(EntryStreamPanel):
+    title = "Messages"
+    data_table = MessageStream
+    table_key = "messages"
+    entry_template_name = "app/message_entry.html"
+
+    def get_row_sequence(self, request):
+        return MessageHistory(self.instance)
+
+    def get_entry_time(self, row):
+        return row.sent_at
+```
+
+- `get_row_sequence` returns the rows newest first, sorted on what `get_entry_time` returns. The
+  panel takes its `len()` and slices off the front, so give it an object (`MessageHistory` above)
+  whose length is a count and whose slice reads only those rows. `len()` of a queryset loads every
+  row. The sequence-table rules of
+  [Row detail, child rows and computed rows](#row-detail-child-rows-and-computed-rows) apply, so
+  filters are applied there.
+- `get_entry_time` returns an aware datetime. A divider starts each day of the current time zone.
+- Each row needs a row key (`panel_framework.row_keys.row_key_of`): a model instance, or an object
+  with a `pk`. The table's `get_row_label` names the entry for screen readers.
+- The entry template gets the row as `object` and the entry as `entry`.
+- An entry that changes in place reaches a polling page only through `get_poll_row_marker(row)`
+  ([Polling a panel](#polling-a-panel)).
+- `get_entry_placement(row)` returns `"start"` (default), `"end"` or `"centre"`, and
+  `get_entry_background(row)` returns `"neutral"` (default), `"own"` (the reader's side) or
+  `"private"` (only the reader's side can see it).
+- For an entry too long to show whole, mark the short version `data-entry-short` and the full one
+  `data-entry-full hidden`, and include `panel_framework/partials/entry_toggle.html` with
+  `label=entry.label`. Without JavaScript the full version shows. `c-panel-entry-disclosure`
+  ([Controls](#controls)) holds extra content that opens apart from that.
+
+A stream departs from the table rules in three ways:
+
+- Each entry is boxed on its own background.
+- There is no numbered pager. "Load older", above the oldest entry, widens the view, the page
+  parameter of the address says how many pages of the newest entries show, and the count reads
+  "Showing the newest 20 of 80 messages" while older ones exist.
+- Every poll swaps in place, filtered or widened views included.
+
+A poll, a `refresh_events` refresh and "Load older" continue the view on screen. Each sends
+`X-Panel-Oldest-Entry`, which names the oldest entry showing and how many show. The server reads it
+to reach back that far, so entries that arrive never push one off the top; to add no history step;
+and to announce no result count. A page load or a filter change sends none and starts a new view,
+opened at its end. `EntryStreamPanel.continues_view` tells the two apart.
+
+A reader at the end of the box stays there as entries arrive. One who has scrolled up keeps their
+place and gets a button labelled `poll_prompt_label`, except that a `refresh_events` refresh that
+brings a new entry goes to the end. A "Load older" that fails shows an error toast.
 
 ### Filters
 
@@ -1057,6 +1121,7 @@ that names an unregistered `x-data` stays inert.
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
 | `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |
 | `filePreview` | gives a PDF frame its address when the browser has a PDF viewer; shows the cannot-show callout for an image that fails to load or a browser without a viewer | `cotton/panel-file-preview.html` |
+| `entryStream` | fits an entry stream's box to the window, keeps the reader's place and what they opened through swaps, offers and announces new entries, and shows the toast for a failed "Load older" | `panel_framework/panels/_entry_stream_base.html` |
 | `lazyRegion` | tracks its region's `aria-busy` and shows the callout when the region's own request fails | `cotton/panel-lazy-region.html` |
 | `liveForm` | drives a live `FormPanel`: debounces typing, fires `liveSave`, tracks the save state for the footer status, and guards navigation while a save is pending or failed | `panel_framework/panels/form_panel.html`, when `live` is true |
 

@@ -1,6 +1,6 @@
 ---
 name: defining-a-panel
-description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, EditorLayout, DataTablePanel, InstanceDetailsPanel, EditableListPanel and a live FormPanel with a preview beside it; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, an editor page that saves as the user types, or the layout of a card."
+description: "How to declare a django-panel-framework page: Panel, PanelStack, TabSet, EditorLayout, DataTablePanel, EntryStreamPanel, InstanceDetailsPanel, EditableListPanel and a live FormPanel with a preview beside it; ListViewConfig, ObjectViewConfig and InstanceView; PanelContext and ctx.once; LazyBodyPanel and PanelBodyTooLargeError; the page header; and the rules for what sits on the canvas and inside a panel. Use when adding or changing a panel, a section's list or record page, a page header, a lazy panel, an editor page that saves as the user types, or the layout of a card."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -24,6 +24,8 @@ and the instance is what renders, so a definition holds no request state.
 - `EditorLayout`: up to three children as a rail, a main area and a pane, named by the keys `rail`, `main` and `pane`. They sit side by side when the layout itself is wide enough (a container query: three areas from `@6xl`, two from `@4xl`) and stack in that order otherwise. Without a shown `main` the layout is hidden, and a rail or pane that is not shown leaves its area out. A key other than those three, or no `main`, fails `panel_framework.E011`. Each child is addressed under `__areas/<name>`. Put the layout in `<c-panel-page width="full">`: the default page width leaves too little room for three areas. See "Editor pages" below.
 - `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
   `panel-framework:tables-and-filters`.
+- `EntryStreamPanel`: computed rows as entries in time order, opened at the newest, such as a
+  conversation. See "Entry streams" in `panel-framework:tables-and-filters`.
 - `InstanceDetailsPanel`: the `fields` of the bound instance, read-only, or editable with
   `editable = True` and a `form_class`. `InstanceDetailsPanel.detail_row(label, value, kind)`
   builds one row. `kind` is `"text"` (default, an already formatted value), `"boolean"`,
@@ -88,7 +90,7 @@ announcement. It is independent of `refresh_events`.
 - On the first page with no search and no filter (`swaps_poll_in_place()`) the region swaps in place,
   as for a `refresh_events` refresh, out-of-band parts included, and open row details stay open.
   Anywhere else the panel shows a `poll_prompt_label` button above the card, and clicking it loads
-  the first page with the filters kept.
+  the first page with the filters kept. An `EntryStreamPanel` swaps every poll in place.
 - New items are announced once through a polite `role="status"` element rendered with the panel.
 - Audio or video playing in the region (a row detail's voice recording, say) is not cut off: no
   poll is sent and no poll's answer is swapped in until playback pauses or ends. A `refresh_events`
@@ -273,7 +275,8 @@ offered.
   the form this replaces.
 - `<c-panel-list>` is the one list that draws a rule between its rows. Nothing else inside a
   panel does, and nothing inside a panel is boxed: a group within a panel is a section with its
-  own heading, separated from the next by space, never a card inside the card.
+  own heading, separated from the next by space, never a card inside the card. The entries of an
+  `EntryStreamPanel` are the exception: the framework boxes each one.
 
 An action's own rules (triggers, buttons, permissions, placement beyond the header) are in
 `panel-framework:actions-and-bulk-actions`.
