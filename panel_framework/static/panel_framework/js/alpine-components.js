@@ -3420,8 +3420,11 @@ document.addEventListener("alpine:init", () => {
                 parents.push(rowId);
                 row.dataset.parents = parents.join(" ");
                 // The depth indents of panel_framework/partials/row_indent.html.
-                const indent = ["ps-8", "ps-12", "ps-16"][Math.min(parents.length, 3) - 1];
-                (row.querySelector("td") || row).classList.add(indent);
+                const depth = Math.min(parents.length, 3);
+                const indent = layout === "cards"
+                    ? ["ps-8 sm:ps-10", "ps-12 sm:ps-14", "ps-16 sm:ps-18"]
+                    : ["ps-8", "ps-12", "ps-16"];
+                (row.querySelector("td") || row).classList.add(...indent[depth - 1].split(" "));
                 group.after(row);
                 this.announcement = row
                     .querySelector("[data-child-rows-message]")

@@ -72,6 +72,38 @@ def _expect_failed(page: Page, layout: str, toggle: Locator) -> Locator:
     return rows
 
 
+def _card_start(card: Locator) -> float:
+    """Where a card's content starts across the page."""
+    box = card.locator("> *").first.bounding_box()
+    assert box
+    return box["x"]
+
+
+def _child_cards_step_in_by_depth(page: Page) -> None:
+    """Each level of child card starts one step further in, at every width."""
+    cards = page.locator(f"{_REGION} [data-table-layout] > ul")
+    outer = cards.get_by_role("button", name="beta", exact=True)
+    resize_viewport(page, QA_VIEWPORTS[0])
+    outer.click()
+    group = cards.locator(f"[id='{outer.get_attribute('data-row')}-card']")
+    nested = cards.get_by_role("listitem").filter(
+        has=page.get_by_role("button", name="beta-inner", exact=True)
+    )
+    leaf = cards.get_by_role("listitem").filter(
+        has=page.get_by_text("beta-inner-one", exact=True)
+    )
+    expect(leaf).to_be_visible()
+    for viewport in QA_VIEWPORTS[:2]:
+        resize_viewport(page, viewport)
+        start = _card_start(group)
+        assert [_card_start(nested) - start, _card_start(leaf) - start] == [
+            16,
+            32,
+        ], f"child cards are not indented by depth at {viewport['width']}px"
+    outer.click()
+    resize_viewport(page, QA_VIEWPORTS[2])
+
+
 def _a_server_error_is_retried(page: Page) -> None:
     table = page.locator(f"{_REGION} table")
     toggle = table.get_by_role("button", name="alpha", exact=True)
@@ -103,7 +135,15 @@ def _a_refusal_is_retried_in_the_cards(page: Page) -> None:
     error = _expect_failed(page, "ul", toggle)
     assert_no_horizontal_overflow(page)
 
+    group = cards.locator(f"[id='{toggle.get_attribute('data-row')}-card']")
+    resize_viewport(page, QA_VIEWPORTS[1])
+    assert _card_start(error) - _card_start(group) == 16, "error row at 768px"
+    held = HeldRoutes(page, _CHILDREN)
     error.get_by_role("button").click()
+    held.wait_for_count(1)
+    loading = cards.locator("[data-child-rows-loading]")
+    assert _card_start(loading) - _card_start(group) == 16, "loading row at 768px"
+    held.release_all_and_stop_holding()
 
     expect(toggle).to_be_focused()
     expect(cards.get_by_text("beta-leaf", exact=True)).to_be_visible()
@@ -380,6 +420,7 @@ def test_a_group_is_fetched_when_it_is_opened_flow(
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
         assert_canvas_holds_only_boxes(page)
+    _child_cards_step_in_by_depth(page)
 
     # Loaded again, so every group is unfetched.
     page.reload()
