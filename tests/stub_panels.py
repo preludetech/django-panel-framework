@@ -2222,8 +2222,6 @@ class StubStreamRow:
     text: str
     #: A longer version of the text, which starts closed; "" when there is none.
     more: str = ""
-    #: The address of a silent audio clip to play in the entry, "" for none.
-    clip: str = ""
     #: The address of an image the entry shows, "" for none.
     image: str = ""
     #: What the entry's disclosure holds; "" when it has none.

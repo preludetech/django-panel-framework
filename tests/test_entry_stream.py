@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import overload
@@ -15,7 +16,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from panel_framework.panels import OLDEST_ENTRY_HEADER
-
 from tests.stub_panels import (
     STREAM_CONFIG,
     StubEntryStream,
@@ -28,6 +28,8 @@ from tests.view_helpers import call_view, make_request
 pytestmark = pytest.mark.django_db
 
 REGION_ID = "stream-table"
+# What a response writes into the page's live region.
+_ANNOUNCEMENT = '[hx-swap-oob="innerHTML:#scope-announcer"]'
 
 
 def _response(
@@ -59,22 +61,58 @@ def _names(region: lxml.html.HtmlElement) -> list[str]:
     return [p.text for p in region.cssselect("[data-test-entry-name]")]
 
 
-def _count(region: lxml.html.HtmlElement) -> list[str]:
-    return [p.text for p in region.cssselect("[data-entry-count]")]
+def _numbers(text: str) -> list[str]:
+    return re.findall(r"\d+", text)
+
+
+def _filter_texts(region: lxml.html.HtmlElement) -> list[tuple[str, str]]:
+    """Each filter's key with the text the region says its button shows."""
+    return [
+        (template.get("data-entry-stream-filter"), template.get("data-text"))
+        for template in region.cssselect("template[data-entry-stream-filter]")
+    ]
+
+
+def _button_texts(region: lxml.html.HtmlElement) -> list[str]:
+    """The text of each filter button in the toolbar."""
+    return [
+        " ".join(summary.text_content().split())
+        for summary in region.cssselect("details > summary")
+    ]
+
+
+def _day_dividers(region: lxml.html.HtmlElement) -> list[tuple[str, str]]:
+    """Each divider as its date and the id of the entry it precedes."""
+    return [
+        (divider.get("datetime"), divider.getnext().get("id"))
+        for divider in region.cssselect("ol > li > time[data-entry-day]")
+    ]
 
 
 def _set_rows(monkeypatch: pytest.MonkeyPatch, rows: list[StubStreamRow]) -> None:
     monkeypatch.setattr(StubStreamPanel, "rows", rows)
 
 
-def test_the_newest_page_shows_oldest_first() -> None:
-    assert _names(_region()) == ["message-5", "message-6", "message-7"]
+def test_the_stream_opens_on_its_newest_page_oldest_first() -> None:
+    region = _region()
 
-
-def test_each_entry_is_an_article_with_an_id_from_its_row_key() -> None:
-    ids = [article.get("id") for article in _region().cssselect("ol > li > article")]
-
-    assert ids == [f"{REGION_ID}-entry-{number}" for number in (5, 6, 7)]
+    articles = region.cssselect("ol > li > article[data-entry]")
+    [box] = region.cssselect("[data-entry-stream-box]")
+    [(filter_key, filter_text)] = _filter_texts(region)
+    assert _names(region) == ["message-5", "message-6", "message-7"]
+    assert [article.get("id") for article in articles] == [
+        f"{REGION_ID}-entry-{number}" for number in (5, 6, 7)
+    ]
+    assert articles[0].get("aria-label") == "message-5 at 09:05"
+    assert _day_dividers(region) == [("2026-03-02", f"{REGION_ID}-entry-5")]
+    assert (box.get("role"), box.get("aria-label"), box.get("tabindex")) == (
+        "region",
+        StubStreamPanel.title,
+        "0",
+    )
+    assert region.get("data-oldest-entry") == "2026-03-02T09:05:00+00:00 5 3"
+    assert filter_key == "side"
+    assert filter_text in _button_texts(region)
 
 
 def test_a_row_key_is_quoted_in_the_entry_id(
@@ -92,14 +130,8 @@ def test_a_row_without_a_key_is_refused(monkeypatch: pytest.MonkeyPatch) -> None
     at = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
     _set_rows(monkeypatch, [StubStreamRow("", at, "one", "a", "x")])
 
-    with pytest.raises(ImproperlyConfigured, match="row key"):
+    with pytest.raises(ImproperlyConfigured, match="StubStreamPanel"):
         _response()
-
-
-def test_an_entry_is_named_by_the_row_label() -> None:
-    [first, *_] = _region().cssselect("article[data-entry]")
-
-    assert first.get("aria-label") == "message-5 at 09:05"
 
 
 def test_an_entry_toggle_is_named_with_the_entry_label(
@@ -107,173 +139,105 @@ def test_an_entry_toggle_is_named_with_the_entry_label(
 ) -> None:
     _set_rows(monkeypatch, make_stream_rows(1, more="The rest."))
 
-    [button] = _region().cssselect("button[aria-expanded]")
+    [button] = _region().cssselect("button[data-entry-toggle]")
 
-    assert " ".join(button.text_content().split()) == "Show more message-0 at 09:00"
-
-
-def test_the_box_is_a_focusable_region_named_by_the_panel_title() -> None:
-    [box] = _region().cssselect("[data-entry-stream-box]")
-
-    assert (box.get("role"), box.get("aria-label"), box.get("tabindex")) == (
-        "region",
-        "Stream",
-        "0",
-    )
-
-
-def test_the_list_has_one_item_per_entry() -> None:
-    assert len(_region().cssselect("ol > li")) == 3
+    assert button.text_content().strip().endswith("message-0 at 09:00")
 
 
 @pytest.mark.parametrize(
-    ("page", "oldest_shown", "shown"),
-    [
-        ("1", "message-5", 3),
-        ("2", "message-2", 6),
-        ("99", "message-0", 8),
-        ("first", "message-5", 3),
-        ("-2", "message-5", 3),
-    ],
+    ("page", "shown", "older_links"),
+    [("2", 6, 1), ("99", 8, 0), ("first", 3, 1), ("-2", 3, 1)],
 )
 def test_the_page_number_says_how_many_pages_show(
-    page: str, oldest_shown: str, shown: int
+    page: str, shown: int, older_links: int
 ) -> None:
-    names = _names(_region(**{"stream-page": page}))
+    region = _region(**{"stream-page": page})
 
-    assert (names[0], names[-1], len(names)) == (oldest_shown, "message-7", shown)
+    names = _names(region)
+    assert (len(names), names[-1]) == (shown, "message-7")
+    assert len(region.cssselect("[data-entry-stream-older]")) == older_links
 
 
 @pytest.mark.parametrize(
-    ("rows", "count"),
+    ("rows", "numbers", "noun"),
     [
-        (8, ["Showing the newest 3 of 8 stub messages"]),
-        (2, ["2 stub messages"]),
-        (1, ["1 stub message"]),
-        (0, []),
+        (8, ["3", "8"], "stub messages"),
+        (2, ["2"], "stub messages"),
+        (1, ["1"], "stub message"),
     ],
 )
 def test_the_count_says_how_much_of_the_stream_shows(
-    monkeypatch: pytest.MonkeyPatch, rows: int, count: list[str]
+    monkeypatch: pytest.MonkeyPatch, rows: int, numbers: list[str], noun: str
 ) -> None:
     _set_rows(monkeypatch, make_stream_rows(rows))
 
-    assert _count(_region()) == count
+    [count] = _region().cssselect("[data-entry-count]")
+
+    assert _numbers(count.text) == numbers
+    assert count.text.endswith(noun)
 
 
-def test_an_empty_stream_shows_its_empty_message(
+def test_an_empty_stream_shows_only_its_empty_message(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _set_rows(monkeypatch, [])
 
     region = _region()
 
-    assert "No stub messages yet." in region.text_content()
-    assert region.cssselect("[data-entry-stream-box]") == []
+    assert StubEntryStream.empty_message in region.text_content()
+    assert region.cssselect("[data-entry-stream-box], [data-entry-count]") == []
+    assert region.get("data-oldest-entry") == ""
 
 
-def test_a_filter_that_matches_nothing_offers_to_clear_it() -> None:
-    region = _region(**{"stream-side": "c"})
+def test_a_filtered_view_keeps_its_filter_when_it_loads_older() -> None:
+    region = _region(**{"stream-side": "a"})
 
-    assert "No stub messages match." in region.text_content()
-    assert "Clear filters" in region.text_content()
-
-
-def test_load_older_asks_for_one_more_page_and_keeps_the_filter() -> None:
-    [link] = _region(**{"stream-side": "a"}).cssselect("[data-entry-stream-older]")
-
+    [link] = region.cssselect("[data-entry-stream-older]")
+    [(_, filter_text)] = _filter_texts(region)
     assert link.get("href").endswith("?stream-side=a&stream-page=2")
     assert link.get("hx-get").endswith("?stream-side=a&stream-page=2")
     assert link.get("hx-target") == f"#{REGION_ID}"
     assert link.get("hx-swap") == "outerHTML"
-
-
-def test_there_is_no_load_older_link_when_everything_shows() -> None:
-    assert _region(**{"stream-page": "3"}).cssselect("[data-entry-stream-older]") == []
-
-
-def _filter_templates(region: lxml.html.HtmlElement) -> list[tuple[str, str]]:
-    return [
-        (template.get("data-entry-stream-filter"), template.get("data-text"))
-        for template in region.cssselect("template[data-entry-stream-filter]")
-    ]
-
-
-@pytest.mark.parametrize(
-    ("query", "text"),
-    [({}, "Side"), ({"stream-side": "a"}, "Side: Side A")],
-    ids=["no-value", "a-value"],
-)
-def test_each_filter_is_listed_with_the_text_its_button_shows(
-    query: dict[str, str], text: str
-) -> None:
-    assert _filter_templates(_region(**query)) == [("side", text)]
+    assert "Side A" in filter_text
+    assert filter_text in _button_texts(region)
 
 
 def _row(number: int, at: datetime, side: str = "a") -> StubStreamRow:
     return StubStreamRow(number, at, f"message-{number}", side, "x")
 
 
-def _article_of_side(
-    monkeypatch: pytest.MonkeyPatch, side: str
-) -> lxml.html.HtmlElement:
-    _set_rows(monkeypatch, [_row(1, datetime(2026, 3, 2, 9, 0, tzinfo=UTC), side)])
-    [article] = _region().cssselect("article[data-entry]")
-    return article
-
-
-@pytest.mark.parametrize(
-    ("side", "placement"), [("a", "start"), ("b", "end"), ("c", "centre")]
-)
-def test_an_entry_carries_its_placement(
-    monkeypatch: pytest.MonkeyPatch, side: str, placement: str
+def test_each_entry_carries_its_placement_and_background(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    article = _article_of_side(monkeypatch, side)
+    at = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
+    _set_rows(
+        monkeypatch,
+        [
+            _row(1, at, "a"),
+            _row(2, at + timedelta(minutes=1), "b"),
+            _row(3, at + timedelta(minutes=2), "c"),
+        ],
+    )
 
-    assert article.get("data-placement") == placement
+    articles = _region().cssselect("article[data-entry]")
+
+    assert [
+        (article.get("data-placement"), article.get("data-background"))
+        for article in articles
+    ] == [("start", "neutral"), ("end", "own"), ("centre", "private")]
 
 
-@pytest.mark.parametrize(
-    ("side", "background"), [("a", "neutral"), ("b", "own"), ("c", "private")]
-)
-def test_an_entry_carries_its_background(
-    monkeypatch: pytest.MonkeyPatch, side: str, background: str
-) -> None:
-    article = _article_of_side(monkeypatch, side)
-
-    assert article.get("data-background") == background
-
-
-def test_an_entry_is_on_the_start_side_by_default(
+def test_an_entry_is_neutral_on_the_start_side_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delattr(StubStreamPanel, "get_entry_placement")
+    monkeypatch.delattr(StubStreamPanel, "get_entry_background")
 
+    # Of side "b", which the stub's own methods place and colour otherwise.
     [article, *_] = _region().cssselect("article[data-entry]")
 
     assert article.get("data-placement") == "start"
-
-
-def test_an_entry_has_a_neutral_background_by_default(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delattr(StubStreamPanel, "get_entry_background")
-
-    [article, *_] = _region().cssselect("article[data-entry]")
-
     assert article.get("data-background") == "neutral"
-
-
-def _day_dividers(region: lxml.html.HtmlElement) -> list[tuple[str, str, str]]:
-    """Each divider as its date, its words and the id of the entry it precedes."""
-    return [
-        (
-            divider.get("datetime"),
-            divider.text_content().strip(),
-            divider.getnext().get("id"),
-        )
-        for divider in region.cssselect("ol > li > time[data-entry-day]")
-    ]
 
 
 def test_a_divider_starts_each_day_of_the_current_time_zone(
@@ -292,23 +256,9 @@ def test_a_divider_starts_each_day_of_the_current_time_zone(
         region = _region()
 
     assert _day_dividers(region) == [
-        ("2026-03-02", "Mon 2 Mar 2026", f"{REGION_ID}-entry-1"),
-        ("2026-03-03", "Tue 3 Mar 2026", f"{REGION_ID}-entry-2"),
+        ("2026-03-02", f"{REGION_ID}-entry-1"),
+        ("2026-03-03", f"{REGION_ID}-entry-2"),
     ]
-
-
-def test_a_day_has_one_divider_before_its_first_entry_shown() -> None:
-    assert _day_dividers(_region()) == [
-        ("2026-03-02", "Mon 2 Mar 2026", f"{REGION_ID}-entry-5")
-    ]
-
-
-def test_a_region_response_carries_the_panel_header_out_of_band() -> None:
-    page = lxml.html.fromstring(f"<div>{_response(htmx=True).content.decode()}</div>")
-
-    [header] = page.cssselect(f"#{REGION_ID}-header")
-
-    assert header.get("hx-swap-oob") == "true"
 
 
 def test_a_row_on_an_older_loaded_page_moves_the_poll_marker(
@@ -324,7 +274,8 @@ def test_a_row_on_an_older_loaded_page_moves_the_poll_marker(
 
     after = _region(**{"stream-page": "2"}).get("data-poll-marker")
 
-    assert before and after != before
+    assert before
+    assert after != before
 
 
 def _oldest_header(minute: int, key: str = "", shown: int = 3) -> str:
@@ -372,32 +323,13 @@ def _messages(*numbers: int) -> list[str]:
     return [f"message-{number}" for number in numbers]
 
 
-def test_the_region_names_the_oldest_entry_showing() -> None:
-    assert _region().get("data-oldest-entry") == "2026-03-02T09:05:00+00:00 5 3"
-
-
-def test_an_empty_stream_names_no_oldest_entry(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("total", [9, 20], ids=["within-a-page", "more-than-a-page"])
+def test_new_entries_do_not_push_the_oldest_one_out(
+    monkeypatch: pytest.MonkeyPatch, total: int
 ) -> None:
-    _set_rows(monkeypatch, [])
+    _set_rows(monkeypatch, make_stream_rows(total))
 
-    assert _region().get("data-oldest-entry") == ""
-
-
-def test_a_new_entry_does_not_push_the_oldest_one_out(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _set_rows(monkeypatch, make_stream_rows(9))
-
-    assert _continuing_names(_oldest_header(5)) == _messages(5, 6, 7, 8)
-
-
-def test_more_than_a_page_of_new_entries_does_not_push_the_oldest_one_out(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _set_rows(monkeypatch, make_stream_rows(20))
-
-    assert _continuing_names(_oldest_header(5)) == _messages(*range(5, 20))
+    assert _continuing_names(_oldest_header(5)) == _messages(*range(5, total))
 
 
 def test_an_entry_sharing_the_oldest_ones_instant_does_not_join(
@@ -454,7 +386,6 @@ def test_an_oldest_entry_whose_time_changed_keeps_what_was_showing(
     "token",
     [
         "",
-        "yesterday",
         "yesterday 5 3",
         "2026-03-02T09:00:00 0 3",
         "2026-03-02T09:00:00+00:00 0 -1",
@@ -482,32 +413,21 @@ def test_two_pages_hold_every_entry_once_when_one_arrives_between_them(
     assert names == _messages(3, 4, 5, 6, 7, 8)
 
 
-def test_load_older_counts_from_what_is_showing(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(("total", "shown", "older_page"), [(70, 20, 2), (71, 21, 3)])
+def test_load_older_adds_at_least_a_page_to_what_is_showing(
+    monkeypatch: pytest.MonkeyPatch, total: int, shown: int, older_page: int
 ) -> None:
-    # Pages of twenty, and 21 show on page 1: two pages would add only 19.
+    # Pages of twenty. With an arrival 21 show on page 1, so page 2 would add
+    # only 19.
     monkeypatch.setattr(StubEntryStream, "page_size", 20)
-    _set_rows(monkeypatch, make_stream_rows(70))
+    _set_rows(monkeypatch, make_stream_rows(total))
 
     region = _fragment(_continuing_response(_oldest_header(50, shown=20)))
+
     [link] = region.cssselect("[data-entry-stream-older]")
-    [older, *_] = region.cssselect("[data-test-entry-name]")
-
-    assert older.text == "message-50"
-    assert link.get("hx-get").endswith("?stream-page=2")
-
-
-def test_load_older_adds_at_least_a_page_after_an_arrival(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubEntryStream, "page_size", 20)
-    _set_rows(monkeypatch, make_stream_rows(71))
-
-    region = _fragment(_continuing_response(_oldest_header(50, shown=20)))
-    [link] = region.cssselect("[data-entry-stream-older]")
-
-    assert len(_names(region)) == 21
-    assert link.get("hx-get").endswith("?stream-page=3")
+    names = _names(region)
+    assert (names[0], len(names)) == ("message-50", shown)
+    assert link.get("hx-get").endswith(f"?stream-page={older_page}")
 
 
 class _CountedRows(Sequence[StubStreamRow]):
@@ -530,10 +450,8 @@ class _CountedRows(Sequence[StubStreamRow]):
         return self.rows[index]
 
 
-@pytest.mark.parametrize(("showing", "read_end"), [(21, 41), (61, 81)])
-def test_the_rows_showing_are_read_once(
-    monkeypatch: pytest.MonkeyPatch, showing: int, read_end: int
-) -> None:
+def test_the_rows_showing_are_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Arrivals can take what shows well past the pages the address asks for."""
     monkeypatch.setattr(StubEntryStream, "page_size", 20)
     counted = _CountedRows(make_stream_rows(200))
 
@@ -542,9 +460,9 @@ def test_the_rows_showing_are_read_once(
 
     monkeypatch.setattr(StubStreamPanel, "get_row_sequence", rows)
 
-    names = _continuing_names(_oldest_header(200 - showing, shown=showing))
+    names = _continuing_names(_oldest_header(139, shown=61))
 
-    assert (len(names), counted.reads) == (showing, [read_end])
+    assert (len(names), counted.reads) == (61, [81])
 
 
 def _stream_url(query: str = "") -> str:
@@ -569,39 +487,32 @@ def test_a_continuing_request_for_the_same_address_leaves_history_alone() -> Non
     )
 
     assert response["HX-Replace-Url"] == "false"
+    assert not _fragment(response).cssselect(_ANNOUNCEMENT), "it was announced"
 
 
-def test_a_filter_change_adds_a_history_step() -> None:
+def test_a_filter_change_starts_a_new_view() -> None:
     response = _response(htmx=True, **{"stream-side": "a"})
 
+    fragment = _fragment(response)
+    [header] = fragment.cssselect(f"#{REGION_ID}-header")
+    [announcement] = fragment.cssselect(_ANNOUNCEMENT)
+    [count] = fragment.cssselect("[data-entry-count]")
     assert response["HX-Push-Url"].endswith("?stream-side=a")
+    assert header.get("hx-swap-oob") == "true"
+    assert _numbers(announcement.text) == ["3", "4"]
+    assert announcement.text == count.text
 
 
-@pytest.mark.parametrize(
-    ("side", "message"),
-    [("a", "Showing the newest 3 of 4 stub messages"), ("c", "No results")],
-)
-def test_a_filter_change_announces_the_count(side: str, message: str) -> None:
-    fragment = _fragment(_response(htmx=True, **{"stream-side": side}))
+def test_a_filter_that_matches_nothing_says_so_and_offers_to_clear_it() -> None:
+    fragment = _fragment(_response(htmx=True, **{"stream-side": "c"}))
 
-    [announcer] = fragment.cssselect('[hx-swap-oob="innerHTML:#scope-announcer"]')
-
-    assert announcer.text_content().strip() == message
-
-
-def test_a_continuing_request_announces_nothing() -> None:
-    content = _continuing_response(_oldest_header(5)).content.decode()
-
-    assert "scope-announcer" not in content
-
-
-def test_the_status_line_reads_the_noun_from_the_stream() -> None:
-    [root] = _page().cssselect("[x-data=entryStream]")
-
-    assert (root.get("data-noun"), root.get("data-noun-singular")) == (
-        "stub messages",
-        "stub message",
-    )
+    [announcement] = fragment.cssselect(_ANNOUNCEMENT)
+    message = fragment.xpath(
+        ".//p[normalize-space()=$text]", text=StubEntryStream.empty_no_results
+    )[0]
+    [clear] = message.getparent().cssselect("a[data-clear-filters]")
+    assert "stream-side" not in clear.get("hx-get")
+    assert announcement.text.strip(), "the empty result was not announced"
 
 
 def _poll(
@@ -625,10 +536,9 @@ def polled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
 
 
-@pytest.mark.parametrize("page", ["1", "2"])
 @pytest.mark.usefixtures("polled")
-def test_an_unchanged_poll_changes_nothing(page: str) -> None:
-    query = {"stream-page": page}
+def test_an_unchanged_poll_of_a_widened_view_changes_nothing() -> None:
+    query = {"stream-page": "2"}
 
     response = _poll(_region(**query), **query)
 

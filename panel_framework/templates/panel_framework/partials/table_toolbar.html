@@ -220,7 +220,8 @@ reason, and is nothing below lg.
                       href="{{ page_url }}{{ clear_qs }}"
                       hx-get="{{ base_url }}{{ clear_qs }}"
                       hx-target="#{{ region_id }}"
-                      hx-swap="outerHTML">Clear all</c-panel-button>
+                      hx-swap="outerHTML"
+                      data-clear-filters>Clear all</c-panel-button>
         {% endif %}
     </c-slot>
 
@@ -263,7 +264,7 @@ reason, and is nothing below lg.
             {% endcomment %}
             <div class="flex shrink-0 items-center gap-2">
             {% if toolbar %}
-                <c-panel-button type="button" variant="secondary" size="small" icon_left="filter" class="table-sheet-trigger" x-on:click="toggle">Filter</c-panel-button>
+                <c-panel-button type="button" variant="secondary" size="small" icon_left="filter" class="table-sheet-trigger" x-on:click="toggle" data-table-sheet-trigger>Filter</c-panel-button>
                 {% comment %}With JavaScript off the button above does nothing; this disclosure takes its place and shows the filter sheet in flow while open. Hidden by CSS everywhere else.{% endcomment %}
                 <details class="table-sheet-disclosure group">
                     <summary class="panel-btn panel-btn-secondary panel-btn-sm list-none marker:hidden [&::-webkit-details-marker]:hidden">

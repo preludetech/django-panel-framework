@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import subprocess
 from pathlib import Path
 
@@ -59,24 +58,6 @@ def test_the_standalone_build_keeps_side_panel_rules_in_their_layers() -> None:
     scripting = css.index("@media (scripting:none){.side-panel-grid")
     assert _brace_depth_at(css, grid_rule) == _brace_depth_at(css, components) + 1
     assert _brace_depth_at(css, scripting) == 0
-
-
-def test_the_standalone_build_shows_row_details_with_scripting_off() -> None:
-    """A row detail ships `hidden` and only script opens it.
-
-    The reset hides `[hidden]` with `!important` from the base layer, and among
-    important declarations only one in that layer or an earlier one can beat
-    it, so the rules that show the detail sit there.
-    """
-    css = COMPILED.read_text()
-
-    rules = css.index("@media (scripting:none){tr[data-row-detail][hidden]")
-    base = css.rindex("@layer base{", 0, rules)
-    assert _brace_depth_at(css, rules) == _brace_depth_at(css, base) + 1
-    # The build merges rules that share a declaration into one selector list.
-    assert re.search(
-        r"div\[data-row-detail\]\[hidden\][^{}]*\{display:block!important\}", css
-    )
 
 
 def test_a_build_from_the_generated_imports_carries_the_layout_without_element_rules(

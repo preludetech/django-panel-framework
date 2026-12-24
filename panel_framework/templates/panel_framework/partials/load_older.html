@@ -9,5 +9,5 @@ entryStream element shows a toast when the request fails.
 {% endcomment %}
 {% querystring request.GET older_changes as older_qs %}
 <div class="flex justify-center">
-    <c-panel-button variant="secondary" size="small" class="group/older" href="{{ page_url }}{{ older_qs }}" hx-get="{{ base_url }}{{ older_qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" hx-sync="this:drop" data-entry-stream-older><span class="group-[.htmx-request]/older:hidden">Load older</span><span class="hidden items-center gap-2 group-[.htmx-request]/older:inline-flex"><c-panel-icon name="loading" class="size-5 animate-spin" /> Loading…</span></c-panel-button>
+    <c-panel-button variant="secondary" size="small" class="group/older" href="{{ page_url }}{{ older_qs }}" hx-get="{{ base_url }}{{ older_qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" hx-sync="this:drop" data-entry-stream-older><span data-older-label class="group-[.htmx-request]/older:hidden">Load older</span><span data-older-loading class="hidden items-center gap-2 group-[.htmx-request]/older:inline-flex"><c-panel-icon name="loading" class="size-5 animate-spin" /> Loading…</span></c-panel-button>
 </div>

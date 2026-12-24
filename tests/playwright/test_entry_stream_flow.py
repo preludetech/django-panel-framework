@@ -1,4 +1,5 @@
-"""Browser flow for an entry stream.
+"""Browser flows for an entry stream: opening it, reading back, new entries
+arriving, filtering, and the same page with JavaScript off.
 
 The stub stream view sits behind a login, so a `Client` signs in server-side
 and its session cookie is added to the test's browser context only.
@@ -7,13 +8,12 @@ and its session cookie is added to the test's browser context only.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Browser, Locator, Page, Request, Route, expect
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -24,178 +24,420 @@ from tests.playwright.helpers import (
     HeldRoutes,
     assert_no_horizontal_overflow,
     resize_viewport,
-    serve_silent_clip,
     sign_in_as_staff,
 )
-from tests.stub_panels import StubStreamPanel, StubStreamRow, make_stream_rows
+from tests.stub_panels import (
+    StubEntryStream,
+    StubStreamPanel,
+    StubStreamRow,
+    make_stream_rows,
+)
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
-_PATH = reverse("panel_framework_test:stream", kwargs={"path_string": "stub-stream"})
+_PHONE, _, _DESKTOP = QA_VIEWPORTS
 # Long enough that three entries are taller than the box at every viewport.
 _LONG_TEXT = "A sentence that fills the line. " * 60 + "unbroken" * 40
+_SHORT = "The short version."
+_FULL = "The long version. " * 60
+_DETAILS = "A detail line. " * 30
+_NEW_LABEL = "Fresh stubs"
+# Longer than the stream's poll interval in these tests, several times over.
+_POLL_WAIT_MS = 6000
+# Where the box sits for a reader who has scrolled up from its end.
+_AWAY = -150
+
+
+def _address(live_server: pytest_django.live_server_helper.LiveServer) -> str:
+    path = reverse("panel_framework_test:stream", kwargs={"path_string": "stub-stream"})
+    return f"{live_server.url}{path}"
+
+
+@pytest.fixture
+def stream_url(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> str:
+    """The stream's address, with `page` signed in and not yet there."""
+    sign_in_as_staff(page, live_server)
+    return _address(live_server)
+
+
+@pytest.fixture
+def page_without_javascript(
+    browser: Browser,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> Iterator[Page]:
+    context = browser.new_context(java_script_enabled=False)
+    page = context.new_page()
+    sign_in_as_staff(page, live_server)
+    yield page
+    context.close()
+
+
+def _set_rows(monkeypatch: pytest.MonkeyPatch, rows: list[StubStreamRow]) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", rows)
+
+
+def _edit(
+    monkeypatch: pytest.MonkeyPatch, rows: list[StubStreamRow], number: int, text: str
+) -> None:
+    """Change the text of one entry, adding none."""
+    _set_rows(
+        monkeypatch,
+        [replace(row, text=text) if row.pk == number else row for row in rows],
+    )
 
 
 def _box(page: Page) -> Locator:
     return page.locator("[data-entry-stream-box]")
 
 
-def _expect_the_box_at_its_end(page: Page) -> None:
-    """The box scrolls, and its newest entry's foot is the part on screen."""
-    expect(_box(page).locator("article").last).to_contain_text("message-7")
-    overflows, gap = _box(page).evaluate(
-        """box => {
-            const entries = box.querySelectorAll("article");
-            const last = entries[entries.length - 1].getBoundingClientRect();
-            return [
-                box.scrollHeight > box.clientHeight,
-                box.getBoundingClientRect().bottom - last.bottom,
-            ];
-        }"""
-    )
-    assert overflows, "the entries do not fill the box"
-    assert 0 <= gap <= 24, f"the box is {gap}px away from its end"
-
-
-def test_the_stream_opens_at_its_end(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    sign_in_as_staff(page, live_server)
-    page.goto(f"{live_server.url}{_PATH}")
-
-    for viewport in QA_VIEWPORTS:
-        resize_viewport(page, viewport)
-        page.reload()
-
-        _expect_the_box_at_its_end(page)
-        assert_no_horizontal_overflow(page)
-        assert_canvas_holds_only_boxes(page)
-
-
-def _side_offsets(page: Page, placement: str) -> tuple[float, float]:
-    """The space left and right of the newest entry of `placement`, in the list."""
-    left, right = (
-        _box(page)
-        .locator(f"article[data-placement={placement}]")
-        .last.evaluate(
-            """article => {
-                const list = article.closest("ol").getBoundingClientRect();
-                const entry = article.getBoundingClientRect();
-                return [entry.left - list.left, list.right - entry.right];
-            }"""
-        )
-    )
-    return left, right
-
-
-def test_each_side_keeps_its_offset_on_a_phone(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    sign_in_as_staff(page, live_server)
-    resize_viewport(page, min(QA_VIEWPORTS, key=lambda viewport: viewport["width"]))
-    page.goto(f"{live_server.url}{_PATH}")
-
-    start_left, start_right = _side_offsets(page, "start")
-    end_left, end_right = _side_offsets(page, "end")
-
-    assert start_left < 1 and start_right > 8, "the start side is not offset"
-    assert end_right < 1 and end_left > 8, "the end side is not offset"
-    assert_no_horizontal_overflow(page)
-
-
-_SHORT = "The short version."
-_FULL = "The long version. " * 60
+def _entries(page: Page) -> Locator:
+    return page.locator("article[data-entry]")
 
 
 def _entry(page: Page, number: int) -> Locator:
     return page.locator(f"#stream-table-entry-{number}")
 
 
-def _top(entry: Locator) -> float:
-    return entry.evaluate("article => article.getBoundingClientRect().top")
+def _older_link(page: Page) -> Locator:
+    return page.locator("[data-entry-stream-older]")
 
 
-def _expect_expanded(entry: Locator, expanded: bool) -> None:
-    button = entry.get_by_role(
-        "button", name="Show less" if expanded else "Show more"
+def _new_button(page: Page) -> Locator:
+    return page.locator("[data-entry-stream-new]")
+
+
+def _status(page: Page) -> Locator:
+    return page.locator("[data-entry-stream-status]")
+
+
+def _section(page: Page) -> Locator:
+    """The panel's section, which carries htmx's class while its own request,
+    a poll or a refresh, runs."""
+    return page.locator("section[data-panel]")
+
+
+_RUNNING = re.compile("htmx-request")
+
+
+def _top(locator: Locator) -> float:
+    return locator.evaluate("element => element.getBoundingClientRect().top")
+
+
+def _height(locator: Locator) -> float:
+    return locator.evaluate("element => element.getBoundingClientRect().height")
+
+
+def _offset(entry: Locator) -> float:
+    """How far below the top of the box the entry starts."""
+    return entry.evaluate(
+        """article => article.getBoundingClientRect().top
+            - article.closest("[data-entry-stream-box]").getBoundingClientRect().top"""
     )
-    expect(button).to_have_attribute("aria-expanded", str(expanded).lower())
-    expect(entry.get_by_text("The short version.")).to_be_visible(visible=not expanded)
-    expect(entry.get_by_text("The long version.")).to_be_visible(visible=expanded)
 
 
-def test_an_entry_expands_and_collapses_in_place(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+def _gap_below_window(locator: Locator) -> float:
+    """How far the element's foot is below the window's, negative when above."""
+    return locator.evaluate(
+        "element => element.getBoundingClientRect().bottom - window.innerHeight"
+    )
+
+
+def _distance_from_end(page: Page) -> float:
+    return abs(_box(page).evaluate("box => box.scrollTop"))
+
+
+def _scroll_box(page: Page, to: int) -> None:
+    _box(page).evaluate("(box, to) => { box.scrollTop = to; }", to)
+
+
+def _expect_at_end(page: Page, step: str) -> None:
+    """The box scrolls, and its newest entry's foot is the part on screen."""
+    overflows, gap = _box(page).evaluate(
+        """box => {
+            const last = Array.from(box.querySelectorAll("article")).at(-1);
+            return [
+                box.scrollHeight > box.clientHeight,
+                box.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom,
+            ];
+        }"""
+    )
+    assert overflows, f"{step}: the entries do not fill the box"
+    assert 0 <= gap <= 24, f"{step}: the box is {gap}px away from its end"
+
+
+def _expect_in_place(page: Page, entry: Locator, offset: float, step: str) -> None:
+    """A reader who is away from the end has not moved."""
+    moved = abs(_offset(entry) - offset)
+    assert moved <= 1, f"{step}: the reader was moved {moved}px"
+    assert _distance_from_end(page) > 2, f"{step}: the reader was taken to the end"
+
+
+def _expect_side_offsets(page: Page) -> None:
+    """Each side's entries reach their own edge of the list and not the other."""
+    spaces: dict[str, list[float]] = _box(page).evaluate(
+        """box => Object.fromEntries(["start", "end"].map(placement => {
+            const entry = box.querySelector(`article[data-placement=${placement}]`);
+            const list = entry.closest("ol").getBoundingClientRect();
+            const bounds = entry.getBoundingClientRect();
+            return [placement, [bounds.left - list.left, list.right - bounds.right]];
+        }))"""
+    )
+    start_left, start_right = spaces["start"]
+    end_left, end_right = spaces["end"]
+    assert start_left < 1 < 8 < start_right, f"the start side is not offset: {spaces}"
+    assert end_right < 1 < 8 < end_left, f"the end side is not offset: {spaces}"
+
+
+def test_the_box_opens_at_its_end_and_fits_the_window(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _SHORT, _FULL))
-    sign_in_as_staff(page, live_server)
-    page.goto(f"{live_server.url}{_PATH}?stream-page=2")
+    _set_rows(monkeypatch, make_stream_rows(8, _LONG_TEXT))
+
+    for viewport in QA_VIEWPORTS:
+        size = f"at {viewport['width']}px"
+        resize_viewport(page, viewport)
+        page.goto(stream_url)
+
+        expect(
+            _entry(page, 7), f"{size}: the newest entry is off screen"
+        ).to_be_in_viewport()
+        page.wait_for_function(
+            """() => document.querySelector("[data-entry-stream-box]")
+                .getBoundingClientRect().bottom <= window.innerHeight + 1"""
+        )
+        _expect_at_end(page, size)
+        assert_no_horizontal_overflow(page)
+        assert_canvas_holds_only_boxes(page)
+        if viewport == _PHONE:
+            _expect_side_offsets(page)
+
+    # Making the window lower keeps the reader's place.
+    _scroll_box(page, -600)
+    top_entry = _box(page).evaluate(
+        """box => Array.from(box.querySelectorAll("article")).find(
+            (article) => article.getBoundingClientRect().bottom
+                > box.getBoundingClientRect().top
+        ).id"""
+    )
+    first_in_view = page.locator(f"#{top_entry}")
+    offset, height = _offset(first_in_view), _height(_box(page))
+    page.set_viewport_size({"width": 1920, "height": 800})
+    page.wait_for_function(
+        """(height) => document.querySelector("[data-entry-stream-box]")
+            .getBoundingClientRect().height < height""",
+        arg=height,
+    )
+    _expect_in_place(page, first_in_view, offset, "in a lower window")
+
+    # A window too low for the box: the box stops shrinking, and the page
+    # scrolls just far enough to show its foot.
+    page.set_viewport_size({"width": 1920, "height": 500})
+    page.goto(stream_url)
+    page.wait_for_function("window.scrollY > 0")
+    gap = _gap_below_window(_box(page))
+    assert abs(gap) <= 1, f"the box's foot is {gap}px below a low window's"
+    lowest = _height(_box(page))
+    page.set_viewport_size({"width": 1920, "height": 400})
+    page.goto(stream_url)
+    page.wait_for_function("window.scrollY > 0")
+    assert _height(_box(page)) == lowest, "the box has no minimum height"
+
+
+def test_a_reload_from_the_top_of_a_low_window_scrolls_the_box_on_screen(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The browser put the old scroll position back after the stream had scrolled."""
+    _set_rows(monkeypatch, make_stream_rows(8, _LONG_TEXT))
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(stream_url)
+    page.set_viewport_size({"width": 1920, "height": 500})
+    assert page.evaluate("window.scrollY") == 0
+
+    page.reload()
+    # The browser restores the scroll position around the load event, so only
+    # a position read some frames after it is the one the reader is left with.
+    page.evaluate(
+        """async () => {
+            for (let frame = 0; frame < 10; frame += 1) {
+                await new Promise(resolve => requestAnimationFrame(resolve));
+            }
+        }"""
+    )
+
+    assert abs(_gap_below_window(_box(page))) <= 1, "the box ends below the window"
+
+
+def test_a_short_stream_is_only_as_tall_as_its_entries(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(2))
+    page.goto(stream_url)
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+
+        content = _height(_box(page).locator("> div"))
+        assert abs(_height(_box(page)) - content) <= 1, (
+            f"{viewport}: the box is not as tall as its entries"
+        )
+        assert content < 300, f"{viewport}: the two entries are 300px tall or more"
+
+
+def _image(route: Route) -> None:
+    route.fulfill(
+        body='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="900"/>',
+        content_type="image/svg+xml",
+    )
+
+
+def test_an_image_that_arrives_late_does_not_move_a_reader(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = make_stream_rows(8, _LONG_TEXT)
+    rows[7] = replace(rows[7], image="/stub-image.svg")
+    _set_rows(monkeypatch, rows)
+    held = HeldRoutes(page, "**/stub-image.svg")
+    # The load event waits for the image, which is held.
+    page.goto(stream_url, wait_until="domcontentloaded")
+    held.wait_for_count(1)
+    expect(_entries(page)).to_have_count(3)
+    _scroll_box(page, -1200)
+    offset = _offset(_entry(page, 6))
+
+    _image(held.held[0][0])
+
+    page.wait_for_function("() => document.querySelector('article img').complete")
+    _expect_in_place(page, _entry(page, 6), offset, "once the image arrived")
+
+
+def _toggle(entry: Locator) -> Locator:
+    """The control that swaps the entry's short version for its full one."""
+    return entry.locator("[data-entry-toggle]")
+
+
+def _summary(entry: Locator) -> Locator:
+    """The control of the entry's disclosure."""
+    return entry.locator("[data-entry-disclosure] > summary")
+
+
+def _expect_expanded(entry: Locator, expanded: bool, step: str) -> None:
+    label = _toggle(entry).locator("[data-entry-toggle-label]")
+    words = label.get_attribute(
+        "data-expanded-text" if expanded else "data-collapsed-text"
+    )
+    expect(_toggle(entry), step).to_have_attribute(
+        "aria-expanded", str(expanded).lower()
+    )
+    expect(label, f"{step}: the button's words").to_have_text(words or "")
+    expect(entry.locator("[data-entry-short]"), step).to_be_visible(
+        visible=not expanded
+    )
+    expect(entry.locator("[data-entry-full]"), step).to_be_visible(visible=expanded)
+
+
+def _expect_disclosed(entry: Locator, disclosed: bool, step: str) -> None:
+    expect(entry.locator("[data-test-details]"), step).to_be_visible(visible=disclosed)
+
+
+def _check_opens_in_place(
+    page: Page,
+    entry: Locator,
+    control: Locator,
+    expect_open: Callable[[Locator, bool, str], None],
+    where: str,
+) -> None:
+    """The control opens and closes its part of the entry by mouse and by
+    keyboard, and the entry's top stays where it is."""
+    # All of the closed entry, so its top is in the box's view.
+    entry.scroll_into_view_if_needed()
+    expect_open(entry, False, f"{where}: closed at first")
+    top = _top(entry)
+    assert top >= _top(_box(page)) - 1, f"{where}: the entry starts above the box"
+
+    def expect_state(is_open: bool, action: str) -> None:
+        expect_open(entry, is_open, f"{where}: {action}")
+        moved = abs(_top(entry) - top)
+        assert moved <= 1, f"{where}: the entry moved {moved}px on {action}"
+
+    control.click()
+    expect_state(True, "a click to open")
+    assert_no_horizontal_overflow(page)
+
+    control.evaluate("control => control.focus({ preventScroll: true })")
+    page.keyboard.press("Enter")
+    expect_state(False, "Enter to close")
+    expect(control, f"{where}: focus was lost").to_be_focused()
+
+    page.keyboard.press("Space")
+    expect_state(True, "Space to open")
+    control.click()
+    expect_open(entry, False, f"{where}: a click to close")
+
+
+def _detailed_rows(count: int) -> list[StubStreamRow]:
+    """Rows with both a disclosure and a full version."""
+    return [
+        replace(row, details=_DETAILS) for row in make_stream_rows(count, _SHORT, _FULL)
+    ]
+
+
+def test_an_entrys_longer_content_opens_and_closes_in_place(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, _detailed_rows(8))
+    page.goto(f"{stream_url}?stream-page=2")
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         page.reload()
         # The newest entry sits at the box's end; the other is scrolled away from it.
         for number in (7, 3):
+            where = f"entry {number} at {viewport['width']}px"
             entry = _entry(page, number)
-            button = entry.locator("button[aria-expanded]")
-            # All of the short entry, so its top is in the box's view.
-            entry.scroll_into_view_if_needed()
-            _expect_expanded(entry, False)
-            top = _top(entry)
-            assert top >= _top(_box(page)) - 1, "the entry starts above the box"
+            expect(_summary(entry), where).to_have_accessible_name(
+                f"Details message-{number} at 09:0{number}"
+            )
 
-            button.click()
-            _expect_expanded(entry, True)
-            assert abs(_top(entry) - top) <= 1, "the entry moved as it opened"
-            assert_no_horizontal_overflow(page)
+            _check_opens_in_place(
+                page, entry, _toggle(entry), _expect_expanded, f"{where}, toggle"
+            )
+            _check_opens_in_place(
+                page, entry, _summary(entry), _expect_disclosed, f"{where}, disclosure"
+            )
 
-            button.evaluate("button => button.focus({ preventScroll: true })")
+            # The disclosure shows its keyboard focus, and opens apart from
+            # the full version.
             page.keyboard.press("Enter")
-            _expect_expanded(entry, False)
-            assert abs(_top(entry) - top) <= 1, "the entry moved as it closed"
-            expect(button).to_be_focused()
-
-            page.keyboard.press("Space")
-            _expect_expanded(entry, True)
-            button.click()
-            _expect_expanded(entry, False)
+            expect(_summary(entry), where).not_to_have_css("outline-style", "none")
+            _expect_expanded(entry, False, f"{where}: only the disclosure is open")
+            _summary(entry).click()
 
 
 def test_closing_a_tall_entry_from_its_foot_leaves_it_in_view(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The box kept the entry's top where it was, far above the box, so the
     short entry ended up out of sight."""
     # The entries after the tall one fill the box, so it can reach the box's top.
     rows = make_stream_rows(8, _LONG_TEXT)
     rows[4] = replace(rows[4], text=_SHORT, more=_FULL * 10)
-    monkeypatch.setattr(StubStreamPanel, "rows", rows)
-    sign_in_as_staff(page, live_server)
-    page.goto(f"{live_server.url}{_PATH}?stream-page=2")
+    _set_rows(monkeypatch, rows)
+    page.goto(f"{stream_url}?stream-page=2")
 
     for viewport in QA_VIEWPORTS:
         size = f"at {viewport['width']}px"
         resize_viewport(page, viewport)
         page.reload()
         entry = _entry(page, 4)
-        button = entry.locator("button[aria-expanded]")
+        button = _toggle(entry)
         button.scroll_into_view_if_needed()
         button.click()
-        _expect_expanded(entry, True)
+        _expect_expanded(entry, True, size)
         button.evaluate(
             """button => {
                 const box = button.closest("[data-entry-stream-box]");
@@ -209,290 +451,178 @@ def test_closing_a_tall_entry_from_its_foot_leaves_it_in_view(
 
         button.click()
 
-        _expect_expanded(entry, False)
+        _expect_expanded(entry, False, size)
         assert abs(_top(entry) - _top(_box(page))) <= 1, (
             f"the closed entry is not at the box's top {size}"
         )
         assert page.evaluate("window.scrollY") == scrolled, f"the page moved {size}"
-        expect(button).to_be_focused()
-        expect(button).to_be_in_viewport()
-
-
-def test_every_entry_shows_in_full_without_javascript(
-    browser: Browser,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(1, _SHORT, _FULL))
-    context = browser.new_context(java_script_enabled=False)
-    page = context.new_page()
-    sign_in_as_staff(page, live_server)
-
-    page.goto(f"{live_server.url}{_PATH}")
-
-    entry = _entry(page, 0)
-    expect(entry.get_by_text("The long version.")).to_be_visible()
-    expect(entry.get_by_text("The short version.")).to_be_hidden()
-    expect(entry.locator("button[aria-expanded]")).to_be_hidden()
-
-    context.close()
+        expect(button, size).to_be_focused()
+        expect(button, size).to_be_in_viewport()
 
 
 def test_the_stream_works_without_javascript(
-    browser: Browser,
+    page_without_javascript: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    context = browser.new_context(java_script_enabled=False)
-    page = context.new_page()
-    sign_in_as_staff(page, live_server)
+    page = page_without_javascript
+    rows = make_stream_rows(8, _LONG_TEXT)
+    rows[6] = replace(rows[6], text=_SHORT, more=_FULL, details=_DETAILS)
+    _set_rows(monkeypatch, rows)
 
-    page.goto(f"{live_server.url}{_PATH}")
-    _expect_the_box_at_its_end(page)
+    page.goto(_address(live_server))
 
-    page.get_by_role("link", name="Load older").click()
+    _expect_at_end(page, "on opening")
+    entry = _entry(page, 6)
+    expect(entry.locator("[data-entry-full]"), "the full version").to_be_visible()
+    expect(entry.locator("[data-entry-short]"), "the short version").to_be_hidden()
+    expect(_toggle(entry), "a toggle that cannot work").to_be_hidden()
 
-    expect(page).to_have_url(f"{live_server.url}{_PATH}?stream-page=2")
-    expect(page.locator("article[data-entry]")).to_have_count(6)
-    _expect_the_box_at_its_end(page)
+    _expect_disclosed(entry, False, "before a click on the disclosure")
+    _summary(entry).click()
+    _expect_disclosed(entry, True, "after a click on the disclosure")
 
-    context.close()
-
-
-def _open_stream(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    query: str = "",
-) -> None:
-    sign_in_as_staff(page, live_server)
-    page.goto(f"{live_server.url}{_PATH}{query}")
+    _older_link(page).click()
+    expect(page).to_have_url(f"{_address(live_server)}?stream-page=2")
+    expect(_entries(page)).to_have_count(6)
+    _expect_at_end(page, "after loading older entries")
 
 
-def _entries(page: Page) -> Locator:
-    return page.locator("article[data-entry]")
-
-
-def _older_link(page: Page) -> Locator:
-    return page.get_by_role("link", name="Load older")
-
-
-def _offset(entry: Locator) -> float:
-    """How far below the top of the box the entry starts."""
-    return entry.evaluate(
-        """article => article.getBoundingClientRect().top
-            - article.closest("[data-entry-stream-box]").getBoundingClientRect().top"""
+def _expect_older_loaded(page: Page, shown: int, was_oldest: int, added: int) -> None:
+    """`shown` entries show, focus is on the one that was the oldest, and the
+    status line counts the ones `added` before it."""
+    noun = StubEntryStream.noun_singular if added == 1 else StubEntryStream.noun
+    step = f"with {shown} entries showing"
+    expect(_entries(page)).to_have_count(shown)
+    expect(_entry(page, was_oldest), f"{step}: focus").to_be_focused()
+    expect(_status(page), f"{step}: status").to_have_text(
+        re.compile(rf"^{added}\b.*\b{noun}\b")
     )
 
 
-def _distance_from_end(page: Page) -> float:
-    return abs(_box(page).evaluate("box => box.scrollTop"))
-
-
-def test_load_older_keeps_a_reader_at_the_top_in_place(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+def test_loading_older_entries_keeps_the_readers_place(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    _open_stream(page, live_server)
+    """One reader loads page after page, from the end, from part way up and
+    from the top, while entries also arrive, and then goes back."""
+    _set_rows(monkeypatch, make_stream_rows(23, _LONG_TEXT))
+    resize_viewport(page, _DESKTOP)
+    before = f"{stream_url}?came-from=here"
+    page.goto(before)
+    page.goto(stream_url)
+    newest = _entry(page, 22)
 
-    for viewport in QA_VIEWPORTS:
+    # From the end and from part way up. A real click would first scroll the
+    # link, at the top of the box, into view.
+    _older_link(page).dispatch_event("click")
+    _expect_older_loaded(page, 6, was_oldest=20, added=3)
+    _expect_at_end(page, "from the end")
+
+    _scroll_box(page, _AWAY)
+    offset = _offset(newest)
+    _older_link(page).dispatch_event("click")
+    _expect_older_loaded(page, 9, was_oldest=17, added=3)
+    _expect_in_place(page, newest, offset, "from part way up")
+
+    # From the top, at each width.
+    for viewport, oldest in zip(QA_VIEWPORTS, (14, 11, 8), strict=True):
         resize_viewport(page, viewport)
-        page.goto(f"{live_server.url}{_PATH}")
         _older_link(page).scroll_into_view_if_needed()
-        oldest = _entry(page, 5)
-        offset = _offset(oldest)
-
+        was_oldest = _entry(page, oldest)
+        offset = _offset(was_oldest)
         _older_link(page).click()
-
-        expect(_entries(page)).to_have_count(6)
-        assert abs(_offset(oldest) - offset) <= 1, "the reader's entry moved"
-        assert _distance_from_end(page) > 2
+        expect(_entry(page, oldest - 3)).to_be_attached()
+        _expect_in_place(
+            page, was_oldest, offset, f"from the top at {viewport['width']}px"
+        )
         assert_no_horizontal_overflow(page)
 
-
-def test_load_older_keeps_a_reader_part_way_up_in_place(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    _open_stream(page, live_server)
-    _box(page).evaluate("box => { box.scrollTop = -150; }")
-    newest = _entry(page, 7)
+    # Another entry comes in with the older ones, first for a reader away from
+    # the end, who is offered a way there, then for one at the end.
+    _scroll_box(page, _AWAY)
     offset = _offset(newest)
-
-    # A real click would first scroll the link, at the top of the box, into view.
+    _set_rows(monkeypatch, make_stream_rows(24, _LONG_TEXT))
     _older_link(page).dispatch_event("click")
+    expect(_entry(page, 23)).to_be_attached()
+    expect(_new_button(page), "a new entry out of view").to_be_visible()
+    _expect_in_place(page, newest, offset, "with an arrival, away from the end")
 
-    expect(_entries(page)).to_have_count(6)
-    assert abs(_offset(newest) - offset) <= 1, "the reader's entry moved"
-
-
-def test_load_older_keeps_a_reader_at_the_end_there(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    _open_stream(page, live_server)
-
+    _scroll_box(page, 0)
+    expect(_new_button(page), "scrolled to the end").to_be_hidden()
+    _set_rows(monkeypatch, make_stream_rows(25, _LONG_TEXT))
     _older_link(page).dispatch_event("click")
+    expect(_entry(page, 24)).to_be_attached()
+    expect(_new_button(page), "a new entry in view").to_be_hidden()
+    _expect_at_end(page, "with an arrival, at the end")
 
-    expect(_entries(page)).to_have_count(6)
-    _expect_the_box_at_its_end(page)
-    assert _distance_from_end(page) <= 2
-
-
-def test_an_expanded_entry_stays_expanded_after_load_older(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _SHORT, _FULL))
-    _open_stream(page, live_server)
-    entry = _entry(page, 6)
-    entry.get_by_role("button", name="Show more").click()
-
-    _older_link(page).click()
-
-    expect(_entries(page)).to_have_count(6)
-    _expect_expanded(entry, True)
-    _expect_expanded(_entry(page, 3), False)
-    entry.get_by_role("button", name="Show less").click()
-    _expect_expanded(entry, False)
-
-
-@pytest.mark.parametrize(
-    ("rows", "message"),
-    [(8, "3 older stub messages loaded"), (4, "1 older stub message loaded")],
-)
-def test_load_older_moves_focus_and_says_how_many_came(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    rows: int,
-    message: str,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(rows))
-    _open_stream(page, live_server)
-    was_oldest = _entry(page, rows - 3)
-
+    # The last one, by keyboard.
     _older_link(page).focus()
     page.keyboard.press("Enter")
-
-    expect(was_oldest).to_be_focused()
-    expect(page.locator("[data-entry-stream-status]")).to_have_text(message)
-
-
-def test_back_leaves_the_page_after_load_older(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-) -> None:
-    before = f"{live_server.url}{_PATH}?came-from=here"
-    _open_stream(page, live_server, "?came-from=here")
-    page.goto(f"{live_server.url}{_PATH}")
-    _older_link(page).click()
-    expect(page).to_have_url(f"{live_server.url}{_PATH}?stream-page=2")
+    _expect_older_loaded(page, 25, was_oldest=1, added=1)
+    expect(page).to_have_url(re.compile(r"\?stream-page=\d+$"))
 
     page.go_back()
-
-    expect(page).to_have_url(before)
-
-
-def _entry_tops_in_the_box(page: Page) -> list[float]:
-    """How far down the box each entry starts. The package's own toast regions are
-    in the page flow, so a toast moves the box itself down the window."""
-    tops = _box(page).evaluate(
-        """box => Array.from(box.querySelectorAll("article"), entry =>
-            entry.getBoundingClientRect().top - box.getBoundingClientRect().top)"""
-    )
-    return [float(top) for top in tops]
+    expect(page, "loading older entries added history steps").to_have_url(before)
 
 
 def _is_older(request: Request) -> bool:
     return "stream-page" in request.url
 
 
-def test_a_second_click_on_load_older_sends_nothing(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-) -> None:
-    _open_stream(page, live_server)
-    held = HeldRoutes(page, "**/stub-stream**", only=_is_older)
-    link = page.locator("[data-entry-stream-older]")
-    link.click()
-    held.wait_for_count(1)
-    expect(link).to_contain_text("Loading…")
-    expect(link.get_by_text("Load older")).to_be_hidden()
-
-    link.click()
-    # Long enough for a second request to reach the route.
-    page.wait_for_timeout(300)
-
-    assert len(held.held) == 1
-    held.release(0)
-    expect(_entries(page)).to_have_count(6)
+def _entry_tops_in_the_box(page: Page) -> list[float]:
+    """How far down the box each entry starts. The package's own toast regions are
+    in the page flow, so a toast moves the box itself down the window."""
+    return [_offset(entry) for entry in _entries(page).all()]
 
 
 def test_a_failed_load_older_says_so_in_a_toast_until_it_is_retried(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
+    page: Page, stream_url: str
 ) -> None:
     """The message used to be a callout inside the box, pushing the entries down."""
-    _open_stream(page, live_server)
-    page.route("**/stub-stream?stream-page=2", lambda route: route.fulfill(status=500))
+    page.goto(stream_url)
+    older_requests: list[Request] = []
+    page.on(
+        "request",
+        lambda request: older_requests.append(request) if _is_older(request) else None,
+    )
+    pattern = "**/stub-stream?stream-page=2"
     toasts = page.locator("#toast-region-assertive > *")
-    expect(toasts).to_have_count(0)
-    _older_link(page).scroll_into_view_if_needed()
+    link = _older_link(page)
+    link.scroll_into_view_if_needed()
     before = _entry_tops_in_the_box(page)
 
-    _older_link(page).click()
-
-    expect(toasts).to_have_text(["Older stub messages did not load. Try again."])
+    page.route(pattern, lambda route: route.fulfill(status=500))
+    link.click()
+    expect(toasts, "a server error").to_have_count(1)
+    expect(toasts).to_contain_text(StubEntryStream.noun)
     expect(_entries(page)).to_have_count(3)
     assert _entry_tops_in_the_box(page) == before, "the failure moved the entries"
 
     with page.expect_request_finished(_is_older):
-        _older_link(page).click()
-    expect(toasts).to_have_count(1)
+        link.click()
+    expect(toasts, "a second failure replaces the first toast").to_have_count(1)
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
 
-    page.unroute("**/stub-stream?stream-page=2")
+    page.unroute(pattern)
+    page.route(pattern, lambda route: route.abort())
+    # The click takes the toast away, so the one that shows is a new one.
+    link.click()
+    expect(toasts, "a server that cannot be reached").to_have_count(1)
+    page.unroute(pattern)
+
     held = HeldRoutes(page, "**/stub-stream**", only=_is_older)
-    _older_link(page).click()
+    older_requests.clear()
+    link.click()
     held.wait_for_count(1)
-    expect(toasts).to_have_count(0)
-    held.release(0)
+    expect(toasts, "the retry left the toast up").to_have_count(0)
+    expect(link.locator("[data-older-loading]")).to_be_visible()
+    expect(link.locator("[data-older-label]")).to_be_hidden()
+    link.click()
+    held.release_all_and_stop_holding()
     expect(_entries(page)).to_have_count(6)
-
-
-def test_a_load_older_that_cannot_reach_the_server_says_so_in_a_toast(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-) -> None:
-    _open_stream(page, live_server)
-    page.route("**/stub-stream?stream-page=2", lambda route: route.abort())
-
-    _older_link(page).click()
-
-    expect(page.locator("#toast-region-assertive > *")).to_have_text(
-        ["Older stub messages did not load. Try again."]
-    )
+    assert len(older_requests) == 1, "a second click sent another request"
 
 
 def _is_poll(request: Request) -> bool:
@@ -503,38 +633,61 @@ def _is_filter(request: Request) -> bool:
     return "stream-side" in request.url
 
 
-def _expect_the_poll_to_be_over(page: Page) -> None:
-    """The panel's section carries htmx's class while its own request runs."""
-    expect(page.locator("section[data-panel]")).not_to_have_class(
-        re.compile("htmx-request")
-    )
+def _is_event_refresh(request: Request) -> bool:
+    return "x-panel-event-refresh" in request.headers
+
+
+def _refresh(page: Page) -> None:
+    page.evaluate("htmx.trigger(document.body, 'streamChanged')")
+
+
+def _side_button(page: Page) -> Locator:
+    """The toolbar's button for the Side filter."""
+    return page.locator("#stream-table summary:visible", has_text="Side")
 
 
 def _choose_side_a(page: Page) -> None:
-    region = page.locator("#stream-table")
-    region.locator("summary:visible", has_text="Side").first.click()
-    region.locator("a[data-filter-option]:visible").get_by_text(
+    _side_button(page).click()
+    page.locator("#stream-table a[data-filter-option]:visible").get_by_text(
         "Side A", exact=True
     ).click()
 
 
-def test_a_poll_answered_during_load_older_is_not_swapped_in(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.fixture
+def polled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
-    _open_stream(page, live_server)
+    monkeypatch.setattr(StubStreamPanel, "poll_prompt_label", _NEW_LABEL)
+    # An entry's text stands for what can change in place, as a status does.
+    monkeypatch.setattr(
+        StubStreamPanel, "get_poll_row_marker", lambda self, row: row.text
+    )
+
+
+@pytest.fixture
+def refreshed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(StubStreamPanel, "refresh_events", ("streamChanged",))
+
+
+@pytest.mark.usefixtures("polled")
+def test_a_poll_answered_during_load_older_is_not_swapped_in(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page.goto(stream_url)
     polls = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_poll)
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9))
+    _set_rows(monkeypatch, make_stream_rows(9))
     polls.wait_for_count(1)
+    expect(_section(page)).to_have_class(_RUNNING)
+    link = _older_link(page)
+    expect(
+        link.locator("[data-older-loading]"), "a poll shows the link as loading"
+    ).to_be_hidden()
+    expect(link.locator("[data-older-label]")).to_be_visible()
     older = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_older)
-    _older_link(page).click()
+    link.click()
     older.wait_for_count(1)
 
     polls.release(0)
-    _expect_the_poll_to_be_over(page)
+    expect(_section(page), "the poll is over").not_to_have_class(_RUNNING)
     expect(_entries(page)).to_have_count(3)
     polls.open = True
     older.release(0)
@@ -542,23 +695,20 @@ def test_a_poll_answered_during_load_older_is_not_swapped_in(
     expect(_entry(page, 3)).to_be_visible()
 
 
+@pytest.mark.usefixtures("polled")
 def test_a_poll_answered_during_a_filter_change_is_not_swapped_in(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
-    _open_stream(page, live_server)
+    page.goto(stream_url)
     polls = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_poll)
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9))
+    _set_rows(monkeypatch, make_stream_rows(9))
     polls.wait_for_count(1)
     filtered = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_filter)
     _choose_side_a(page)
     filtered.wait_for_count(1)
 
     polls.release(0)
-    _expect_the_poll_to_be_over(page)
+    expect(_section(page), "the poll is over").not_to_have_class(_RUNNING)
     expect(_entry(page, 8)).to_have_count(0)
     polls.open = True
     filtered.release(0)
@@ -567,33 +717,22 @@ def test_a_poll_answered_during_a_filter_change_is_not_swapped_in(
     expect(_entry(page, 7)).to_have_count(0)
 
 
-def _is_event_refresh(request: Request) -> bool:
-    return "x-panel-event-refresh" in request.headers
-
-
+@pytest.mark.usefixtures("refreshed")
 def test_a_refresh_dropped_during_load_older_is_sent_again(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(StubStreamPanel, "refresh_events", ("streamChanged",))
-    _open_stream(page, live_server)
+    page.goto(stream_url)
     older = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_older)
     _older_link(page).click()
     older.wait_for_count(1)
-    # The held answer to "Load older" was rendered before this entry existed.
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9))
-    refreshes = HeldRoutes(
-        page, "**/stub-stream**", fetch=True, only=_is_event_refresh
-    )
-    page.evaluate("htmx.trigger(document.body, 'streamChanged')")
+    # The held answer to the link was rendered before this entry existed.
+    _set_rows(monkeypatch, make_stream_rows(9))
+    refreshes = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_event_refresh)
+    _refresh(page)
     refreshes.wait_for_count(1)
 
     refreshes.release(0)
-    expect(page.locator("section[data-panel]")).not_to_have_class(
-        re.compile("htmx-request")
-    )
+    expect(_section(page), "the refresh is over").not_to_have_class(_RUNNING)
     expect(_entries(page)).to_have_count(3)
     older.release(0)
 
@@ -603,803 +742,205 @@ def test_a_refresh_dropped_during_load_older_is_sent_again(
     expect(_entry(page, 3)).to_be_visible()
 
 
-def test_a_poll_does_not_show_load_older_as_loading(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
-    _open_stream(page, live_server)
-    polls = HeldRoutes(page, "**/stub-stream**", only=_is_poll)
-    polls.wait_for_count(1)
-
-    expect(page.locator("section[data-panel]")).to_have_class(
-        re.compile("htmx-request")
-    )
-    expect(page.get_by_text("Loading…")).to_be_hidden()
-    expect(_older_link(page)).to_be_visible()
-
-
-# Longer than the stream's poll interval in these tests, several times over.
-_POLL_WAIT_MS = 6000
-# Where the box sits for a reader who has scrolled up from its end.
-_AWAY = -150
-_POSITIONS = pytest.mark.parametrize("position", ["end", "away"])
-
-
-def _new_button(page: Page) -> Locator:
-    return page.get_by_role("button", name="New items")
-
-
-def _status(page: Page) -> Locator:
-    return page.locator("[data-entry-stream-status]")
-
-
-def _polling_stream(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    monkeypatch: pytest.MonkeyPatch,
-    rows: list[StubStreamRow],
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", rows)
-    monkeypatch.setattr(StubStreamPanel, "poll_seconds", 1)
-    # An entry's text stands for what can change in place, as a status does.
-    monkeypatch.setattr(
-        StubStreamPanel, "get_poll_row_marker", lambda self, row: row.text
-    )
-    _open_stream(page, live_server)
-
-
-def _refreshing_stream(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    monkeypatch: pytest.MonkeyPatch,
-    rows: list[StubStreamRow],
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", rows)
-    monkeypatch.setattr(StubStreamPanel, "refresh_events", ("streamChanged",))
-    _open_stream(page, live_server)
-
-
-def _refresh(page: Page) -> None:
-    page.evaluate("htmx.trigger(document.body, 'streamChanged')")
-
-
-def _edit(
-    monkeypatch: pytest.MonkeyPatch, rows: list[StubStreamRow], number: int
-) -> None:
-    """Change the text of one entry, adding none."""
-    edited = [
-        replace(row, text="Edited since.") if row.pk == number else row for row in rows
-    ]
-    monkeypatch.setattr(StubStreamPanel, "rows", edited)
-
-
-def _place_reader(page: Page, position: str) -> float:
-    """Leave the reader at the box's end or scroll them away from it, and
-    return where the newest entry then sits in the box."""
-    if position == "away":
-        _box(page).evaluate("(box, to) => { box.scrollTop = to; }", _AWAY)
-    return _offset(_entry(page, 7))
-
-
-def _expect_at_end(page: Page) -> None:
-    page.wait_for_function(
-        """() => Math.abs(
-            document.querySelector("[data-entry-stream-box]").scrollTop
-        ) <= 2"""
-    )
-
-
-def _expect_in_place(page: Page, position: str, offset: float) -> None:
-    """A reader at the end is still there; one away from it has not moved."""
-    if position == "end":
-        _expect_at_end(page)
-    else:
-        assert abs(_offset(_entry(page, 7)) - offset) <= 1, "the reader was moved"
-        assert _distance_from_end(page) > 2
-
-
-@pytest.mark.parametrize(
-    ("position", "shows_button"), [("end", False), ("away", True)]
-)
-def test_a_poll_with_a_new_entry_announces_it_without_moving_the_reader(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    position: str,
-    shows_button: bool,
-) -> None:
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
-    offset = _place_reader(page, position)
-
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
-
-    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
-    expect(_status(page)).to_have_text("New items")
-    expect(_new_button(page)).to_be_visible(visible=shows_button)
-    _expect_in_place(page, position, offset)
-
-
-@_POSITIONS
-def test_a_poll_without_a_new_entry_says_nothing(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    position: str,
-) -> None:
-    rows = make_stream_rows(8, _LONG_TEXT)
-    _polling_stream(page, live_server, monkeypatch, rows)
-    offset = _place_reader(page, position)
-
-    _edit(monkeypatch, rows, 6)
-
-    expect(_entry(page, 6)).to_contain_text("Edited since.", timeout=_POLL_WAIT_MS)
-    # Long enough for an announcement to have been written.
-    page.wait_for_timeout(200)
-    expect(_status(page)).to_have_text("")
-    expect(_new_button(page)).to_be_hidden()
-    _expect_in_place(page, position, offset)
-
-
-@_POSITIONS
-def test_a_refresh_with_a_new_entry_goes_to_the_end(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    position: str,
-) -> None:
-    _refreshing_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
-    _place_reader(page, position)
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
-
-    _refresh(page)
-
-    expect(_entries(page)).to_have_count(4)
-    _expect_at_end(page)
-    expect(_new_button(page)).to_be_hidden()
-
-
-@_POSITIONS
-def test_a_refresh_without_a_new_entry_leaves_the_reader_in_place(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    position: str,
-) -> None:
-    rows = make_stream_rows(8, _LONG_TEXT)
-    _refreshing_stream(page, live_server, monkeypatch, rows)
-    offset = _place_reader(page, position)
-    _edit(monkeypatch, rows, 6)
-
-    _refresh(page)
-
-    expect(_entry(page, 6)).to_contain_text("Edited since.")
-    expect(_new_button(page)).to_be_hidden()
-    _expect_in_place(page, position, offset)
-
-
-@pytest.mark.parametrize(
-    ("position", "shows_button"), [("end", False), ("away", True)]
-)
-def test_load_older_that_brings_a_new_entry_too_does_not_move_the_reader(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    position: str,
-    shows_button: bool,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    _open_stream(page, live_server)
-    offset = _place_reader(page, position)
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
-
-    # A real click would first scroll the link, at the top of the box, into view.
-    _older_link(page).dispatch_event("click")
-
-    expect(_entries(page)).to_have_count(6)
-    expect(_new_button(page)).to_be_visible(visible=shows_button)
-    _expect_in_place(page, position, offset)
-
-
-def _receive_while_away(page: Page, monkeypatch: pytest.MonkeyPatch) -> None:
-    _place_reader(page, "away")
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _LONG_TEXT))
-    expect(_new_button(page)).to_be_visible(timeout=_POLL_WAIT_MS)
-
-
-def test_the_new_entries_button_goes_when_the_reader_scrolls_to_the_end(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
-    _receive_while_away(page, monkeypatch)
-
-    _box(page).evaluate("box => { box.scrollTop = 0; }")
-
-    expect(_new_button(page)).to_be_hidden()
-
-
-def test_the_new_entries_button_takes_the_reader_to_the_end(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.usefixtures("polled")
+def test_polls_announce_new_entries_without_moving_the_reader(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # From the widest down: widening shortens the entries, which can bring the
     # end into view and so put the button away.
-    resize_viewport(page, QA_VIEWPORTS[-1])
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
-    _receive_while_away(page, monkeypatch)
+    resize_viewport(page, _DESKTOP)
+
+    def show(count: int, edited: str) -> None:
+        _edit(monkeypatch, make_stream_rows(count, _LONG_TEXT), 6, edited)
+
+    show(8, "Not edited.")
+    page.goto(stream_url)
+    new_button, status, reading = _new_button(page), _status(page), _entry(page, 7)
+
+    # Entries that change in place are no news, at the end or away from it.
+    show(8, "First edit.")
+    expect(_entry(page, 6)).to_contain_text("First edit.", timeout=_POLL_WAIT_MS)
+    _expect_at_end(page, "after an edit")
+    _scroll_box(page, _AWAY)
+    offset = _offset(reading)
+    show(8, "Second edit.")
+    expect(_entry(page, 6)).to_contain_text("Second edit.", timeout=_POLL_WAIT_MS)
+    _expect_in_place(page, reading, offset, "after an edit")
+    # By the next poll an announcement of the last one would have been written.
+    with page.expect_request(_is_poll):
+        pass
+    expect(status, "an edit was announced").to_have_text("")
+    expect(new_button, "an edit offered new entries").to_be_hidden()
+
+    # A new entry, for a reader away from the end.
+    show(9, "Second edit.")
+    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
+    expect(status).to_have_text(_NEW_LABEL)
+    expect(new_button, "away from the end").to_be_visible()
+    _expect_in_place(page, reading, offset, "after a new entry")
     for viewport in reversed(QA_VIEWPORTS):
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
-
-    assert _new_button(page).evaluate(
+    assert new_button.evaluate(
         "button => getComputedStyle(button.parentElement).backgroundColor"
     ) not in ("rgba(0, 0, 0, 0)", "transparent"), "entries show through the button"
-    _new_button(page).click()
 
-    _expect_at_end(page)
-    expect(_new_button(page)).to_be_hidden()
-    expect(_box(page)).to_be_focused()
-
-
-def test_the_new_entries_button_keeps_focus_through_a_poll(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _LONG_TEXT))
-    _receive_while_away(page, monkeypatch)
-    _new_button(page).focus()
-
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(10, _LONG_TEXT))
-
+    # The button keeps focus when another arrives, then leads to the end.
+    new_button.focus()
+    show(10, "Second edit.")
     expect(_entries(page)).to_have_count(5, timeout=_POLL_WAIT_MS)
-    expect(_new_button(page)).to_be_focused()
+    expect(new_button, "after the next poll").to_be_focused()
+    new_button.click()
+    _expect_at_end(page, "after the button")
+    expect(new_button, "after its click").to_be_hidden()
+    expect(_box(page), "the button's focus went nowhere").to_be_focused()
+
+    # A new entry, for a reader at the end.
+    status.evaluate("status => { status.textContent = ''; }")
+    show(11, "Second edit.")
+    expect(_entries(page)).to_have_count(6, timeout=_POLL_WAIT_MS)
+    expect(status, "at the end").to_have_text(_NEW_LABEL)
+    expect(new_button, "at the end").to_be_hidden()
+    _expect_at_end(page, "after a new entry")
 
 
-def test_an_expanded_entry_stays_expanded_through_a_poll(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.usefixtures("refreshed")
+def test_a_refresh_goes_to_the_end_only_for_a_new_entry(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _SHORT, _FULL))
-    _entry(page, 6).get_by_role("button", name="Show more").click()
+    def rows(count: int) -> list[StubStreamRow]:
+        made = make_stream_rows(count, _LONG_TEXT)
+        made[6] = replace(made[6], text=_SHORT, more=_FULL)
+        return made
 
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _SHORT, _FULL))
+    _set_rows(monkeypatch, rows(8))
+    page.goto(stream_url)
+    reading, expanded = _entry(page, 7), _entry(page, 6)
+    _toggle(expanded).click()
 
-    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
-    _expect_expanded(_entry(page, 6), True)
-    _expect_expanded(_entry(page, 7), False)
-
-
-def test_an_expanded_entry_stays_expanded_through_a_refresh(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rows = make_stream_rows(8, _SHORT, _FULL)
-    _refreshing_stream(page, live_server, monkeypatch, rows)
-    _entry(page, 6).get_by_role("button", name="Show more").click()
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _SHORT, _FULL))
-
+    _scroll_box(page, 0)
+    _edit(monkeypatch, rows(8), 5, "First edit.")
     _refresh(page)
+    expect(_entry(page, 5)).to_contain_text("First edit.")
+    _expect_at_end(page, "an edit, at the end")
 
+    _scroll_box(page, _AWAY)
+    offset = _offset(reading)
+    _edit(monkeypatch, rows(8), 5, "Second edit.")
+    _refresh(page)
+    expect(_entry(page, 5)).to_contain_text("Second edit.")
+    _expect_in_place(page, reading, offset, "an edit, away from the end")
+    expect(_new_button(page), "an edit offered new entries").to_be_hidden()
+
+    _set_rows(monkeypatch, rows(9))
+    _refresh(page)
     expect(_entries(page)).to_have_count(4)
-    _expect_expanded(_entry(page, 6), True)
+    _expect_at_end(page, "a new entry, away from the end")
+    expect(_new_button(page), "the reader is at the new entry").to_be_hidden()
+
+    _set_rows(monkeypatch, rows(10))
+    _refresh(page)
+    expect(_entries(page)).to_have_count(5)
+    _expect_at_end(page, "a new entry, at the end")
+    _expect_expanded(expanded, True, "after four refreshes")
 
 
-def test_focus_on_an_entry_control_survives_a_poll(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.usefixtures("polled")
+def test_what_a_reader_opened_stays_open_through_swaps(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(8, _SHORT, _FULL))
-    button = _entry(page, 6).locator("button[aria-expanded]")
-    button.focus()
-
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(9, _SHORT, _FULL))
-
-    expect(_entries(page)).to_have_count(4, timeout=_POLL_WAIT_MS)
-    expect(button).to_be_focused()
-
-
-def _count_polls(page: Page) -> list[Request]:
-    """The polls sent from here on."""
-    polls: list[Request] = []
-    page.on(
-        "request",
-        lambda request: polls.append(request) if _is_poll(request) else None,
-    )
-    return polls
-
-
-def test_no_poll_is_sent_while_audio_plays(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rows = make_stream_rows(3)
-    rows[2] = replace(rows[2], clip="/stub-clip.wav")
-    page.route("**/stub-clip.wav", serve_silent_clip)
-    _polling_stream(page, live_server, monkeypatch, rows)
-    audio = page.locator("audio")
-    audio.evaluate("audio => audio.play()")
-    page.wait_for_function("() => document.querySelector('audio').currentTime > 0")
-    polls = _count_polls(page)
-
-    # Three ticks of the poller.
-    page.wait_for_timeout(3500)
-
-    assert not polls, "a poll was sent while audio played"
-    with page.expect_request(_is_poll):
-        audio.evaluate("audio => audio.pause()")
-
-
-def test_no_poll_is_sent_while_a_dialog_is_open(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _polling_stream(page, live_server, monkeypatch, make_stream_rows(3))
-    page.evaluate(
-        """() => {
-            const dialog = document.body.appendChild(document.createElement("dialog"));
-            dialog.textContent = "Open";
-            dialog.showModal();
-        }"""
-    )
-    polls = _count_polls(page)
-
-    # Three ticks of the poller.
-    page.wait_for_timeout(3500)
-
-    assert not polls, "a poll was sent while a dialog was open"
-    with page.expect_request(_is_poll):
-        page.keyboard.press("Escape")
-
-
-def _image(route: Route) -> None:
-    route.fulfill(
-        body='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="900"/>',
-        content_type="image/svg+xml",
-    )
-
-
-def test_an_image_that_arrives_late_does_not_move_a_reader(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rows = make_stream_rows(8, _LONG_TEXT)
-    rows[7] = replace(rows[7], image="/stub-image.svg")
-    monkeypatch.setattr(StubStreamPanel, "rows", rows)
-    sign_in_as_staff(page, live_server)
-    held = HeldRoutes(page, "**/stub-image.svg")
-    # The load event waits for the image, which is held.
-    page.goto(f"{live_server.url}{_PATH}", wait_until="domcontentloaded")
-    held.wait_for_count(1)
-    expect(_entries(page)).to_have_count(3)
-    _box(page).evaluate("box => { box.scrollTop = -1200; }")
-    offset = _offset(_entry(page, 6))
-
-    _image(held.held[0][0])
-
-    page.wait_for_function("() => document.querySelector('article img').complete")
-    assert abs(_offset(_entry(page, 6)) - offset) <= 1, "the reader was moved"
-
-
-def _height(locator: Locator) -> float:
-    return locator.evaluate("element => element.getBoundingClientRect().height")
-
-
-def _gap_below_window(locator: Locator) -> float:
-    """How far the element's foot is below the window's, negative when above."""
-    return locator.evaluate(
-        "element => element.getBoundingClientRect().bottom - window.innerHeight"
-    )
-
-
-def test_the_newest_entry_is_on_screen_on_open(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    sign_in_as_staff(page, live_server)
-
-    for viewport in QA_VIEWPORTS:
-        resize_viewport(page, viewport)
-        page.goto(f"{live_server.url}{_PATH}")
-
-        expect(
-            _entry(page, 7), message=f"{viewport}: the newest entry is on screen"
-        ).to_be_in_viewport()
-        try:
-            page.wait_for_function(
-                """() => document.querySelector("[data-entry-stream-box]")
-                    .getBoundingClientRect().bottom <= window.innerHeight + 1"""
-            )
-        except PlaywrightTimeoutError as error:
-            raise AssertionError(
-                f"{viewport}: the box ends below the window"
-            ) from error
-        assert_no_horizontal_overflow(page)
-
-
-def test_a_short_stream_is_only_as_tall_as_its_entries(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(2))
-    _open_stream(page, live_server)
-
-    for viewport in QA_VIEWPORTS:
-        resize_viewport(page, viewport)
-
-        content = _height(_box(page).locator("> div"))
-        assert abs(_height(_box(page)) - content) <= 1, (
-            f"{viewport}: the box is not as tall as its entries"
-        )
-        assert content < 300, f"{viewport}: the two entries are 300px tall or more"
-
-
-def test_a_low_window_keeps_the_box_at_its_minimum_and_scrolls_just_enough(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    page.set_viewport_size({"width": 1920, "height": 500})
-
-    _open_stream(page, live_server)
-
-    page.wait_for_function("window.scrollY > 0")
-    assert abs(_height(_box(page)) - 384) <= 1
-    assert abs(_gap_below_window(_box(page))) <= 1
-
-
-def test_a_reload_from_the_top_of_a_low_window_scrolls_the_box_on_screen(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The browser put the old scroll position back after the stream had scrolled."""
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    _open_stream(page, live_server)
-    page.set_viewport_size({"width": 1920, "height": 500})
-    assert page.evaluate("window.scrollY") == 0
-
-    page.reload()
-    # The browser restores the scroll position around the load event, so only
-    # a position read well after it is the one the reader is left with.
-    page.wait_for_timeout(500)
-
-    assert abs(_gap_below_window(_box(page))) <= 1, "the box ends below the window"
-
-
-def test_a_resize_keeps_the_readers_place(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    _open_stream(page, live_server)
-    _box(page).evaluate("box => { box.scrollTop = -600; }")
-    top_entry = _box(page).evaluate(
-        """box => Array.from(box.querySelectorAll("article")).find(
-            (article) => article.getBoundingClientRect().bottom
-                > box.getBoundingClientRect().top
-        ).id"""
-    )
-    offset = _offset(page.locator(f"#{top_entry}"))
-    height = _height(_box(page))
-
-    page.set_viewport_size({"width": 1920, "height": 800})
-
-    page.wait_for_function(
-        """(height) => document.querySelector("[data-entry-stream-box]")
-            .getBoundingClientRect().height < height""",
-        arg=height,
-    )
-    assert abs(_offset(page.locator(f"#{top_entry}")) - offset) <= 1
-
-
-def _side_summary(page: Page, text: str) -> Locator:
-    """The toolbar's button for the Side filter, as it reads with `text`."""
-    return page.locator("#stream-table summary:visible").filter(
-        has_text=re.compile(rf"^\s*{text}\s*$")
-    )
-
-
-def _scrolled_up_stream(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    monkeypatch: pytest.MonkeyPatch,
-    query: str = "",
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _LONG_TEXT))
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    _open_stream(page, live_server, query)
-    _box(page).evaluate("box => { box.scrollTop = -600; }")
-
-
-def _choose_the_filter(page: Page) -> None:
-    _choose_side_a(page)
-
-
-def _remove_the_filter(page: Page) -> None:
-    page.get_by_role("link", name="Remove Side filter").locator(
-        "visible=true"
-    ).click()
-
-
-def _clear_the_filters(page: Page) -> None:
-    page.get_by_role("link", name="Clear all").locator("visible=true").click()
-
-
-@pytest.mark.parametrize(
-    ("query", "change", "newest", "count"),
-    [
-        ("", _choose_the_filter, 6, "Showing the newest 3 of 4 stub messages"),
-        (
-            "?stream-side=a",
-            _remove_the_filter,
-            7,
-            "Showing the newest 3 of 8 stub messages",
-        ),
-        (
-            "?stream-side=a",
-            _clear_the_filters,
-            7,
-            "Showing the newest 3 of 8 stub messages",
-        ),
-    ],
-    ids=["choose", "remove", "clear"],
-)
-def test_a_filter_change_shows_the_end_and_announces_the_count(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-    query: str,
-    change: Callable[[Page], None],
-    newest: int,
-    count: str,
-) -> None:
-    _scrolled_up_stream(page, live_server, monkeypatch, query)
-
-    change(page)
-
-    expect(page.locator("#scope-announcer")).to_have_text(count)
-    expect(_entry(page, newest)).to_be_in_viewport()
-    assert _distance_from_end(page) <= 2
-
-
-def test_choosing_a_filter_leaves_focus_on_its_button(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _scrolled_up_stream(page, live_server, monkeypatch)
-
-    _choose_side_a(page)
-
-    expect(_side_summary(page, "Side: Side A")).to_be_focused()
-
-
-def test_removing_a_filter_leaves_focus_on_its_button(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _scrolled_up_stream(page, live_server, monkeypatch, "?stream-side=a")
-
-    _remove_the_filter(page)
-
-    expect(_side_summary(page, "Side")).to_be_focused()
-
-
-def test_clearing_the_filters_leaves_focus_on_the_box(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _scrolled_up_stream(page, live_server, monkeypatch, "?stream-side=a")
-
-    _clear_the_filters(page)
-
-    expect(_box(page)).to_be_focused()
-
-
-def test_clearing_the_filters_of_an_emptied_stream_leaves_focus_on_the_region(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _open_stream(page, live_server, "?stream-side=a")
-    monkeypatch.setattr(StubStreamPanel, "rows", [])
-
-    _clear_the_filters(page)
-
-    expect(page.locator("#stream-table")).to_be_focused()
-
-
-@pytest.mark.parametrize(
-    ("query", "choice"),
-    [("", "Side A"), ("?stream-side=a", "Side B")],
-    ids=["first-value", "another-value"],
-)
-def test_a_filter_from_the_phone_sheet_leaves_focus_on_the_filter_button(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    query: str,
-    choice: str,
-) -> None:
-    resize_viewport(page, min(QA_VIEWPORTS, key=lambda viewport: viewport["width"]))
-    _open_stream(page, live_server, query)
-    trigger = page.get_by_role("button", name="Filter", exact=True)
-    trigger.click()
-    sheet = page.get_by_role("dialog", name="Filter")
-
-    sheet.get_by_text(choice, exact=True).click()
-    sheet.get_by_role("button", name="Show results").click()
-
-    expect(page).to_have_url(re.compile("stream-side"))
-    expect(trigger).to_be_focused()
-
-
-def test_a_filter_change_keeps_a_matching_entry_expanded(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", make_stream_rows(8, _SHORT, _FULL))
-    _open_stream(page, live_server)
-    _entry(page, 6).get_by_role("button", name="Show more").click()
-
-    _choose_side_a(page)
-
-    expect(_entry(page, 7)).to_have_count(0)
-    _expect_expanded(_entry(page, 6), True)
-
-
-_DETAILS = "A detail line. " * 30
-
-
-def _detailed_rows(count: int, text: str = "Hello") -> list[StubStreamRow]:
-    """Rows with both a disclosure and a longer version behind "Show more"."""
-    return [
-        replace(row, details=_DETAILS)
-        for row in make_stream_rows(count, text, _FULL)
-    ]
-
-
-def _summary(entry: Locator) -> Locator:
-    return entry.locator("summary")
-
-
-def _expect_open(entry: Locator, is_open: bool) -> None:
-    expect(entry.locator("[data-test-details]")).to_be_visible(visible=is_open)
-
-
-def test_a_disclosure_opens_and_closes_in_place(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", _detailed_rows(8, _SHORT))
-    _open_stream(page, live_server, "?stream-page=2")
-
-    for viewport in QA_VIEWPORTS:
-        size = f"at {viewport['width']}px"
-        resize_viewport(page, viewport)
-        page.reload()
-        # The newest entry sits at the box's end; the other is scrolled away from it.
-        for number in (7, 3):
-            entry = _entry(page, number)
-            summary = _summary(entry)
-            expect(summary).to_have_accessible_name(
-                f"Details message-{number} at 09:0{number}"
-            )
-            entry.scroll_into_view_if_needed()
-            _expect_open(entry, False)
-            top = _top(entry)
-
-            summary.click()
-            _expect_open(entry, True)
-            assert abs(_top(entry) - top) <= 1, f"the entry moved as it opened {size}"
-            _expect_expanded(entry, False)
-            assert_no_horizontal_overflow(page)
-
-            summary.evaluate("summary => summary.focus({ preventScroll: true })")
-            page.keyboard.press("Enter")
-            _expect_open(entry, False)
-            assert abs(_top(entry) - top) <= 1, f"the entry moved as it closed {size}"
-            expect(summary).to_be_focused()
-            expect(summary).not_to_have_css("outline-style", "none")
-
-            page.keyboard.press("Space")
-            _expect_open(entry, True)
-            assert abs(_top(entry) - top) <= 1, f"the entry moved on Space {size}"
-            summary.click()
-            _expect_open(entry, False)
-
-
-def test_an_open_disclosure_stays_open_through_swaps(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _polling_stream(page, live_server, monkeypatch, _detailed_rows(8, _SHORT))
-    entry = _entry(page, 6)
-    _summary(entry).click()
-    _expect_open(entry, True)
+    _set_rows(monkeypatch, _detailed_rows(8))
+    page.goto(stream_url)
+    expanded, disclosed = _entry(page, 6), _entry(page, 5)
+    _toggle(expanded).click()
+    _summary(disclosed).click()
+
+    def expect_both_as_left(step: str) -> None:
+        _expect_expanded(expanded, True, step)
+        _expect_disclosed(expanded, False, step)
+        _expect_disclosed(disclosed, True, step)
+        _expect_expanded(disclosed, False, step)
 
     _older_link(page).click()
-
     expect(_entries(page)).to_have_count(6)
-    _expect_open(entry, True)
-    _expect_expanded(entry, False)
-    _expect_open(_entry(page, 3), False)
+    expect_both_as_left("after loading older entries")
+    _expect_expanded(_entry(page, 3), False, "an older entry")
+    _expect_disclosed(_entry(page, 3), False, "an older entry")
 
-    monkeypatch.setattr(StubStreamPanel, "rows", _detailed_rows(9, _SHORT))
+    _toggle(expanded).focus()
+    _set_rows(monkeypatch, _detailed_rows(9))
+    expect(_entry(page, 8)).to_be_attached(timeout=_POLL_WAIT_MS)
+    expect_both_as_left("after a poll")
+    _expect_expanded(_entry(page, 8), False, "a new entry")
+    _expect_disclosed(_entry(page, 8), False, "a new entry")
+    expect(_toggle(expanded), "a poll took the focus").to_be_focused()
 
-    expect(_entry(page, 8)).to_be_visible(timeout=_POLL_WAIT_MS)
-    _expect_open(entry, True)
-    _expect_open(_entry(page, 8), False)
-    _summary(entry).click()
-    _expect_open(entry, False)
+    _toggle(expanded).click()
+    _expect_expanded(expanded, False, "closed after the swaps")
+    _summary(disclosed).click()
+    _expect_disclosed(disclosed, False, "closed after the swaps")
 
 
-def test_a_disclosure_works_without_javascript(
-    browser: Browser,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    monkeypatch: pytest.MonkeyPatch,
+def _expect_a_new_view(page: Page, newest: int, step: str) -> None:
+    """The stream shows its end, and the count was announced."""
+    expect(_entries(page).last, step).to_have_id(f"stream-table-entry-{newest}")
+    expect(_entry(page, newest), step).to_be_in_viewport()
+    _expect_at_end(page, step)
+    expect(page.locator("#scope-announcer"), step).to_have_text(
+        page.locator("[data-entry-count]").inner_text()
+    )
+
+
+def _filter_from_the_sheet(page: Page, choice: str, parameter: str) -> None:
+    """Add a value from the phone's filter sheet, which gives focus back to the
+    button that opens it."""
+    trigger = page.locator("#stream-table [data-table-sheet-trigger]")
+    trigger.click()
+    sheet = page.locator("dialog#stream-sheet")
+    sheet.get_by_text(choice, exact=True).click()
+    sheet.locator("button[type=submit]").click()
+    expect(page).to_have_url(re.compile(parameter))
+    expect(trigger, f"after {choice} from the sheet").to_be_focused()
+
+
+def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(StubStreamPanel, "rows", _detailed_rows(1, _SHORT))
-    context = browser.new_context(java_script_enabled=False)
-    page = context.new_page()
-    sign_in_as_staff(page, live_server)
-    page.goto(f"{live_server.url}{_PATH}")
-    entry = _entry(page, 0)
-    _expect_open(entry, False)
+    rows = make_stream_rows(8, _LONG_TEXT)
+    rows[6] = replace(rows[6], more=_FULL)
+    _set_rows(monkeypatch, rows)
+    resize_viewport(page, _DESKTOP)
+    page.goto(stream_url)
+    _toggle(_entry(page, 6)).click()
+    clear = page.locator("#stream-table [data-clear-filters]:visible")
 
-    _summary(entry).click()
+    _scroll_box(page, -600)
+    _choose_side_a(page)
+    _expect_a_new_view(page, 6, "a filter chosen")
+    expect(_side_button(page)).to_contain_text("Side A")
+    expect(_side_button(page), "a filter chosen").to_be_focused()
+    _expect_expanded(_entry(page, 6), True, "an entry that still matches")
 
-    _expect_open(entry, True)
-    context.close()
+    _scroll_box(page, -600)
+    _side_button(page).locator("a").click()
+    _expect_a_new_view(page, 7, "the filter removed")
+    expect(_side_button(page)).not_to_contain_text("Side A")
+    expect(_side_button(page), "the filter removed").to_be_focused()
+
+    _choose_side_a(page)
+    _expect_a_new_view(page, 6, "the filter chosen again")
+    _scroll_box(page, -600)
+    clear.click()
+    _expect_a_new_view(page, 7, "the filters cleared")
+    expect(_box(page), "the filters cleared").to_be_focused()
+
+    resize_viewport(page, _PHONE)
+    _filter_from_the_sheet(page, "Side A", "stream-side=a")
+    _filter_from_the_sheet(page, "Side B", "stream-side=b")
+
+    # Nothing is left to show by the time the filters are cleared.
+    resize_viewport(page, _DESKTOP)
+    _set_rows(monkeypatch, [])
+    clear.click()
+    expect(_entries(page)).to_have_count(0)
+    expect(page.locator("#stream-table"), "the stream emptied").to_be_focused()
