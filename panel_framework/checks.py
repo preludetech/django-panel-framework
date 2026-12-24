@@ -27,7 +27,12 @@ from panel_framework.panels import (
     EntryStreamPanel,
     Panel,
 )
-from panel_framework.tables import DataTable, filter_key_message, is_valid_filter_key
+from panel_framework.tables import (
+    DataTable,
+    filter_key_hint,
+    filter_key_message,
+    is_valid_filter_key,
+)
 
 # Deferred: views.py imports panels.py and tables.py, not this module, so
 # importing it here carries no cycle.
@@ -483,8 +488,7 @@ def filter_key_errors(cls: type) -> list[CheckMessage]:
                 filter_key_message(
                     f"{cls.__name__}'s {data_table.__name__}", table_filter.key
                 ),
-                hint="Use a filter key of lowercase letters, digits and "
-                "underscores, other than q, sort, page or export.",
+                hint=filter_key_hint(),
                 id="panel_framework.E007",
                 obj=cls,
             )

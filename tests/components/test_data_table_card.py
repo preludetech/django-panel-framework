@@ -29,6 +29,8 @@ class _Row:
     parent_ids: tuple[str, ...] = ()
     child_row_ids: tuple[str, ...] = ()
     row_template_name: str | None = None
+    is_group: bool = False
+    is_open: bool = True
 
 
 def _row(has_row_detail: bool = False) -> _Row:
@@ -49,6 +51,7 @@ def _child_row(
         depth=depth,
         parent_ids=parent_ids,
         child_row_ids=child_row_ids,
+        is_group=bool(child_row_ids),
     )
 
 

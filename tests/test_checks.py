@@ -284,12 +284,13 @@ def test_same_key_in_separate_trees_is_allowed() -> None:
     assert errors == []
 
 
-def test_reserved_filter_key_raises_e007() -> None:
+@pytest.mark.parametrize("key", ["page", "children", "all"])
+def test_reserved_filter_key_raises_e007(key: str) -> None:
     # Arrange
     class ReservedFilterDataTable(StubDataTable):
         @staticmethod
         def get_filters() -> list[TableFilter]:
-            return [BooleanFilter("page", "Page", lookup="is_active")]
+            return [BooleanFilter(key, "Reserved", lookup="is_active")]
 
     class ReservedFilterTablePanel(DataTablePanel):
         data_table = ReservedFilterDataTable

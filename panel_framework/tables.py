@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import itertools
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -35,7 +36,7 @@ __all__ = [
 FILTER_SEARCH_THRESHOLD = 8
 
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
-_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export"}
+_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export", "children", "all"}
 
 
 def is_valid_filter_key(key: str) -> bool:
@@ -52,6 +53,20 @@ def filter_key_message(owner: str, key: str) -> str:
         f"'{_TABLE_KEY_PATTERN.pattern}' and must not be one of "
         f"{', '.join(sorted(_RESERVED_FILTER_KEYS))}."
     )
+
+
+def filter_key_hint() -> str:
+    """What a filter key may be, for the check that reports a bad one."""
+    return (
+        "Use a filter key of lowercase letters, digits and underscores, other "
+        f"than {', '.join(sorted(_RESERVED_FILTER_KEYS))}."
+    )
+
+
+def group_digest(group_key: str) -> str:
+    """The form a group key takes in a URL and in an HTML id: 16 hex
+    characters, whatever the key holds."""
+    return hashlib.blake2s(group_key.encode(), digest_size=8).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -349,6 +364,18 @@ class DataTable:
     #: row shows. Only meaningful with `has_child_rows`.
     child_rows_collapsed: bool = False
 
+    #: A group's rows are left out of the page and fetched when the group is
+    #: opened. It needs `has_child_rows`, `child_rows_collapsed` and
+    #: `get_group_key`.
+    child_rows_on_open: bool = False
+
+    @staticmethod
+    def get_group_key(row: object) -> str:
+        """A string naming one group row of this table, the same on every
+        request while the rows that put it there exist. Only consulted when
+        `child_rows_on_open` is set."""
+        raise NotImplementedError
+
     @staticmethod
     def get_child_rows(row: object) -> Sequence[object]:
         """This row's child rows, in display order. Only consulted when
@@ -597,12 +624,14 @@ class DataTable:
         page_url: str,
         region_id: str,
         page_obj: Page | None = None,
+        open_groups: frozenset[str] | None = frozenset(),
     ) -> dict[str, object]:
         """Everything the table's region template needs to render one page.
 
         `page_obj` is the page already fetched from `queryset` for `query`,
         for a caller that needs the same page elsewhere; it is fetched when
-        not given."""
+        not given. `open_groups` holds the digests of the groups a
+        `child_rows_on_open` table renders the rows of; None opens them all."""
         columns = cls.get_request_columns(request)
         if page_obj is None:
             page_obj = cls.get_rows(request, queryset, query)
@@ -677,16 +706,34 @@ class DataTable:
         # so both stay in place.
         reset_changes = query.clear_filters_changes(filter_keys)
 
+        if cls.child_rows_on_open and not (
+            cls.has_child_rows and cls.child_rows_collapsed
+        ):
+            raise ImproperlyConfigured(
+                f"{cls.__name__} sets `child_rows_on_open`, which needs "
+                "`has_child_rows` and `child_rows_collapsed`."
+            )
         if cls.has_child_rows and cls.row_detail_template_name:
             raise ImproperlyConfigured(
                 f"{cls.__name__} sets `has_child_rows` and a row detail, which "
                 "both claim the first cell of a row."
             )
-        rows = (
-            list(_flatten_child_rows(cls, page_obj, region_id, itertools.count(1)))
-            if cls.has_child_rows
-            else [_row_dict(cls, row) for row in page_obj]
-        )
+        if cls.child_rows_on_open:
+            rows = list(
+                _open_child_rows(
+                    cls,
+                    page_obj,
+                    region_id,
+                    open_groups,
+                    id_prefix=f"{region_id}-row",
+                )
+            )
+        elif cls.has_child_rows:
+            rows = list(
+                _flatten_child_rows(cls, page_obj, region_id, itertools.count(1))
+            )
+        else:
+            rows = [_row_dict(cls, row) for row in page_obj]
         return {
             "columns": columns,
             "header_columns": header_columns,
@@ -720,6 +767,7 @@ class DataTable:
             "row_detail_template_name": cls.row_detail_template_name,
             "has_child_rows": cls.has_child_rows,
             "child_rows_collapsed": cls.child_rows_collapsed,
+            "child_rows_on_open": cls.child_rows_on_open,
             "compact": cls.compact,
             "align_top": cls.align_top,
             "leading_columns": leading_columns,
@@ -769,6 +817,9 @@ def _row_dict(table: type[DataTable], row: object) -> dict[str, object]:
         "depth": 0,
         "parent_ids": (),
         "child_row_ids": [],
+        "group_key": "",
+        "is_group": False,
+        "is_open": True,
     }
 
 
@@ -797,6 +848,7 @@ def _flatten_child_rows(
             "row_id": row_id,
             "depth": len(parent_ids),
             "parent_ids": parent_ids,
+            "is_group": bool(children),
             # Direct children only: a grandchild names this row among its parents.
             "child_row_ids": [
                 child["row_id"]
@@ -805,6 +857,105 @@ def _flatten_child_rows(
             ],
         }
         yield from children
+
+
+def _group_row_id(region_id: str, digest: str) -> str:
+    return f"{region_id}-group-{digest}"
+
+
+def _open_child_rows(
+    table: type[DataTable],
+    rows: Iterable[object],
+    region_id: str,
+    open_groups: frozenset[str] | None,
+    *,
+    id_prefix: str,
+    parent_ids: tuple[str, ...] = (),
+) -> Iterator[dict[str, object]]:
+    """Each row's dict, followed by those of its descendants that are on show.
+
+    A row in a closed group gets no dict, so nothing of it is rendered. A
+    group's id comes from its key, so it is the same in every response."""
+    for position, row in enumerate(rows, start=1):
+        children = table.get_child_rows(row)
+        digest = group_digest(table.get_group_key(row)) if children else ""
+        is_open = bool(children) and (open_groups is None or digest in open_groups)
+        row_id = (
+            _group_row_id(region_id, digest) if digest else f"{id_prefix}-{position}"
+        )
+        below = (
+            list(
+                _open_child_rows(
+                    table,
+                    children,
+                    region_id,
+                    open_groups,
+                    id_prefix=row_id,
+                    parent_ids=(*parent_ids, row_id),
+                )
+            )
+            if is_open
+            else []
+        )
+        yield {
+            **_row_dict(table, row),
+            "row_id": row_id,
+            "group_key": digest,
+            "is_group": bool(children),
+            "is_open": is_open,
+            "depth": len(parent_ids),
+            "parent_ids": parent_ids,
+            "child_row_ids": [
+                child["row_id"]
+                for child in below
+                if child["depth"] == len(parent_ids) + 1
+            ],
+        }
+        yield from below
+
+
+def group_child_rows(
+    table: type[DataTable],
+    rows: Iterable[object],
+    digest: str,
+    region_id: str,
+    open_groups: frozenset[str] | None,
+    *,
+    parent_ids: tuple[str, ...] = (),
+) -> list[dict[str, object]] | None:
+    """The row dicts under the group whose key has `digest`, at their real
+    depth, or None when no group in `rows` or under them has it.
+
+    The group is found among the rows given, never looked up by its key."""
+    for row in rows:
+        children = table.get_child_rows(row)
+        if not children:
+            continue
+        row_digest = group_digest(table.get_group_key(row))
+        row_id = _group_row_id(region_id, row_digest)
+        below_ids = (*parent_ids, row_id)
+        if row_digest == digest:
+            return list(
+                _open_child_rows(
+                    table,
+                    children,
+                    region_id,
+                    open_groups,
+                    id_prefix=row_id,
+                    parent_ids=below_ids,
+                )
+            )
+        found = group_child_rows(
+            table,
+            children,
+            digest,
+            region_id,
+            open_groups,
+            parent_ids=below_ids,
+        )
+        if found is not None:
+            return found
+    return None
 
 
 def _toolbar_entry(

@@ -984,6 +984,120 @@ class StubNarrowGroupsTablePanel(DataTablePanel):
         return STUB_CHILD_ROWS
 
 
+def _on_open_group(name: str, *children: StubSequenceRow) -> StubSequenceRow:
+    return StubSequenceRow(name=name, kind="a", children=children)
+
+
+def _on_open_leaf(name: str) -> StubSequenceRow:
+    return StubSequenceRow(name=name, kind="a")
+
+
+#: Six top-level groups and a top-level leaf. "beta" holds a nested group and
+#: "empty" holds only a note.
+STUB_ON_OPEN_ROWS: list[StubSequenceRow] = [
+    _on_open_group("alpha", _on_open_leaf("alpha-one"), _on_open_leaf("alpha-two")),
+    _on_open_group(
+        "beta",
+        _on_open_group("beta-inner", _on_open_leaf("beta-inner-one")),
+        _on_open_leaf("beta-leaf"),
+    ),
+    _on_open_group("empty", StubSequenceRow(name="nothing here", kind="note")),
+    _on_open_group("delta", _on_open_leaf("delta-one")),
+    _on_open_group("epsilon", _on_open_leaf("epsilon-one")),
+    _on_open_group("zeta", _on_open_leaf("zeta-one")),
+    _on_open_leaf("top-leaf"),
+]
+
+
+class StubOnOpenDataTable(StubCollapsedChildRowsDataTable):
+    """A child-rows table that fetches a group's rows when it is opened."""
+
+    child_rows_on_open = True
+    cards_when_narrow = True
+    page_size = 20
+
+    @staticmethod
+    def get_group_key(row: object) -> str:
+        return cast(StubSequenceRow, row).name
+
+
+class StubOnOpenTablePanel(DataTablePanel):
+    title = "Rows on open"
+    data_table = StubOnOpenDataTable
+    table_key = "onopen"
+    # Gives the section an `hx-target` that a chevron would inherit.
+    refresh_events = ("stubOnOpenChanged",)
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return STUB_ON_OPEN_ROWS
+
+
+class StubRefusedOnOpenTablePanel(StubOnOpenTablePanel):
+    table_key = "refusedonopen"
+
+    def has_permission(self, request: HttpRequest) -> bool:
+        return False
+
+
+class StubOnOpenQueryDataTable(DataTable):
+    """An opted-in table over StubModel: each stub's children are under it,
+    and each child's grandchildren under that."""
+
+    has_child_rows = True
+    child_rows_collapsed = True
+    child_rows_on_open = True
+    page_size = 3
+
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return (
+            _stub_model()
+            .objects.prefetch_related("stubchild_set__stubgrandchild_set")
+            .order_by("pk")
+        )
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                template_name="panel_framework/test_on_open_cell.html",
+                sortable=True,
+                sort_field="name",
+                card="primary",
+            ),
+            Column(
+                header="Actions",
+                template_name="panel_framework/test_rename_cell.html",
+                card="secondary",
+            ),
+        ]
+
+    @staticmethod
+    def get_filters() -> list[TableFilter]:
+        return [BooleanFilter("active", "Active", lookup="is_active")]
+
+    @staticmethod
+    def get_child_rows(row: object) -> Sequence[object]:
+        for relation in ("stubchild_set", "stubgrandchild_set"):
+            if hasattr(row, relation):
+                return list(getattr(row, relation).all())
+        return ()
+
+    @staticmethod
+    def get_group_key(row: object) -> str:
+        return f"{type(row).__name__}-{cast(Model, row).pk}"
+
+
+class StubOnOpenQueryTablePanel(DataTablePanel):
+    title = "Stored rows on open"
+    data_table = StubOnOpenQueryDataTable
+    table_key = "onopenquery"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubRenameAction()]
+
+
 class StubNarrowSelectDataTable(StubDataTable):
     """A selectable table that swaps to cards on the width of its own container,
     with a button on its active rows only."""
@@ -1575,6 +1689,9 @@ class StubTabSet(TabSet):
         "childrows": StubChildRowsTablePanel,
         "compact": StubCompactTablePanel,
         "narrowgroups": StubNarrowGroupsTablePanel,
+        "onopen": StubOnOpenTablePanel,
+        "onopenquery": StubOnOpenQueryTablePanel,
+        "refusedonopen": StubRefusedOnOpenTablePanel,
         "narrowselect": StubNarrowSelectTablePanel,
         "people": StubPersonTablePanel,
         "upload": StubUploadPanel,

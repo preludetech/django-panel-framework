@@ -731,6 +731,8 @@ def test_a_hidden_tab_has_no_link(mock_site_context: Site) -> None:
         "Compact",
         "Narrow groups",
         "Narrow select",
+        "Rows on open",
+        "Stored rows on open",
         "Upload",
         "Pick",
         "Count",

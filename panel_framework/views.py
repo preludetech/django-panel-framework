@@ -1567,7 +1567,9 @@ def _main_for(
     )
 
 
-def _merge_current_url_state(request: HttpRequest, panel: DataTablePanel) -> None:
+def _merge_current_url_state(
+    request: HttpRequest, panel: DataTablePanel, *, keep_own_state: bool
+) -> None:
     """Replace the request's sibling-table state with the browser's live state.
 
     A table's links are rendered once, so after a sibling table on the same
@@ -1577,17 +1579,16 @@ def _merge_current_url_state(request: HttpRequest, panel: DataTablePanel) -> Non
     this table's own parameters from the request. Only the header's path and
     query are read, never its host.
 
-    An event refresh (marked by the X-Panel-Event-Refresh header) has no
-    query of its own and must keep the table's state, so its own parameters
-    come from the address bar too. A link whose query is empty carries no
-    marker and still resets the table.
+    With `keep_own_state` the table's own parameters come from the address
+    bar too. An event refresh and a children request have no query of their
+    own and must keep the table's state. A link whose query is empty asks for
+    neither and still resets the table.
     """
     current = urlsplit(request.headers.get("HX-Current-URL", ""))
     if current.path != panel.ctx.page_url:
         return
     prefix = f"{panel.table_key}-"
     merged = QueryDict(mutable=True)
-    keep_own_state = request.headers.get("X-Panel-Event-Refresh") == "true"
     for name, values in QueryDict(current.query).lists():
         if keep_own_state or not name.startswith(prefix):
             merged.setlist(name, values)
@@ -1750,6 +1751,27 @@ def _export_response(
     return response
 
 
+def _children_response(request: HttpRequest, panel: DataTablePanel) -> HttpResponse:
+    """The rows under one group of a `child_rows_on_open` table, for both its
+    layouts, under the search, filters, sort and page in the address bar.
+
+    Reached by the same checks as the CSV export."""
+    if not panel.data_table.child_rows_on_open:
+        raise Http404("This table does not fetch child rows")
+    param = f"{panel.table_key}-children"
+    digest = request.GET[param]
+    _merge_current_url_state(request, panel, keep_own_state=True)
+    # Dropped so that no link in a fetched row carries it.
+    query = request.GET.copy()
+    del query[param]
+    request.GET = query
+    request.META["QUERY_STRING"] = query.urlencode()
+    context = panel.get_group_context(digest)
+    if context is None:
+        raise Http404("No such group")
+    return render(request, "panel_framework/child_rows_response.html", context)
+
+
 def _respond(
     request: HttpRequest,
     resolved: _Resolved | None,
@@ -1763,12 +1785,14 @@ def _respond(
     target they name; an unrecognised target gets the navigation bundle, never
     a bare fragment. An instance page's header, targeted on its own, gets
     just the header. Before any of that, a table panel's export flag gets a
-    streamed CSV instead.
+    streamed CSV instead, and its children parameter one group's rows.
     """
     if resolved is not None and isinstance(resolved.panel, DataTablePanel):
         table_panel = resolved.panel
         if f"{table_panel.table_key}-export" in request.GET:
             return _export_response(request, table_panel)
+        if f"{table_panel.table_key}-children" in request.GET:
+            return _children_response(request, table_panel)
 
     is_htmx = request.headers.get("HX-Request") == "true"
     is_restore = request.headers.get("HX-History-Restore-Request") == "true"
@@ -1802,7 +1826,11 @@ def _respond(
         )
     if hx_target == panel.region_id:
         if isinstance(panel, DataTablePanel):
-            _merge_current_url_state(request, panel)
+            _merge_current_url_state(
+                request,
+                panel,
+                keep_own_state=request.headers.get("X-Panel-Event-Refresh") == "true",
+            )
         poll_response = _poll_response(request, panel)
         if poll_response is not None:
             return poll_response

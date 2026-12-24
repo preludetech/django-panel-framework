@@ -45,7 +45,7 @@ from panel_framework.field_display import (
     lookup_field,
 )
 from panel_framework.row_keys import row_key_of
-from panel_framework.tables import DataTable, EntryStream, TableQuery
+from panel_framework.tables import DataTable, EntryStream, TableQuery, group_child_rows
 
 __all__ = [
     "OLDEST_ENTRY_HEADER",
@@ -774,6 +774,20 @@ class DataTablePanel(Panel):
                 "the table, so it would never show the saved order."
             )
         return action
+
+    def get_group_context(self, digest: str) -> dict[str, object] | None:
+        """The context for the rows under one group on this request's page,
+        or None when the page has no group with that key digest."""
+        rows = group_child_rows(
+            self.data_table,
+            self._page_obj,
+            digest,
+            self.region_id,
+            open_groups=frozenset(),
+        )
+        if rows is None:
+            return None
+        return {**self.get_context_data(), "rows": rows}
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()

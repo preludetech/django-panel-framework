@@ -1,0 +1,18 @@
+{% comment %}
+What the childRows component shows while a group's rows are fetched: the live
+region that announces it, and the loading row of each layout, which the
+component clones under the group row. It sets the clone's data-parents and
+depth indent. Context: table_colspan.
+{% endcomment %}
+<span role="status" class="sr-only" x-text="announcement"></span>
+<template data-child-rows-status="table">
+    <tr data-child-rows-loading class="hover:bg-transparent" x-show="shown">
+        <td colspan="{{ table_colspan }}" class="text-muted"><div class="ps-10">Loading rows…</div></td>
+    </tr>
+</template>
+<template data-child-rows-status="cards">
+    <li data-child-rows-loading class="flex gap-3 px-4 py-4 sm:px-6" x-show="shown">
+        <span class="w-6 shrink-0"></span>
+        <div class="min-w-0 flex-1 py-1 text-muted">Loading rows…</div>
+    </li>
+</template>

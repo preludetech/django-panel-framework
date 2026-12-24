@@ -5,8 +5,9 @@ every row id, "-card" in the card list so its ids never collide with the
 table's) and size_class (the button's size and margins).
 {% endcomment %}<button type="button"
         class="group {{ size_class }} inline-flex shrink-0 items-center justify-center rounded-full text-muted hover:text-on-surface aria-expanded:text-primary"
-        aria-expanded="true"
-        aria-controls="{% for child_id in row.child_row_ids %}{{ child_id }}{{ suffix }}{% if not forloop.last %} {% endif %}{% endfor %}"
+        aria-expanded="{% if row.is_open %}true{% else %}false{% endif %}"{% if row.child_row_ids %}
+        aria-controls="{% for child_id in row.child_row_ids %}{{ child_id }}{{ suffix }}{% if not forloop.last %} {% endif %}{% endfor %}"{% endif %}{% if row.group_key %}
+        data-group-key="{{ row.group_key }}"{% endif %}
         aria-label="{{ row.label }}"
         data-row="{{ row.row_id }}"
         x-bind:aria-expanded="expandedAttr"

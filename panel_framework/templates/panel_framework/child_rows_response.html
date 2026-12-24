@@ -1,0 +1,21 @@
+{% comment %}
+The rows under one group, for the table and for the cards. The childRows
+component moves them into the page, so they sit in inert templates, which also
+keep a <tr> valid outside a table.
+{% endcomment %}
+<template data-child-rows="table">
+    {% for row in rows %}
+        {% include "panel_framework/partials/table_row.html" %}
+    {% endfor %}
+</template>
+<template data-child-rows="cards">
+    {% for row in rows %}
+        <c-data-table-card :row="row"
+                           :primary_column="primary_column"
+                           :secondary_columns="secondary_columns"
+                           :action_columns="action_columns"
+                           :card_template_name="card_template_name"
+                           :has_child_rows="has_child_rows"
+                           region_id="{{ region_id }}" />
+    {% endfor %}
+</template>

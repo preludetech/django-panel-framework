@@ -3229,10 +3229,27 @@ document.addEventListener("alpine:init", () => {
     // passes no arguments, which is why the ids travel in data attributes.
     // No x-transition: a table row's display cannot animate, and the cards
     // behave as the rows do.
+    //
+    // With data-child-rows-on-open the page holds no rows for a closed group.
+    // Opening one shows a loading row, fetches the rows from data-children-url
+    // and puts them in both layouts. The server renders each group's state, so
+    // the toggles' aria-expanded is where this one starts.
     Alpine.data("childRows", () => ({
         collapsed: {},
+        announcement: "",
         _regionId: "",
+        _root: null,
+        _childrenUrl: "",
         init() {
+            this._root = this.$el;
+            this._childrenUrl = this.$el.dataset.childrenUrl || "";
+            if (this._childrenUrl) {
+                this.readGroups(this.$el);
+                this.$el.addEventListener("htmx:afterRequest", (event) =>
+                    this.onChildRows(event),
+                );
+                return;
+            }
             const region = this.$el.closest("[data-table-region]");
             this._regionId = region ? region.id : "";
             const rowIds = new Set(
@@ -3255,12 +3272,92 @@ document.addEventListener("alpine:init", () => {
             }
         },
         toggle(event) {
-            const rowId = event.currentTarget.dataset.row;
+            const button = event.currentTarget;
+            const rowId = button.dataset.row;
             this.collapsed[rowId] = !this.collapsed[rowId];
+            if (this._childrenUrl) {
+                if (!this.collapsed[rowId]) this.fetchRows(button);
+                return;
+            }
             if (!this._regionId) return;
             const remembered = childRowsMemory[this._regionId] || {};
             remembered[rowId] = this.collapsed[rowId];
             childRowsMemory[this._regionId] = remembered;
+        },
+        readGroups(container) {
+            for (const toggle of container.querySelectorAll("[data-row]")) {
+                this.collapsed[toggle.dataset.row] =
+                    toggle.getAttribute("aria-expanded") === "false";
+            }
+        },
+        // A group that is loading or loaded has rows naming it, and is not
+        // fetched again.
+        fetchRows(button) {
+            const rowId = button.dataset.row;
+            if (this._root.querySelector(`[data-parents~="${rowId}"]`)) return;
+            this.showLoadingRows(rowId);
+            // The target is named so that the button does not inherit the
+            // panel's own, which is the whole region.
+            htmx
+                .ajax("GET", this._childrenUrl + button.dataset.groupKey, {
+                    source: button,
+                    target: button,
+                    swap: "none",
+                })
+                // A request that gets no answer rejects; htmx:afterRequest
+                // still fires for it.
+                .catch(() => {});
+        },
+        showLoadingRows(rowId) {
+            for (const [layout, suffix] of [["table", ""], ["cards", "-card"]]) {
+                const group = this._root.querySelector(`[id="${rowId}${suffix}"]`);
+                const template = this._root.querySelector(
+                    `template[data-child-rows-status="${layout}"]`,
+                );
+                const row = template.content.firstElementChild.cloneNode(true);
+                const parents = (group.dataset.parents || "").split(" ").filter(Boolean);
+                parents.push(rowId);
+                row.dataset.parents = parents.join(" ");
+                // The depth indents of panel_framework/partials/row_indent.html.
+                const indent = ["ps-8", "ps-12", "ps-16"][Math.min(parents.length, 3) - 1];
+                (row.querySelector("td") || row).classList.add(indent);
+                group.after(row);
+                this.announcement = row.textContent.trim();
+            }
+        },
+        onChildRows(event) {
+            const { elt: button, xhr, successful } = event.detail;
+            // A swapped region is detached from the page, and its late answers
+            // change nothing.
+            if (!successful || !button.matches("[data-group-key]")) return;
+            if (!this._root.isConnected) return;
+            const answer = new DOMParser().parseFromString(xhr.responseText, "text/html");
+            const [table, cards] = ["table", "cards"].map((layout) =>
+                answer.querySelector(`template[data-child-rows="${layout}"]`),
+            );
+            // A page answered with 200, such as a login page, has neither.
+            if (!table || !cards) return;
+            const rowId = button.dataset.row;
+            // Read before the rows are inserted, so a nested group's toggle is
+            // closed from its first paint.
+            this.readGroups(table.content);
+            const childIds = Array.from(table.content.children)
+                .filter((row) => (row.dataset.parents || "").split(" ").at(-1) === rowId)
+                .map((row) => row.id);
+            // The table's loading row comes first in the document.
+            const loading = this._root.querySelectorAll(
+                `[data-child-rows-loading][data-parents$="${rowId}"]`,
+            );
+            [table, cards].forEach((template, index) => {
+                const rows = Array.from(document.importNode(template.content, true).children);
+                loading[index].replaceWith(...rows);
+                for (const row of rows) htmx.process(row);
+            });
+            for (const toggle of this._root.querySelectorAll(`[data-row="${rowId}"]`)) {
+                const suffix = toggle.closest("li") ? "-card" : "";
+                toggle.setAttribute("aria-controls", childIds.map((id) => id + suffix).join(" "));
+            }
+            this.announcement = "";
         },
         expandedAttr() {
             return this.collapsed[this.$el.dataset.row] ? "false" : "true";
