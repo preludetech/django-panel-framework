@@ -104,6 +104,60 @@ def _child_cards_step_in_by_depth(page: Page) -> None:
     resize_viewport(page, QA_VIEWPORTS[2])
 
 
+def _text_start(element: Locator) -> float:
+    """Where an element's text starts across the page, past any padding."""
+    return element.evaluate(
+        """element => {
+            const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            let node = nodes.nextNode();
+            while (!node.textContent.trim()) node = nodes.nextNode();
+            const range = document.createRange();
+            range.setStart(node, node.textContent.search(/\\S/));
+            range.setEnd(node, node.length);
+            return range.getClientRects()[0].x;
+        }"""
+    )
+
+
+def _status_rows_line_up_with_child_rows(
+    page: Page, live_server_url: str, stub: StubModel, tab: str
+) -> None:
+    """A group's loading and error messages start where its child rows' text
+    does, one step in from the group's own, at each depth."""
+    page.goto(f"{live_server_url}{_FRAMEWORK_PATH}/stubs/{stub.pk}/__tabs/{tab}")
+    table = page.locator(f"#{tab}-table table")
+    requests = re.compile(f"{tab}-children=")
+    for group, child_name in (("beta", "beta-leaf"), ("beta-inner", "beta-inner-one")):
+        toggle = table.get_by_role("button", name=group, exact=True)
+        row = table.locator(f"[id='{toggle.get_attribute('data-row')}']")
+        title = row.get_by_role("cell").filter(
+            has=page.get_by_role("button", name=group, exact=True)
+        )
+
+        # The columns take their widths from what the table holds, so each
+        # position is read against the group's title at the same moment.
+        def step_in(element: Locator, title: Locator = title) -> float:
+            expect(element).to_be_visible()
+            return _text_start(element) - _text_start(title)
+
+        page.route(requests, lambda route: route.fulfill(status=500), times=1)
+        toggle.click()
+        error = table.locator("[data-child-rows-error]")
+        error_step = step_in(error.locator("[data-child-rows-message]"))
+
+        held = HeldRoutes(page, requests)
+        error.get_by_role("button").click()
+        held.wait_for_count(1)
+        loading = table.locator("[data-child-rows-loading] [data-child-rows-message]")
+        loading_step = step_in(loading)
+        held.release_all_and_stop_holding()
+
+        child_step = step_in(table.get_by_text(child_name, exact=True))
+        assert [error_step, loading_step, child_step] == pytest.approx(
+            [16, 16, 16], abs=1
+        ), f"rows under {group} are out of line in the {tab} table"
+
+
 def _a_server_error_is_retried(page: Page) -> None:
     table = page.locator(f"{_REGION} table")
     toggle = table.get_by_role("button", name="alpha", exact=True)
@@ -432,6 +486,8 @@ def test_a_group_is_fetched_when_it_is_opened_flow(
     _a_group_closed_while_it_loads_stays_closed(page)
     _an_answer_after_a_swap_adds_no_row(page)
     _open_groups_are_kept_over_a_swap(page, live_server.url, stub)
+    for tab in ("onopen", "leadingonopen"):
+        _status_rows_line_up_with_child_rows(page, live_server.url, stub, tab)
     _a_browser_without_javascript_loads_every_row(browser, live_server, stub)
 
 

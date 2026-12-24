@@ -1177,6 +1177,21 @@ class StubLeadingColumnChildRowsTablePanel(DataTablePanel):
         return STUB_CHILD_ROWS
 
 
+class StubLeadingColumnOnOpenDataTable(StubOnOpenDataTable):
+    """The rows on open table with a narrow marker column before the name and a
+    kind column after it."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return StubLeadingColumnChildRowsDataTable.get_columns()
+
+
+class StubLeadingColumnOnOpenTablePanel(StubOnOpenTablePanel):
+    title = "Leading column rows on open"
+    data_table = StubLeadingColumnOnOpenDataTable
+    table_key = "leadingonopen"
+
+
 class StubSortOnlyDataTable(StubDataTable):
     """The same rows and sortable column as StubDataTable, with no filters
     declared, so the filter and sort sheet shows its Sort section alone."""
@@ -1713,6 +1728,7 @@ class StubTabSet(TabSet):
         "narrowgroups": StubNarrowGroupsTablePanel,
         "onopen": StubOnOpenTablePanel,
         "onopenquery": StubOnOpenQueryTablePanel,
+        "leadingonopen": StubLeadingColumnOnOpenTablePanel,
         "refusedonopen": StubRefusedOnOpenTablePanel,
         "manygroups": StubManyGroupsTablePanel,
         "narrowselect": StubNarrowSelectTablePanel,

@@ -3,17 +3,20 @@ What the childRows component shows while a group's rows are fetched, and when
 they are not: the live region that announces it, and the loading row and error
 row of each layout, which the component clones under the group row. It sets the
 clone's data-parents and depth indent. The component announces the text of
-data-child-rows-message. Context: table_colspan.
+data-child-rows-message. In a table row the message is in data-child-rows-cell,
+which starts at the primary column and takes the indent, so the message lines up
+with the child rows' titles. Context: the table region's context.
 {% endcomment %}{% partialdef child-rows-error %}<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
     <span data-child-rows-message class="text-error">These rows did not load. Try again, or reload the page.</span>
     <c-data-table-actions>
         <c-panel-button-table-cell x-on:click="retry">Try again</c-panel-button-table-cell>
     </c-data-table-actions>
-</div>{% endpartialdef %}
+</div>{% endpartialdef %}{% partialdef cells-before-primary %}{% if reorder %}<td></td>{% endif %}{% if bulk_actions %}<td></td>{% endif %}{% for column in leading_columns %}<td{% if column.cell_class %} class="{{ column.cell_class }}"{% endif %}></td>{% endfor %}{% endpartialdef %}
 <span role="status" class="sr-only" x-text="announcement"></span>
 <template data-child-rows-status="table">
     <tr data-child-rows-loading class="hover:bg-transparent" x-show="shown">
-        <td colspan="{{ table_colspan }}" class="text-muted"><div data-child-rows-message class="ps-10">Loading rows…</div></td>
+        {% partial cells-before-primary %}
+        <td data-child-rows-cell colspan="{{ row_template_colspan }}" class="text-muted">{% comment %}ps-10 is the chevron slot a primary cell puts before its value.{% endcomment %}<div data-child-rows-message class="ps-10">Loading rows…</div></td>
     </tr>
 </template>
 <template data-child-rows-status="cards">
@@ -24,7 +27,8 @@ data-child-rows-message. Context: table_colspan.
 </template>
 <template data-child-rows-failed="table">
     <tr data-child-rows-error class="hover:bg-transparent" x-show="shown">
-        <td colspan="{{ table_colspan }}"><div class="ps-10">{% partial child-rows-error %}</div></td>
+        {% partial cells-before-primary %}
+        <td data-child-rows-cell colspan="{{ row_template_colspan }}"><div class="ps-10">{% partial child-rows-error %}</div></td>
     </tr>
 </template>
 <template data-child-rows-failed="cards">
