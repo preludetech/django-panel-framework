@@ -28,6 +28,7 @@ def make_request(
     current_url: str = "",
     event_refresh: bool = False,
     poll_marker: str | None = None,
+    open_groups: str | None = None,
 ) -> HttpRequest:
     """A request from a logged-in staff user for `path_string` under the stub URLconf."""
     headers: dict[str, str] = {}
@@ -45,6 +46,8 @@ def make_request(
         headers["HTTP_X_PANEL_EVENT_REFRESH"] = "true"
     if poll_marker is not None:
         headers["HTTP_X_PANEL_POLL_MARKER"] = poll_marker
+    if open_groups is not None:
+        headers["HTTP_X_PANEL_OPEN_GROUPS"] = open_groups
     request: HttpRequest = getattr(RequestFactory(), method)(
         f"/test-panel/framework/{path_string}", data or {}, **headers
     )

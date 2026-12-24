@@ -12,12 +12,14 @@ from playwright.sync_api import Locator, Page, expect
 
 from django.contrib.sites.models import Site
 
-from tests.helpers import make_stub
+from tests.helpers import make_stub, make_stub_child
+from tests.playwright.helpers import QA_VIEWPORTS, sign_in_as_staff
 from tests.stub_models import StubModel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _LIST_PATH = "/test-panel/framework/notes-stubs/"
+_STORED_ROWS_PATH = "/test-panel/framework/stubs/{pk}/__tabs/onopenquery"
 
 
 def _open_notes(page: Page, stub: StubModel) -> Locator:
@@ -75,6 +77,35 @@ def test_focus_returns_to_the_row_trigger_after_the_table_refreshes(
 
     expect(page.locator("#app-modal")).to_be_hidden()
     expect(trigger).to_be_focused()
+
+
+def test_focus_goes_to_the_group_toggle_when_the_row_trigger_is_gone(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """In a table that fetches rows on opening, a trigger a refresh leaves no
+    match for gives its focus to the toggle of the row it was in."""
+    stub = make_stub(name="row-a")
+    make_stub_child(stub)
+    sign_in_as_staff(page, live_server)
+    page.set_viewport_size(QA_VIEWPORTS[2])
+    page.goto(f"{live_server.url}{_STORED_ROWS_PATH.format(pk=stub.pk)}")
+    table = page.locator("#onopenquery-table table")
+    trigger = table.get_by_role("link", name=f"Rename {stub.name}")
+    trigger.evaluate("(link) => { window.oldTrigger = link; }")
+
+    trigger.click()
+    expect(page.locator("#app-modal").get_by_label("Name")).to_be_visible()
+    # No link in the refreshed table has this address.
+    page.evaluate("window.oldTrigger.setAttribute('href', '/gone')")
+    page.evaluate("htmx.trigger(document.body, 'stubOnOpenChanged')")
+    page.wait_for_function("() => !window.oldTrigger.isConnected")
+    page.keyboard.press("Escape")
+
+    expect(page.locator("#app-modal")).to_be_hidden()
+    expect(table.get_by_role("button", name=str(stub), exact=True)).to_be_focused()
 
 
 def test_text_typed_in_any_form_of_the_dialog_is_guarded_until_its_region_is_replaced(

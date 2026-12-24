@@ -4,6 +4,7 @@ fails or is overtaken is handled in the row."""
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 import pytest
 import pytest_django.live_server_helper
@@ -12,7 +13,7 @@ from playwright.sync_api import Locator, Page, Route, expect
 from django.contrib.sites.models import Site
 from django.template.loader import render_to_string
 
-from tests.helpers import make_stub
+from tests.helpers import make_stub, make_stub_child
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
@@ -21,6 +22,7 @@ from tests.playwright.helpers import (
     resize_viewport,
     sign_in_as_staff,
 )
+from tests.stub_models import StubGrandchild, StubModel
 
 pytestmark = [
     pytest.mark.playwright,
@@ -30,6 +32,7 @@ pytestmark = [
 _FRAMEWORK_PATH = "/test-panel/framework"
 _REGION = "#onopen-table"
 _CHILDREN = re.compile(r"onopen-children=")
+_STORED_REGION = "#onopenquery-table"
 
 
 def _controlled_ids_exist(page: Page, toggle: Locator) -> None:
@@ -164,7 +167,6 @@ def _an_answer_after_a_swap_adds_no_row(page: Page) -> None:
     held = HeldRoutes(page, _CHILDREN)
     toggle.click()
     held.wait_for_count(1)
-    toggle.click()
     replaced = toggle.element_handle()
     page.evaluate("htmx.trigger(document.body, 'stubOnOpenChanged')")
     page.wait_for_function("element => !element.isConnected", arg=replaced)
@@ -172,9 +174,73 @@ def _an_answer_after_a_swap_adds_no_row(page: Page) -> None:
     with page.expect_event("requestfinished"):
         held.release_all_and_stop_holding()
 
-    expect(toggle).to_have_attribute("aria-expanded", "false")
+    # The swapped-in region already holds the open group's row.
+    expect(toggle).to_have_attribute("aria-expanded", "true")
     for layout in ("table", "ul"):
-        expect(_naming(page, layout, toggle)).to_have_count(0)
+        expect(_naming(page, layout, toggle)).to_have_count(1)
+
+
+def _swap_stored_region(page: Page, swap: Callable[[], object]) -> None:
+    replaced = page.locator(_STORED_REGION).element_handle()
+    swap()
+    page.wait_for_function("element => !element.isConnected", arg=replaced)
+
+
+def _open_groups_are_kept_over_a_swap(
+    page: Page, live_server_url: str, stub: StubModel
+) -> None:
+    child = make_stub_child(stub)
+    grandchild = StubGrandchild.objects.create(parent=child)
+    requests: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            requests.append(request.url)
+            if "onopenquery-children=" in request.url
+            else None
+        ),
+    )
+    page.goto(f"{live_server_url}{_FRAMEWORK_PATH}/stubs/{stub.pk}/__tabs/onopenquery")
+    table = page.locator(f"{_STORED_REGION} table")
+    outer = table.get_by_role("button", name=str(stub), exact=True)
+    inner = table.get_by_role("button", name=str(child), exact=True)
+    leaf = table.get_by_text(str(grandchild), exact=True)
+    outer.click()
+    inner.click()
+    expect(leaf).to_be_visible()
+    assert len(requests) == 2
+
+    def sort() -> None:
+        table.get_by_role("link", name="Name", exact=True).click()
+
+    def refresh() -> None:
+        page.evaluate("htmx.trigger(document.body, 'stubOnOpenChanged')")
+
+    for swap in (sort, refresh):
+        _swap_stored_region(page, swap)
+        expect(leaf).to_be_visible()
+        expect(outer).to_have_attribute("aria-expanded", "true")
+        expect(inner).to_have_attribute("aria-expanded", "true")
+        _controlled_ids_exist(page, outer)
+    assert len(requests) == 2
+
+    # A nested group left open under a closed one is open when that one opens.
+    outer.click()
+    _swap_stored_region(page, sort)
+    expect(leaf).to_have_count(0)
+    outer.click()
+    expect(leaf).to_be_visible()
+    expect(inner).to_have_attribute("aria-expanded", "true")
+
+    tabs = page.get_by_role("navigation", name="Stub sections")
+    tabs.get_by_role("link", name="Rows on open", exact=True).click()
+    expect(page.locator(_REGION)).to_be_visible()
+    tabs.get_by_role("link", name="Stored rows on open", exact=True).click()
+
+    expect(outer).to_have_attribute("aria-expanded", "false")
+    outer.click()
+    expect(inner).to_have_attribute("aria-expanded", "false")
+    expect(leaf).to_have_count(0)
 
 
 def test_a_group_is_fetched_when_it_is_opened_flow(
@@ -272,3 +338,35 @@ def test_a_group_is_fetched_when_it_is_opened_flow(
     _a_whole_page_adds_no_row(page)
     _a_group_closed_while_it_loads_stays_closed(page)
     _an_answer_after_a_swap_adds_no_row(page)
+    _open_groups_are_kept_over_a_swap(page, live_server.url, stub)
+
+
+def test_only_the_groups_opened_last_stay_open_past_the_header_limit_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    stub = make_stub()
+    sign_in_as_staff(page, live_server)
+    page.set_viewport_size(QA_VIEWPORTS[2])
+    page.goto(
+        f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stub.pk}/__tabs/manygroups"
+        "?manygroups-all=1"
+    )
+    table = page.locator("#manygroups-table table")
+    opened = table.locator("button[data-row][aria-expanded='true']")
+    expect(opened).to_have_count(205)
+    replaced = page.locator("#manygroups-table").element_handle()
+
+    with page.expect_request(lambda request: "manygroups" in request.url) as refresh:
+        page.evaluate("htmx.trigger(document.body, 'stubOnOpenChanged')")
+    page.wait_for_function("element => !element.isConnected", arg=replaced)
+
+    header = refresh.value.all_headers()["x-panel-open-groups"]
+    assert len(header) < 4096
+    # Loaded together, the groups count as opened in the order they are shown.
+    expect(opened).to_have_count(200)
+    for number, state in ((0, "false"), (4, "false"), (5, "true"), (204, "true")):
+        toggle = table.get_by_role("button", name=f"many-{number:03}", exact=True)
+        expect(toggle).to_have_attribute("aria-expanded", state)

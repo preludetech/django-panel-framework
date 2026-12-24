@@ -479,14 +479,30 @@ function takeReturnTrigger(region) {
 }
 
 // The link that took the place of a dialog's trigger when a table region was
-// refreshed while the dialog was open, matched by its address, else null.
+// refreshed while the dialog was open, matched by its address. In a table that
+// fetches rows on opening, a trigger with no such link is replaced by the
+// toggle of the row it was in. Else null.
 function replacedTrigger(trigger) {
     if (!trigger || trigger.isConnected) return null;
     const href = trigger.getAttribute("href");
     if (!href) return null;
+    const link = Array.from(document.querySelectorAll("a[href]")).find(
+        (candidate) =>
+            candidate.getAttribute("href") === href && candidate.offsetParent !== null,
+    );
+    return link || rowToggle(trigger);
+}
+
+// The shown toggle of the row `trigger` was in. The trigger still sits in its
+// row in the detached region, which gives the row's id.
+function rowToggle(trigger) {
+    if (!trigger.closest("[data-child-rows-on-open]")) return null;
+    const row = trigger.closest("tr[id], li[id]");
+    if (!row) return null;
+    const rowId = row.id.replace(/-card$/, "");
     return (
-        Array.from(document.querySelectorAll("a[href]")).find(
-            (link) => link.getAttribute("href") === href && link.offsetParent !== null,
+        Array.from(document.querySelectorAll(`[data-row="${CSS.escape(rowId)}"]`)).find(
+            (toggle) => toggle.offsetParent !== null,
         ) || null
     );
 }
@@ -3217,6 +3233,43 @@ document.addEventListener("alpine:init", () => {
         for (const regionId of Object.keys(childRowsMemory)) delete childRowsMemory[regionId];
     });
 
+    // The keys of the groups open in each table that fetches rows on opening,
+    // by table region id, longest open first. It outlives a swap of the region:
+    // a group left open under a closed one has no row in the new markup.
+    const openGroupsMemory = {};
+    // Keeps the header naming them under 4 KB: a key is 16 characters.
+    const OPEN_GROUPS_SENT = 200;
+
+    function openGroupsHeaders(openKeys) {
+        return { "X-Panel-Open-Groups": openKeys.slice(-OPEN_GROUPS_SENT).join(",") };
+    }
+
+    // A swap that takes a table's region away with what is around it forgets
+    // its groups, so leaving the page does. A swap of the region itself does
+    // not.
+    document.addEventListener("htmx:beforeSwap", (event) => {
+        const { target, shouldSwap } = event.detail;
+        if (!shouldSwap) return;
+        for (const regionId of Object.keys(openGroupsMemory)) {
+            const region = document.getElementById(regionId);
+            if (region !== target && target.contains(region)) {
+                delete openGroupsMemory[regionId];
+            }
+        }
+    });
+
+    document.addEventListener("htmx:historyCacheMiss", () => {
+        for (const regionId of Object.keys(openGroupsMemory)) delete openGroupsMemory[regionId];
+    });
+
+    // A request that swaps the region says which groups to render open.
+    document.addEventListener("htmx:configRequest", (event) => {
+        const { target, headers } = event.detail;
+        if (!target || !target.hasAttribute("data-table-region")) return;
+        const layout = target.querySelector("[data-child-rows-on-open]");
+        if (layout) Object.assign(headers, openGroupsHeaders(Alpine.$data(layout).openKeys));
+    });
+
     // Child rows (cotton/data-table.html). x-data sits on one element that
     // wraps the <table> and the card list, so both layouts read and write the
     // same collapsed map and a group stays as it was left when the layout
@@ -3233,11 +3286,14 @@ document.addEventListener("alpine:init", () => {
     // With data-child-rows-on-open the page holds no rows for a closed group.
     // Opening one shows a loading row, fetches the rows from data-children-url
     // and puts them in both layouts. The server renders each group's state, so
-    // the toggles' aria-expanded is where this one starts. A fetch that fails
-    // for any reason leaves an error row in place of the loading row, and the
-    // rows are fetched again by its button or by closing and opening the group.
+    // the toggles' aria-expanded is where this one starts. The open groups are
+    // named in the request that swaps the region, and come back open. A fetch
+    // that fails for any reason leaves an error row in place of the loading
+    // row, and the rows are fetched again by its button or by closing and
+    // opening the group.
     Alpine.data("childRows", () => ({
         collapsed: {},
+        openKeys: [],
         announcement: "",
         _regionId: "",
         _root: null,
@@ -3245,15 +3301,17 @@ document.addEventListener("alpine:init", () => {
         init() {
             this._root = this.$el;
             this._childrenUrl = this.$el.dataset.childrenUrl || "";
+            const region = this.$el.closest("[data-table-region]");
+            this._regionId = region ? region.id : "";
             if (this._childrenUrl) {
+                this.openKeys = openGroupsMemory[this._regionId] || [];
+                openGroupsMemory[this._regionId] = this.openKeys;
                 this.readGroups(this.$el);
                 this.$el.addEventListener("htmx:afterRequest", (event) =>
                     this.onChildRows(event),
                 );
                 return;
             }
-            const region = this.$el.closest("[data-table-region]");
-            this._regionId = region ? region.id : "";
             const rowIds = new Set(
                 Array.from(this.$el.querySelectorAll("[data-row]"), (toggle) => toggle.dataset.row),
             );
@@ -3278,6 +3336,7 @@ document.addEventListener("alpine:init", () => {
             const rowId = button.dataset.row;
             this.collapsed[rowId] = !this.collapsed[rowId];
             if (this._childrenUrl) {
+                this.noteGroup(button.dataset.groupKey, !this.collapsed[rowId]);
                 if (!this.collapsed[rowId]) this.fetchRows(button);
                 return;
             }
@@ -3288,9 +3347,15 @@ document.addEventListener("alpine:init", () => {
         },
         readGroups(container) {
             for (const toggle of container.querySelectorAll("[data-row]")) {
-                this.collapsed[toggle.dataset.row] =
-                    toggle.getAttribute("aria-expanded") === "false";
+                const open = toggle.getAttribute("aria-expanded") === "true";
+                this.collapsed[toggle.dataset.row] = !open;
+                this.noteGroup(toggle.dataset.groupKey, open);
             }
+        },
+        noteGroup(key, open) {
+            const at = this.openKeys.indexOf(key);
+            if (open && at === -1) this.openKeys.push(key);
+            else if (!open && at !== -1) this.openKeys.splice(at, 1);
         },
         // A group that is loading or loaded has rows naming it, and is not
         // fetched again. An error row is taken away first, so it does not count.
@@ -3307,6 +3372,7 @@ document.addEventListener("alpine:init", () => {
                     source: button,
                     target: button,
                     swap: "none ignoreTitle:true",
+                    headers: openGroupsHeaders(this.openKeys),
                 })
                 // A request that gets no answer rejects; htmx:afterRequest
                 // still fires for it.

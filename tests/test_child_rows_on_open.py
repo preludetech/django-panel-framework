@@ -22,8 +22,7 @@ from tests.stub_panels import (
     StubOnOpenDataTable,
     StubOnOpenTablePanel,
 )
-from tests.view_helpers import bind_table_panel
-from tests.view_helpers import call_view, make_request
+from tests.view_helpers import bind_table_panel, call_view, make_request
 
 pytestmark = pytest.mark.django_db
 
@@ -38,17 +37,44 @@ def _tab_url(stub: StubModel, tab: str) -> str:
     return f"{_HOST}/test-panel/framework/{_tab_path(stub, tab)}"
 
 
-def _region(
-    stub: StubModel, tab: str, data: dict[str, str] | None = None
-) -> lxml.html.HtmlElement:
+def _refresh(
+    stub: StubModel,
+    tab: str,
+    data: dict[str, str] | None = None,
+    open_groups: str | None = None,
+) -> HttpResponse:
     path = _tab_path(stub, tab)
-    request = make_request(path, data=data, htmx=True, hx_target=f"{tab}-table")
-    response = cast(HttpResponse, call_view(request, path))
+    request = make_request(
+        path,
+        data=data,
+        htmx=True,
+        hx_target=f"{tab}-table",
+        open_groups=open_groups,
+    )
+    return cast(HttpResponse, call_view(request, path))
+
+
+def _region(
+    stub: StubModel,
+    tab: str,
+    data: dict[str, str] | None = None,
+    open_groups: str | None = None,
+) -> lxml.html.HtmlElement:
+    response = _refresh(stub, tab, data, open_groups)
     return lxml.html.fromstring(response.content.decode())
 
 
+def _keys(*names: str) -> str:
+    """The open-groups header naming the onopen table's groups."""
+    return ",".join(group_digest(name) for name in names)
+
+
 def _children(
-    stub: StubModel, tab: str, digest: str, current_query: str = ""
+    stub: StubModel,
+    tab: str,
+    digest: str,
+    current_query: str = "",
+    open_groups: str | None = None,
 ) -> HttpResponse:
     path = _tab_path(stub, tab)
     request = make_request(
@@ -56,6 +82,7 @@ def _children(
         data={f"{tab}-children": digest},
         htmx=True,
         current_url=f"{_tab_url(stub, tab)}?{current_query}",
+        open_groups=open_groups,
     )
     return cast(HttpResponse, call_view(request, path))
 
@@ -129,6 +156,63 @@ def test_a_table_that_has_not_opted_in_holds_every_row(
         assert toggle.get("aria-controls")
 
 
+@pytest.mark.parametrize(
+    ("data", "open_groups", "row_count", "open_count"),
+    [
+        ({}, _keys("alpha"), 9, 1),
+        ({}, _keys("beta", "beta-inner"), 10, 2),
+        ({}, _keys("beta-inner"), 7, 0),
+        ({}, f"{_keys('alpha')},{'0' * 16}", 9, 1),
+        ({"onopen-all": "1"}, None, 16, 7),
+        ({"onopen-all": "1"}, "", 7, 0),
+    ],
+    ids=[
+        "one-group",
+        "nested-in-an-open-group",
+        "nested-under-a-closed-group",
+        "a-key-that-is-gone",
+        "all-rows",
+        "all-rows-with-every-group-since-closed",
+    ],
+)
+def test_a_refresh_renders_the_rows_of_the_open_groups(
+    mock_site_context: Site,
+    data: dict[str, str],
+    open_groups: str | None,
+    row_count: int,
+    open_count: int,
+) -> None:
+    region = _region(make_stub(), "onopen", data, open_groups)
+
+    assert len(region.cssselect("tbody tr")) == row_count
+    assert len(region.cssselect("ul > li")) == row_count
+    opened = region.cssselect('button[data-row][aria-expanded="true"]')
+    # Each open group is drawn once in the table and once in the cards.
+    assert len(opened) == 2 * open_count
+    ids = {element.get("id") for element in region.cssselect("[id]")}
+    for toggle in opened:
+        assert set(str(toggle.get("aria-controls")).split()) <= ids
+
+
+def test_a_refreshed_region_varies_on_the_open_groups(
+    mock_site_context: Site,
+) -> None:
+    response = _refresh(make_stub(), "onopen")
+
+    assert "X-Panel-Open-Groups" in response.headers["Vary"]
+
+
+def test_a_fetched_group_holds_the_rows_of_the_nested_groups_named_open(
+    mock_site_context: Site,
+) -> None:
+    response = _children(
+        make_stub(), "onopen", group_digest("beta"), open_groups=_keys("beta-inner")
+    )
+
+    assert len(_fragment(response, "table")) == 3
+    assert len(_fragment(response, "cards")) == 3
+
+
 def test_a_group_fetches_its_direct_children_in_both_layouts(
     mock_site_context: Site,
 ) -> None:
@@ -183,9 +267,7 @@ def test_a_fetched_group_is_looked_up_on_the_filtered_and_sorted_page(
     with pytest.raises(Http404):
         _children(stubs[0], "onopenquery", key)
     with pytest.raises(Http404):
-        _children(
-            stubs[0], "onopenquery", key, f"{by_name}&onopenquery-active=1"
-        )
+        _children(stubs[0], "onopenquery", key, f"{by_name}&onopenquery-active=1")
 
 
 def test_a_fetched_row_links_back_to_the_page_as_a_refreshed_region_does(

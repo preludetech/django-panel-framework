@@ -1039,6 +1039,27 @@ class StubRefusedOnOpenTablePanel(StubOnOpenTablePanel):
         return False
 
 
+STUB_MANY_GROUPS: list[StubSequenceRow] = [
+    _on_open_group(f"many-{number:03}", _on_open_leaf(f"many-{number:03}-leaf"))
+    for number in range(205)
+]
+
+
+class StubManyGroupsDataTable(StubOnOpenDataTable):
+    """More groups than a refresh can name as open, all on one page."""
+
+    page_size = 300
+
+
+class StubManyGroupsTablePanel(StubOnOpenTablePanel):
+    title = "Many groups"
+    data_table = StubManyGroupsDataTable
+    table_key = "manygroups"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return STUB_MANY_GROUPS
+
+
 class StubOnOpenQueryDataTable(DataTable):
     """An opted-in table over StubModel: each stub's children are under it,
     and each child's grandchildren under that."""
@@ -1093,6 +1114,7 @@ class StubOnOpenQueryTablePanel(DataTablePanel):
     title = "Stored rows on open"
     data_table = StubOnOpenQueryDataTable
     table_key = "onopenquery"
+    refresh_events = ("stubOnOpenChanged",)
 
     def get_actions(self) -> list[PanelAction]:
         return [StubRenameAction()]
@@ -1692,6 +1714,7 @@ class StubTabSet(TabSet):
         "onopen": StubOnOpenTablePanel,
         "onopenquery": StubOnOpenQueryTablePanel,
         "refusedonopen": StubRefusedOnOpenTablePanel,
+        "manygroups": StubManyGroupsTablePanel,
         "narrowselect": StubNarrowSelectTablePanel,
         "people": StubPersonTablePanel,
         "upload": StubUploadPanel,

@@ -630,6 +630,19 @@ class DataTablePanel(Panel):
         each filter's validated values."""
         return self.data_table.parse_query(self.request, self.table_key)
 
+    @cached_property
+    def open_groups(self) -> frozenset[str] | None:
+        """The digests of the groups a `child_rows_on_open` table renders the
+        rows of, or None for every group."""
+        header = self.request.headers.get("X-Panel-Open-Groups")
+        # Sent, even empty, it is what the reader has open now, so a group
+        # they closed on a page showing every row stays closed.
+        if header is not None:
+            return frozenset(filter(None, header.split(",")))
+        if self.request.GET.get(f"{self.table_key}-all") == "1":
+            return None
+        return frozenset()
+
     @property
     def poll_page_param(self) -> str:
         return f"{self.table_key}-page"
@@ -783,7 +796,7 @@ class DataTablePanel(Panel):
             self._page_obj,
             digest,
             self.region_id,
-            open_groups=frozenset(),
+            open_groups=self.open_groups,
         )
         if rows is None:
             return None
@@ -801,6 +814,7 @@ class DataTablePanel(Panel):
                 page_url=self.ctx.page_url,
                 region_id=self.region_id,
                 page_obj=self._page_obj,
+                open_groups=self.open_groups,
             )
         )
         # Checked before the permission filter, so a misconfigured table

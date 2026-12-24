@@ -1491,7 +1491,13 @@ def _vary_on_htmx(
     """One URL answers with a page, a bundle or a fragment depending on these
     headers, so a cache must key on them."""
     patch_vary_headers(
-        response, ["HX-Request", "HX-Target", "HX-History-Restore-Request"]
+        response,
+        [
+            "HX-Request",
+            "HX-Target",
+            "HX-History-Restore-Request",
+            "X-Panel-Open-Groups",
+        ],
     )
     return response
 
