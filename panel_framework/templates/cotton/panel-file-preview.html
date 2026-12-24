@@ -32,7 +32,7 @@ tab" link goes, so the dialog never sits blank. `hidden` is enforced with
     <img src="{{ url }}" alt="{{ name }}" x-ref="image" x-on:error="fail"
          x-bind:hidden="failed" class="mx-auto block h-auto max-w-full">
     {% endif %}
-    <c-panel-callout tone="warning" role="status" hidden x-bind:hidden="working">
+    <c-panel-callout tone="warning" role="status" data-testid="preview-failed" hidden x-bind:hidden="working">
         <p>This file cannot be shown here. Download it instead.</p>
     </c-panel-callout>
     <c-panel-button variant="link" size="small" href="{{ url }}" target="_blank"

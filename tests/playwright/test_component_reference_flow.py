@@ -29,9 +29,9 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 _PHONE_MAX_WIDTH = 640
 _RGB_PATTERN = re.compile(r"rgb\((\d+), (\d+), (\d+)\)")
 
-_RESOLVE_PRIMARY_COLOUR = """() => {
+_RESOLVE_COLOUR = """(token) => {
     const probe = document.createElement('div');
-    probe.style.backgroundColor = 'var(--color-primary)';
+    probe.style.backgroundColor = `var(${token})`;
     document.body.appendChild(probe);
     const colour = getComputedStyle(probe).backgroundColor;
     probe.remove();
@@ -53,10 +53,10 @@ _MEASURE_BUTTON_HEIGHTS = """() => {
     const heights = {};
     const host = document.createElement('div');
     document.body.appendChild(host);
-    for (const size of ['', 'btn-sm']) {
+    for (const size of ['', 'panel-btn-sm']) {
         for (const variant of ['primary', 'secondary', 'error']) {
             const button = document.createElement('button');
-            button.className = `btn btn-${variant} ${size}`;
+            button.className = `panel-btn panel-btn-${variant} ${size}`;
             button.textContent = 'Label';
             host.appendChild(button);
             heights[`${size || 'full'} ${variant}`] =
@@ -189,6 +189,12 @@ def _check_text_callouts(page: Page) -> None:
     assert_no_horizontal_overflow(page)
 
 
+def _token_colour(page: Page, token: str) -> tuple[int, ...]:
+    match = _RGB_PATTERN.match(page.evaluate(_RESOLVE_COLOUR, token))
+    assert match is not None
+    return tuple(int(part) for part in match.groups())
+
+
 def test_component_reference_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -201,9 +207,6 @@ def test_component_reference_flow(
 
     # A rejected cookie would land on the admin login instead.
     expect(page).to_have_url(re.compile(r"/test-panel/components/$"))
-    # `> h2` excludes the card examples' own titles, which are nested in cards.
-    expect(page.locator("section > h2")).to_have_count(28)
-
     # The entry stream example sits far down the page, which must not scroll to
     # it as it starts. Its button for new entries loses its cloak once it has.
     stream = page.locator("#entry-stream-default")
@@ -233,9 +236,12 @@ def test_component_reference_flow(
     # The example renders at 42%, so the left edge sits inside the fill.
     image = Image.open(io.BytesIO(progress.screenshot())).convert("RGB")
     left_edge_pixel = image.getpixel((2, image.size[1] // 2))
-    match = _RGB_PATTERN.match(page.evaluate(_RESOLVE_PRIMARY_COLOUR))
-    assert match is not None
-    assert left_edge_pixel == tuple(int(part) for part in match.groups())
+    assert left_edge_pixel == _token_colour(page, "--color-primary")
+
+    # The empty end of the track differs from surface-2, the colour a hovered
+    # table row is painted, which once hid an empty bar.
+    track_pixel = image.getpixel((image.size[0] - 4, image.size[1] // 2))
+    assert track_pixel != _token_colour(page, "--color-surface-2")
 
     # A progress bar inside a stat tile keeps a usable width. The global `dl`
     # rule's `align-items: baseline` once collapsed it to nothing.
@@ -259,7 +265,7 @@ def test_component_reference_flow(
     # outline is drawn inside its box instead of adding to it.
     page.set_viewport_size({"width": 1920, "height": 1080})
     heights = page.evaluate(_MEASURE_BUTTON_HEIGHTS)
-    for size in ("full", "btn-sm"):
+    for size in ("full", "panel-btn-sm"):
         assert heights[f"{size} secondary"] == heights[f"{size} primary"]
         assert heights[f"{size} error"] == heights[f"{size} primary"]
 
@@ -287,6 +293,21 @@ def test_component_reference_flow(
     assert int(heading_weight) >= 600
     body_row = page.locator("#data-table-child-rows tbody tr").first
     assert body_row.evaluate("el => getComputedStyle(el).borderBottomWidth") != "0px"
+
+    # A short table with cards shows them on a phone and the table when wide.
+    cards = page.locator("#table-cards [data-row-cards]")
+    static_table = page.locator("#table-cards table")
+    expect(static_table).to_be_visible()
+    expect(cards).to_be_hidden()
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    expect(cards).to_be_visible()
+    expect(static_table).to_be_hidden()
+
+    # With forced colours on, the status badge and the progress bar keep an edge.
+    page.emulate_media(forced_colors="active")
+    for edged in (page.locator("#status-badge-success [data-tone]"), progress):
+        expect(edged).not_to_have_css("border-top-width", "0px")
+    page.emulate_media(forced_colors="null")
 
     # The child-rows example's chevron closes and opens the rows under it.
     page.set_viewport_size(QA_VIEWPORTS[2])

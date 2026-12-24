@@ -2,21 +2,30 @@
 
 from __future__ import annotations
 
-import re
-
 import lxml.html
 
 from tests.cotton_helpers import render_cotton
 
 
+def _parse(source: str) -> lxml.html.HtmlElement:
+    return lxml.html.fragment_fromstring(render_cotton(source), create_parent="div")
+
+
+def _decorative_texts(root: lxml.html.HtmlElement) -> list[str]:
+    return [
+        span.text_content().strip()
+        for span in root.cssselect("span[aria-hidden='true']")
+    ]
+
+
 def test_list_root_is_a_ul_holding_li_rows() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-attention-list><c-panel-attention-row subject="Thandi Mokoena" '
         'href="/learners/42/" /></c-panel-attention-list>'
     )
 
-    assert html.strip().startswith("<ul")
-    assert "<li" in html
+    assert root[0].tag == "ul"
+    assert root[0].findall("li")
 
 
 def test_action_accessible_text_contains_the_subject() -> None:
@@ -30,24 +39,19 @@ def test_action_accessible_text_contains_the_subject() -> None:
 
 
 def test_user_id_renders_the_avatar_initials_element() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-attention-row subject="Thandi Mokoena" href="/learners/42/" user_id="42" />'
     )
 
-    match = re.search(r'<span aria-hidden="true"[^>]*>([^<]*)</span>', html)
-
-    assert match is not None
-    assert match.group(1) == "TM"
+    assert "TM" in _decorative_texts(root)
 
 
 def test_icon_alone_renders_the_severity_icon() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-attention-row subject="Cohort Alpha" href="/cohorts/1/" icon="warning" />'
     )
 
-    assert re.search(
-        r'<span aria-hidden="true"[^>]*>\s*<svg[^>]*data-icon="warning"', html
-    )
+    assert root.cssselect("span[aria-hidden='true'] > svg[data-icon='warning']")
 
 
 def test_row_holds_exactly_one_link_to_href() -> None:
@@ -78,15 +82,13 @@ def test_subject_is_escaped() -> None:
 
 
 def test_a_stringified_none_user_id_falls_back_to_the_severity_icon() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-attention-row subject="Cohort Alpha" href="/cohorts/1/" '
         'user_id="None" icon="warning" />'
     )
 
-    assert re.search(
-        r'<span aria-hidden="true"[^>]*>\s*<svg[^>]*data-icon="warning"', html
-    )
-    assert ">CA</span>" not in html
+    assert root.cssselect("span[aria-hidden='true'] > svg[data-icon='warning']")
+    assert "CA" not in _decorative_texts(root)
 
 
 def test_default_slot_content_renders_under_the_reason() -> None:
@@ -100,24 +102,24 @@ def test_default_slot_content_renders_under_the_reason() -> None:
 
 
 def test_trigger_slot_renders_its_button_without_a_second_link_to_href() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-attention-row subject="Thandi Mokoena" href="/learners/42/">'
         '<c-slot name="trigger"><button type="button" '
         'aria-label="Quick view: Thandi Mokoena">Open</button></c-slot>'
         "</c-panel-attention-row>"
     )
 
-    assert 'aria-label="Quick view: Thandi Mokoena"' in html
-    assert html.index("</a>") < html.index("<button")
-    assert html.count('href="/learners/42/"') == 1
+    assert root.cssselect("button[aria-label='Quick view: Thandi Mokoena']")
+    assert [element.tag for element in root.iter("a", "button")] == ["a", "button"]
+    assert len(root.cssselect("a[href='/learners/42/']")) == 1
 
 
 def test_no_trigger_markup_without_a_trigger_slot() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-attention-row subject="Thandi Mokoena" href="/learners/42/" />'
     )
 
-    assert "<button" not in html
+    assert root.cssselect("button") == []
 
 
 def test_a_quick_view_url_adds_one_trigger_beside_the_row() -> None:

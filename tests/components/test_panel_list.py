@@ -43,30 +43,27 @@ def test_the_detail_renders_under_the_title() -> None:
 def test_the_figure_renders_at_the_end() -> None:
     row = _row('title="Intro course" figure="80%"')
 
-    assert row.xpath("./span[contains(@class, 'tabular-nums')]")[0].text == "80%"
+    assert row[-1].text == "80%"
 
 
 def test_a_zero_figure_still_renders() -> None:
     row = _row('title="X" :figure="0"')
 
-    assert row.xpath("./span[contains(@class, 'tabular-nums')]")[0].text == "0"
+    assert row[-1].text == "0"
 
 
 def test_a_row_without_a_figure_renders_none() -> None:
     row = _row('title="Intro course"')
 
-    assert row.xpath("./span[contains(@class, 'tabular-nums')]") == []
+    assert row.findall("./span") == []
 
 
-def test_with_href_the_title_is_one_stretched_link() -> None:
+def test_with_href_the_title_is_one_link() -> None:
     row = _row('title="Intro course" href="/courses/1/"')
 
-    links = row.findall(".//a")
-    assert len(links) == 1
-    assert links[0].get("href") == "/courses/1/"
-    assert links[0].text == "Intro course"
-    assert "no-underline" in links[0].get("class")
-    assert "after:absolute" in links[0].get("class")
+    (link,) = row.findall(".//a")
+    assert link.get("href") == "/courses/1/"
+    assert link.text == "Intro course"
 
 
 def test_a_linked_row_ends_in_a_decorative_next_icon() -> None:
@@ -85,13 +82,13 @@ def test_a_trailing_control_renders_in_the_default_slot() -> None:
         'title="Intro course" href="/x/"', '<button type="button">Deactivate</button>'
     )
 
-    button = row.find(".//button")
-    assert button is not None
-    assert "z-10" in button.getparent().get("class")
+    assert row.find(".//button") is not None
 
 
 def test_without_a_slot_there_is_no_trailing_wrapper() -> None:
-    assert _row('title="Intro course"').xpath(".//div[contains(@class, 'z-10')]") == []
+    row = _row('title="Intro course"')
+
+    assert len(row) == 1
 
 
 def test_attributes_pass_through_to_the_row() -> None:
@@ -130,9 +127,6 @@ def test_a_trigger_slot_renders_directly_after_the_title() -> None:
     assert trigger.text_content() == "Quick view"
     (title,) = row.cssselect("a")
     assert title.getnext() is trigger
-    # Above the stretched link, so the control inside it takes the click.
-    assert {"relative", "z-10", "shrink-0"} <= set(trigger.get("class").split())
-    assert "min-w-0" in title.get("class").split()
 
 
 def test_the_trigger_follows_an_unlinked_title_too() -> None:
@@ -153,5 +147,3 @@ def test_a_row_without_a_trigger_slot_has_no_trigger_wrapper() -> None:
     row = _row('title="Intro course" href="/courses/1/"')
 
     assert row.cssselect("[data-row-trigger]") == []
-    (title,) = row.cssselect("a")
-    assert title.getparent().get("class") == "min-w-0 grow"

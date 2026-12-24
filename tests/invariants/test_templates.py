@@ -316,16 +316,6 @@ def test_a_tab_set_with_one_tab_renders_its_content_without_a_tab_strip(
     assert "Plain" in region.text_content()
 
 
-def test_forced_colours_rules_live_with_their_components() -> None:
-    """Each component's forced-colors rule is proved from its own source,
-    not from the built CSS, so a rule added later shows up here too."""
-    status_badge = (COMPONENTS_DIR / "panel-status-badge.html").read_text()
-    progress_bar = (COMPONENTS_DIR / "panel-progress-bar.html").read_text()
-
-    assert "forced-colors:border" in status_badge
-    assert "forced-colors: active" in progress_bar
-
-
 def test_no_panel_component_uses_raw_colours() -> None:
     """Every panel-* component sources its colour from a role token, never a
     raw hex or a Tailwind default-palette utility, so a theme can recolour

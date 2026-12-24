@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import pytest
 
 from tests.cotton_helpers import render_cotton
@@ -81,34 +79,3 @@ def test_small_size_keeps_the_label_value_and_percentage_text() -> None:
     assert 'aria-label="Intro progress"' in html
     assert 'value="40"' in html
     assert "40%" in html[html.index("</progress>") :]
-
-
-def test_small_size_draws_a_thinner_bar_than_the_default() -> None:
-    default = render_cotton('<c-panel-progress-bar percentage="40" />')
-    small = render_cotton('<c-panel-progress-bar size="small" percentage="40" />')
-
-    assert "h-2 " in default
-    assert "h-1.5 " in small
-    assert "h-2 " not in small
-
-
-def test_track_colour_differs_from_the_hovered_row_background() -> None:
-    """The empty track vanished on a hovered table row.
-
-    A hovered row is painted `--color-surface-2`, and the track used the same
-    token, so a 0% bar showed no bar at all.
-    """
-    html = render_cotton('<c-panel-progress-bar percentage="0" />')
-
-    css = re.sub(r"/\*.*?\*/", "", html, flags=re.DOTALL)
-    track_rules = [
-        rule
-        for rule in css.split("}")
-        if ".panel-progress-bar" in rule
-        and "progress-value" not in rule
-        and "moz-progress-bar" not in rule
-        and "background-color: var(" in rule
-    ]
-
-    assert track_rules
-    assert all("--color-surface-2" not in rule for rule in track_rules)

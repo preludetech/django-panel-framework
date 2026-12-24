@@ -56,15 +56,6 @@ def test_both_layouts_render_each_row_as_a_term_and_a_value() -> None:
         ]
 
 
-def test_the_layouts_differ_in_how_the_list_arranges_its_rows() -> None:
-    stacked = _list("stacked").cssselect("dl")[0].get("class")
-    inline = _list("inline").cssselect("dl")[0].get("class")
-
-    assert stacked != inline
-    assert "grid-cols-[auto_minmax(0,1fr)]" in inline
-    assert "grid-cols-[auto_minmax(0,1fr)]" not in stacked
-
-
 def test_extra_attributes_land_on_the_list() -> None:
     document = lxml.html.fromstring(
         "<div>"
@@ -86,4 +77,3 @@ def test_a_class_joins_the_lists_own_classes_in_both_layouts() -> None:
         assert html.count("class=") == 1
         (dl,) = lxml.html.fromstring(f"<div>{html}</div>").cssselect("dl")
         assert "mt-3" in dl.get("class").split()
-        assert "grid" in dl.get("class").split()

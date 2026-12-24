@@ -74,6 +74,11 @@ def test_tab_row_fades_its_clipped_edges_and_shows_a_tab_focused_by_keyboard(
     )
     assert inside
 
+    back = page.get_by_role("navigation", name="Back").get_by_role("link")
+    back_box = back.bounding_box()
+    assert back_box is not None
+    assert back_box["height"] >= 44, "the back link is too short to tap"
+
     # The stub page has more tabs than fit even at desktop width, so keep three
     # and let the resize be what clears the fades.
     strip.evaluate(

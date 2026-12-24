@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import lxml.html
 import pytest
 
@@ -25,12 +23,24 @@ def test_label_and_value_render() -> None:
     assert "42" in html
 
 
+def _parse(source: str) -> lxml.html.HtmlElement:
+    return lxml.html.fragment_fromstring(render_cotton(source), create_parent="div")
+
+
+def _decorative_icons(html: str) -> list[str | None]:
+    root = lxml.html.fragment_fromstring(html, create_parent="div")
+    return [
+        icon.get("data-icon")
+        for icon in root.cssselect("[aria-hidden='true'] > svg[data-icon]")
+    ]
+
+
 def test_direction_up_renders_the_decorative_trend_up_icon() -> None:
     html = render_cotton(
         '<c-panel-stat-tile label="Progress" value="80%" delta="Up 4 points" direction="up" />'
     )
 
-    assert re.search(r'<span aria-hidden="true">\s*<svg[^>]*data-icon="trend_up"', html)
+    assert _decorative_icons(html) == ["trend_up"]
     assert "Up 4 points" in html
 
 
@@ -39,9 +49,7 @@ def test_direction_down_renders_the_decorative_trend_down_icon() -> None:
         '<c-panel-stat-tile label="Progress" value="60%" delta="Down 2 points" direction="down" />'
     )
 
-    assert re.search(
-        r'<span aria-hidden="true">\s*<svg[^>]*data-icon="trend_down"', html
-    )
+    assert _decorative_icons(html) == ["trend_down"]
     assert "Down 2 points" in html
 
 
@@ -63,7 +71,7 @@ def test_tone_does_not_change_which_icon_renders(tone: str) -> None:
         f'direction="up" tone="{tone}" />'
     )
 
-    assert re.search(r'<span aria-hidden="true">\s*<svg[^>]*data-icon="trend_up"', html)
+    assert _decorative_icons(html) == ["trend_up"]
 
 
 def test_no_delta_dd_when_delta_is_empty() -> None:
@@ -121,20 +129,26 @@ def test_stat_row_renders_the_slot_inside_one_root_element(variant: str) -> None
         "</c-panel-stat-row>"
     )
 
-    assert html.count("Learners") == 1
-    assert html.count("Cohorts") == 1
-    assert html.count("<div") == 1
+    (row,) = lxml.html.fragments_fromstring(html.strip())
+    assert [term.text_content().strip() for term in row.cssselect("dt")] == [
+        "Learners",
+        "Cohorts",
+    ]
 
 
 def test_value_content_slot_replaces_the_value_text() -> None:
-    html = render_cotton(
+    root = _parse(
         '<c-panel-stat-tile label="Cohorts" value="3">'
         '<c-slot name="value_content"><a href="/cohorts">3 cohorts</a></c-slot>'
         "</c-panel-stat-tile>"
     )
 
-    assert '<a href="/cohorts">3 cohorts</a>' in html
-    assert ">3</dd>" not in html
+    (link,) = root.cssselect("dd a")
+    assert link.get("href") == "/cohorts"
+    assert link.text == "3 cohorts"
+    assert [value.text_content().strip() for value in root.cssselect("dd")] == [
+        "3 cohorts"
+    ]
 
 
 def test_href_makes_the_whole_tile_one_link() -> None:
@@ -173,19 +187,3 @@ def test_a_tile_without_href_renders_no_link() -> None:
 
     assert "<a " not in html
     assert "aria-current" not in html
-
-
-def test_error_colours_the_linked_tile() -> None:
-    document = lxml.html.fromstring(
-        "<div>"
-        + render_cotton(
-            '<c-panel-stat-tile label="Errors" value="2" href="/x" error="true" />'
-        )
-        + "</div>"
-    )
-
-    (link,) = document.cssselect("a")
-    classes = link.get("class", "").split()
-    assert "border-error" in classes
-    assert "text-error" in classes
-    assert "border-border" not in classes

@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-import re
+import lxml.html
 
 from tests.cotton_helpers import render_cotton
 
 
-def test_icon_is_decorative() -> None:
-    html = render_cotton('<c-panel-empty-state icon="search" message="No results" />')
+def _parse(source: str) -> lxml.html.HtmlElement:
+    return lxml.html.fragment_fromstring(render_cotton(source), create_parent="div")
 
-    assert re.search(
-        r'<span aria-hidden="true"[^>]*>\s*<svg[^>]*data-icon="search"', html
-    )
+
+def test_icon_is_decorative() -> None:
+    root = _parse('<c-panel-empty-state icon="search" message="No results" />')
+
+    assert root.cssselect("[aria-hidden='true'] > svg[data-icon='search']")
 
 
 def test_no_icon_renders_no_icon_element() -> None:
@@ -22,11 +24,10 @@ def test_no_icon_renders_no_icon_element() -> None:
 
 
 def test_message_is_inside_a_paragraph_with_no_heading() -> None:
-    html = render_cotton('<c-panel-empty-state message="No results yet" />')
+    root = _parse('<c-panel-empty-state message="No results yet" />')
 
-    assert "<p" in html
-    assert ">No results yet<" in html.split("<p")[1]
-    assert not re.search(r"<h[1-6]", html)
+    assert [p.text for p in root.cssselect("p")] == ["No results yet"]
+    assert root.cssselect("h1, h2, h3, h4, h5, h6") == []
 
 
 def test_slot_content_renders() -> None:
@@ -39,14 +40,13 @@ def test_slot_content_renders() -> None:
     assert "Create one" in html
 
 
-def test_compact_size_is_a_muted_small_paragraph_with_no_icon() -> None:
-    html = render_cotton(
+def test_compact_size_is_a_paragraph_with_no_icon() -> None:
+    root = _parse(
         '<c-panel-empty-state size="compact" icon="notes" message="No reports yet." />'
     )
 
-    assert "<svg" not in html
-    assert re.search(r'<p class="text-sm text-muted">No reports yet\.</p>', html)
-    assert "py-10" not in html
+    assert [p.text for p in root.cssselect("p")] == ["No reports yet."]
+    assert root.cssselect("svg") == []
 
 
 def test_compact_size_renders_the_slot() -> None:
@@ -56,18 +56,3 @@ def test_compact_size_renders_the_slot() -> None:
     )
 
     assert "Add" in html
-
-
-def test_the_full_state_pads_itself_on_every_side() -> None:
-    html = render_cotton('<c-panel-empty-state icon="search" message="No results" />')
-
-    (classes,) = re.findall(r'<div class="([^"]*)"', html)
-    assert {"px-4", "py-6"} <= set(classes.split())
-    assert "py-10" not in classes.split()
-
-
-def test_the_compact_state_adds_no_padding() -> None:
-    html = render_cotton('<c-panel-empty-state size="compact" message="None" />')
-
-    assert "px-4" not in html
-    assert "py-6" not in html

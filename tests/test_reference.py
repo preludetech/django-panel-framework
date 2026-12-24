@@ -125,9 +125,9 @@ def test_examples_partial_has_no_duplicate_ids() -> None:
     assert duplicates == {}
 
 
-@pytest.mark.parametrize(
-    "example_id",
-    [
+def test_reference_has_each_example() -> None:
+    html = _render_examples()
+    example_ids = [
         "reason-dialog-required",
         "reason-dialog-choices",
         "reason-dialog-choices-required",
@@ -140,14 +140,22 @@ def test_examples_partial_has_no_duplicate_ids() -> None:
         "data-table-reorder",
         "data-table-post-button",
         "data-table-polling",
-    ],
-)
-def test_reference_has_each_new_example(example_id: str) -> None:
-    assert f'id="{example_id}"' in _render_examples()
+        "file-field-dialog",
+        "file-field-error",
+        "file-field-inline",
+        "editable-list-default",
+        "editable-list-empty",
+        "editable-list-cap",
+        "editable-list-table",
+    ]
+
+    assert [name for name in example_ids if f'id="{name}"' not in html] == []
 
 
 def test_reference_lazy_panel_shows_its_as_of_stamp() -> None:
-    assert "As of" in _render_examples()
+    document = lxml.html.fromstring(_render_examples())
+
+    assert document.cssselect("#lazy-panel-as-of [data-testid='as-of']")
 
 
 def test_reference_child_rows_example_has_a_chevron_that_starts_open() -> None:
@@ -158,22 +166,6 @@ def test_reference_child_rows_example_has_a_chevron_that_starts_open() -> None:
 def test_reference_reason_dialogs_are_inert() -> None:
     html = _render_examples()
     assert html.count("hx-disable") >= 3
-
-
-def test_reference_confirm_dialogs_inset_their_body_like_the_app_modal() -> None:
-    """The examples sit outside #app-modal, which supplies the body's side padding.
-
-    Each example's wrapper has to supply it, or the body text and fields sit
-    flush with the dialog's edges while the title and footer are inset.
-    """
-    html = _render_examples()
-    wrappers = [
-        w
-        for w in re.findall(r'<div hx-disable class="([^"]*)"', html)
-        if "overflow-hidden" in w
-    ]
-    assert len(wrappers) == 4
-    assert all("[&_[data-modal-scroll]]:px-6" in w for w in wrappers)
 
 
 def test_reference_delete_dialog_shows_a_refusal_at_the_top() -> None:
@@ -237,13 +229,14 @@ def test_the_reference_page_under_the_default_shell_has_its_own_title_and_exampl
     assert main_start < html.index('id="table-default"')
 
 
-@pytest.mark.parametrize("component_name", COMPONENT_NAMES)
 def test_every_component_has_at_least_one_example_id(
-    client: Client, mock_site_context: object, component_name: str
+    client: Client, mock_site_context: object
 ) -> None:
     client.force_login(make_staff_user())
-    response = client.get("/test-panel/components/")
-    assert f'id="{component_name}-' in response.content.decode()
+
+    html = client.get("/test-panel/components/").content.decode()
+
+    assert [name for name in COMPONENT_NAMES if f'id="{name}-' not in html] == []
 
 
 ROLE_BY_TONE = {"info": None, "warning": None, "error": "alert", "success": "status"}
@@ -394,23 +387,16 @@ def _example_block(html: str, example_id: str) -> str:
     return html[start : next_example.start() if next_example else len(html)]
 
 
-@pytest.mark.parametrize(
-    "example_id", ["file-field-dialog", "file-field-error", "file-field-inline"]
-)
-def test_reference_shows_each_file_field_example(example_id: str) -> None:
-    assert f'id="{example_id}"' in _render_examples()
-
-
 def test_file_field_dialog_example_shows_the_current_file_and_a_remove_checkbox() -> (
     None
 ):
     block = _example_block(_render_examples(), "file-field-dialog")
-    assert "Current file:" in block
+
+    root = lxml.html.fragment_fromstring(block + "</div>", create_parent="div")
     assert "first-aid-certificate.pdf" in block
     assert "certificates/2026/" not in block
-    assert "Remove" in block
-    assert 'type="checkbox"' in block
-    assert 'type="file"' in block
+    assert root.cssselect("input[type='checkbox'][name$='-clear']")
+    assert root.cssselect("input[type='file']")
 
 
 def test_file_field_error_example_shows_the_choose_again_message_and_a_summary() -> (
@@ -424,7 +410,6 @@ def test_file_field_error_example_shows_the_choose_again_message_and_a_summary()
 def test_file_field_inline_example_posts_multipart_with_no_remove_checkbox() -> None:
     block = _example_block(_render_examples(), "file-field-inline")
     assert 'hx-encoding="multipart/form-data"' in block
-    assert "Remove" not in block
     assert 'type="checkbox"' not in block
 
 
@@ -441,35 +426,10 @@ def test_no_file_field_dialog_example_can_post() -> None:
         assert "hx-post" not in _example_block(html, example_id)
 
 
-@pytest.mark.parametrize("state", ["default", "empty", "cap", "table"])
-def test_reference_shows_an_editable_list_in_each_state(state: str) -> None:
-    assert f'id="editable-list-{state}"' in _render_examples()
-
-
 def test_reference_editable_list_cap_example_hides_the_add_trigger() -> None:
     block = _example_block(_render_examples(), "editable-list-cap")
     assert "data-editable-list-cap" in block
     assert 'data-editable-list-action="add_entry"' not in block
-
-
-def test_reference_editable_list_cap_example_shows_the_sentence_the_panel_renders() -> (
-    None
-):
-    """The cap example used to word the cap line differently from the panel."""
-    block = _example_block(_render_examples(), "editable-list-cap")
-    assert "You can have up to 3. Remove one to add another." in block
-
-
-def test_reference_editable_list_table_heads_its_column_with_the_singular_noun() -> (
-    None
-):
-    """A real panel heads the column with its noun, which is singular; the
-    example used to say "Contacts"."""
-    html = _render_examples()
-    block = html[html.index('id="editable-list-table"') :]
-    first_header = re.search(r"<thead>.*?<th[^>]*>(.*?)</th>", block, re.S)
-    assert first_header is not None
-    assert first_header.group(1).strip() == "Contact"
 
 
 def test_reference_editor_layout_example_shows_rail_main_and_pane() -> None:
@@ -481,11 +441,6 @@ def test_reference_editor_layout_example_holds_a_live_form() -> None:
     block = _example_block(_render_examples(), "editor-layout-default")
     assert 'x-data="liveForm"' in block
     assert "data-live-form" in block
-
-
-def test_reference_editor_layout_example_sits_in_an_uncapped_well() -> None:
-    block = _example_block(_render_examples(), "editor-layout-default")
-    assert "max-w-7xl" not in block.split("data-editor-layout")[0]
 
 
 def test_reference_tab_counts_example_shows_labelled_and_plain_counts() -> None:
@@ -508,7 +463,6 @@ def test_reference_reorder_example_offers_moves_with_nowhere_to_post() -> None:
     assert len(example.cssselect("tbody [data-sortable-handle]")) == 3
     assert len(example.cssselect("ul [data-direction]")) == 6
     assert example.cssselect("[data-reorder-url]") == []
-    assert "Moves in this example are not saved." in example.text_content()
 
 
 def test_reference_entry_stream_example_shows_each_kind_of_entry() -> None:

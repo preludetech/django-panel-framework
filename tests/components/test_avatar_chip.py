@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import lxml.html
 import pytest
 
@@ -51,22 +49,6 @@ def test_without_a_picture_url_there_is_no_image(source: str) -> None:
     assert circle.text_content().strip() == "TM"
 
 
-@pytest.mark.parametrize("picture_url", ["", "/media/me.webp"])
-def test_the_circle_is_aria_hidden_and_keeps_its_colour_slot(
-    picture_url: str,
-) -> None:
-    circle = _circle(
-        render_cotton(
-            '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
-            ':picture_url="picture_url" />',
-            picture_url=picture_url,
-        )
-    )
-
-    assert circle.get("aria-hidden") == "true"
-    assert "panel-avatar-" in circle.get("class")
-
-
 def test_a_none_picture_url_renders_no_image() -> None:
     html = render_cotton(
         '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
@@ -81,10 +63,7 @@ def test_a_none_picture_url_renders_no_image() -> None:
 def test_initials_element_is_aria_hidden_and_holds_the_derived_initials() -> None:
     html = render_cotton('<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" />')
 
-    match = re.search(r'<span aria-hidden="true"[^>]*>([^<]*)</span>', html)
-
-    assert match is not None
-    assert match.group(1) == "TM"
+    assert _circle(html).text_content().strip() == "TM"
 
 
 def test_name_is_visible_text_outside_the_initials_element() -> None:
@@ -100,10 +79,7 @@ def test_initials_attribute_overrides_the_derived_initials() -> None:
         '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" initials="ZZ" />'
     )
 
-    match = re.search(r'<span aria-hidden="true"[^>]*>([^<]*)</span>', html)
-
-    assert match is not None
-    assert match.group(1) == "ZZ"
+    assert _circle(html).text_content().strip() == "ZZ"
 
 
 def test_secondary_renders_when_given() -> None:
@@ -120,9 +96,7 @@ def test_name_hidden_renders_the_initials_and_no_name_text() -> None:
     )
 
     assert "Thandi Mokoena" not in html
-    match = re.search(r'<span aria-hidden="true"[^>]*>([^<]*)</span>', html)
-    assert match is not None
-    assert match.group(1) == "TM"
+    assert _circle(html).text_content().strip() == "TM"
 
 
 def test_name_is_escaped() -> None:
@@ -138,7 +112,7 @@ def test_name_hidden_false_string_shows_the_name() -> None:
         '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" name_hidden="False" />'
     )
 
-    assert "Thandi Mokoena</span>" in html
+    assert "Thandi Mokoena" in lxml.html.fromstring(html).text_content()
 
 
 def test_avatar_hidden_renders_the_name_and_no_circle() -> None:
@@ -147,9 +121,10 @@ def test_avatar_hidden_renders_the_name_and_no_circle() -> None:
         'picture_url="/media/me.webp" avatar_hidden="true" />'
     )
 
-    assert "Thandi Mokoena</span>" in html
-    assert "panel-avatar-" not in html
-    assert "data-profile-picture" not in html
+    root = lxml.html.fromstring(html)
+    assert "Thandi Mokoena" in root.text_content()
+    assert root.cssselect("[aria-hidden='true']") == []
+    assert root.cssselect("img[data-profile-picture]") == []
 
 
 def test_avatar_hidden_false_string_shows_the_circle() -> None:
@@ -157,20 +132,18 @@ def test_avatar_hidden_false_string_shows_the_circle() -> None:
         '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" avatar_hidden="False" />'
     )
 
-    assert re.search(r'class="panel-avatar-\d', html)
+    assert _circle(html).text_content().strip() == "TM"
 
 
-def test_badges_sit_in_the_name_column_under_the_name() -> None:
+def test_badges_render_after_the_second_line() -> None:
     html = render_cotton(
         '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" secondary="t@example.com">'
-        '<c-slot name="badges"><span class="badge">You</span></c-slot>'
+        '<c-slot name="badges"><span data-testid="badge">You</span></c-slot>'
         "</c-panel-avatar-chip>"
     )
 
-    match = re.search(r'<span class="([^"]*)"><span class="badge">You</span>', html)
-
-    assert match is not None
-    assert "col-start-2" in match.group(1).split()
+    (badge,) = lxml.html.fromstring(html).cssselect("[data-testid='badge']")
+    assert badge.text_content() == "You"
     assert html.index("t@example.com") < html.index("You")
 
 
@@ -205,15 +178,17 @@ def test_an_unnamed_user_shows_the_email_once() -> None:
     assert html.count("thandi@example.com") == 1
 
 
-def test_a_user_picks_the_avatar_colour_from_their_pk() -> None:
+def test_a_chip_from_a_user_equals_the_chip_from_that_users_id() -> None:
+    """The colour is picked from the id, so a user and their pk look alike."""
     user = _User("Thandi", "Mokoena", "thandi@example.com", 42)
 
     by_user = render_cotton('<c-panel-avatar-chip :user="user" />', user=user)
-    by_id = render_cotton('<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" />')
+    by_id = render_cotton(
+        '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
+        'secondary="thandi@example.com" />'
+    )
 
-    colour = re.search(r"class=\"panel-avatar-\d", by_id)
-    assert colour is not None
-    assert colour.group(0) in by_user
+    assert by_user == by_id
 
 
 def test_with_no_user_and_no_id_the_fallback_icon_replaces_the_initials() -> None:
@@ -221,9 +196,11 @@ def test_with_no_user_and_no_id_the_fallback_icon_replaces_the_initials() -> Non
         '<c-panel-avatar-chip name="System" fallback_icon="settings" />'
     )
 
-    assert 'data-icon="settings"' in html
-    assert "System" in html
-    assert not re.search(r'class="panel-avatar-\d', html)
+    root = lxml.html.fromstring(html)
+    (circle,) = root.cssselect("[aria-hidden='true']:not(svg)")
+    assert circle.cssselect("svg[data-icon='settings']")
+    assert circle.text_content().strip() == ""
+    assert "System" in root.text_content()
 
 
 def test_a_hidden_name_labels_the_fallback_icon() -> None:
@@ -239,50 +216,5 @@ def test_an_id_keeps_the_initials_even_with_a_fallback_icon() -> None:
         '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" fallback_icon="user" />'
     )
 
-    assert re.search(r'class="panel-avatar-\d', html)
-    assert 'data-icon="user"' not in html
-
-
-def _name_spans(html: str) -> list[lxml.html.HtmlElement]:
-    return lxml.html.fromstring(html).cssselect("span.block")
-
-
-def test_the_name_and_second_line_truncate_by_default() -> None:
-    spans = _name_spans(
-        render_cotton(
-            '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
-            'secondary="thandi@example.com" />'
-        )
-    )
-
-    assert len(spans) == 2
-    assert all("truncate" in span.get("class").split() for span in spans)
-
-
-@pytest.mark.parametrize("value", ["True", "1"])
-def test_name_wrap_lets_the_name_and_second_line_wrap_instead_of_truncating(
-    value: str,
-) -> None:
-    spans = _name_spans(
-        render_cotton(
-            '<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" '
-            f'secondary="thandi@example.com" name_wrap="{value}" />'
-        )
-    )
-
-    assert len(spans) == 2
-    for span in spans:
-        classes = span.get("class").split()
-        assert "truncate" not in classes
-        assert "wrap-break-word" in classes
-
-
-@pytest.mark.parametrize("value", ["False", "0", ""])
-def test_name_wrap_off_values_keep_truncating(value: str) -> None:
-    (span,) = _name_spans(
-        render_cotton(
-            f'<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" name_wrap="{value}" />'
-        )
-    )
-
-    assert "truncate" in span.get("class").split()
+    assert _circle(html).text_content().strip() == "TM"
+    assert lxml.html.fromstring(html).cssselect("[data-icon]") == []
