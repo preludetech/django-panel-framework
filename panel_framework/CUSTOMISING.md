@@ -425,6 +425,9 @@ framework's JavaScript and stylesheet select on them.
 | `panel-button-group` (`panel-button-group.html`) | `variant` `class` | default | none | `<c-button-group :variant="variant" :class="class">{{ slot }}</c-button-group>` |
 | `panel-chip` (`panel-chip.html`) | `variant` `size` `icon` `class` | default | classes `panel-chip`, `panel-chip-<variant>`, `panel-chip-<size>` | `<c-chip :variant="variant" :size="size" :icon="icon" :attrs="attrs">{{ slot }}</c-chip>` |
 | `panel-callout` (`panel-callout.html`) | `tone` `title` `class` `role` | default | `role="alert"` on `error` and `role="status"` on `success`, or the `role` prop when given; extra attributes pass through `{{ attrs }}` | `<c-callout :tone="tone" :title="title" :class="class" :role="role" :attrs="attrs">{{ slot }}</c-callout>` |
+| `panel-callout-text` (`panel-callout-text.html`) | `tone` `role` `icon` | default | `role` only when given; extra attributes pass through `{{ attrs }}` | `<c-callout-text :tone="tone" :role="role" :icon="icon" :attrs="attrs">{{ slot }}</c-callout-text>` |
+| `panel-callout-form` (`panel-callout-form.html`) | `tone` `title` `role` | default | `data-panel-callout-form` on the root, which the override writes itself: the framework's script finds form messages by it; extra attributes pass through `{{ attrs }}` | `<c-callout-form :tone="tone" :title="title" :role="role" data-panel-callout-form :attrs="attrs">{{ slot }}</c-callout-form>` |
+| `panel-callout-page` (`panel-callout-page.html`) | `tone` `title` `role` `action` | default; `action` as a named slot | `data-panel-box` on the root; `role` is `status` unless given, and stays off the action; extra attributes pass through `{{ attrs }}` | `<c-callout-page :tone="tone" :title="title" :role="role" :attrs="attrs">{{ slot }}<c-slot name="action">{{ action }}</c-slot></c-callout-page>` |
 | `panel-back-link` (`panel-back-link.html`) | `href` `class` | default | the anchor passes `hx-*` attributes through `{{ attrs }}`; `breadcrumbs.html` relies on it | `<c-back-link :href="href" :attrs="attrs">{{ slot }}</c-back-link>` |
 | `panel-pagination` (`panel-pagination.html`) | `page_obj` `base_url` `table_id` `sort_by` `sort_order` `search_query` `extra_params` `page_param_name` `push_url` `links` `page_url` `class` | none | the `hx-get`, `hx-target` and `hx-push-url` attributes on each page control; class `panel-pagination` | `<c-pagination :page_obj="page_obj" :base_url="base_url" :table_id="table_id" :links="links" />` |
 | `panel-dropdown-menu` (`panel-dropdown-menu.html`) | `trigger` `class` `aria_label` `menu_label` `trigger_variant` `trigger_size` `trigger_class` `panel_class` | default; `trigger` as a named slot | an Alpine component on the wrapper (`panelDropdownMenu`, or the host's own) with `x-ref` `menuButton` and `menuPanel`; the `role="menu"` wrapper; the button is `aria-haspopup="menu"` and `aria-expanded`, and is a direct child of an ancestor of the `role="menu"` element, which is how a dialog opened from a menu item returns focus to the button | `<c-dropdown-menu :aria_label="aria_label" :class="class">{{ slot }}</c-dropdown-menu>` |
@@ -456,20 +459,23 @@ Notes that do not fit a row:
 - `panel-dropdown-menu`: `trigger_class`, when set, replaces the trigger's own classes; `group/menu` stays on it. `trigger_variant` and `trigger_size` are the trigger button's `variant` and
   `size`. A wrapper maps them to whatever its own button takes. The framework passes `size="small"` to
   get the small button.
-- `panel-callout` serves pages, panels and dialogs alike. `tone` is `info` (default), `success`,
-  `warning` or `error`; any other value renders as `info`. It is the only way a template shows an
-  error, a warning or a failed request; no template writes `role="alert"` or error-coloured text.
-  A wrapper must pass `{{ attrs }}` to its root: `partials/request_error.html` sets `hidden`,
-  `tabindex`, `data-request-error` and `data-request-error-message` there, and the framework's
-  script shows the box and sets the text of its `[data-request-error-text]` child. A form or dialog
-  of your own includes that partial (`message` replaces the generic text) and never writes a
-  holder. A field's own error is `partials/field_error.html` (`field`, optional `extra_class`).
-- Everything on the canvas sits inside a box. `panel-card` and a boxed `panel-stat-tile` set
-  `data-panel-box` on their root; a page template of your own puts every notice, paragraph,
-  button and empty state inside one. `assert_canvas_holds_only_boxes` in
-  `tests/playwright/assertions.py` checks a loaded page. A list page's `intro_template_name`
-  renders inside the list's card, above the toolbar; the card is flush, so the template pads
-  itself.
+- There is one callout for each place a message sits: see [Callouts by place](#callouts-by-place).
+  `tone` is `info` (default), `success`, `warning` or `error`; any other value renders as `info`. A
+  template of yours shows an error, a warning or a failed request with a callout, and never writes
+  `role="alert"` or error-coloured text itself. `class` on `panel-callout` is deprecated and goes in
+  the next release: for space around a callout, wrap it. An override of `panel-callout` or
+  `panel-callout-form` must pass `{{ attrs }}` to its root: `partials/request_error.html` sets
+  `hidden`, `tabindex`, `data-request-error` and `data-request-error-message` there, and the
+  framework's script shows the callout and sets the text of its `[data-request-error-text]` child. A
+  form or dialog of your own includes that partial (`message` replaces the generic text) and never
+  writes a holder. A field's own error is `partials/field_error.html` (`field`, optional
+  `extra_class`).
+- Everything on the canvas sits inside a box. `panel-card`, `panel-callout-page` and a boxed
+  `panel-stat-tile` set `data-panel-box` on their root. A page template of your own shows a notice
+  there as a `panel-callout-page` and puts every paragraph, button and empty state inside a box.
+  `assert_canvas_holds_only_boxes` in `tests/playwright/assertions.py` checks a loaded page. A list
+  page's `intro_template_name` renders inside the list's card, above the toolbar; the card is flush,
+  so the template pads itself.
 - A form in a panel is a `FormPanel`, whose template (`panel_framework/panels/form_panel.html`)
   lays the form out. A panel template of your own extends it and fills `panel_form_before` or
   `panel_form_after`. `inline_forms_outside_a_form_panel` in the same module lists the templates
@@ -526,6 +532,27 @@ Notes that do not fit a row:
   reload the page), the `hx-*` attributes, the `.self` handlers that call `loaded` and `fail`, and
   the `busy`, `failed` and `working` bindings.
 
+### Callouts by place
+
+| | Text | Form | Panel or card body | Page |
+| --- | --- | --- | --- | --- |
+| Component | `panel-callout-text` | `panel-callout-form` | `panel-callout` | `panel-callout-page` |
+| Place | table cell or row, row detail, list row, definition row, under a field, card footer, beside a button | top of a form or dialog body, above the fields | inside a panel, card, quick view or sheet; above a table's rows | on the canvas, under the title and tabs |
+| Look | toned text; a 16px icon level with the first line, which `icon="false"` drops where the row already shows one; no icon under a field | toned text, no icon, no box | same as form | white card with a toned edge, no icon |
+| Title | never | none by default | optional; toned, with the text below it in the normal colour | same as panel or card body |
+| Tones | error, warning, info; success only in a card footer or beside a button | all | all | all |
+| Action | a link inside the sentence | none: the footer holds the buttons | one small button under the text | one small button, at the right from `md`, under the text below it |
+| Length | one short sentence, two at most | one or two sentences | one or two sentences | one or two sentences |
+
+What an override changes:
+
+- An override of `panel-callout` takes `tone`, `title`, `role`, the slot and `{{ attrs }}`. It also
+  draws the form and page kinds, which render through it. If it draws a box, that box shows inside
+  the page kind's card until you restyle it.
+- It does not reach the text kind, which draws itself so that no box lands in a table cell or under
+  a field. Restyle that one through the [colour roles](#colours) or override `panel-callout-text`.
+- An override of one of the other three takes the props and hooks in its row above.
+
 
 ## Overriding a reorderable table
 
@@ -543,7 +570,7 @@ The containers:
   `relative` and carries `data-item-selector`, `data-handle-selector` and `data-key-attribute`.
 - Each of those holds one `partials/sortable_host.html`: the `data-sortable-status` live region and
   the `data-sortable-marker` line, placed by `--sortable-marker-top`.
-- The error box from `partials/request_error.html` is a direct child of the region.
+- The request error from `partials/request_error.html` is a direct child of the region.
 
 Each row and card:
 
