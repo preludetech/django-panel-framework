@@ -53,7 +53,7 @@ and the browser check assert_canvas_holds_only_boxes reads that attribute.
     <div class="{% if not flush|flag %}px-4 pb-4 sm:px-6 sm:pb-6 {% if title %}pt-2{% else %}pt-4 sm:pt-6{% endif %}{% endif %}">{{ slot }}</div>
     {% if actions.strip %}
         <footer class="border-t border-border px-4 py-3 sm:px-6">
-            <c-panel-button-group variant="right">{{ actions }}</c-panel-button-group>
+            <c-panel-button-group variant="right" class="flex-wrap">{{ actions }}</c-panel-button-group>
         </footer>
     {% endif %}
 {% endpartialdef %}
