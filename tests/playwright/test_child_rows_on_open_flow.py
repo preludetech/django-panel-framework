@@ -311,10 +311,17 @@ def _a_browser_without_javascript_loads_every_row(
     grandchild = table.get_by_text("beta-inner-one", exact=True)
     expect(grandchild).to_have_count(0)
 
-    page.locator(f"{_REGION} a[href*='onopen-all=1']").click()
+    link = page.locator(f"{_REGION} a[href*='onopen-all=1']")
+    heading = page.get_by_role("heading", name="Rows on open", exact=True)
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        assert _text_start(link) == pytest.approx(_text_start(heading), abs=1), (
+            f"Show all rows is out of line with the heading at {viewport['width']}px"
+        )
+    link.click()
 
     expect(grandchild).to_be_visible()
-    expect(page.locator(f"{_REGION} a[href*='onopen-all=1']")).to_have_count(0)
+    expect(link).to_have_count(0)
     context.close()
 
 

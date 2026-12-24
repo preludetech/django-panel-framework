@@ -53,7 +53,8 @@
     {% include "panel_framework/partials/request_error.html" with message="The new order was not saved. Try again." %}
     <span id="{{ region_id }}-reorder-help" class="sr-only">Press Space to pick up, the arrow keys to move, Space to drop and Escape to cancel.</span>{% endif %}{% if all_rows_changes %}
     <noscript>
-        <div class="px-4 py-2 sm:px-6">{% querystring request.GET all_rows_changes as all_rows_qs %}<c-panel-button variant="link" size="small" href="{{ page_url }}{{ all_rows_qs }}">Show all rows</c-panel-button></div>
+        {% comment %}-ms-2 takes back the small button's side padding, so the link's text starts level with the panel heading.{% endcomment %}
+        <div class="px-4 py-2 sm:px-6">{% querystring request.GET all_rows_changes as all_rows_qs %}<c-panel-button variant="link" size="small" class="-ms-2" href="{{ page_url }}{{ all_rows_qs }}">Show all rows</c-panel-button></div>
     </noscript>{% endif %}
 
     {% if bulk_actions %}
