@@ -7,6 +7,29 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.40.1] - 2026-12-24
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `FAILED_REASON` is in `panel_framework.bulk_actions.__all__`.
+
+### Changed
+
+- The package's modules import each other in one order, declared under `[tool.layers]` in `pyproject.toml`. `tests/invariants/test_layers.py` fails on an import that breaks it.
+- `Selection`, `parse_selection` and `resolve_selection` moved from `panel_framework.bulk_actions` to the internal module `panel_framework.bulk_selection`. They were never in `__all__`, and the old path no longer has them. Every name in a module's `__all__` still imports from that module.
+
+### Fixed
+
+- `bulk_actions`, `bulk_runs` and `tasks` no longer import each other in a loop.
+
 ## [0.40.0] - 2026-12-24
 
 ```yaml
