@@ -2262,8 +2262,8 @@ document.addEventListener("alpine:init", () => {
     // filter. An entry stream is always swapped in place, and says itself what
     // arrived. While a row or card is being moved, or audio or video plays in the
     // region, no poll is sent and no poll's answer is swapped in. The CSP build
-    // passes no arguments, so every value travels in a data attribute. `$root`, not `$el`: the prompt's click handler runs with
-    // `$el` on the button.
+    // passes no arguments, so every value travels in a data attribute. `$root`,
+    // not `$el`: the prompt's click handler runs with `$el` on the button.
     Alpine.data("panelPoller", () => ({
         announcement: "",
         stopped: false,
