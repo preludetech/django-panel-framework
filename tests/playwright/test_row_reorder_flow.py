@@ -530,6 +530,12 @@ def test_a_moved_row_keeps_its_new_place(
         assert page.evaluate("window.stayedOnThisPage"), f"{status}: no reload"
         page.unroute(_MOVES)
 
+    message_box = message.bounding_box()
+    region_box = page.locator("[data-table-region]").bounding_box()
+    assert message_box is not None
+    assert region_box is not None
+    assert message_box["x"] > region_box["x"], "the message is inset from the edge"
+
     # With the refresh failing too, the row is put back where it was.
     page.route("**/*", lambda route: route.abort())
     _drag(page, "Alpha", onto="Charlie", half="upper")

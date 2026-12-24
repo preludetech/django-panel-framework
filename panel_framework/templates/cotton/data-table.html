@@ -45,10 +45,10 @@
         poll_marker=""
         reorder="" />
 
-<div id="{{ region_id }}" data-table-region{% if poll_marker %} data-poll-marker="{{ poll_marker }}"{% endif %} class="panel-data-table{% if cards_when_narrow %} @container{% endif %}{% if compact %} panel-data-table-compact{% endif %}"{% if bulk_actions %} x-data="tableSelection"{% endif %}>
+<div id="{{ region_id }}" data-table-region{% if poll_marker %} data-poll-marker="{{ poll_marker }}"{% endif %} class="panel-data-table{% if cards_when_narrow %} @container{% endif %}{% if compact %} panel-data-table-compact{% endif %}{% if reorder %} [&>[data-panel-callout-form]]:mx-4 [&>[data-panel-callout-form]]:my-3 [&>[data-panel-callout-form]]:scroll-mt-[var(--sidebar-top,0px)] sm:[&>[data-panel-callout-form]]:mx-6{% endif %}"{% if bulk_actions %} x-data="tableSelection"{% endif %}>
     <div tabindex="-1" data-table-anchor></div>
     {% include "panel_framework/partials/table_toolbar.html" %}{% if reorder %}
-    {% include "panel_framework/partials/request_error.html" with message="The new order was not saved. Try again." extra_class="mx-4 my-3 scroll-mt-[var(--sidebar-top,0px)] sm:mx-6" %}
+    {% include "panel_framework/partials/request_error.html" with message="The new order was not saved. Try again." %}
     <span id="{{ region_id }}-reorder-help" class="sr-only">Press Space to pick up, the arrow keys to move, Space to drop and Escape to cancel.</span>{% endif %}
 
     {% if bulk_actions %}
