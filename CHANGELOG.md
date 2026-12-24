@@ -85,6 +85,7 @@ requires_tailwind_rebuild: true
 ### Changed
 
 - `<c-panel-callout>` has no icon, outline, tint or padding, so every callout a host draws with it changes unless the host overrides `cotton/panel-callout.html`. With a `title`, only the title takes the tone's colour.
+- `<c-panel-callout>`, `<c-panel-callout-form>`, `<c-panel-callout-page>` and `<c-panel-callout-text>` carry `data-tone`, as a status badge does. A host test that finds a status badge by `data-tone` alone narrows its selector.
 - Error text in a callout is darker: `--color-error` mixed with black, to meet WCAG AA on white.
 - Shell notices are page callouts and come most severe first: error, warning, info, success. `resolve_shell_notices` returns a `MergedShellNotice`, which has `title` and `items` and no `text`, for notices it merges. `data-panel-box` is on each card, no longer on `#shell-notices`.
 - The form, confirm, delete and bulk dialogs show one message at a time at the top of the body. A failed request's message hides the other form callouts until the next request.
