@@ -77,8 +77,8 @@ host's components are named the way the rule expects, or pass the host's names a
 
 Three package invariants also guard what a host builds on: `test_reason_mixin.py` (every
 `ReasonMixin` subclass submits through the mixin's `handle_submit`), `test_alpine_registration.py`
-(every `x-data` name a framework template uses is registered by `Alpine.data`, unless the host
-supplies it) and `test_public_names.py` (every name a public module lists in `__all__` exists).
+(every `x-data` name a framework template uses is registered by `Alpine.data`) and
+`test_public_names.py` (every name a public module lists in `__all__` exists).
 `tests/test_import_guard.py` fails on a framework import of any host module: reach host behaviour
 through a setting.
 
