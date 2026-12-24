@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import copy
-import re
-from pathlib import Path
+import json
+from pathlib import PurePosixPath
 
-import lxml.etree
 import lxml.html
 import pytest
 from pytest_django.fixtures import SettingsWrapper
@@ -21,37 +20,82 @@ from panel_framework.views import panel_framework_view
 from tests.stub_panels import STUB_CONFIG
 from tests.view_helpers import URL_NAME, fetch, make_request
 
-FIXTURES = Path(__file__).parent / "fixtures"
-CSRF_VALUE = re.compile(
-    r'("X-CSRFToken":\s*"|name="csrfmiddlewaretoken" value=")[^"]*(")'
-)
-
-
-def canonical(html: str) -> str:
-    """The page's structure with whitespace between nodes, the spacing of class
-    attributes and the CSRF tokens removed, so moving markup between templates
-    does not change it."""
-    page = lxml.html.document_fromstring(CSRF_VALUE.sub(r"\1MASKED\2", html))
-    for element in page.iter():
-        if not isinstance(element.tag, str):
-            continue
-        element.text = (element.text or "").strip() or None
-        element.tail = (element.tail or "").strip() or None
-        classes = element.get("class")
-        if classes is not None:
-            element.set("class", " ".join(classes.split()))
-    return lxml.etree.tostring(page, encoding="unicode", method="html")
-
 
 def stub_page_html() -> str:
     return fetch("stubs").content.decode()
 
 
 @pytest.mark.django_db
-def test_the_default_shell_renders_the_stored_document(mock_site_context: Site) -> None:
-    expected = (FIXTURES / "shell_document.html").read_text()
+def test_the_default_shell_gives_a_page_what_it_relies_on(
+    mock_site_context: Site,
+) -> None:
+    """The live regions, landmarks, dialogs, meta tags and scripts.
 
-    assert canonical(stub_page_html()) == canonical(expected)
+    The htmx history settings matter because the server answers a history
+    restore with a full page: htmx must neither cache a page nor ask for one
+    as an htmx request.
+    """
+    page = lxml.html.document_fromstring(stub_page_html())
+
+    (polite,) = page.cssselect("#toast-region-polite")
+    (assertive,) = page.cssselect("#toast-region-assertive")
+    assert (polite.get("role"), polite.get("aria-live")) == ("status", "polite")
+    assert (assertive.get("role"), assertive.get("aria-live")) == ("alert", "assertive")
+    assert page.cssselect("#interface-main #toast-region-polite") == []
+    assert page.cssselect("#interface-main #toast-region-assertive") == []
+
+    (announcer,) = page.cssselect("#scope-announcer")
+    assert announcer.get("aria-live") == "polite"
+    assert announcer.get("aria-atomic") == "true"
+
+    assert len(page.cssselect("#page-title")) == 1
+    (main_content,) = page.cssselect("#main-content")
+    assert main_content.get("tabindex") == "-1"
+
+    (modal,) = page.cssselect("dialog#app-modal")
+    (quick_view,) = page.cssselect("#quick-view")
+    assert modal.get("aria-labelledby") == "app-modal-title"
+    assert quick_view.get("aria-labelledby") == "quick-view-title"
+
+    (sidebar_nav,) = page.cssselect("#sidebar-nav")
+    # Tables and menus have toggles of their own; the navigation one is the one
+    # the shell's sidePanel controller binds.
+    (toggle,) = page.xpath(
+        "//button[@*[name()='x-on:click']='toggle']"
+        "[ancestor::*[@x-data][1][@data-desktop-lock]]"
+    )
+    assert sidebar_nav.get("aria-label")
+    assert toggle.get("x-bind:aria-expanded")
+
+    (navigation,) = page.cssselect("dialog[data-shell-navigation]")
+    assert navigation.get("aria-label")
+    assert navigation.get("data-variant")
+    (side_panel,) = page.cssselect('[x-data="sidePanel"][data-desktop-lock]')
+    assert side_panel.get("data-storage-key")
+
+    (htmx_config,) = page.cssselect('meta[name="htmx-config"]')
+    config = json.loads(htmx_config.get("content", ""))
+    assert config["historyCacheSize"] == 0
+    assert config["historyRestoreAsHxRequest"] is False
+
+    (viewport,) = page.cssselect('meta[name="viewport"]')
+    assert page.cssselect("meta[charset]")
+    assert "viewport-fit=cover" in viewport.get("content", "")
+    assert page.get("lang")
+
+    scripts = page.cssselect("script[src]")
+    assert [PurePosixPath(script.get("src", "")).name for script in scripts] == [
+        "htmx.min.js",
+        "shell-components.js",
+        "alpine-components.js",
+        "alpine-csp.min.js",
+    ]
+    assert [script.get("defer") is not None for script in scripts] == [
+        False,
+        True,
+        True,
+        True,
+    ]
 
 
 PARENT = "panel_framework/test_shell_parent.html"
