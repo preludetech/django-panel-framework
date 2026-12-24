@@ -2226,6 +2226,8 @@ class StubStreamRow:
     clip: str = ""
     #: The address of an image the entry shows, "" for none.
     image: str = ""
+    #: What the entry's disclosure holds; "" when it has none.
+    details: str = ""
 
 
 def make_stream_rows(

@@ -1,0 +1,25 @@
+<c-vars label="" entry_label="" class="" />
+
+{% comment %}
+A disclosure in an entry stream's entry: a <details> the reader opens and
+closes on its own, apart from "Show more". It opens with no JavaScript. The
+entryStream element keeps the entry's top where it is and keeps it open
+through a swap; it remembers one per entry, so an entry holds no more than
+one.
+
+Attributes:
+  label        The summary's words (required).
+  entry_label  The entry's label, which completes the summary's accessible
+               name so that it says which entry it belongs to.
+  class        Extra classes on the <details>.
+
+The default slot is what it holds.
+{% endcomment %}
+
+<details class="group min-w-0 {{ class }}" data-entry-disclosure {{ attrs }}>
+    <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden flex min-h-6 w-fit cursor-pointer items-center gap-1 rounded-sm text-sm text-muted" x-on:click="toggleDisclosure">
+        {{ label }} <span class="sr-only">{{ entry_label }}</span>
+        <c-panel-icon name="dropdown" class="size-3 shrink-0 transition-transform group-open:rotate-180" />
+    </summary>
+    <div class="pt-2">{{ slot }}</div>
+</details>

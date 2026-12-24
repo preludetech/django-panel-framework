@@ -2775,6 +2775,8 @@ document.addEventListener("alpine:init", () => {
         init() {
             // The ids of the open entries.
             this._open = new Set();
+            // The ids of the entries whose disclosure is open.
+            this._disclosed = new Set();
             // What the reader had on screen, from a swap's start to its end.
             this._before = null;
             // The listener that sends a dropped refresh again.
@@ -2897,19 +2899,36 @@ document.addEventListener("alpine:init", () => {
             this.hasNew = false;
             box.focus({ preventScroll: true });
         },
-        // "Show more" (partials/entry_toggle.html). The box is scrolled by as
-        // far as the entry's top moved, or the entry would jump up as it grows.
-        // A tall entry closed from its foot starts above the box, and short it
-        // would be out of sight there, so its top comes down to the box's.
+        // "Show more" (partials/entry_toggle.html).
         toggleEntry(event) {
             const button = event.currentTarget;
             const entry = button.closest("[data-entry]");
-            const box = button.closest("[data-entry-stream-box]");
             const opening = button.getAttribute("aria-expanded") !== "true";
-            const top = entry.getBoundingClientRect().top;
-            this.setOpen(entry, opening);
+            this.resizeInPlace(entry, opening, () => this.setOpen(entry, opening));
             if (opening) this._open.add(entry.id);
             else this._open.delete(entry.id);
+        },
+        // An entry's disclosure (cotton/panel-entry-disclosure.html). The
+        // browser would open it after this handler, too late to scroll the box
+        // in the same task, so it is opened here instead.
+        toggleDisclosure(event) {
+            event.preventDefault();
+            const details = event.currentTarget.parentElement;
+            const entry = details.closest("[data-entry]");
+            const opening = !details.open;
+            this.resizeInPlace(entry, opening, () => { details.open = opening; });
+            if (opening) this._disclosed.add(entry.id);
+            else this._disclosed.delete(entry.id);
+        },
+        // Runs `resize`, which opens or closes part of `entry`, then scrolls the
+        // box by as far as the entry's top moved, or the entry would jump up as
+        // it grows. A tall entry closed from its foot starts above the box, and
+        // short it would be out of sight there, so its top comes down to the
+        // box's.
+        resizeInPlace(entry, opening, resize) {
+            const box = entry.closest("[data-entry-stream-box]");
+            const top = entry.getBoundingClientRect().top;
+            resize();
             const kept = opening ? top : Math.max(top, box.getBoundingClientRect().top);
             box.scrollTop += entry.getBoundingClientRect().top - kept;
         },
@@ -2999,6 +3018,12 @@ document.addEventListener("alpine:init", () => {
             for (const id of this._open) {
                 const entry = document.getElementById(id);
                 if (entry) this.setOpen(entry, true);
+            }
+            for (const id of this._disclosed) {
+                const details = document
+                    .getElementById(id)
+                    ?.querySelector("[data-entry-disclosure]");
+                if (details) details.open = true;
             }
             // Read against every id that was there, not only the newest one, so
             // a deleted newest entry does not count as an arrival.

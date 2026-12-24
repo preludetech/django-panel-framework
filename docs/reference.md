@@ -1001,6 +1001,11 @@ downloaded.
 - `preview_url` turns the format, name and size into one link, named "Preview <name>", that opens
   the dialog fragment at that URL as a `c-modal-trigger` does. Download stays a separate button.
 
+`c-panel-entry-disclosure` is a `<details>` inside an entry of an entry stream: `label` is the summary,
+`entry_label` (the entry's `entry.label`) completes its accessible name, and the slot is what it holds.
+It opens apart from "Show more", keeps the entry's top where it is, stays open through swaps and works
+without JavaScript. Use at most one per entry: the stream remembers one.
+
 `c-panel-file-preview` shows a file inside a dialog body or a page: `url`, `name` (the image's alt
 text or the frame's title) and `kind`, `image` or `pdf`. An image fits the width and is never
 enlarged. A PDF is framed in the browser's own viewer, and the frame gets its address only when

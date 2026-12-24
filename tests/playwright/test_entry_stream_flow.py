@@ -1290,3 +1290,113 @@ def test_a_filter_change_keeps_a_matching_entry_expanded(
 
     expect(_entry(page, 7)).to_have_count(0)
     _expect_expanded(_entry(page, 6), True)
+
+
+_DETAILS = "A detail line. " * 30
+
+
+def _detailed_rows(count: int, text: str = "Hello") -> list[StubStreamRow]:
+    """Rows with both a disclosure and a longer version behind "Show more"."""
+    return [
+        replace(row, details=_DETAILS)
+        for row in make_stream_rows(count, text, _FULL)
+    ]
+
+
+def _summary(entry: Locator) -> Locator:
+    return entry.locator("summary")
+
+
+def _expect_open(entry: Locator, is_open: bool) -> None:
+    expect(entry.locator("[data-test-details]")).to_be_visible(visible=is_open)
+
+
+def test_a_disclosure_opens_and_closes_in_place(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", _detailed_rows(8, _SHORT))
+    _open_stream(page, live_server, "?stream-page=2")
+
+    for viewport in QA_VIEWPORTS:
+        size = f"at {viewport['width']}px"
+        resize_viewport(page, viewport)
+        page.reload()
+        # The newest entry sits at the box's end; the other is scrolled away from it.
+        for number in (7, 3):
+            entry = _entry(page, number)
+            summary = _summary(entry)
+            expect(summary).to_have_accessible_name(
+                f"Details message-{number} at 09:0{number}"
+            )
+            entry.scroll_into_view_if_needed()
+            _expect_open(entry, False)
+            top = _top(entry)
+
+            summary.click()
+            _expect_open(entry, True)
+            assert abs(_top(entry) - top) <= 1, f"the entry moved as it opened {size}"
+            _expect_expanded(entry, False)
+            assert_no_horizontal_overflow(page)
+
+            summary.evaluate("summary => summary.focus({ preventScroll: true })")
+            page.keyboard.press("Enter")
+            _expect_open(entry, False)
+            assert abs(_top(entry) - top) <= 1, f"the entry moved as it closed {size}"
+            expect(summary).to_be_focused()
+            expect(summary).not_to_have_css("outline-style", "none")
+
+            page.keyboard.press("Space")
+            _expect_open(entry, True)
+            assert abs(_top(entry) - top) <= 1, f"the entry moved on Space {size}"
+            summary.click()
+            _expect_open(entry, False)
+
+
+def test_an_open_disclosure_stays_open_through_swaps(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _polling_stream(page, live_server, monkeypatch, _detailed_rows(8, _SHORT))
+    entry = _entry(page, 6)
+    _summary(entry).click()
+    _expect_open(entry, True)
+
+    _older_link(page).click()
+
+    expect(_entries(page)).to_have_count(6)
+    _expect_open(entry, True)
+    _expect_expanded(entry, False)
+    _expect_open(_entry(page, 3), False)
+
+    monkeypatch.setattr(StubStreamPanel, "rows", _detailed_rows(9, _SHORT))
+
+    expect(_entry(page, 8)).to_be_visible(timeout=_POLL_WAIT_MS)
+    _expect_open(entry, True)
+    _expect_open(_entry(page, 8), False)
+    _summary(entry).click()
+    _expect_open(entry, False)
+
+
+def test_a_disclosure_works_without_javascript(
+    browser: Browser,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(StubStreamPanel, "rows", _detailed_rows(1, _SHORT))
+    context = browser.new_context(java_script_enabled=False)
+    page = context.new_page()
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}{_PATH}")
+    entry = _entry(page, 0)
+    _expect_open(entry, False)
+
+    _summary(entry).click()
+
+    _expect_open(entry, True)
+    context.close()

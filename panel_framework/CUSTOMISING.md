@@ -501,6 +501,9 @@ Notes that do not fit a row:
   override to change only those. An override keeps the preview link's `href`, `hx-get`,
   `hx-target="#app-modal-body"`, `hx-swap` and `aria-haspopup="dialog"`, and keeps Download outside
   that link.
+- `panel-entry-disclosure` (`panel-entry-disclosure.html`; `label` `entry_label` `class`): an
+  override keeps a `<details data-entry-disclosure>` with its `<summary>` as the first level child,
+  `x-on:click="toggleDisclosure"` on that summary and `entry_label` in its accessible name.
 - `panel-file-preview` (`panel-file-preview.html`; `url` `name` `kind`): an override keeps
   `x-data="filePreview"`, `data-file-preview="{{ kind }}"`, the `data-file-preview-frame` wrapper
   around the iframe, the iframe's `x-ref="frame"` and `data-src` (no `src`), the image's

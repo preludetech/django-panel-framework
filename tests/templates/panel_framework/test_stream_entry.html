@@ -1,5 +1,8 @@
 {% comment %}One entry of the stub stream. `object` is a StubStreamRow.{% endcomment %}
 <p data-test-entry-name>{{ object.name }}</p>
+{% if object.details %}
+    <c-panel-entry-disclosure label="Details" :entry_label="entry.label"><p data-test-details>{{ object.details }}</p></c-panel-entry-disclosure>
+{% endif %}
 {% if object.more %}
     <p data-entry-short>{{ object.text }}</p>
     <div data-entry-full hidden><p>{{ object.more }}</p></div>
