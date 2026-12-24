@@ -11,9 +11,9 @@ from tests.cotton_helpers import render_cotton
 def test_label_precedes_value_in_source() -> None:
     """The label is a <dt> before the value's <dd>, so the definition list is
     valid even though CSS reorders them so the value shows on top."""
-    html = render_cotton('<c-panel-stat-tile label="Learners" value="42" />')
+    root = _parse('<c-panel-stat-tile label="Learners" value="42" />')
 
-    assert html.index("<dt") < html.index("<dd")
+    assert [part.tag for part in root.cssselect("dt, dd")] == ["dt", "dd"]
 
 
 def test_label_and_value_render() -> None:
@@ -78,7 +78,7 @@ def test_no_delta_dd_when_delta_is_empty() -> None:
     html = render_cotton('<c-panel-stat-tile label="Learners" value="42" />')
 
     assert "<svg" not in html
-    assert html.count("<dd") == 1
+    assert len(lxml.html.fromstring(html).cssselect("dd")) == 1
 
 
 def test_default_slot_renders_after_the_value() -> None:

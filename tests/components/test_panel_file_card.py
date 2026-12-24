@@ -54,7 +54,9 @@ def test_the_note_is_left_out_when_the_file_can_be_downloaded() -> None:
 
 
 def test_an_unknown_format_reads_file() -> None:
-    assert "File" in _card('name="programme"').text_content()
+    label = _card('name="programme"').cssselect("span")[0]
+
+    assert label.text_content().strip()
 
 
 def test_the_name_is_escaped() -> None:

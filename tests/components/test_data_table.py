@@ -643,7 +643,7 @@ def test_a_leading_cell_of_a_row_template_carries_the_columns_cell_class(
     document = _render(StubLeadingColumnChildRowsTablePanel)
 
     leading = _note_row(document).cssselect("td")[0]
-    assert leading.get("class") == "w-12"
+    assert "w-12" in leading.get("class").split()
 
 
 def test_a_row_template_row_has_no_chevron(

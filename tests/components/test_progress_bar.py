@@ -2,9 +2,23 @@
 
 from __future__ import annotations
 
+import lxml.html
 import pytest
 
 from tests.cotton_helpers import render_cotton
+
+
+def _parse(html: str) -> lxml.html.HtmlElement:
+    return lxml.html.fragment_fromstring(html, create_parent="div")
+
+
+def _text_outside_progress(root: lxml.html.HtmlElement) -> list[str]:
+    """Each text shown on its own, leaving out what the progress element holds."""
+    return [
+        text.strip()
+        for text in root.xpath(".//text()[not(ancestor::progress)]")
+        if text.strip()
+    ]
 
 
 def test_renders_a_native_progress_element_with_an_aria_label() -> None:
@@ -25,10 +39,10 @@ def test_has_no_progressbar_role() -> None:
 def test_percentage_text_appears_outside_the_progress_element() -> None:
     html = render_cotton('<c-panel-progress-bar percentage="72" />')
 
-    progress_end = html.index("</progress>")
-
-    assert "72%" not in html[: html.index("<progress")]
-    assert "72%" in html[progress_end:]
+    root = _parse(html)
+    assert "72%" in _text_outside_progress(root)
+    (progress,) = root.cssselect("progress")
+    assert "72%" not in progress.xpath("string(preceding::*)")
 
 
 @pytest.mark.parametrize(
@@ -68,7 +82,7 @@ def test_empty_percentage_renders_0() -> None:
     html = render_cotton('<c-panel-progress-bar percentage="" />')
 
     assert 'value="0"' in html
-    assert "0%</span>" in html
+    assert "0%" in _text_outside_progress(_parse(html))
 
 
 def test_small_size_keeps_the_label_value_and_percentage_text() -> None:
@@ -78,4 +92,4 @@ def test_small_size_keeps_the_label_value_and_percentage_text() -> None:
 
     assert 'aria-label="Intro progress"' in html
     assert 'value="40"' in html
-    assert "40%" in html[html.index("</progress>") :]
+    assert "40%" in _text_outside_progress(_parse(html))

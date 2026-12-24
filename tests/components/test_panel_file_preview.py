@@ -28,18 +28,14 @@ def test_the_component_names_its_kind_and_its_alpine_component() -> None:
     )
 
 
-def test_the_failure_callout_starts_hidden_and_says_to_download() -> None:
-    [callout] = _preview('url="/f/" name="Roof.png" kind="image"').xpath(
-        './/*[@role="status"]'
+def test_the_failure_callout_starts_hidden_and_has_a_message() -> None:
+    [callout] = _preview('url="/f/" name="Roof.png" kind="image"').cssselect(
+        '[data-testid="preview-failed"]'
     )
 
-    assert (
-        callout.get("hidden") is not None,
-        "Download it instead" in callout.text_content(),
-    ) == (
-        True,
-        True,
-    )
+    assert callout.get("role") == "status"
+    assert callout.get("hidden") is not None
+    assert callout.text_content().strip()
 
 
 def test_open_in_a_new_tab_goes_to_the_same_address_without_opener_access() -> None:

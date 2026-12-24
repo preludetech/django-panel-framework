@@ -253,7 +253,9 @@ def test_component_reference_flow(
 
     # In a narrow container the file card's button wraps below the name, which keeps
     # a readable width.
-    narrow_card = page.locator("#file-card-default .w-60 [data-file-card]")
+    narrow_card = page.locator("#file-card-default [data-file-card]").filter(
+        has_text="Programme for the autumn gathering"
+    )
     name_box = narrow_card.locator("p").first.bounding_box()
     button_box = narrow_card.locator("a").bounding_box()
     assert name_box is not None

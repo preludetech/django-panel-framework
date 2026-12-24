@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import re
-
 import lxml.html
 
 from tests.cotton_helpers import render_cotton
@@ -13,12 +11,10 @@ from tests.cotton_helpers import render_cotton
 def test_search_field_label_for_matches_input_id() -> None:
     html = render_cotton('<c-panel-search-field name="q" label="Search learners" />')
 
-    label_match = re.search(r'<label for="([^"]+)"', html)
-    input_match = re.search(r'<input[^>]*\bid="([^"]+)"', html)
-
-    assert label_match is not None
-    assert input_match is not None
-    assert label_match.group(1) == input_match.group(1)
+    root = _parse(html)
+    (label,) = root.cssselect("label")
+    (field,) = root.cssselect("input")
+    assert label.get("for") == field.get("id")
 
 
 def test_search_field_default_id_derives_from_name() -> None:
@@ -38,27 +34,21 @@ def test_search_field_label_hidden_adds_sr_only() -> None:
         '<c-panel-search-field name="q" label="Search learners" label_hidden="true" />'
     )
 
-    label_match = re.search(r'<label[^>]*class="([^"]*)"', html)
-
-    assert label_match is not None
-    assert "sr-only" in label_match.group(1)
+    (label,) = _parse(html).cssselect("label")
+    assert "sr-only" in label.get("class", "").split()
 
 
 def test_search_field_label_not_hidden_by_default() -> None:
     html = render_cotton('<c-panel-search-field name="q" label="Search learners" />')
 
-    label_match = re.search(r'<label[^>]*class="([^"]*)"', html)
-
-    assert label_match is not None
-    assert "sr-only" not in label_match.group(1)
+    (label,) = _parse(html).cssselect("label")
+    assert "sr-only" not in label.get("class", "").split()
 
 
 def test_search_field_icon_is_decorative() -> None:
     html = render_cotton('<c-panel-search-field name="q" label="Search learners" />')
 
-    assert re.search(
-        r'<span aria-hidden="true"[^>]*>\s*<svg[^>]*data-icon="search"', html
-    )
+    assert _parse(html).cssselect('span[aria-hidden="true"] > svg[data-icon="search"]')
 
 
 def test_search_field_attrs_land_on_the_input() -> None:
@@ -66,10 +56,8 @@ def test_search_field_attrs_land_on_the_input() -> None:
         '<c-panel-search-field name="q" label="Search learners" hx-get="/search/" />'
     )
 
-    input_start = html.index("<input")
-    input_end = html.index(">", input_start)
-
-    assert 'hx-get="/search/"' in html[input_start:input_end]
+    (field,) = _parse(html).cssselect("input")
+    assert field.get("hx-get") == "/search/"
 
 
 def test_search_field_label_hidden_false_string_keeps_the_label_visible() -> None:
@@ -77,10 +65,8 @@ def test_search_field_label_hidden_false_string_keeps_the_label_visible() -> Non
         '<c-panel-search-field name="q" label="Search learners" label_hidden="False" />'
     )
 
-    label_match = re.search(r'<label[^>]*class="([^"]*)"', html)
-
-    assert label_match is not None
-    assert "sr-only" not in label_match.group(1)
+    (label,) = _parse(html).cssselect("label")
+    assert "sr-only" not in label.get("class", "").split()
 
 
 def _parse(html: str) -> lxml.html.HtmlElement:
@@ -244,7 +230,8 @@ def test_applied_filter_remove_default_accessible_name() -> None:
         '<c-panel-applied-filter label="Status: Inactive" remove_href="?" />'
     )
 
-    assert 'aria-label="Remove filter: Status: Inactive"' in html
+    (link,) = _parse(html).xpath("//a")
+    assert "Status: Inactive" in link.get("aria-label")
 
 
 def test_applied_filter_remove_label_overrides_the_accessible_name() -> None:
@@ -271,7 +258,7 @@ def test_applied_filter_close_icon_is_decorative() -> None:
         '<c-panel-applied-filter label="Status: Inactive" remove_href="?" />'
     )
 
-    assert re.search(r'<svg[^>]*aria-hidden="true"[^>]*data-icon="close"', html)
+    assert _parse(html).cssselect('svg[aria-hidden="true"][data-icon="close"]')
 
 
 def test_applied_filter_disclosure_adds_a_chevron() -> None:

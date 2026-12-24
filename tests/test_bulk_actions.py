@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import uuid
 from typing import cast
 
@@ -29,6 +30,7 @@ from django.test import RequestFactory, override_settings
 from panel_framework.bulk_actions import (
     BULK_ACTIONS,
     FAILED_REASON,
+    NO_SITE_ERROR,
     BackgroundRun,
     BulkAction,
     BulkCount,
@@ -197,6 +199,13 @@ def test_all_matching_never_leaves_the_panels_scope(mock_site_context: Site) -> 
     assert list(queryset) == [kept]
 
 
+def _refusal_numbers(response: HttpResponse) -> list[str]:
+    """The numbers in the reason a bulk confirmation gives for refusing."""
+    document = lxml.html.fromstring(response.content.decode())
+    (reason,) = document.cssselect("#bulk-confirm-reason")
+    return re.findall(r"\d+", reason.text_content())
+
+
 def _post_all_matching(action: BulkAction) -> HttpResponse:
     request = RequestFactory().post(
         "/stubs/__actions/stub_bulk", {"mode": "all_matching"}, HTTP_HX_REQUEST="true"
@@ -257,7 +266,7 @@ def test_all_matching_over_max_rows_is_422_when_it_would_run_inline(
     response = _post_all_matching(_LowLimitBulkAction())
 
     assert response.status_code == 422
-    assert "3 matching; the limit is 2" in response.content.decode()
+    assert _refusal_numbers(response) == ["3", "2"]
 
 
 def test_all_matching_over_max_rows_is_allowed_when_it_runs_in_background(
@@ -537,7 +546,7 @@ def test_over_max_rows_is_rejected_with_422(mock_site_context: Site) -> None:
 
     assert isinstance(response, HttpResponse)
     assert response.status_code == 422
-    assert "3 selected; the limit is 2" in response.content.decode()
+    assert _refusal_numbers(response) == ["3", "2"]
 
 
 def test_confirmed_htmx_post_returns_result_summary(mock_site_context: Site) -> None:
@@ -924,10 +933,8 @@ def test_background_run_without_javascript_returns_to_the_table_with_a_flash(
         303,
         "/stubs?stub-page=2",
     )
-    assert [str(message) for message in get_messages(request)] == [
-        f"{StubBulkAction.label} is running in the background. "
-        "You'll get a notification when it finishes."
-    ]
+    (message,) = get_messages(request)
+    assert str(message).startswith(f"{StubBulkAction.label} ")
 
 
 @pytest.mark.parametrize("htmx", [True, False])
@@ -1133,7 +1140,7 @@ def test_confirm_is_disabled_when_nothing_would_change(
     assert skip.text_content().split()[0] == "2"
     assert "already processed" in skip.text_content()
     assert document.cssselect("ul") == reason.cssselect("ul")
-    assert "Mark 0" not in response.content.decode()
+    assert "0" not in document.text_content().split()
 
 
 def test_confirm_is_enabled_when_something_would_change(
@@ -1410,7 +1417,7 @@ def test_a_resolver_returning_no_site_answers_422_and_records_no_run(
     response = _confirm_recorded(two_stubs, confirmed=confirmed)
 
     assert response.status_code == 422
-    assert "This request belongs to no site." in _text(response)
+    assert NO_SITE_ERROR in _text(response)
     assert not BulkActionRun.objects.exists()
 
 

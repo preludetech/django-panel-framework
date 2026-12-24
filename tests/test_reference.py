@@ -222,10 +222,9 @@ def test_the_reference_page_under_the_default_shell_has_its_own_title_and_exampl
 
     html = client.get("/test-panel/components/").content.decode()
 
-    title = re.search(r"<title>\s*(.*?)\s*</title>", html, re.DOTALL)
+    title = lxml.html.fromstring(html).findtext(".//title")
     main_start = html.index('id="interface-main"')
-    assert title is not None
-    assert title.group(1) == "Component reference"
+    assert title.strip() == "Component reference"
     assert main_start < html.index('id="table-default"')
 
 

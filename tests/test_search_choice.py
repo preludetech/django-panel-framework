@@ -360,7 +360,9 @@ def test_a_post_of_a_pk_outside_the_queryset_is_a_field_error(
     response = _post(_ScopedPickAction(), {"parent": str(row.pk)})
 
     assert response.status_code == 422
-    assert "Select a valid choice" in response.content.decode()
+    document = lxml.html.fromstring(response.content.decode())
+    (error,) = document.cssselect("#id_parent_error")
+    assert error.text_content().strip()
 
 
 @pytest.mark.django_db

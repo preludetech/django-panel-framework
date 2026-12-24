@@ -65,8 +65,8 @@ def test_date_cell_renders_the_value_as_a_date() -> None:
 
     html = _render("date.html", _Row([], datetime.date(2026, 11, 3)), column)
 
-    assert "<time" in html
-    assert "2026-11-03" in html
+    (time,) = lxml.html.fragment_fromstring(html, create_parent="div").cssselect("time")
+    assert time.get("datetime") == "2026-11-03"
 
 
 def test_date_cell_without_a_value_shows_a_dash() -> None:

@@ -69,9 +69,9 @@ def test_initials_element_is_aria_hidden_and_holds_the_derived_initials() -> Non
 def test_name_is_visible_text_outside_the_initials_element() -> None:
     html = render_cotton('<c-panel-avatar-chip name="Thandi Mokoena" user_id="42" />')
 
-    initials_end = html.index("</span>")
-
-    assert "Thandi Mokoena" in html[initials_end:]
+    circle = _circle(html)
+    assert "Thandi Mokoena" not in circle.text_content()
+    assert circle.xpath("following::*[normalize-space() = 'Thandi Mokoena']")
 
 
 def test_initials_attribute_overrides_the_derived_initials() -> None:

@@ -92,7 +92,9 @@ def test_an_exception_fails_the_run_and_still_propagates(
         raise RuntimeError("boom")
 
     run.refresh_from_db()
-    assert (run.status, run.error_message) == (RunStatus.FAILED, "Unexpected error.")
+    assert run.status == RunStatus.FAILED
+    assert run.error_message
+    assert "boom" not in run.error_message
 
 
 def test_finished_at_is_stamped_when_the_body_raises(

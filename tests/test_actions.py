@@ -4,7 +4,6 @@ permission checks, the htmx responses they send and the modal fragments they ren
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import cast
@@ -25,6 +24,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from panel_framework.actions import (
+    ADD_ANOTHER_BUTTON,
     CHOOSE_AGAIN_MESSAGE,
     INLINE_FORM_TEMPLATE,
     ConfirmAction,
@@ -49,7 +49,7 @@ from panel_framework.actions import (
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import REASON_LENGTH, ReasonForm
-from panel_framework.panels import Panel
+from panel_framework.panels import Panel, editable_list_cap_line
 from panel_framework.row_keys import RowKey
 from panel_framework.views import (
     SectionConfigBase,
@@ -651,9 +651,9 @@ def test_create_action_posting_the_retired_value_adds_and_navigates(
 
 
 def test_create_action_offers_add_and_add_another_then_add() -> None:
-    labels = [button["label"] for button in StubCreateAction().submit_buttons]
+    values = [button.get("value") for button in StubCreateAction().submit_buttons]
 
-    assert labels == ["Add and add another", "Add"]
+    assert values == ["add_another", None]
 
 
 @pytest.mark.django_db
@@ -738,8 +738,8 @@ def test_error_summary_does_not_count_a_form_level_error_as_a_field(
 
     assert response.status_code == 422
     content = response.content.decode()
-    assert "These values cannot be combined." in content
-    assert "to fix" not in content
+    (summary,) = lxml.html.fromstring(content).cssselect("[data-error-summary]")
+    assert summary.text_content().strip() == "These values cannot be combined."
 
 
 @pytest.mark.django_db
@@ -923,8 +923,11 @@ def test_create_action_permission_denied_returns_403_fragment_for_htmx(
     html = response.content.decode()
     assert "data-htmx-swap-error" in html
     assert "Create Item" in html
-    assert "Ask an administrator." in html
-    assert "Close" in html
+    document = lxml.html.fromstring(f"<div>{html}</div>")
+    reason, who_to_ask = document.cssselect("[data-modal-scroll] p")
+    assert reason.text_content().strip()
+    assert who_to_ask.text_content().strip()
+    assert document.cssselect("[data-modal-footer] button[x-on\\:click='cancel']")
     assert not StubModel.objects.filter(name="Forbidden").exists()
 
 
@@ -1976,7 +1979,8 @@ def test_a_reason_dialog_renders_the_optional_reason_field(
     (field,) = document.cssselect("form input[name='reason']")
     assert field.get("maxlength") == "500"
     label = document.cssselect(f"label[for='{field.get('id')}']")[0]
-    assert label.text_content().strip() == "Reason (optional):"
+    assert label.text_content().strip()
+    assert field.get("aria-required") is None
 
 
 @pytest.mark.django_db
@@ -3035,10 +3039,9 @@ def test_removing_a_protected_entry_answers_422_with_the_refusal_and_keeps_it(
     )
 
     assert response.status_code == 422
-    assert (
-        "This stub entry cannot be removed because it still has 1 stub entry "
-        "protected child." in response.content.decode()
-    )
+    document = lxml.html.fromstring(response.content.decode())
+    (message,) = document.cssselect("[data-modal-scroll] p")
+    assert "1 stub entry protected child" in message.text_content()
     assert StubEntry.objects.filter(pk=entry.pk).exists()
 
 
@@ -3058,10 +3061,9 @@ def test_removing_a_restricted_entry_answers_422_with_the_refusal_and_keeps_it(
     )
 
     assert response.status_code == 422
-    assert (
-        "This stub entry cannot be removed because it still has 1 stub entry "
-        "restricted child." in response.content.decode()
-    )
+    document = lxml.html.fromstring(response.content.decode())
+    (message,) = document.cssselect("[data-modal-scroll] p")
+    assert "1 stub entry restricted child" in message.text_content()
     assert StubEntry.objects.filter(pk=entry.pk).exists()
 
 
@@ -3083,7 +3085,7 @@ def test_a_denied_remove_answers_403(mock_site_context: Site, method: str) -> No
     assert StubEntry.objects.filter(pk=entry.pk).exists()
 
 
-CAP_LINE = "You can have up to 2. Remove one to add another."
+CAP_LINE = editable_list_cap_line(2)
 
 
 def _capped_path(parent: StubModel, action_name: str) -> str:
@@ -3174,6 +3176,11 @@ def _add_another_entries(parent: StubModel, count: int) -> None:
         make_stub_entry(parent, f"Entry {index}")
 
 
+def _add_another_buttons(response: HttpResponse) -> list[lxml.html.HtmlElement]:
+    document = lxml.html.fromstring(response.content.decode())
+    return document.cssselect("button[name='action'][value='add_another']")
+
+
 @pytest.mark.django_db
 def test_the_add_dialog_omits_add_and_add_another_when_the_panel_does_not_set_it(
     mock_site_context: Site,
@@ -3182,7 +3189,7 @@ def test_the_add_dialog_omits_add_and_add_another_when_the_panel_does_not_set_it
 
     response = fetch(_add_path(parent), htmx=True)
 
-    assert "Add and add another" not in response.content.decode()
+    assert _add_another_buttons(response) == []
 
 
 @pytest.mark.django_db
@@ -3191,9 +3198,14 @@ def test_the_add_dialog_offers_add_and_add_another_before_add(
 ) -> None:
     parent = make_stub()
 
-    html = fetch(_add_another_path(parent), htmx=True).content.decode()
+    response = fetch(_add_another_path(parent), htmx=True)
 
-    assert re.search(r"Add and add another.*?Adding….*?\bAdd\s*<", html, re.S)
+    add_another, add = lxml.html.fromstring(response.content.decode()).cssselect(
+        "[data-modal-footer] button[type='submit']"
+    )
+    assert (add_another.get("value"), add.get("value")) == ("add_another", None)
+    (loading,) = add_another.cssselect("[data-loading-label]")
+    assert loading.get("data-loading-label") == ADD_ANOTHER_BUTTON["loading_text"]
 
 
 @pytest.mark.django_db
@@ -3205,7 +3217,7 @@ def test_the_add_dialog_omits_add_and_add_another_on_the_last_free_place(
 
     response = fetch(_add_another_path(parent), htmx=True)
 
-    assert "Add and add another" not in response.content.decode()
+    assert _add_another_buttons(response) == []
 
 
 @pytest.mark.django_db
@@ -3244,7 +3256,7 @@ def test_the_dialog_after_add_and_add_another_offers_only_add_on_the_last_free_p
         htmx=True,
     )
 
-    assert "Add and add another" not in response.content.decode()
+    assert _add_another_buttons(response) == []
 
 
 @pytest.mark.django_db

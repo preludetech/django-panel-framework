@@ -111,7 +111,7 @@ def test_scope_switcher_create_flow(
 
     # Reopening inside the menu's 75ms leave transition leaves it hidden; a
     # person cannot open, cancel and reopen that fast.
-    expect(page.locator("#scope-switcher .dropdown-panel")).to_be_hidden()
+    expect(page.locator("#scope-switcher [role='menu']")).to_be_hidden()
 
     # A save lands in the new workspace, and the switcher names it.
     _open_switcher(page, viewport)

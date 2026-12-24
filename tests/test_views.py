@@ -4,7 +4,6 @@ checks and breadcrumbs."""
 
 from __future__ import annotations
 
-import re
 from types import SimpleNamespace
 from typing import cast
 
@@ -322,7 +321,7 @@ def _navigate(request: HttpRequest) -> str:
 
 def _title_text(html: str) -> str:
     """The text inside the response's <title> element, whitespace stripped."""
-    return html.split("<title>")[1].split("</title>")[0].strip()
+    return lxml.html.fromstring(html).findtext(".//title").strip()
 
 
 @pytest.mark.django_db
@@ -468,11 +467,9 @@ def test_the_refresh_host_is_empty_and_the_create_action_sits_in_the_header(
 ) -> None:
     html = fetch("stubs").content.decode()
 
-    refresh_host = re.search(
-        r'<div x-data="eventRefresh"[^>]*>(.*?)</div>', html, re.DOTALL
-    )
-    assert refresh_host is not None
-    assert refresh_host.group(1).strip() == ""
+    (refresh_host,) = lxml.html.fromstring(html).cssselect("[x-data='eventRefresh']")
+    assert len(refresh_host) == 0
+    assert refresh_host.text_content().strip() == ""
     assert "Create Item" in html
 
 
@@ -1166,7 +1163,9 @@ class TestCellContext:
             make_request("cell-context"), "cell-context", config=CELL_CONTEXT_CONFIG
         )
 
-        assert 'class="stub-cell-context">from the config<' in response.content.decode()
+        document = lxml.html.fromstring(response.content.decode())
+        cells = document.cssselect(".stub-cell-context")
+        assert {cell.text_content() for cell in cells} == {"from the config"}
 
 
 # ListViewConfig.intro_template_name renders above the list's table.
@@ -1203,7 +1202,9 @@ class TestIntro:
 
         response = call_view(make_request("intro"), "intro", config=INTRO_CONFIG)
 
-        assert 'class="stub-intro">Read this first<' in response.content.decode()
+        document = lxml.html.fromstring(response.content.decode())
+        (intro,) = document.cssselect(".stub-intro")
+        assert intro.text_content() == "Read this first"
 
     def test_a_configs_intro_renders_above_the_table(
         self, mock_site_context: Site
@@ -1438,7 +1439,8 @@ def test_the_bulk_confirm_button_takes_its_variant_and_loading_text_from_the_act
     document = lxml.html.fromstring(response.content.decode())
     (confirm,) = document.cssselect("form button[type=submit]")
     assert confirm.get("data-variant") == "primary"
-    assert "Saving…" in confirm.text_content()
+    (loading,) = confirm.cssselect("[data-loading-label]")
+    assert loading.get("data-loading-label")
     assert document.cssselect("#app-modal-title")[0].text_content().strip() == (
         "Mark processed?"
     )

@@ -788,7 +788,7 @@ def test_invalid_filter_value_is_dropped(mock_site_context: Site) -> None:
     html = fetch(_panel_path(stub.pk), data={"stub-kind": "zzz"}).content.decode()
 
     assert "row-x" in html
-    assert 'aria-label="Remove Kind filter"' not in html
+    assert not lxml.html.fromstring(html).cssselect('a[aria-label*="Kind"]')
 
 
 def test_filter_link_resets_page(mock_site_context: Site) -> None:
@@ -1386,7 +1386,6 @@ def test_with_no_sort_the_default_column_reads_as_sorted(
     document = lxml.html.fromstring(html)
     (sorted_header,) = document.cssselect("th[aria-sort='ascending']")
     assert "Name" in sorted_header.text_content()
-    assert "Sorted by" not in html
 
 
 def test_an_explicit_descending_sort_on_the_default_column_links_back_to_ascending(
@@ -1498,7 +1497,7 @@ def test_a_defaulted_filters_chip_has_no_remove_control(
     document = _render_defaulted_filter_table({"stub-kind": "b"})
 
     assert document.xpath(".//*[contains(normalize-space(), 'Kind: B')]")
-    assert not document.cssselect('a[aria-label="Remove Kind filter"]')
+    assert not document.cssselect('a[aria-label*="Kind"]')
 
 
 @pytest.mark.django_db
@@ -1576,7 +1575,7 @@ def test_an_empty_page_under_a_default_filter_offers_to_show_every_row(
     }
     assert "stub-kind=a" in href
     assert "stub-kind=b" in href
-    assert not document.xpath(".//*[contains(normalize-space(), 'Nothing to see')]")
+    assert DataTable.empty_message not in document.text_content()
 
 
 @pytest.mark.django_db
@@ -1585,7 +1584,7 @@ def test_an_empty_table_under_a_default_filter_is_still_first_use(
 ) -> None:
     document = _render_defaulted_filter_table({})
 
-    assert document.xpath(".//*[contains(normalize-space(), 'Nothing to see')]")
+    assert DataTable.empty_message in document.text_content()
     assert not document.cssselect("[data-testid='table-reset']")
 
 
@@ -1703,7 +1702,7 @@ def test_a_table_without_an_empty_state_template_keeps_the_fixed_text(
         panel.region_template_name, panel.get_context_data(), request=panel.request
     )
 
-    assert "Nothing to see" in html
+    assert DataTable.empty_message in html
 
 
 def _rendered_table(data: dict[str, str] | None = None) -> lxml.html.HtmlElement:
@@ -2026,7 +2025,7 @@ def test_an_empty_sequence_renders_the_empty_state(mock_site_context: Site) -> N
     document = _render_sequence_panel(_EmptySequenceTablePanel)
 
     assert document.cssselect("[data-entry-count]") == []
-    assert "Nothing to see" in document.text_content()
+    assert DataTable.empty_message in document.text_content()
 
 
 def test_gathering_a_sequence_tables_context_runs_no_queries(

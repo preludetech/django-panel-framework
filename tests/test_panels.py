@@ -32,6 +32,7 @@ from panel_framework.panels import (
     PanelStack,
     TabCount,
     TabSet,
+    editable_list_cap_line,
     neighbour_index,
     promote_bulk_actions,
     region_id_for,
@@ -627,9 +628,10 @@ def test_the_template_renders_one_dl_with_a_dt_dd_pair_per_field_and_no_table(
     html = render_to_string(panel.template_name, panel.get_context_data())
 
     row_count = len(panel.get_rows())
-    assert html.count("<dl") == 1
-    assert html.count("<dt") == row_count
-    assert html.count("<dd") == row_count
+    document = lxml.html.fromstring(html)
+    (dl,) = document.xpath("descendant-or-self::dl")
+    assert len(dl.cssselect("dt")) == row_count
+    assert len(dl.cssselect("dd")) == row_count
     assert "<table" not in html
 
 
@@ -1404,7 +1406,7 @@ def test_a_full_editable_list_shows_the_cap_line_in_place_of_the_add_trigger(
 ) -> None:
     root = _capped_entries_html(make_stub(), 2)
 
-    assert _cap_lines(root) == ["You can have up to 2. Remove one to add another."]
+    assert _cap_lines(root) == [editable_list_cap_line(2)]
     assert _add_triggers(root, "//*") == []
 
 
@@ -1517,7 +1519,7 @@ def test_either_layout_shows_the_cap_line_when_full(
 
     root = _layout_entries_html(parent, tab)
 
-    assert _cap_lines(root) == ["You can have up to 2. Remove one to add another."]
+    assert _cap_lines(root) == [editable_list_cap_line(2)]
 
 
 def test_the_table_layout_is_a_table_named_by_the_panels_title(

@@ -10,8 +10,8 @@ from tests.cotton_helpers import render_cotton
 def test_root_is_a_dl() -> None:
     html = render_cotton("<c-panel-definition-list>Body</c-panel-definition-list>")
 
-    assert "<dl" in html
-    assert "Body" in html
+    (dl,) = _parse(html).cssselect("dl")
+    assert dl.text_content().strip() == "Body"
 
 
 def test_a_row_renders_one_dt_then_one_dd() -> None:
@@ -19,11 +19,11 @@ def test_a_row_renders_one_dt_then_one_dd() -> None:
         '<c-panel-definition-row label="Name">Value</c-panel-definition-row>'
     )
 
-    assert html.count("<dt") == 1
-    assert html.count("<dd") == 1
-    assert html.index("<dt") < html.index("<dd")
-    assert "Name" in html
-    assert "Value" in html
+    terms = _parse(html).cssselect("dt, dd")
+    assert [(term.tag, term.text_content().strip()) for term in terms] == [
+        ("dt", "Name"),
+        ("dd", "Value"),
+    ]
 
 
 def test_an_unknown_columns_value_still_renders_a_dl() -> None:
@@ -31,7 +31,11 @@ def test_an_unknown_columns_value_still_renders_a_dl() -> None:
         '<c-panel-definition-list columns="7">Body</c-panel-definition-list>'
     )
 
-    assert "<dl" in html
+    assert len(_parse(html).cssselect("dl")) == 1
+
+
+def _parse(html: str) -> lxml.html.HtmlElement:
+    return lxml.html.fragment_fromstring(html, create_parent="div")
 
 
 def _list(layout: str) -> lxml.html.HtmlElement:
@@ -41,7 +45,7 @@ def _list(layout: str) -> lxml.html.HtmlElement:
         '<c-panel-definition-row label="Email">ada@example.com</c-panel-definition-row>'
         "</c-panel-definition-list>"
     )
-    return lxml.html.fromstring(f"<div>{render_cotton(source)}</div>")
+    return _parse(render_cotton(source))
 
 
 def test_both_layouts_render_each_row_as_a_term_and_a_value() -> None:
