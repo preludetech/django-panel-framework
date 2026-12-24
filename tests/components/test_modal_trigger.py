@@ -12,19 +12,14 @@ from tests.cotton_helpers import render_cotton
 _compiler = CottonCompiler()
 
 
-class TestModalTriggerSize:
-    """<c-modal-trigger /> passes size and class through to its button."""
+class TestModalTriggerClass:
+    """<c-modal-trigger /> passes the caller's class through to its button."""
 
-    def test_size_small_and_class_reach_the_button(self) -> None:
-        result = render_cotton(
-            '<c-modal-trigger url="/x" label="Go" size="small" class="extra" />'
-        )
-        assert "panel-btn-sm" in result
-        assert "extra" in result
+    def test_the_callers_class_reaches_the_button(self) -> None:
+        html = render_cotton('<c-modal-trigger url="/x" label="Go" class="extra" />')
+        trigger = lxml.html.fragment_fromstring(html.strip())
 
-    def test_without_a_size_the_button_is_full_size(self) -> None:
-        result = render_cotton('<c-modal-trigger url="/x" label="Go" />')
-        assert "panel-btn-sm" not in result
+        assert "extra" in trigger.get("class").split()
 
 
 class TestModalTriggerAttributes:

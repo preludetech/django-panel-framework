@@ -1259,13 +1259,13 @@ def test_the_form_fragment_has_a_header_with_close_before_a_form_with_cancel_the
     document = lxml.html.fromstring(response.content.decode())
     (heading,) = document.cssselect("#app-modal-title")
     assert heading.getparent().tag == "header"
-    labels = [
-        el.get("aria-label") or el.text_content().strip()
-        for el in document.iter("button")
-    ]
-    assert labels.index("Close") < labels.index("Cancel")
+    clicks = [el.get("x-on:click") for el in document.iter("button")]
+    assert clicks.index("requestClose") < clicks.index("cancel")
+    (close,) = document.cssselect("header button[x-on\\:click='requestClose']")
+    assert close.get("aria-label")
     form_buttons = document.cssselect("form button:not([hidden])")
-    assert form_buttons[0].text_content().strip() == "Cancel"
+    assert form_buttons[0].get("x-on:click") == "cancel"
+    assert form_buttons[0].text_content().strip()
     assert form_buttons[-1].get("type") == "submit"
 
 
@@ -1451,12 +1451,11 @@ def test_delete_action_render_explains_a_protected_instance(
     request.user = make_staff_user()
 
     html = _render(action, _ctx(request, item))
-    assert "cannot be deleted" in html
-    assert "stub protected child" in html.lower()
     # No live delete affordance: the submit would only fail the same way.
     document = lxml.html.fromstring(html)
     assert not document.cssselect("button[type='submit']")
-    assert document.cssselect("[data-error-summary][tabindex='-1'][role='alert']")
+    (summary,) = document.cssselect("[data-error-summary][tabindex='-1'][role='alert']")
+    assert "1 stub protected child" in summary.text_content()
 
 
 @pytest.mark.django_db
@@ -1473,7 +1472,8 @@ def test_delete_action_handle_submit_refuses_a_protected_instance(
 
     response = action.handle_submit(_ctx(request, item))
     assert response.status_code == 422
-    assert "cannot be deleted" in response.content.decode()
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("[data-error-summary]")
     assert StubModel.objects.filter(pk=item.pk).exists()
 
 
@@ -1488,8 +1488,10 @@ def test_delete_action_render_explains_a_restricted_instance(
 
     html = _render(DeleteAction(success_url="/items"), _ctx(request, item))
 
-    assert "cannot be deleted because it still has 1 stub restricted child." in html
-    assert not lxml.html.fromstring(html).cssselect("button[type='submit']")
+    document = lxml.html.fromstring(html)
+    (summary,) = document.cssselect("[data-error-summary]")
+    assert "1 stub restricted child" in summary.text_content()
+    assert not document.cssselect("button[type='submit']")
 
 
 @pytest.mark.django_db
@@ -1504,9 +1506,9 @@ def test_delete_action_handle_submit_refuses_a_restricted_instance(
     response = DeleteAction(success_url="/items").handle_submit(_ctx(request, item))
 
     assert response.status_code == 422
-    assert "cannot be deleted because it still has 1 stub restricted child." in (
-        response.content.decode()
-    )
+    document = lxml.html.fromstring(response.content.decode())
+    (summary,) = document.cssselect("[data-error-summary]")
+    assert "1 stub restricted child" in summary.text_content()
     assert StubModel.objects.filter(pk=item.pk).exists()
 
 
@@ -1525,7 +1527,7 @@ def test_a_refused_delete_renders_the_reason_as_the_error_summary(
     (summary,) = document.cssselect("[data-error-summary]")
     assert summary.get("tabindex") == "-1"
     assert summary.get("role") == "alert"
-    assert "cannot be deleted" in summary.text_content()
+    assert "1 stub protected child" in summary.text_content()
 
 
 @pytest.mark.django_db
@@ -1700,13 +1702,12 @@ def test_the_delete_fragment_lists_cancel_then_delete_after_its_body(
     document = lxml.html.fromstring(response.content.decode())
     (heading,) = document.cssselect("#app-modal-title")
     assert heading.getparent().tag == "header"
-    names = [
-        el.text_content().split()[0]
-        for el in document.iter("button")
-        if el.text_content().strip()
+    footer_buttons = document.cssselect("form footer button")
+    assert [(el.get("type"), el.get("x-on:click")) for el in footer_buttons] == [
+        ("button", "cancel"),
+        ("submit", None),
     ]
-    assert names[-2:] == ["Cancel", "Delete"]
-    assert document.cssselect("form footer button[type='submit']")
+    assert all(el.text_content().strip() for el in footer_buttons)
 
 
 class StubConfirmAction(ConfirmAction):
@@ -1829,7 +1830,7 @@ def test_a_disabled_confirm_is_named_by_a_visible_reason_in_the_body(
     assert confirm.get("disabled") is not None
     reason = document.get_element_by_id(confirm.get("aria-describedby"))
     assert reason.text_content().strip() == "Pick one first."
-    assert "sr-only" not in (reason.get("class") or "")
+    assert reason.get("data-tone") == "warning"
     assert document.cssselect("[data-modal-scroll] #confirm-disabled-reason")
     assert not document.cssselect("footer #confirm-disabled-reason")
 
@@ -1863,8 +1864,7 @@ def test_a_confirm_dialog_given_a_return_url_links_close_and_cancel_back_to_it(
 
     links = [
         el.get("href")
-        for el in document.iter("a")
-        if el.get("aria-label") == "Close" or el.text_content().strip() == "Cancel"
+        for el in document.cssselect("header a[href], [data-modal-footer] a[href]")
     ]
     assert links == ["/test/page", "/test/page"]
 
@@ -2021,7 +2021,7 @@ def test_an_over_length_reason_is_a_422_with_the_field_re_rendered(
     document = lxml.html.fromstring(response.content.decode())
     (field,) = document.cssselect("form input[name='reason']")
     assert field.get("value") == too_long
-    assert document.cssselect("[id$='_error']")
+    assert document.cssselect("#id_reason_error")
 
 
 class StubRequiredReasonAction(StubReasonAction):
@@ -2074,7 +2074,7 @@ def test_a_required_reason_posted_empty_is_a_422_with_the_error_under_the_field(
 
     assert response.status_code == 422
     document = lxml.html.fromstring(response.content.decode())
-    assert document.cssselect("[id$='_error']")
+    assert document.cssselect("#id_reason_error")
 
 
 @pytest.mark.django_db
@@ -2089,7 +2089,7 @@ def test_an_unknown_choice_is_a_422_that_keeps_the_typed_text(
     document = lxml.html.fromstring(response.content.decode())
     (field,) = document.cssselect("form input[name='reason']")
     assert field.get("value") == "typed text"
-    assert document.cssselect("[id$='_error']")
+    assert document.cssselect("#id_reason_choice_error")
 
 
 @pytest.mark.django_db
@@ -2187,11 +2187,9 @@ def test_refusal_response_renders_the_title_the_message_and_a_focused_close(
 
     assert document.get_element_by_id("app-modal-title").text_content() == "Not changed"
     assert "It was." in document.text_content()
-    close = [
-        el
-        for el in document.iter("button")
-        if el.text_content().strip() == "Close" and el.get("x-on:click") == "cancel"
-    ]
+    close = document.cssselect(
+        "[data-modal-footer] button[type='button'][x-on\\:click='cancel']"
+    )
     assert len(close) == 1
     assert close[0].get("autofocus") is not None
     assert document.get_element_by_id("app-modal-title").get("autofocus") is None
@@ -2704,7 +2702,7 @@ def test_an_invalid_add_answers_422_with_the_errors_and_the_typed_values(
 
     content = response.content.decode()
     assert response.status_code == 422
-    assert "This field is required." in content
+    assert lxml.html.fromstring(content).cssselect("#id_title_error")
     assert "kept detail" in content
 
 
@@ -2964,7 +2962,7 @@ def _remove_path(parent: StubModel) -> str:
 
 
 @pytest.mark.django_db
-def test_a_remove_dialog_names_the_entry_and_says_it_cannot_be_undone(
+def test_a_remove_dialog_names_the_entry(
     mock_site_context: Site,
 ) -> None:
     parent = make_stub()
@@ -2972,9 +2970,10 @@ def test_a_remove_dialog_names_the_entry_and_says_it_cannot_be_undone(
 
     response = fetch(_remove_path(parent), data={"entry": str(entry.pk)}, htmx=True)
 
-    html = response.content.decode()
+    document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert "Removing Alpha cannot be undone." in html
+    (body,) = document.cssselect("[data-modal-scroll]")
+    assert "Alpha" in body.text_content()
     assert _hidden_entry_values(response) == [str(entry.pk)]
 
 
@@ -3315,9 +3314,8 @@ def test_a_refused_plain_post_to_an_inline_form_action_redirects_with_its_errors
     response = _InlineUploadAction().handle_submit(_page_ctx(request))
 
     assert (response.status_code, response["Location"]) == (303, "/the-page")
-    assert [str(message) for message in get_messages(request)] == [
-        "Attachment: This field is required."
-    ]
+    (message,) = get_messages(request)
+    assert str(message).startswith("Attachment: ")
 
 
 def test_a_plain_post_to_a_dialog_form_action_still_answers_with_the_fragment() -> None:

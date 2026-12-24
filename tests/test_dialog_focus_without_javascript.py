@@ -152,10 +152,21 @@ def _autofocused(document: lxml.html.HtmlElement) -> list[str]:
     ]
 
 
+def _autofocused_footer_variants(document: lxml.html.HtmlElement) -> list[str | None]:
+    """The variant of each footer button that takes focus. The footer's own
+    Cancel or Close is the secondary one; a confirm button is not."""
+    return [
+        el.get("data-variant")
+        for el in document.cssselect("[data-modal-footer] [autofocus]")
+        if not el.xpath("ancestor::*[@data-discard-prompt]")
+    ]
+
+
 def test_a_server_opened_confirm_focuses_cancel(mock_site_context: Site) -> None:
     document = _dialog(CONFIRM_PATH)
 
-    assert _autofocused(document) == ["Cancel"]
+    assert _autofocused_footer_variants(document) == ["secondary"]
+    assert len(_autofocused(document)) == 1
 
 
 def test_a_server_opened_confirm_with_a_refusal_focuses_the_error_summary(
@@ -202,7 +213,8 @@ def test_a_server_opened_form_without_errors_focuses_the_first_field(
 def test_a_server_opened_message_focuses_close(mock_site_context: Site) -> None:
     document = _dialog(MESSAGE_PATH, method="post", data={"confirmed": "1"})
 
-    assert _autofocused(document) == ["Close"]
+    assert _autofocused_footer_variants(document) == ["secondary"]
+    assert len(_autofocused(document)) == 1
 
 
 def test_an_htmx_confirm_still_focuses_cancel_and_has_no_page_to_make_inert(
@@ -210,7 +222,8 @@ def test_an_htmx_confirm_still_focuses_cancel_and_has_no_page_to_make_inert(
 ) -> None:
     document = _dialog(CONFIRM_PATH, htmx=True)
 
-    assert _autofocused(document) == ["Cancel"]
+    assert _autofocused_footer_variants(document) == ["secondary"]
+    assert len(_autofocused(document)) == 1
     assert not document.cssselect("[inert]")
 
 

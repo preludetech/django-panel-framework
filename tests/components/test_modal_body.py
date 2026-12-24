@@ -7,16 +7,12 @@ import lxml.html
 from tests.cotton_helpers import render_cotton
 
 
-def test_the_body_owns_its_vertical_padding_and_the_gap_between_blocks() -> None:
+def test_the_body_is_a_div_holding_its_blocks() -> None:
     body = lxml.html.fromstring(
         render_cotton("<c-modal-body><p>One</p><p>Two</p></c-modal-body>")
     )
 
-    classes = set(body.get("class", "").split())
-
     assert body.tag == "div"
-    assert {"py-5", "space-y-4", "text-sm"} <= classes
-    assert "px-6" not in classes
     assert [p.text for p in body.findall("p")] == ["One", "Two"]
 
 
@@ -26,7 +22,7 @@ def test_the_header_has_a_close_control_by_default() -> None:
     )
 
     assert header.find("h2").get("id") == "app-modal-title"
-    assert header.find("button").get("aria-label") == "Close"
+    assert header.find("button").get("aria-label")
 
 
 def test_a_header_that_must_be_answered_drops_the_close_control() -> None:

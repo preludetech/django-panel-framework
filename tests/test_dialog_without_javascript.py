@@ -98,8 +98,9 @@ def _document(response: HttpResponse) -> lxml.html.HtmlElement:
 def _links_back(document: lxml.html.HtmlElement) -> list[str]:
     return [
         el.get("href")
-        for el in document.cssselect("#app-modal a")
-        if el.get("aria-label") == "Close" or el.text_content().strip() == "Cancel"
+        for el in document.cssselect(
+            "#app-modal header a[href], #app-modal [data-modal-footer] a[href]"
+        )
     ]
 
 

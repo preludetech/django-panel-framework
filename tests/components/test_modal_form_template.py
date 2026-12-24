@@ -21,19 +21,12 @@ class _FixedCohortForm(forms.Form):
 
 def test_hidden_field_renders_input_without_label() -> None:
     """A hidden field used to leave a bare label behind in the modal form."""
-    html = render_to_string(
-        "panel_framework/modal/form.html",
-        {
-            "form": _FixedCohortForm(),
-            "form_title": "Add",
-            "action_url": "/x",
-            "submit_buttons": [],
-        },
-    )
+    document = _render()
 
-    assert '<input type="hidden" name="cohort" value="7"' in html
-    assert 'for="id_cohort"' not in html
-    assert 'for="id_entries"' in html
+    (field,) = document.cssselect("input[name='cohort']")
+    assert (field.get("type"), field.get("value")) == ("hidden", "7")
+    assert not document.cssselect("label[for='id_cohort']")
+    assert document.cssselect("label[for='id_entries']")
 
 
 def _render(**extra: object) -> lxml.html.HtmlElement:
@@ -74,9 +67,9 @@ def test_an_empty_message_renders_with_a_focused_close() -> None:
 
     assert "Nothing to add." in document.text_content()
     assert document.cssselect("form") == []
-    (close,) = [
-        el for el in document.iter("button") if el.text_content().strip() == "Close"
-    ]
+    (close,) = document.cssselect(
+        "[data-modal-footer] button[type='button'][x-on\\:click='cancel']"
+    )
     assert close.get("autofocus") is not None
 
 

@@ -20,7 +20,6 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _FRAMEWORK_PATH = "/test-panel/framework"
 _LIST_PATH = f"{_FRAMEWORK_PATH}/stubs/"
-_ERROR_TEXT = "Something went wrong loading this."
 # Viewports narrower than this width get the bottom sheet.
 _PHONE_MAX_WIDTH = 768
 # The drawer docks beside the page from this width up.
@@ -298,6 +297,12 @@ def _check_drawer(
     assert requests == [], "an unexpected quick-view request was made"
 
 
+def _expect_load_error(page: Page) -> None:
+    alert = page.locator("#quick-view-body").get_by_role("alert")
+    expect(alert).to_be_visible()
+    expect(alert.get_by_role("button", name="Retry")).to_be_visible()
+
+
 def _check_server_error_shows_retry_and_retry_loads(
     page: Page, live_server: pytest_django.live_server_helper.LiveServer
 ) -> None:
@@ -305,7 +310,7 @@ def _check_server_error_shows_retry_and_retry_loads(
     _fail_first_quick_view(page)
 
     _trigger(page, "Alpha").click()
-    expect(page.get_by_text(_ERROR_TEXT)).to_be_visible()
+    _expect_load_error(page)
 
     page.get_by_role("button", name="Retry").click()
     expect(page.locator("[data-stub-quick-view]")).to_have_text("Alpha")
@@ -325,7 +330,7 @@ def _check_back_to_a_shown_row_after_another_failed(
     _trigger(page, "Alpha").click()
     expect(page.locator("[data-stub-quick-view]")).to_have_text("Alpha")
     _trigger(page, "Beta").click()
-    expect(page.get_by_text(_ERROR_TEXT)).to_be_visible()
+    _expect_load_error(page)
 
     _trigger(page, "Alpha").click()
     expect(page.locator("#quick-view")).to_be_visible()
@@ -362,7 +367,7 @@ def _check_reopening_a_failed_row_requests_it_again(
     trigger = _trigger(page, "Alpha")
 
     trigger.click()
-    expect(page.get_by_text(_ERROR_TEXT)).to_be_visible()
+    _expect_load_error(page)
     page.keyboard.press("Escape")
     expect(page.locator("#quick-view")).to_be_hidden()
 
@@ -448,6 +453,11 @@ def _check_default_discard_wording_after_custom_wording(
     note = page.get_by_label("Note")
     page.set_viewport_size(QA_VIEWPORTS[2])
     page.goto(f"{live_server.url}{_LIST_PATH}")
+    title = prompt.locator("[data-discard-title]")
+    body = prompt.locator("[data-discard-body]")
+    # The prompt is in the page, hidden, with its default wording.
+    default_title = title.text_content() or ""
+    default_body = body.text_content() or ""
 
     # The first form words the prompt its own way.
     _trigger(page, "Alpha").click()
@@ -461,11 +471,9 @@ def _check_default_discard_wording_after_custom_wording(
     # The next form names no wording, so the prompt reads its defaults again.
     note.fill("another thought")
     page.keyboard.press("Escape")
-    expect(prompt.get_by_text("Discard changes?")).to_be_visible()
-    expect(
-        prompt.get_by_text("The changes you made haven't been saved.")
-    ).to_be_visible()
-    expect(prompt.get_by_text("Discard your message?")).to_be_hidden()
+    expect(title).to_be_visible()
+    expect(title).to_have_text(default_title)
+    expect(body).to_have_text(default_body)
 
 
 def _stub_pk(name: str) -> int:

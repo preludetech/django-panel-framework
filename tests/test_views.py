@@ -680,7 +680,9 @@ class TestOutOfScopeActionRequests:
         assert response.status_code == 404
         html = response.content.decode()
         assert "data-htmx-swap-error" in html
-        assert "This is no longer available" in html
+        assert lxml.html.fromstring(html).cssselect(
+            "[data-testid='action-unavailable']"
+        )
         assert "Gone Stub" not in html
 
     def test_plain_action_request_still_raises_http404(
@@ -732,7 +734,9 @@ class TestActionsThatAreNotOffered:
         )
 
         assert response.status_code == 404
-        assert "This is no longer available" in response.content.decode()
+        assert lxml.html.fromstring(response.content.decode()).cssselect(
+            "[data-testid='action-unavailable']"
+        )
 
 
 # Tests for build_breadcrumbs.

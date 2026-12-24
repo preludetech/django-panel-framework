@@ -12,6 +12,7 @@ from playwright.sync_api import Locator, Page, ViewportSize, expect
 from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub
+from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import assert_no_horizontal_overflow
 from tests.stub_models import StubModel
 
@@ -28,12 +29,24 @@ _LAYOUT_VIEWPORTS: tuple[ViewportSize, ...] = (
 _BASE_PATH = "/test-panel/framework/stubs"
 
 
+def _expect_discard_prompt(modal: Locator) -> None:
+    """The prompt is shown with both answers, and names the dialog while it is."""
+    prompt = modal.locator("[data-discard-prompt]")
+    expect(prompt).to_be_visible()
+    expect(prompt.get_by_role("button", name="Keep editing")).to_be_visible()
+    expect(prompt.get_by_role("button", name="Discard")).to_be_visible()
+    expect(modal).to_have_accessible_name(
+        prompt.locator("[data-discard-title]").inner_text()
+    )
+
+
 def _check_message_and_confirm_dialogs_and_live_heading(
     page: Page, base: str, stub: StubModel
 ) -> None:
     modal = page.locator("#app-modal")
 
     page.goto(f"{base}/{stub.pk}/__tabs/details")
+    assert_canvas_holds_only_boxes(page)
 
     # A message dialog focuses its Close button on open.
     page.get_by_role("link", name="View Info").click()
@@ -59,18 +72,18 @@ def _check_message_and_confirm_dialogs_and_live_heading(
     # Esc asks to discard; "Keep editing" puts focus back in the field, and
     # every further Esc asks again instead of closing the dialog.
     page.keyboard.press("Escape")
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_visible()
+    _expect_discard_prompt(modal)
     page.get_by_role("button", name="Keep editing").click()
     expect(reason).to_have_value("Typed but not needed")
     expect(reason).to_be_focused()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_visible()
+    _expect_discard_prompt(modal)
     page.get_by_role("button", name="Keep editing").click()
     expect(reason).to_be_focused()
 
     dialog.get_by_role("button", name="Cancel").click()
     expect(modal).to_be_hidden()
-    expect(page.get_by_role("dialog", name="Discard changes?")).to_be_hidden()
+    expect(modal.locator("[data-discard-prompt]")).to_be_hidden()
 
     # The instance heading updates when instanceTitleChanged fires.
     heading = page.locator("#instance-title")
@@ -155,7 +168,7 @@ def _check_empty_required_reason_keeps_dialog_open(
 
     dialog.get_by_role("button", name="Suspend Item").click()
     expect(modal).to_be_visible()
-    expect(dialog.get_by_text("This field is required.")).to_be_visible()
+    expect(dialog.locator("#id_reason_error")).to_be_visible()
     stub.refresh_from_db()
     assert stub.is_active
 

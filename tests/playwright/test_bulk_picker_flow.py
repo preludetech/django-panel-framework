@@ -96,7 +96,9 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
         reason.press_sequentially(TYPED_DURING_REFRESH)
         held.release_all_and_stop_holding()
 
-        expect(dialog.get_by_text("This will affect 1 stub model")).to_be_visible()
+        expect(dialog.locator("#app-modal-body [data-modal-scroll]")).to_contain_text(
+            "1 stub model"
+        )
         expect(reason).to_have_value(TYPED_DURING_REFRESH)
         expect(reason).to_be_focused()
         reason.press_sequentially(TYPED_AFTER_REFRESH)
@@ -123,9 +125,7 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
         days.fill("0")
         with page.expect_response(ACTION_URL):
             days.press("Tab")
-        expect(
-            dialog.get_by_text("Ensure this value is greater than or equal to 1.")
-        ).to_be_visible()
+        expect(dialog.locator("#id_days_error")).to_be_visible()
         expect(reason).to_be_focused()
         reason.press_sequentially("Kept")
         expect(reason).to_have_value("Kept")
@@ -136,9 +136,7 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
             dialog.get_by_role("button", name="Extend").click()
         assert confirmed.value.status == 422
         expect(days).to_be_focused()
-        expect(
-            dialog.get_by_text("Ensure this value is greater than or equal to 1.")
-        ).to_be_visible()
+        expect(dialog.locator("#id_days_error")).to_be_visible()
         expect(reason).to_have_value("Kept")
         reason.click()
         dialog.get_by_role("button", name="Cancel").click()

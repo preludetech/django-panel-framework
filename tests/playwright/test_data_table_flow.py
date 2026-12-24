@@ -621,7 +621,7 @@ def test_data_table_flow(
         r"expected_count=\d+", "expected_count=99", held[0].request.post_data or ""
     )
     held[0].continue_(post_data=stale_post)
-    refusal = modal.locator("#app-modal-body div:has(> svg[data-icon=warning]) > div")
+    refusal = modal.locator("#app-modal-body [data-tone=warning]")
     expect(refusal).to_have_count(1)
     expect(refusal).to_be_visible()
     expect(refusal).not_to_be_empty()

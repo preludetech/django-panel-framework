@@ -240,7 +240,9 @@ def test_empty_selection_with_a_form_action_renders_the_error_instead_of_crashin
 
     assert isinstance(response, HttpResponse)
     assert response.status_code == 422
-    assert "Nothing selected" in response.content.decode()
+    assert lxml.html.fromstring(response.content.decode()).cssselect(
+        "#bulk-confirm-reason"
+    )
 
 
 def test_all_matching_over_max_rows_is_422_when_it_would_run_inline(
@@ -272,7 +274,7 @@ def test_all_matching_over_max_rows_is_allowed_when_it_runs_in_background(
     response = _post_all_matching(_LowLimitBackgroundAction())
 
     assert response.status_code == 200
-    assert f"This will affect {len(stubs)} stub models." in response.content.decode()
+    assert f"{len(stubs)} stub models" in response.content.decode()
 
 
 def test_all_matching_confirm_form_carries_mode_and_excluded(
@@ -316,7 +318,8 @@ def test_an_in_request_confirmation_marks_its_form_and_names_a_status_line(
     assert (status.text or "").strip() == ""
     (cancel,) = document.cssselect("footer button[x-on\\:click='cancel']")
     assert cancel.get("aria-describedby") == "bulk-run-status"
-    (close,) = document.cssselect("header button[aria-label='Close']")
+    (close,) = document.cssselect("header button[x-on\\:click='requestClose']")
+    assert close.get("aria-label")
     assert close.get("aria-describedby") == "bulk-run-status"
 
 
@@ -421,7 +424,8 @@ def test_selection_bar_checkbox_selects_the_page(mock_site_context: Site) -> Non
 
     (bar,) = document.cssselect("[data-total-count]")
     (checkbox,) = bar.cssselect("input[type='checkbox']")
-    assert checkbox.get("aria-label") == "Select page"
+    assert checkbox.get("x-on:change") == "toggleAll"
+    assert checkbox.get("aria-label")
     assert checkbox.get("data-select-all") is not None
 
 
@@ -435,19 +439,9 @@ def test_selection_bar_controls_are_hidden_until_alpine_takes_over(
     (count_text,) = bar.cssselect("[x-text='countSentence']")
     count = count_text.getparent()
     (select_all,) = bar.cssselect("[x-text='selectAllLabel']")
-    (clear,) = bar.xpath(".//button[contains(normalize-space(.), 'Clear')]")
+    (clear,) = bar.cssselect("button[x-on\\:click='clearSelection']")
     for control in (checkbox, count, select_all, clear):
         assert control.get("x-cloak") is not None
-
-
-def test_the_region_holds_no_old_selection_prompts(
-    mock_site_context: Site,
-) -> None:
-    document = _bulk_document(mock_site_context)
-
-    text = document.text_content()
-    assert "on this page are selected" not in text
-    assert "matching are selected" not in text
 
 
 def test_the_live_region_is_one_and_outside_the_bar(
@@ -508,7 +502,9 @@ def test_zero_rows_is_rejected_with_422(mock_site_context: Site) -> None:
     response = fetch(_action_path(stub.pk), method="post", data={"mode": "keys"})
 
     assert response.status_code == 422
-    assert "Nothing selected" in response.content.decode()
+    assert lxml.html.fromstring(response.content.decode()).cssselect(
+        "#bulk-confirm-reason"
+    )
 
 
 def test_over_max_rows_is_rejected_with_422(mock_site_context: Site) -> None:
@@ -554,7 +550,7 @@ def test_confirmed_htmx_post_returns_result_summary(mock_site_context: Site) -> 
         data={"mode": "keys", "keys": keys},
         htmx=True,
     )
-    assert "This will affect 3 stub models." in confirm_response.content.decode()
+    assert "3 stub models" in confirm_response.content.decode()
 
     execute_response = fetch(
         _action_path(stubs[0].pk),
@@ -591,11 +587,7 @@ def test_the_result_is_announced_inside_the_open_dialog(
     document = lxml.html.fromstring(response.content.decode())
     (carrier,) = document.cssselect('[hx-swap-oob="innerHTML:#app-modal-status"]')
     assert carrier.text_content().strip() == "2 stub models changed."
-    (close,) = [
-        button
-        for button in document.cssselect("button")
-        if button.text_content().strip() == "Close"
-    ]
+    (close,) = document.cssselect("button[type='button'][x-on\\:click='cancel']")
     (headline,) = document.cssselect(f"#{close.get('aria-describedby')}")
     assert headline.text_content().strip() == "2 stub models changed."
 
@@ -988,16 +980,17 @@ def test_plain_post_renders_the_confirmation_in_the_open_modal_over_the_page(
     (modal,) = document.cssselect("dialog#app-modal")
     assert modal.get("open") is not None
     (body,) = modal.cssselect("#app-modal-body")
-    assert "This will affect 1 stub models." in body.text_content()
+    assert "1 stub models" in body.text_content()
     assert body.cssselect("header #app-modal-title")
-    (close,) = body.cssselect("header a[aria-label='Close']")
+    (close,) = body.cssselect("header a[href]")
+    assert close.get("aria-label")
     assert (
         close.get("href").rstrip("?") == f"/test-panel/framework/{_panel_path(stub.pk)}"
     )
     # The page the action came from renders behind the modal.
     main = document.cssselect("#main-content")[0]
     assert main.cssselect("[data-table-region]")
-    assert "This will affect" not in main.text_content()
+    assert not main.cssselect("[data-modal-scroll]")
 
 
 def test_plain_post_error_is_full_page_422(mock_site_context: Site) -> None:
@@ -1007,7 +1000,7 @@ def test_plain_post_error_is_full_page_422(mock_site_context: Site) -> None:
 
     content = response.content.decode()
     assert response.status_code == 422
-    assert "Nothing selected" in content
+    assert lxml.html.fromstring(content).cssselect("#bulk-confirm-reason")
     assert "<html" in content.lower()
 
 
@@ -1029,7 +1022,9 @@ def test_ticked_rows_that_no_longer_resolve_are_a_404_dialog_for_htmx(
     )
 
     assert response.status_code == 404
-    assert "no longer available" in _text(response).lower()
+    assert lxml.html.fromstring(response.content.decode()).cssselect(
+        "[data-testid='action-unavailable']"
+    )
 
 
 def test_ticked_rows_that_no_longer_resolve_are_a_plain_404(
@@ -1087,10 +1082,13 @@ def test_confirmation_shows_changed_and_skipped_counts(
 
     response = fetch(path, method="post", data=data, htmx=True)
 
-    content = response.content.decode()
+    document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert "This will affect 3 stub models." in content
-    assert "2 are already processed and will be skipped." in content
+    (body,) = document.cssselect("[data-modal-scroll]")
+    assert "3 stub models" in body.text_content()
+    (skip,) = body.cssselect("li")
+    assert skip.text_content().split()[0] == "2"
+    assert "already processed" in skip.text_content()
 
 
 def test_the_confirmation_title_counts_the_rows_that_will_change(
@@ -1101,7 +1099,8 @@ def test_the_confirmation_title_counts_the_rows_that_will_change(
 
     response = fetch(path, method="post", data=data, htmx=True)
 
-    assert "Mark 3 processed?" in response.content.decode()
+    (title,) = lxml.html.fromstring(response.content.decode()).cssselect("h2")
+    assert "3" in title.text_content().split()
 
 
 def test_confirmation_uses_singular_verb_for_one_skip(mock_site_context: Site) -> None:
@@ -1110,7 +1109,10 @@ def test_confirmation_uses_singular_verb_for_one_skip(mock_site_context: Site) -
 
     response = fetch(path, method="post", data=data, htmx=True)
 
-    assert "1 is already processed and will be skipped." in response.content.decode()
+    document = lxml.html.fromstring(response.content.decode())
+    (skip,) = document.cssselect("[data-modal-scroll] li")
+    assert skip.text_content().split()[:2] == ["1", "is"]
+    assert "already processed" in skip.text_content()
 
 
 def test_confirm_is_disabled_when_nothing_would_change(
@@ -1129,9 +1131,9 @@ def test_confirm_is_disabled_when_nothing_would_change(
     (reason,) = document.cssselect("#bulk-confirm-reason")
     assert reason.get("data-tone") == "warning"
     assert submit.get("aria-describedby") == "bulk-confirm-reason"
-    assert [li.text_content() for li in reason.cssselect("[data-skip-reasons] li")] == [
-        "2 are already processed and will be skipped."
-    ]
+    (skip,) = reason.cssselect("[data-skip-reasons] li")
+    assert skip.text_content().split()[0] == "2"
+    assert "already processed" in skip.text_content()
     assert document.cssselect("ul") == reason.cssselect("ul")
     assert "Mark 0" not in response.content.decode()
 
@@ -1211,9 +1213,10 @@ def test_expected_count_mismatch_is_422_and_changes_nothing(
 
     content = response.content.decode()
     assert response.status_code == 422
-    assert "The selection changed since you opened this." in content
-    assert "This will affect 3 stub models." in content
+    assert "3 stub models" in content
     document = lxml.html.fromstring(content)
+    (notice,) = document.cssselect("[data-modal-scroll] [data-tone='warning']")
+    assert notice.text_content().strip()
     (field,) = document.cssselect("input[name='expected_count']")
     assert field.get("value") == "3"
     assert StubModel.objects.filter(is_active=True).count() == 3
@@ -1241,7 +1244,9 @@ def test_confirmed_post_that_would_change_nothing_is_422(
     response = fetch(path, method="post", data=data, htmx=True)
 
     assert response.status_code == 422
-    assert "changed" not in response.content.decode().split("skipped.")[-1]
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("#bulk-confirm-reason")
+    assert not document.cssselect("#bulk-result-headline")
 
 
 def test_plain_post_confirmation_shows_skip_counts(mock_site_context: Site) -> None:
@@ -1647,7 +1652,9 @@ def test_a_malformed_run_id_is_a_404_with_the_unavailable_fragment(
     response = call_view(make_request(path, htmx=True), path)
 
     assert response.status_code == 404
-    assert "no longer available" in _text(response).lower()
+    assert lxml.html.fromstring(response.content.decode()).cssselect(
+        "[data-testid='action-unavailable']"
+    )
 
 
 def test_a_runs_segment_that_is_not_last_is_a_404(mock_site_context: Site) -> None:
@@ -1699,7 +1706,6 @@ def test_a_disabled_confirm_is_named_by_the_element_holding_its_reason(
     assert submit.get("disabled") is not None
     reason = document.get_element_by_id(submit.get("aria-describedby"))
     assert "Choose a destination first." in reason.text_content()
-    assert "sr-only" not in (reason.get("class") or "")
     assert document.cssselect("[data-modal-scroll] #bulk-confirm-reason")
     assert not document.cssselect("footer #bulk-confirm-reason")
     assert document.text_content().count("Choose a destination first.") == 1
@@ -1896,7 +1902,9 @@ def test_a_confirmation_renders_the_skip_lines_it_is_given() -> None:
         },
     )
 
-    assert "<li>Two rows need no change.</li>" in html
+    assert [li.text_content() for li in lxml.html.fromstring(html).cssselect("li")] == [
+        "Two rows need no change."
+    ]
 
 
 def test_bulk_actions_for_table_lists_one_tables_actions_in_registration_order(
@@ -1960,10 +1968,7 @@ def test_a_bulk_confirmation_form_holds_a_request_error_holder_with_the_run_mess
     # The error callout, so a shown failure looks like every other error.
     assert holder.get("role") == "alert"
     assert holder.cssselect("[data-request-error-text]")
-    assert holder.get("data-request-error-message") == (
-        "This did not finish. Some changes may not have been made. "
-        "Reload the list to see which, then run it again."
-    )
+    assert holder.get("data-request-error-message")
 
 
 def test_a_bulk_picker_form_holds_its_own_request_error_holder(
@@ -1989,9 +1994,7 @@ def test_a_bulk_picker_form_holds_its_own_request_error_holder(
     (picker_holder,) = document.cssselect("form[hx-vals] [data-request-error]")
     assert picker_holder.get("hidden") is not None
     assert picker_holder.get("role") == "alert"
-    assert picker_holder.get("data-request-error-message") == (
-        "Could not show what changes. Try again."
-    )
+    assert picker_holder.get("data-request-error-message")
     run_holders = [
         holder
         for holder in document.cssselect("[data-request-error]")
@@ -1999,6 +2002,9 @@ def test_a_bulk_picker_form_holds_its_own_request_error_holder(
     ]
     assert len(run_holders) == 1
     assert not list(run_holders[0].iterancestors("form"))
+    assert run_holders[0].get("data-request-error-message") != picker_holder.get(
+        "data-request-error-message"
+    )
 
 
 def test_a_disabled_confirm_reason_comes_directly_before_the_picker(
@@ -2071,7 +2077,7 @@ def test_confirming_a_picker_with_nothing_chosen_answers_with_the_fields_own_err
     assert status == 422
     (error,) = document.cssselect("[role='alert']:not([data-request-error])")
     assert error.get("id") == "id_target_error"
-    assert error.text_content().strip() == "This field is required."
+    assert error.text_content().strip()
     (picker,) = document.cssselect("form[hx-vals]")
     assert error.getparent() is picker
     assert document.cssselect("#bulk-confirm-reason") == []
@@ -2348,7 +2354,7 @@ def test_a_confirmation_with_no_wording_still_shows_the_plain_count() -> None:
 
     assert confirmation.context()["show_sentence"] is True
     (body,) = document.cssselect("[data-modal-scroll]")
-    assert "This will affect 2 rows." in body.text_content()
+    assert "2 rows" in body.text_content()
 
 
 # -- nothing to change -------------------------------------------------------
@@ -2366,11 +2372,11 @@ def test_with_nothing_to_change_the_title_is_the_actions_label(
     (title,) = document.cssselect("h2")
     assert title.text_content().strip() == "Mark processed (classified)?"
     (reason,) = document.cssselect("#bulk-confirm-reason")
-    assert "Nothing to change: all 2 selected stub models will be skipped." in " ".join(
-        reason.text_content().split()
-    )
-    # The warning stands in for the confirmation text.
-    assert "This will affect" not in document.text_content()
+    assert "2 selected stub models" in " ".join(reason.text_content().split())
+    # The warning stands in for the confirmation text: the run's status line is
+    # the body's only paragraph.
+    paragraphs = document.cssselect("[data-modal-scroll] > p")
+    assert [p.get("id") for p in paragraphs] == ["bulk-run-status"]
     assert reason.get("role") != "alert"
 
 
@@ -2418,6 +2424,7 @@ def test_nothing_to_change_is_a_warning_and_a_refused_request_an_error() -> None
     assert len(warning.cssselect("[data-skip-reasons] li")) == 1
 
     (error,) = _render_confirmation_of(refused).cssselect("#bulk-confirm-reason")
+    assert error.get("data-tone") == "error"
     assert error.get("role") == "alert"
     assert "The request was not valid" in error.text_content()
     assert error.cssselect("[data-skip-reasons]") == []

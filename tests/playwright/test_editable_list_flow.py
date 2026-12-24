@@ -124,7 +124,7 @@ def _check_add_edit_remove_without_a_page_load(
 
     # Removing the only entry focuses the empty state's Add trigger.
     panel.get_by_role("link", name="Remove Beta, first note").click()
-    expect(modal.get_by_text("Removing Beta cannot be undone.")).to_be_visible()
+    expect(modal.locator("#app-modal-body [data-modal-scroll]")).to_contain_text("Beta")
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("No entries yet.")).to_be_visible()
@@ -139,7 +139,7 @@ def _check_add_edit_remove_without_a_page_load(
     expect(panel.get_by_role("link", name="Edit Zed")).to_be_visible()
     StubEntry.objects.filter(title="Zed").delete()
     panel.get_by_role("link", name="Edit Zed").click()
-    expect(modal.get_by_text("This is no longer available")).to_be_visible()
+    expect(modal.get_by_test_id("action-unavailable")).to_be_visible()
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
 

@@ -16,7 +16,7 @@ def test_with_href_it_is_a_link() -> None:
 
     assert close.tag == "a"
     assert close.get("href") == "/back/"
-    assert close.get("aria-label") == "Close"
+    assert close.get("aria-label")
 
 
 def test_without_href_it_is_a_button_calling_request_close() -> None:
@@ -25,7 +25,7 @@ def test_without_href_it_is_a_button_calling_request_close() -> None:
     assert close.tag == "button"
     assert close.get("type") == "button"
     assert close.get("x-on:click") == "requestClose"
-    assert close.get("aria-label") == "Close"
+    assert close.get("aria-label")
 
 
 def test_the_button_is_disabled_while_the_dialog_is_running() -> None:

@@ -335,17 +335,21 @@ def test_the_page_under_an_invalid_form_is_filtered_from_next(
     assert names == ["Zulu", "Alpha"]
 
 
+def _header_and_footer_links(document: lxml.html.HtmlElement) -> list[str]:
+    return [
+        el.get("href")
+        for el in document.cssselect(
+            "#app-modal header a[href], #app-modal [data-modal-footer] a[href]"
+        )
+    ]
+
+
 def test_an_invalid_form_links_close_and_cancel_back_to_next(
     mock_site_context: Site,
 ) -> None:
     document = _document(_post(NOTE_PATH, {"note": ""}))
 
-    hrefs = [
-        el.get("href")
-        for el in document.cssselect("#app-modal a")
-        if el.get("aria-label") == "Close" or el.text_content().strip() == "Cancel"
-    ]
-    assert hrefs == [RETURN_URL] * 2
+    assert _header_and_footer_links(document) == [RETURN_URL] * 2
 
 
 def test_the_dialog_form_posts_plainly_and_carries_next_and_a_csrf_token(
@@ -390,12 +394,7 @@ def test_a_message_dialogs_close_and_close_button_link_to_next(
 
     document = _document(_archive())
 
-    hrefs = [
-        el.get("href")
-        for el in document.cssselect("#app-modal a")
-        if el.get("aria-label") == "Close" or el.text_content().strip() == "Close"
-    ]
-    assert hrefs == [RETURN_URL] * 2
+    assert _header_and_footer_links(document) == [RETURN_URL] * 2
 
 
 def test_add_another_answers_200_with_the_page_and_the_status_sentence(

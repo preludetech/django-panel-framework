@@ -3,6 +3,7 @@ dispatch in panel_framework/views.py."""
 
 from __future__ import annotations
 
+import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
@@ -122,7 +123,8 @@ def test_an_htmx_get_of_quick_view_returns_the_frame_with_the_consumers_fields(
 
 def assert_unavailable_dialog(response: HttpResponse) -> None:
     assert response.status_code == 404
-    assert "This is no longer available" in response.content.decode()
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("[data-testid='action-unavailable']")
 
 
 def test_quick_view_route_404s_when_the_config_declares_no_quick_view(

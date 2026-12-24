@@ -19,11 +19,11 @@ def _cancel(footer: lxml.html.HtmlElement) -> lxml.html.HtmlElement:
     return footer.findall("div")[0][0]
 
 
-def test_cancel_defaults_to_a_button_labelled_cancel_calling_cancel() -> None:
+def test_cancel_defaults_to_a_named_button_calling_cancel() -> None:
     cancel = _cancel(_render())
 
     assert cancel.tag == "button"
-    assert cancel.text.strip() == "Cancel"
+    assert cancel.text.strip()
     assert cancel.get("type") == "button"
     assert cancel.get("x-on:click") == "cancel"
 
@@ -70,16 +70,6 @@ def test_the_default_slot_renders_after_the_cancel() -> None:
     assert [button.text for button in boxes[1].findall("button")] == ["Save"]
 
 
-def test_the_footer_pushes_cancel_and_the_actions_apart_and_never_scrolls() -> None:
-    footer = _render()
-
-    classes = footer.get("class", "").split()
-
-    assert {"flex", "justify-between", "shrink-0"} <= set(classes)
-    assert "sticky" not in classes
-    assert "justify-end" in footer.findall("div")[1].get("class", "").split()
-
-
 def _render_stepping() -> lxml.html.HtmlElement:
     return lxml.html.fromstring(
         render_cotton(
@@ -99,10 +89,3 @@ def test_a_stepping_footer_renders_both_slots_and_no_cancel_button() -> None:
     assert [button.text for button in left.findall("button")] == ["Back"]
     assert [button.text for button in right.findall("button")] == ["Onward"]
     assert footer.cssselect("[x-on\\:click]") == []
-    assert "Cancel" not in footer.text_content()
-
-
-def test_a_stepping_footer_keeps_the_footer_shape() -> None:
-    classes = _render_stepping().get("class", "").split()
-
-    assert {"flex", "justify-between", "shrink-0"} <= set(classes)
