@@ -116,7 +116,8 @@ def test_a_dialog_trigger_takes_the_variant_it_is_given(tag: str) -> None:
 
 def test_a_table_cell_button_with_post_posts_to_its_url() -> None:
     button = _button(
-        "panel-button-table-cell", 'url="/items/__actions/stop" post="true" label="Stop"'
+        "panel-button-table-cell",
+        'url="/items/__actions/stop" post="true" label="Stop"',
     )
 
     assert button.tag == "button"
@@ -128,7 +129,8 @@ def test_a_table_cell_button_with_post_posts_to_its_url() -> None:
 
 def test_a_table_cell_button_with_post_carries_no_modal_trigger() -> None:
     button = _button(
-        "panel-button-table-cell", 'url="/items/__actions/stop" post="true" label="Stop"'
+        "panel-button-table-cell",
+        'url="/items/__actions/stop" post="true" label="Stop"',
     )
 
     assert button.get("hx-get") is None

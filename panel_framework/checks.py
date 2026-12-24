@@ -231,7 +231,7 @@ def check_shell_parent_processor(
     default = PanelFrameworkConfig.declared_settings[
         "PANEL_FRAMEWORK_SHELL_PARENT"
     ].default
-    if config.PANEL_FRAMEWORK_SHELL_PARENT == default:
+    if default == config.PANEL_FRAMEWORK_SHELL_PARENT:
         return []
     for backend in settings.TEMPLATES:
         processors = backend.get("OPTIONS", {}).get("context_processors", [])

@@ -33,7 +33,10 @@ def test_the_failure_callout_starts_hidden_and_says_to_download() -> None:
         './/*[@role="status"]'
     )
 
-    assert (callout.get("hidden") is not None, "Download it instead" in callout.text_content()) == (
+    assert (
+        callout.get("hidden") is not None,
+        "Download it instead" in callout.text_content(),
+    ) == (
         True,
         True,
     )

@@ -76,9 +76,7 @@ def test_search_choice_is_picked_with_the_keyboard_only(
         expect(hidden_pk).to_have_value(str(picked.pk))
         expect(listbox).to_be_hidden()
 
-        with page.expect_request(
-            lambda request: request.method == "POST"
-        ) as submitted:
+        with page.expect_request(lambda request: request.method == "POST") as submitted:
             box.press("Enter")
         assert f"parent={picked.pk}" in (submitted.value.post_data or "")
         expect(dialog).to_be_hidden()

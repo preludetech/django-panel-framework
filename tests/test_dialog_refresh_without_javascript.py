@@ -295,9 +295,7 @@ def test_a_refreshing_fields_get_leaves_the_csrf_token_out_of_its_url(
 ) -> None:
     """The field's hx-get includes its form, which holds the CSRF token for
     the plain POST; a token in a GET query lands in access logs."""
-    response = call_view(
-        make_request(ORDER_PATH, htmx=True), ORDER_PATH, config=CONFIG
-    )
+    response = call_view(make_request(ORDER_PATH, htmx=True), ORDER_PATH, config=CONFIG)
 
     assert isinstance(response, HttpResponse)
     fragment = lxml.html.fragment_fromstring(

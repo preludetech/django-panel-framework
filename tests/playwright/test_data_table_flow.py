@@ -135,7 +135,9 @@ def _check_navigation_menu_disclosure(
         f"{heading_box['x']}px at {width}px"
     )
 
-    chevron = page.locator("summary", has_text="Menu").locator("svg[data-icon=dropdown]")
+    chevron = page.locator("summary", has_text="Menu").locator(
+        "svg[data-icon=dropdown]"
+    )
     expect(chevron, f"Menu chevron missing at {width}px").to_be_visible()
     marker = page.locator("summary", has_text="Menu").evaluate(
         "el => getComputedStyle(el).display"

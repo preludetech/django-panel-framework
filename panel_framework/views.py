@@ -84,6 +84,7 @@ from panel_framework.panels import (
 )
 from panel_framework.quick_view import QuickView
 from panel_framework.return_url import FRAGMENT_SEGMENTS, validated_return_url
+from panel_framework.row_keys import RowKey, row_key_of
 from panel_framework.scoping import (
     ScopeConfig,
     ScopeDenied,
@@ -92,7 +93,6 @@ from panel_framework.scoping import (
     resolve_scope,
     scope_url,
 )
-from panel_framework.row_keys import RowKey, row_key_of
 from panel_framework.sites import resolve_site
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
@@ -111,8 +111,8 @@ __all__ = [
     "StatusBadge",
     "build_breadcrumbs",
     "build_menu_items",
-    "menu_count_fragment",
     "first_visible_section",
+    "menu_count_fragment",
     "panel_framework_view",
     "scope_create_view",
     "scope_redirect_view",
@@ -816,7 +816,7 @@ def _pick_tab(tabs: list[ListTab], parts: list[str]) -> tuple[ListTab, int]:
     raise Http404(f"Unknown tab '{parts[2]}'")
 
 
-class _InstanceMoved(Exception):
+class _InstanceMovedError(Exception):
     """The instance a GET asked for has a replacement. Not an Http404, so it
     passes the handling of missing pages on its way to the view."""
 
@@ -829,7 +829,7 @@ def _find_instance_view(
     request: HttpRequest, section: type[ListViewConfig], pk: str
 ) -> InstanceView:
     """The instance view for `pk`. A missing instance that has a replacement
-    raises _InstanceMoved."""
+    raises _InstanceMovedError."""
     try:
         return section.get_instance_view(request, pk)
     except Http404:
@@ -838,7 +838,7 @@ def _find_instance_view(
             section.check_request(request)
             moved_to = section.get_instance_redirect(request, pk)
             if moved_to is not None:
-                raise _InstanceMoved(moved_to) from None
+                raise _InstanceMovedError(moved_to) from None
         raise
 
 
@@ -1390,17 +1390,17 @@ def _handle_bulk_action(
     picker = action.get_form(
         request, request.POST if form.cleaned_data["refresh"] or confirmed else None
     )
+    # A refresh previews the choice made so far. A choice that is still empty is
+    # the dialog's first state, not an error; one that holds a value keeps the
+    # bound picker, so the value and its error stay shown.
     if (
         picker is not None
         and picker.is_bound
         and not confirmed
         and not picker.is_valid()
+        and not _picker_holds_a_value(picker)
     ):
-        # A refresh previews the choice made so far. A choice that is still
-        # empty is the dialog's first state, not an error; one that holds a
-        # value keeps the bound picker, so the value and its error stay shown.
-        if not _picker_holds_a_value(picker):
-            picker = action.get_form(request, None)
+        picker = action.get_form(request, None)
     cleaned_data: dict[str, object] = {}
     if picker is not None:
         if picker.is_bound and picker.is_valid():
@@ -2491,7 +2491,7 @@ def _panel_view(
                         request, resolved.panel.ctx.page_url
                     )
                 result = _handle_action(request, resolved.action, resolved.panel)
-        except _InstanceMoved as moved:
+        except _InstanceMovedError as moved:
             return _vary_on_htmx(_moved_response(request, url_name, parts, moved.pk))
         except Http404:
             # htmx drops a bare 404, so a fragment the page offered would

@@ -105,7 +105,9 @@ def test_a_pdf_is_framed_when_the_browser_has_a_viewer(
     expect(example.locator("iframe")).to_have_attribute(
         "src", "/test-panel/files/sample.pdf"
     )
-    expect(example.frame_locator("iframe").get_by_text("Stubbed viewer")).to_be_visible()
+    expect(
+        example.frame_locator("iframe").get_by_text("Stubbed viewer")
+    ).to_be_visible()
     expect(example.get_by_text(_FAILURE_TEXT)).to_be_hidden()
 
 
@@ -216,7 +218,8 @@ def test_a_pdf_frame_shrinks_to_keep_the_dialog_controls_in_view(
             overflow = body.evaluate("el => el.scrollHeight - el.clientHeight")
             assert overflow <= 0, f"the body scrolls by {overflow}px at {case}"
             box = frame.bounding_box()
-            assert box is not None and box["height"] >= 192, f"{case}: {box}"
+            assert box is not None, case
+            assert box["height"] >= 192, f"{case}: {box}"
         dialog.get_by_role("button", name="Close", exact=True).last.click()
         expect(dialog).to_be_hidden()
 
@@ -228,5 +231,6 @@ def test_a_pdf_frame_shrinks_to_keep_the_dialog_controls_in_view(
     link.scroll_into_view_if_needed()
     expect(link).to_be_in_viewport(ratio=1)
     frame_box, link_box = frame.bounding_box(), link.bounding_box()
-    assert frame_box is not None and link_box is not None
+    assert frame_box is not None
+    assert link_box is not None
     assert link_box["y"] >= frame_box["y"] + frame_box["height"]

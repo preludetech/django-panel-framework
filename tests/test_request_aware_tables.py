@@ -211,6 +211,4 @@ def test_listing_applied_filters_with_an_invalid_request_filter_key_raises(
     bad_key: str,
 ) -> None:
     with pytest.raises(ImproperlyConfigured, match="declares a filter key"):
-        _bad_key_table(bad_key).applied_filter_text(
-            _request(), TableQuery(key="stub")
-        )
+        _bad_key_table(bad_key).applied_filter_text(_request(), TableQuery(key="stub"))

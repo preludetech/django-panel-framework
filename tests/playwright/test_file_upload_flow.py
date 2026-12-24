@@ -300,7 +300,6 @@ def test_file_upload_dialog_flow(
     _release_requests(page, "upload")
 
 
-
 def test_no_reload_marker_keeps_the_page_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -335,6 +334,7 @@ def test_no_reload_marker_keeps_the_page_flow(
             f"page reloaded after a {status}"
         )
         _release_requests(page, "upload")
+
 
 def test_file_upload_inline_flow(
     page: Page,

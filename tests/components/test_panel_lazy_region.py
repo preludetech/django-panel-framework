@@ -42,7 +42,7 @@ def test_the_region_keeps_its_own_errors() -> None:
 
 
 def test_the_placeholder_holds_a_skeleton() -> None:
-    assert len(_region().xpath('.//*[@data-skeleton-line]')) == 6
+    assert len(_region().xpath(".//*[@data-skeleton-line]")) == 6
 
 
 def test_the_noscript_link_goes_to_the_page() -> None:

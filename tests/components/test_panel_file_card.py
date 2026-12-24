@@ -27,7 +27,9 @@ def test_href_gives_a_download_button_named_after_the_file() -> None:
 
 
 def test_download_puts_the_download_attribute_on_the_link() -> None:
-    [link] = _card('name="programme.pdf" href="/files/1/" download="true"').xpath(".//a")
+    [link] = _card('name="programme.pdf" href="/files/1/" download="true"').xpath(
+        ".//a"
+    )
 
     assert link.get("download") is not None
 
@@ -69,7 +71,7 @@ def test_preview_url_wraps_the_format_name_and_size_in_one_dialog_link() -> None
         'href="/files/1/" preview_url="/files/1/preview/"'
     )
 
-    [link] = card.xpath('.//a[@data-file-card-preview]')
+    [link] = card.xpath(".//a[@data-file-card-preview]")
 
     assert (
         link.get("href"),
@@ -95,14 +97,14 @@ def test_preview_url_wraps_the_format_name_and_size_in_one_dialog_link() -> None
 def test_download_is_beside_the_preview_link_not_inside_it() -> None:
     card = _card('name="photo.png" href="/files/1/" preview_url="/files/1/preview/"')
 
-    assert card.xpath('.//a[@data-file-card-preview]//a') == []
+    assert card.xpath(".//a[@data-file-card-preview]//a") == []
     assert card.xpath('.//a[@aria-label="Download photo.png"]/@href') == ["/files/1/"]
 
 
 def test_without_preview_url_there_is_no_preview_link() -> None:
     card = _card('name="photo.png" href="/files/1/"')
 
-    assert card.xpath('.//a[@data-file-card-preview]') == []
+    assert card.xpath(".//a[@data-file-card-preview]") == []
 
 
 def test_the_preview_link_label_is_escaped() -> None:

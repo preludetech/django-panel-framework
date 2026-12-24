@@ -383,9 +383,7 @@ def test_a_chosen_value_survives_a_422_rerender_with_its_label(
 
     assert response.status_code == 422
     root = _root(response)
-    assert root.xpath("//input[@type='hidden'][@name='parent']/@value") == [
-        str(row.pk)
-    ]
+    assert root.xpath("//input[@type='hidden'][@name='parent']/@value") == [str(row.pk)]
     assert root.xpath("//input[@name='parent__search']/@value") == ["Ada Lovelace"]
 
 

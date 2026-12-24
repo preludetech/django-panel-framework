@@ -71,9 +71,11 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
     htmx_errors: list[str] = []
     page.on(
         "console",
-        lambda message: htmx_errors.append(message.text)
-        if message.type == "error" and "htmx:" in message.text
-        else None,
+        lambda message: (
+            htmx_errors.append(message.text)
+            if message.type == "error" and "htmx:" in message.text
+            else None
+        ),
     )
 
     for viewport in QA_VIEWPORTS:

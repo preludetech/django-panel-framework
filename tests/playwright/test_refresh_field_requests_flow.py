@@ -154,9 +154,7 @@ def test_changing_a_select_that_refreshes_the_dialog_raises_no_script_error(
     kind.focus()
     page.evaluate("window.oldKind = document.getElementById('id_kind')")
     kind.select_option("b")
-    page.wait_for_function(
-        "document.getElementById('id_kind') !== window.oldKind"
-    )
+    page.wait_for_function("document.getElementById('id_kind') !== window.oldKind")
 
     page.evaluate("0")
     assert errors == []

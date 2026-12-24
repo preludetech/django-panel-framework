@@ -480,9 +480,7 @@ class TestSwitcherInitials:
     def test_without_the_hook_the_tile_draws_the_labels_letters(self) -> None:
         user, _ = _user_with("Northside")
         request = _scoped_request(user, "northside")
-        resolve_scope(
-            request, workspace_scope(), "northside", url_name=SCOPED_URL_NAME
-        )
+        resolve_scope(request, workspace_scope(), "northside", url_name=SCOPED_URL_NAME)
         request.path_string = "stubs/"
 
         html = render_to_string(
@@ -538,7 +536,9 @@ class TestSwitcherInitials:
         assert trigger.cssselect("[data-scope-icon]")[0].get("aria-hidden") == "true"
 
     def test_the_single_scope_shell_draws_the_unknown_icon(self) -> None:
-        scope_config = dataclasses.replace(workspace_scope(), initials_of=lambda w: None)
+        scope_config = dataclasses.replace(
+            workspace_scope(), initials_of=lambda w: None
+        )
 
         switcher = self._render(self._resolved(scope_config, "Acme"))
 

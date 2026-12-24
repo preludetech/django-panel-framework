@@ -133,7 +133,9 @@ class SearchChoiceField(forms.ModelChoiceField):
             searched=True,
         )
 
-    def get_bound_field(self, form: forms.BaseForm, field_name: str) -> forms.BoundField:
+    def get_bound_field(
+        self, form: forms.BaseForm, field_name: str
+    ) -> forms.BoundField:
         """Hand the widget the chosen row's label. A form deep-copies its
         fields, so the field here is the one whose queryset the form may have
         scoped; the widget never holds a field of its own."""

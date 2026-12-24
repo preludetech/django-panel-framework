@@ -63,7 +63,9 @@ def test_a_region_swaps_in_its_content_and_clears_its_busy_state(
 ) -> None:
     page.route(
         _CONTENT_ADDRESS,
-        lambda route: route.fulfill(content_type="text/html", body="<p>The content</p>"),
+        lambda route: route.fulfill(
+            content_type="text/html", body="<p>The content</p>"
+        ),
     )
     _open_reference(page, live_server)
     region = page.locator("#lazy-region-default [data-lazy-region]")
@@ -75,7 +77,9 @@ def test_a_region_swaps_in_its_content_and_clears_its_busy_state(
 
 def _fail_with_status(status: int) -> Callable[[Route], None]:
     def respond(route: Route) -> None:
-        route.fulfill(status=status, content_type="text/html", body="<p>Server page</p>")
+        route.fulfill(
+            status=status, content_type="text/html", body="<p>Server page</p>"
+        )
 
     return respond
 

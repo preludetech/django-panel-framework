@@ -211,7 +211,9 @@ shell can render inside it. In the base template, define a `document_body` block
 goes. Then name the template in settings and add the context processor:
 
 ```python
-PANEL_FRAMEWORK_SHELL_PARENT = "base.html"  # default: "panel_framework/shell/document.html"
+PANEL_FRAMEWORK_SHELL_PARENT = (
+    "base.html"  # default: "panel_framework/shell/document.html"
+)
 
 TEMPLATES = [
     {

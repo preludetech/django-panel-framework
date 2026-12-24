@@ -2096,9 +2096,7 @@ def test_a_picker_with_a_choice_previews_it_under_the_actions_own_title(
 
 class _ShortTargetForm(forms.Form):
     target = forms.CharField()
-    labels = forms.MultipleChoiceField(
-        choices=[("a", "A"), ("b", "B")], required=False
-    )
+    labels = forms.MultipleChoiceField(choices=[("a", "A"), ("b", "B")], required=False)
 
     def clean_target(self) -> str:
         target: str = self.cleaned_data["target"]
@@ -2201,9 +2199,7 @@ def test_an_htmx_confirm_posts_the_live_picker_fields_instead_of_copies(
     refresh, so text typed after that refresh was never sent."""
     make_stub(name="row-0")
 
-    document, _status = _post_short_picker(
-        refresh="1", target="ok", labels=["a", "b"]
-    )
+    document, _status = _post_short_picker(refresh="1", target="ok", labels=["a", "b"])
 
     (picker,) = document.cssselect("form[hx-vals]")
     (confirm,) = document.cssselect("footer form")

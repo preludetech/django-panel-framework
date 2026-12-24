@@ -16,7 +16,12 @@ def _modal(form: forms.Form) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(
         render_to_string(
             "panel_framework/modal/form.html",
-            {"form": form, "form_title": "Add", "action_url": "/x", "submit_buttons": []},
+            {
+                "form": form,
+                "form_title": "Add",
+                "action_url": "/x",
+                "submit_buttons": [],
+            },
         )
     )
 
@@ -38,7 +43,9 @@ def _inline(form: forms.Form) -> lxml.html.HtmlElement:
 
 
 @pytest.mark.parametrize("render", [_modal, _inline])
-def test_a_checkbox_sits_before_its_label_on_one_row(render: Callable[[forms.Form], lxml.html.HtmlElement]) -> None:
+def test_a_checkbox_sits_before_its_label_on_one_row(
+    render: Callable[[forms.Form], lxml.html.HtmlElement],
+) -> None:
     document = render(_FlagForm())
 
     (checkbox,) = document.cssselect("input[name='verified']")
@@ -52,17 +59,22 @@ def test_a_checkbox_sits_before_its_label_on_one_row(render: Callable[[forms.For
 
 
 @pytest.mark.parametrize("render", [_modal, _inline])
-def test_a_text_field_keeps_its_label_above(render: Callable[[forms.Form], lxml.html.HtmlElement]) -> None:
+def test_a_text_field_keeps_its_label_above(
+    render: Callable[[forms.Form], lxml.html.HtmlElement],
+) -> None:
     document = render(_FlagForm())
 
     (field,) = document.cssselect("input[name='name']")
     label = field.getprevious()
-    assert label is not None and label.tag == "label"
+    assert label is not None
+    assert label.tag == "label"
     assert label.get("for") == "id_name"
 
 
 @pytest.mark.parametrize("render", [_modal, _inline])
-def test_a_checkbox_keeps_its_help_text(render: Callable[[forms.Form], lxml.html.HtmlElement]) -> None:
+def test_a_checkbox_keeps_its_help_text(
+    render: Callable[[forms.Form], lxml.html.HtmlElement],
+) -> None:
     document = render(_FlagForm())
 
     (help_text,) = document.cssselect("#id_verified_helptext")

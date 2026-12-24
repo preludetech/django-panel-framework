@@ -279,7 +279,8 @@ def test_applied_filter_long_label_is_capped_and_truncated_with_a_tooltip() -> N
     (text,) = chip.xpath("./span[contains(@class, 'truncate')]")
     assert text.get("title") == label
     assert text.text_content().strip() == label
-    assert chip.xpath("./a") and not text.xpath(".//a")
+    assert chip.xpath("./a")
+    assert not text.xpath(".//a")
 
 
 def test_applied_filter_remove_is_a_link_that_works_without_javascript() -> None:

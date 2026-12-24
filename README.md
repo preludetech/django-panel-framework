@@ -135,7 +135,9 @@ SCOPE = ScopeConfig(
 
 
 @login_required
-def interface(request: HttpRequest, team_slug: str, path_string: str = "") -> HttpResponse:
+def interface(
+    request: HttpRequest, team_slug: str, path_string: str = ""
+) -> HttpResponse:
     return panel_framework_view(
         SECTIONS, request, path_string, url_name="my_app:interface", scope_config=SCOPE
     )

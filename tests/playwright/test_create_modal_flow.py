@@ -346,7 +346,7 @@ def test_add_another_keeps_a_server_rendered_dialog_open(
     live_server_site: Site,
     mock_site_context: None,
 ) -> None:
-    """"Add and add another" in a dialog the server rendered open keeps it open.
+    """ "Add and add another" in a dialog the server rendered open keeps it open.
 
     The page behind the dialog refreshed to a URL other than the action URL in
     the address bar, which pushed history and closed the dialog, and the pushed
@@ -364,5 +364,7 @@ def test_add_another_keeps_a_server_rendered_dialog_open(
     expect(modal.get_by_text("Added Server open.")).to_be_visible()
     expect(modal.get_by_label("Name")).to_have_value("")
     expect(_name_cells(page).filter(has_text="Server open")).to_have_count(1)
-    assert page.url == action_url, f"the refresh behind the dialog moved the URL to {page.url}"
+    assert page.url == action_url, (
+        f"the refresh behind the dialog moved the URL to {page.url}"
+    )
     assert StubModel.objects.filter(name="Server open").count() == 1

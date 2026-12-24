@@ -3348,9 +3348,8 @@ def _performed() -> list[int]:
 
 
 @pytest.mark.django_db
-def test_a_post_on_click_action_runs_perform_on_post(
-    mock_site_context: Site, _performed: list[int]
-) -> None:
+@pytest.mark.usefixtures("_performed")
+def test_a_post_on_click_action_runs_perform_on_post(mock_site_context: Site) -> None:
     item = make_stub(name="post-on-click-run")
     request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
     request.user = make_staff_user()
@@ -3358,12 +3357,13 @@ def test_a_post_on_click_action_runs_perform_on_post(
 
     _handle_action(request, resolved)
 
-    assert _performed == [item.pk]
+    assert _StubPostOnClickAction.performed == [item.pk]
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("_performed")
 def test_a_post_on_click_action_fires_its_events_on_post(
-    mock_site_context: Site, _performed: list[int]
+    mock_site_context: Site,
 ) -> None:
     item = make_stub(name="post-on-click-events")
     request = RequestFactory().post("/", HTTP_HX_REQUEST="true")
@@ -3378,9 +3378,8 @@ def test_a_post_on_click_action_fires_its_events_on_post(
 
 
 @pytest.mark.django_db
-def test_a_post_on_click_action_answers_405_to_a_get(
-    mock_site_context: Site, _performed: list[int]
-) -> None:
+@pytest.mark.usefixtures("_performed")
+def test_a_post_on_click_action_answers_405_to_a_get(mock_site_context: Site) -> None:
     item = make_stub(name="post-on-click-get")
     request = RequestFactory().get("/", HTTP_HX_REQUEST="true")
     request.user = make_staff_user()
@@ -3393,8 +3392,9 @@ def test_a_post_on_click_action_answers_405_to_a_get(
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("_performed")
 def test_a_post_on_click_action_without_the_capability_answers_403(
-    mock_site_context: Site, _performed: list[int]
+    mock_site_context: Site,
 ) -> None:
     item = make_stub(name="post-on-click-denied")
     RecordingCapabilityConfig.reset(answer=False, scope=item)
@@ -3409,8 +3409,9 @@ def test_a_post_on_click_action_without_the_capability_answers_403(
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("_performed")
 def test_a_denied_post_on_click_action_never_runs_perform(
-    mock_site_context: Site, _performed: list[int]
+    mock_site_context: Site,
 ) -> None:
     item = make_stub(name="post-on-click-denied-perform")
     RecordingCapabilityConfig.reset(answer=False, scope=item)
@@ -3420,12 +3421,13 @@ def test_a_denied_post_on_click_action_never_runs_perform(
 
     _handle_action(request, resolved)
 
-    assert _performed == []
+    assert _StubPostOnClickAction.performed == []
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("_performed")
 def test_a_denied_post_on_click_action_sets_no_event_header(
-    mock_site_context: Site, _performed: list[int]
+    mock_site_context: Site,
 ) -> None:
     item = make_stub(name="post-on-click-denied-header")
     RecordingCapabilityConfig.reset(answer=False, scope=item)
