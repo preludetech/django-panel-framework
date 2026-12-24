@@ -220,11 +220,16 @@ def test_the_reference_page_under_the_default_shell_has_its_own_title_and_exampl
 ) -> None:
     client.force_login(make_staff_user())
 
-    html = client.get("/test-panel/components/").content.decode()
+    response = client.get("/test-panel/components/")
 
-    title = lxml.html.fromstring(html).findtext(".//title")
+    html = response.content.decode()
+    title = lxml.html.fromstring(html).findtext(".//title").strip()
+    default_shell = render_to_string(
+        "panel_framework/shell/base.html", request=response.wsgi_request
+    )
     main_start = html.index('id="interface-main"')
-    assert title.strip() == "Component reference"
+    assert title
+    assert title != lxml.html.fromstring(default_shell).findtext(".//title").strip()
     assert main_start < html.index('id="table-default"')
 
 

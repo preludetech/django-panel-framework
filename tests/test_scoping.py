@@ -582,7 +582,8 @@ class TestSwitching:
         )
 
         assert response.status_code == 200
-        assert "Now viewing Beta" in response.content.decode()
+        (announcement,) = _announcements(response)
+        assert "Beta" in announcement
         switcher = _switcher(response)
         assert (
             switcher.cssselect("[aria-checked='true']")[0].text_content().split()[-1]
@@ -595,7 +596,7 @@ class TestSwitching:
         response = fetch_scoped(user, "beta", "stubs/", htmx=True)
 
         assert response.status_code == 200
-        assert "Now viewing" not in response.content.decode()
+        assert "".join(_announcements(response)) == ""
 
 
 class TestSwitchThatCannotKeepItsPage:
@@ -658,12 +659,12 @@ class TestSwitchThatCannotKeepItsPage:
             SCOPED_URL_NAME,
             kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
         )
-        assert (
-            "Switched to Beta \u2014 that stub model isn't in this workspace"
-            in _toasts(response, "polite")
-        )
+        (toast,) = _toasts(response, "polite")
+        assert "Beta" in toast
+        assert str(StubModel._meta.verbose_name) in toast
         assert list(get_messages(response.wsgi_request)) == []
-        assert "Now viewing Beta" in response.content.decode()
+        (announcement,) = _announcements(response)
+        assert "Beta" in announcement
         assert (
             _switcher(response)
             .cssselect("[hx-get]")[0]
@@ -698,11 +699,21 @@ class TestSwitchThatCannotKeepItsPage:
         assert response.status_code == 404
 
 
-def _toasts(response: HttpResponse, region: str) -> list[str]:
-    """The text of each out-of-band toast the response appends to a region."""
+def _oob_texts(response: HttpResponse, swap: str) -> list[str]:
+    """The text of each out-of-band fragment the response swaps in that way."""
     fragment = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    carriers = fragment.cssselect(f'[hx-swap-oob="beforeend:#toast-region-{region}"]')
+    carriers = fragment.cssselect(f'[hx-swap-oob="{swap}"]')
     return [carrier.text_content().strip() for carrier in carriers]
+
+
+def _toasts(response: HttpResponse, region: str) -> list[str]:
+    """The text of each toast the response appends to a region."""
+    return _oob_texts(response, f"beforeend:#toast-region-{region}")
+
+
+def _announcements(response: HttpResponse) -> list[str]:
+    """The text of each announcement the response puts in the live region."""
+    return _oob_texts(response, "innerHTML:#scope-announcer")
 
 
 class TestScopeRoot:

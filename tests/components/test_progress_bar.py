@@ -42,7 +42,8 @@ def test_percentage_text_appears_outside_the_progress_element() -> None:
     root = _parse(html)
     assert "72%" in _text_outside_progress(root)
     (progress,) = root.cssselect("progress")
-    assert "72%" not in progress.xpath("string(preceding::*)")
+    assert progress.xpath("following::*[normalize-space() = '72%']")
+    assert progress.xpath("preceding::*[normalize-space() = '72%']") == []
 
 
 @pytest.mark.parametrize(

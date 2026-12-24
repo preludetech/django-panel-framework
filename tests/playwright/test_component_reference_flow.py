@@ -27,6 +27,17 @@ from tests.playwright.helpers import (
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _PHONE_MAX_WIDTH = 640
+# "plain" is `.panel-btn` with no variant class.
+_BUTTON_VARIANTS = (
+    "plain",
+    "primary",
+    "secondary",
+    "ghost",
+    "link",
+    "accent",
+    "success",
+    "error",
+)
 _RGB_PATTERN = re.compile(r"rgb\((\d+), (\d+), (\d+)\)")
 
 _RESOLVE_COLOUR = """(token) => {
@@ -49,14 +60,15 @@ _RESOLVE_TEXT_COLOUR = """() => {
 }"""
 
 
-_MEASURE_BUTTON_HEIGHTS = """() => {
+_MEASURE_BUTTON_HEIGHTS = """(variants) => {
     const heights = {};
     const host = document.createElement('div');
     document.body.appendChild(host);
     for (const size of ['', 'panel-btn-sm']) {
-        for (const variant of ['primary', 'secondary', 'error']) {
+        for (const variant of variants) {
             const button = document.createElement('button');
-            button.className = `panel-btn panel-btn-${variant} ${size}`;
+            const modifier = variant === 'plain' ? '' : `panel-btn-${variant}`;
+            button.className = `panel-btn ${modifier} ${size}`;
             button.textContent = 'Label';
             host.appendChild(button);
             heights[`${size || 'full'} ${variant}`] =
@@ -266,10 +278,10 @@ def test_component_reference_flow(
     # Buttons of one size are one height whatever their variant: the secondary
     # outline is drawn inside its box instead of adding to it.
     page.set_viewport_size({"width": 1920, "height": 1080})
-    heights = page.evaluate(_MEASURE_BUTTON_HEIGHTS)
+    heights = page.evaluate(_MEASURE_BUTTON_HEIGHTS, list(_BUTTON_VARIANTS))
     for size in ("full", "panel-btn-sm"):
-        assert heights[f"{size} secondary"] == heights[f"{size} primary"]
-        assert heights[f"{size} error"] == heights[f"{size} primary"]
+        of_size = {name: heights[f"{size} {name}"] for name in _BUTTON_VARIANTS}
+        assert of_size == dict.fromkeys(_BUTTON_VARIANTS, of_size["primary"])
 
     # Form controls, h3 headings and table row rules are styled by the shell's
     # own base layer: an input once had no border or padding, its label sat

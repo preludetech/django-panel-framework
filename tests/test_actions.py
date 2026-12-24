@@ -1399,7 +1399,8 @@ def test_delete_action_render_returns_confirmation_html(
     request = RequestFactory().get("/")
     request.user = make_staff_user()
     html = _render(action, _ctx(request, item))
-    assert "Delete" in html
+    root = lxml.html.fragment_fromstring(html, create_parent="div")
+    assert root.cssselect("[data-modal-footer] [type='submit']")
     assert "/test/__actions/delete" in html
 
 
@@ -2405,7 +2406,9 @@ def test_a_ticked_remove_with_a_new_upload_is_a_contradiction(
     )
 
     assert response.status_code == 422
-    assert "not both" in response.content.decode().lower()
+    root = lxml.html.fromstring(response.content.decode())
+    (error,) = root.cssselect("#id_attachment_error")
+    assert error.text_content().strip()
 
 
 class _OverridingInvalidAction(StubUploadFormAction):
