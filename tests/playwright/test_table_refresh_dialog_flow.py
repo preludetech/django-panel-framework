@@ -13,7 +13,7 @@ from playwright.sync_api import Locator, Page, expect
 from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub, make_stub_child
-from tests.playwright.helpers import QA_VIEWPORTS, sign_in_as_staff
+from tests.playwright.helpers import QA_VIEWPORTS, HeldRoutes, sign_in_as_staff
 from tests.stub_models import StubModel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
@@ -78,6 +78,19 @@ def test_focus_returns_to_the_row_trigger_after_the_table_refreshes(
     expect(page.locator("#app-modal")).to_be_hidden()
     expect(trigger).to_be_focused()
 
+    # The dialog closes before the refresh comes back.
+    trigger.evaluate("(link) => { window.oldTrigger = link; }")
+    _open_notes(page, first)
+    held = HeldRoutes(page, "**/notes-stubs*")
+    page.evaluate("htmx.trigger(document.body, 'itemChanged')")
+    held.wait_for_count(1)
+    page.keyboard.press("Escape")
+    expect(trigger).to_be_focused()
+    held.release_all_and_stop_holding()
+    page.wait_for_function("() => !window.oldTrigger.isConnected")
+
+    expect(trigger).to_be_focused()
+
 
 def test_focus_goes_to_the_group_toggle_when_the_row_trigger_is_gone(
     page: Page,
@@ -104,8 +117,24 @@ def test_focus_goes_to_the_group_toggle_when_the_row_trigger_is_gone(
     page.wait_for_function("() => !window.oldTrigger.isConnected")
     page.keyboard.press("Escape")
 
+    toggle = table.get_by_role("button", name=str(stub), exact=True)
     expect(page.locator("#app-modal")).to_be_hidden()
-    expect(table.get_by_role("button", name=str(stub), exact=True)).to_be_focused()
+    expect(toggle).to_be_focused()
+
+    # The same when the dialog closes before the refresh comes back.
+    trigger.evaluate("(link) => { window.oldTrigger = link; }")
+    trigger.click()
+    expect(page.locator("#app-modal").get_by_label("Name")).to_be_visible()
+    held = HeldRoutes(page, "**/onopenquery**")
+    page.evaluate("htmx.trigger(document.body, 'stubOnOpenChanged')")
+    held.wait_for_count(1)
+    page.keyboard.press("Escape")
+    expect(trigger).to_be_focused()
+    page.evaluate("window.oldTrigger.setAttribute('href', '/gone')")
+    held.release_all_and_stop_holding()
+    page.wait_for_function("() => !window.oldTrigger.isConnected")
+
+    expect(toggle).to_be_focused()
 
 
 def test_text_typed_in_any_form_of_the_dialog_is_guarded_until_its_region_is_replaced(

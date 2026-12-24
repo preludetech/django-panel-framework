@@ -478,15 +478,15 @@ function takeReturnTrigger(region) {
     );
 }
 
-// The link that took the place of a dialog's trigger when a table region was
-// refreshed while the dialog was open, matched by its address. In a table that
-// fetches rows on opening, a trigger with no such link is replaced by the
-// toggle of the row it was in. Else null.
-function replacedTrigger(trigger) {
+// The link that took the place of `trigger` when its region was refreshed: a
+// dialog's trigger, or a link that held focus. It is matched by its address,
+// within `root`. In a table that fetches rows on opening, a link with no such
+// match is replaced by the toggle of the row it was in. Else null.
+function replacedTrigger(trigger, root = document) {
     if (!trigger || trigger.isConnected) return null;
     const href = trigger.getAttribute("href");
     if (!href) return null;
-    const link = Array.from(document.querySelectorAll("a[href]")).find(
+    const link = Array.from(root.querySelectorAll("a[href]")).find(
         (candidate) =>
             candidate.getAttribute("href") === href && candidate.offsetParent !== null,
     );
@@ -4215,10 +4215,11 @@ document.addEventListener("htmx:beforeSwap", (event) => {
     requestConfig.focusWasInTarget =
         submittedFromTarget ||
         Boolean(target && active && active !== document.body && target.contains(active));
-    // The focused element's id, so the same field in the re-rendered
-    // region (a name field saved in place) gets focus back.
-    requestConfig.focusedId =
-        active && active !== document.body && target && target.contains(active) ? active.id : "";
+    // The focused element, so its counterpart in the re-rendered region gets
+    // focus back: a field by its id (a name saved in place), a link by its
+    // address (a dialog's trigger, focused again before the refresh came back).
+    requestConfig.focused =
+        active && active !== document.body && target && target.contains(active) ? active : null;
 });
 document.addEventListener("htmx:afterSwap", (event) => {
     const { target, requestConfig } = event.detail;
@@ -4233,8 +4234,9 @@ document.addEventListener("htmx:afterSwap", (event) => {
         region.focus();
         return;
     }
-    const sameField = requestConfig.focusedId
-        ? region.querySelector("#" + CSS.escape(requestConfig.focusedId))
+    const { focused } = requestConfig;
+    const sameField = focused && focused.id
+        ? region.querySelector("#" + CSS.escape(focused.id))
         : null;
     if (sameField) {
         sameField.focus();
@@ -4251,7 +4253,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
         handle.focus();
         return;
     }
-    const returned = takeReturnTrigger(region);
+    const returned = takeReturnTrigger(region) || replacedTrigger(focused, region);
     if (returned) {
         returned.focus();
         return;
