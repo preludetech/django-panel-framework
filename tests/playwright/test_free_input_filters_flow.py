@@ -32,8 +32,8 @@ def _apply_range(
     """Fill the From and To of the `label` filter, from wherever the width offers it."""
     region = page.locator(_REGION)
     if viewport["width"] >= _TOOLBAR_MIN_WIDTH:
-        add_filter = region.locator('details[class~="group/add"]')
-        add_filter.locator("summary", has_text="Add filter").click()
+        add_filter = region.get_by_test_id("add-filter")
+        add_filter.locator("summary").first.click()
         add_filter.locator("summary", has_text=label).click()
         form = add_filter.locator("details", has_text=label).locator("form")
         form.get_by_label("From").fill(ends[0])
@@ -48,32 +48,32 @@ def _apply_range(
         sheet.get_by_role("button", name="Show results").click()
 
 
-@pytest.mark.parametrize("viewport", QA_VIEWPORTS, ids=["phone", "tablet", "desktop"])
 def test_a_number_range_and_a_date_range_apply_at_each_viewport(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: Site,
-    viewport: ViewportSize,
 ) -> None:
     sign_in_as_staff(page, live_server)
-    page.set_viewport_size(viewport)
-    page.goto(f"{live_server.url}/test-panel/components/")
     region = page.locator(_REGION)
 
-    _apply_range(page, viewport, "Pages", ("18", "30"))
-    expect(
-        region.get_by_text("Pages: 18 to 30").filter(visible=True).first
-    ).to_be_visible()
-    assert_no_horizontal_overflow(page)
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(f"{live_server.url}/test-panel/components/")
 
-    _apply_range(page, viewport, "Published", ("2027-01-01", "2027-02-01"))
-    expect(
-        region.get_by_text("Published: 2027-01-01 to 2027-02-01")
-        .filter(visible=True)
-        .first
-    ).to_be_visible()
-    expect(
-        region.get_by_text("Pages: 18 to 30").filter(visible=True).first
-    ).to_be_visible()
-    assert_no_horizontal_overflow(page)
+        _apply_range(page, viewport, "Pages", ("18", "30"))
+        expect(
+            region.get_by_text("Pages: 18 to 30").filter(visible=True).first
+        ).to_be_visible()
+        assert_no_horizontal_overflow(page)
+
+        _apply_range(page, viewport, "Published", ("2027-01-01", "2027-02-01"))
+        expect(
+            region.get_by_text("Published: 2027-01-01 to 2027-02-01")
+            .filter(visible=True)
+            .first
+        ).to_be_visible()
+        expect(
+            region.get_by_text("Pages: 18 to 30").filter(visible=True).first
+        ).to_be_visible()
+        assert_no_horizontal_overflow(page)

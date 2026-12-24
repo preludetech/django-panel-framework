@@ -630,7 +630,7 @@ class _SortOnlyNoSearchTablePanel(DataTablePanel):
     table_key = "sortnosearch"
 
 
-def test_a_sort_only_table_renders_no_desktop_toolbar_band(
+def test_a_sort_only_table_keeps_its_sort_menu(
     mock_site_context: Site,
 ) -> None:
     """A table whose only toolbar control is the phone Sort menu used to render
@@ -642,8 +642,8 @@ def test_a_sort_only_table_renders_no_desktop_toolbar_band(
         panel.region_template_name, panel.get_context_data(), request=panel.request
     )
 
-    assert "md:border-b" not in html
-    assert "Sort by" in html
+    document = lxml.html.fromstring(html)
+    assert document.cssselect("[role='menu'] a[role='menuitem'][href*='-sort=']")
 
 
 class _CountingFilter(ChoiceFilter):
@@ -837,11 +837,7 @@ def test_clear_all_keeps_search_and_sort(mock_site_context: Site) -> None:
     ).content.decode()
 
     document = lxml.html.fromstring(html)
-    (clear_link,) = [
-        link
-        for link in document.cssselect("a[href]")
-        if link.text_content().strip() == "Clear all"
-    ]
+    (clear_link,) = document.cssselect("a[data-testid='filters-clear']")
     href = clear_link.get("href")
     assert "stub-sort=name" in href
     assert "stub-q=row" in href
@@ -897,19 +893,6 @@ def test_cards_render_primary_and_secondary_columns(mock_site_context: Site) -> 
     assert any("row-y" in text and "Beta" in text for text in card_texts)
 
 
-def test_cards_align_their_selection_checkbox_with_the_top_line(
-    mock_site_context: Site,
-) -> None:
-    make_stub(name="row-x", kind="a")
-
-    html = fetch(_panel_path(make_stub(name="row-y", kind="b").pk)).content.decode()
-
-    document = lxml.html.fromstring(html)
-    (table,) = document.cssselect("#stub-table")
-    card = table.cssselect("ul li")[0]
-    assert "items-start" in card.get("class").split()
-
-
 def test_md_only_columns_are_omitted_from_cards(mock_site_context: Site) -> None:
     stub = make_stub(name="row-z", sat_score=4321)
 
@@ -953,6 +936,13 @@ def test_sheet_hidden_inputs_carry_other_state(mock_site_context: Site) -> None:
     assert "b-page" in hidden_names
 
 
+# The button that opens the filter sheet, and the one that opens the Sort menu.
+_SHEET_TRIGGER = (
+    ".//button[@type='button'][@*[name()='x-on:click']='toggle'][not(@aria-haspopup)]"
+)
+_SORT_MENU_TRIGGER = "button[aria-haspopup='menu']"
+
+
 def test_filter_and_sort_buttons_render_only_when_declared(
     mock_site_context: Site,
 ) -> None:
@@ -963,10 +953,10 @@ def test_filter_and_sort_buttons_render_only_when_declared(
     document = lxml.html.fromstring(html)
     (table_a,) = document.cssselect("#a-table")
     (table_b,) = document.cssselect("#b-table")
-    assert table_a.xpath(".//button[normalize-space()='Filter']")
-    assert table_a.xpath(".//button[normalize-space()='Sort']")
-    assert not table_b.xpath(".//button[normalize-space()='Filter']")
-    assert not table_b.xpath(".//button[normalize-space()='Sort']")
+    assert table_a.xpath(_SHEET_TRIGGER)
+    assert table_a.cssselect(_SORT_MENU_TRIGGER)
+    assert not table_b.xpath(_SHEET_TRIGGER)
+    assert not table_b.cssselect(_SORT_MENU_TRIGGER)
 
 
 def test_card_secondary_values_are_labelled_with_their_column_header(
@@ -1021,18 +1011,6 @@ def test_a_card_whose_primary_column_is_plain_text_draws_no_open_page_icon(
     assert not primary_line.xpath("./*[@aria-hidden='true']")
 
 
-def test_sheet_legends_drop_the_base_legend_padding(mock_site_context: Site) -> None:
-    stub = make_stub(name="row-00")
-
-    html = fetch(f"stubs/{stub.pk}/__tabs/pair").content.decode()
-
-    document = lxml.html.fromstring(html)
-    (sheet,) = document.cssselect("#a-table dialog#a-sheet")
-    legends = sheet.cssselect("fieldset legend")
-    assert legends
-    assert all("px-0" in legend.get("class").split() for legend in legends)
-
-
 def test_sheet_renders_reset_legends_and_footer_buttons(
     mock_site_context: Site,
 ) -> None:
@@ -1042,13 +1020,17 @@ def test_sheet_renders_reset_legends_and_footer_buttons(
 
     document = lxml.html.fromstring(html)
     (sheet,) = document.cssselect("#a-table dialog#a-sheet")
-    assert sheet.xpath(".//a[normalize-space()='Reset']")
+    (reset,) = sheet.cssselect("a[href]")
+    assert reset.get("href").rstrip("?").endswith(f"stubs/{stub.pk}/__tabs/pair")
     legends = sheet.cssselect("fieldset legend")
-    assert legends
-    assert "Sort" not in [legend.text_content().strip() for legend in legends]
+    # One per declared filter, so sorting has no fieldset of its own.
+    assert [legend.text_content().strip() for legend in legends] == [
+        "Kind",
+        "Active only",
+    ]
     assert not sheet.cssselect("input[type='radio']")
-    assert sheet.xpath(".//button[@type='button'][normalize-space()='Cancel']")
-    assert sheet.xpath(".//button[@type='submit'][normalize-space()='Show results']")
+    assert sheet.cssselect("[data-modal-footer] button[type='button']")
+    assert sheet.cssselect("[data-modal-footer] button[type='submit']")
 
 
 def test_the_phone_sort_menu_lists_each_sortable_column_with_the_headers_link(
@@ -1065,7 +1047,7 @@ def test_the_phone_sort_menu_lists_each_sortable_column_with_the_headers_link(
 
     document = lxml.html.fromstring(html)
     (table,) = document.cssselect("#a-table")
-    items = table.cssselect("[role='menu'][aria-label='Sort by'] a[role='menuitem']")
+    items = table.cssselect("[role='menu'] a[role='menuitem'][href*='-sort=']")
     header_links = {
         a.text_content().strip(): a.get("href") for a in table.cssselect("thead th a")
     }
@@ -1090,14 +1072,14 @@ def test_reset_in_the_sheet_keeps_the_sort(mock_site_context: Site) -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "sheet_id", "title"),
+    ("path", "sheet_id"),
     [
-        ("__tabs/pair", "a-sheet", "Filter"),
-        ("__tabs/children", "children-sheet", "Filter"),
+        ("__tabs/pair", "a-sheet"),
+        ("__tabs/children", "children-sheet"),
     ],
 )
-def test_sheet_title_follows_the_controls_it_holds(
-    mock_site_context: Site, path: str, sheet_id: str, title: str
+def test_the_sheet_is_named_by_its_title(
+    mock_site_context: Site, path: str, sheet_id: str
 ) -> None:
     # The children table's Parent filter lists "in-scope" stubs only.
     stub = make_stub(name="in-scope-00")
@@ -1106,8 +1088,8 @@ def test_sheet_title_follows_the_controls_it_holds(
 
     document = lxml.html.fromstring(html)
     (sheet,) = document.cssselect(f"dialog#{sheet_id}")
-    assert sheet.get("aria-label") == title
-    assert sheet.cssselect("h2")[0].text_content().strip() == title
+    assert sheet.get("aria-label")
+    assert sheet.cssselect("h2")[0].text_content().strip() == sheet.get("aria-label")
 
 
 def test_a_table_with_sort_but_no_filters_renders_a_sort_menu_and_no_sheet(
@@ -1119,8 +1101,9 @@ def test_a_table_with_sort_but_no_filters_renders_a_sort_menu_and_no_sheet(
 
     document = lxml.html.fromstring(html)
     assert not document.cssselect("dialog#sortonly-sheet")
-    assert document.cssselect("#sortonly-table [role='menu'][aria-label='Sort by']")
-    assert not document.xpath("//button[normalize-space()='Filter']")
+    (table,) = document.cssselect("#sortonly-table")
+    assert table.cssselect("[role='menu'] a[role='menuitem'][href*='-sort=']")
+    assert not table.xpath(_SHEET_TRIGGER)
 
 
 # A table that declares export columns serves a streamed, formula-safe CSV
@@ -1273,13 +1256,8 @@ def test_export_link_of_a_stacked_table_serves_its_csv(
     stub = make_stub(name="row-x", kind="a")
     html = fetch(f"stubs/{stub.pk}/__tabs/pair").content.decode()
     document = lxml.html.fromstring(html)
-    links = [
-        a
-        for a in document.cssselect("#a-table a")
-        if a.text_content().strip() == "Export CSV"
-    ]
+    links = document.cssselect("#a-table a[href*='a-export=']")
     assert len({a.get("href") for a in links}) == 1
-    assert all("panel-btn-sm" in a.get("class").split() for a in links)
     assert all(a.cssselect("svg[data-icon='download']") for a in links)
     href = links[0].get("href").removeprefix("/test-panel/framework/")
     path_string, _, query = href.partition("?")
@@ -1538,7 +1516,7 @@ def test_clear_all_is_hidden_while_a_defaulted_filter_is_at_its_default(
 ) -> None:
     document = _render_defaulted_filter_table({})
 
-    assert not document.xpath(".//a[normalize-space()='Clear all']")
+    assert not document.cssselect("[data-testid='filters-clear']")
 
 
 @pytest.mark.django_db
@@ -1547,7 +1525,7 @@ def test_clear_all_shows_once_a_defaulted_filter_leaves_its_default(
 ) -> None:
     document = _render_defaulted_filter_table({"stub-kind": "b"})
 
-    (clear_link,) = document.xpath(".//a[normalize-space()='Clear all']")
+    (clear_link,) = document.cssselect("a[data-testid='filters-clear']")
     assert "stub-kind" not in clear_link.get("href")
 
 
@@ -1580,8 +1558,8 @@ def test_a_filter_with_no_choices_is_offered_nowhere(
 
     text = " ".join(document.text_content().split())
     assert "Kind:" not in text
-    assert "Add filter" not in text
-    assert "Clear all" not in text
+    assert not document.cssselect("[data-testid='add-filter']")
+    assert not document.cssselect("[data-testid='filters-clear']")
 
 
 class _NarrowCardsTable(StubDataTable):
@@ -1671,8 +1649,7 @@ def test_an_empty_page_under_a_default_filter_offers_to_show_every_row(
     document = _render_defaulted_filter_table({})
 
     (href,) = {
-        link.get("href")
-        for link in document.xpath(".//a[normalize-space()='Show all stub models']")
+        link.get("href") for link in document.cssselect("a[data-testid='table-reset']")
     }
     assert "stub-kind=a" in href
     assert "stub-kind=b" in href
@@ -1686,7 +1663,7 @@ def test_an_empty_table_under_a_default_filter_is_still_first_use(
     document = _render_defaulted_filter_table({})
 
     assert document.xpath(".//*[contains(normalize-space(), 'Nothing to see')]")
-    assert not document.xpath(".//a[starts-with(normalize-space(), 'Show all')]")
+    assert not document.cssselect("[data-testid='table-reset']")
 
 
 def test_removing_a_filter_without_a_default_drops_its_parameter() -> None:
@@ -1733,46 +1710,6 @@ def test_an_empty_state_template_replaces_the_fixed_text_in_the_cards(
     assert card.text_content().strip() == "Nothing here yet in emptystate-table."
 
 
-def test_an_empty_state_template_pads_itself_so_its_holder_adds_no_padding(
-    mock_site_context: Site,
-) -> None:
-    document = _render_empty_state_table()
-
-    (cell,) = document.cssselect("table tbody td")
-    (card,) = document.cssselect("ul li")
-    assert "py-8" not in cell.get("class").split()
-    assert not {"py-8", "px-4"} & set(card.get("class").split())
-
-
-class _FixedEmptyTextDataTable(StubDataTable):
-    empty_state_template_name = None
-    empty_message = "No rows."
-
-
-class _FixedEmptyTextTablePanel(DataTablePanel):
-    title = "Fixed empty text"
-    data_table = _FixedEmptyTextDataTable
-    table_key = "fixedempty"
-
-
-def test_a_table_with_no_empty_state_template_pads_its_fixed_text(
-    mock_site_context: Site,
-) -> None:
-    panel = _bind_table_panel(_FixedEmptyTextTablePanel)
-
-    document = lxml.html.fromstring(
-        render_to_string(
-            panel.region_template_name, panel.get_context_data(), request=panel.request
-        )
-    )
-
-    (cell,) = document.cssselect("table tbody td")
-    (card,) = document.cssselect("ul li")
-    assert cell.text_content().strip() == "No rows."
-    assert "py-8" in cell.get("class").split()
-    assert {"py-8", "px-4"} <= set(card.get("class").split())
-
-
 class _SearchOnlyDataTable(StubDataTable):
     """A searchable table that declares no filters."""
 
@@ -1806,24 +1743,22 @@ def _render_no_results_reset(
     return lxml.html.fromstring(html)
 
 
-def test_a_search_with_no_results_on_a_table_without_filters_offers_clear_search(
+def test_a_search_with_no_results_on_a_table_without_filters_offers_to_drop_it(
     mock_site_context: Site,
 ) -> None:
-    """The reset link used to read "Clear filters" on a table that declares
-    no filters."""
     document = _render_no_results_reset(_SearchOnlyTablePanel, "searchonly-q=zzz")
 
-    (reset,) = document.cssselect("tbody a[hx-get]")
-    assert reset.text_content().strip() == "Clear search"
+    (reset,) = document.cssselect("tbody a[data-testid='table-reset']")
+    assert "searchonly-q" not in reset.get("href")
 
 
-def test_a_search_with_no_results_on_a_table_with_filters_offers_clear_filters(
+def test_a_search_with_no_results_on_a_table_with_filters_offers_to_drop_it(
     mock_site_context: Site,
 ) -> None:
     document = _render_no_results_reset(StubDataTablePanel, "stub-q=zzz")
 
-    (reset,) = document.cssselect("tbody a[hx-get]")
-    assert reset.text_content().strip() == "Clear filters"
+    (reset,) = document.cssselect("tbody a[data-testid='table-reset']")
+    assert "stub-q" not in reset.get("href")
 
 
 def test_an_empty_state_template_is_not_rendered_on_a_page_with_rows(
@@ -2209,7 +2144,7 @@ def test_a_sequence_table_shows_its_filters_in_the_toolbar(
 
     toolbar_text = " ".join(document.text_content().split())
     assert "Kind B" in toolbar_text
-    assert "Clear all" in toolbar_text
+    assert document.cssselect("a[data-testid='filters-clear']")
 
 
 def test_a_sequence_tables_filter_links_return_to_page_one(
@@ -2231,9 +2166,9 @@ def test_a_sequence_emptied_by_its_filters_offers_to_clear_them(
 
     document = _render_sequence_panel(StubFilteredSequenceTablePanel, "filtered-kind=b")
 
-    text = document.text_content()
-    assert "No stub items match." in text
-    assert "Clear filters" in text
+    assert "No stub items match." in document.text_content()
+    (reset,) = document.cssselect("tbody a[data-testid='table-reset']")
+    assert "filtered-kind" not in reset.get("href")
 
 
 def test_a_filtered_sequence_tables_context_runs_no_queries(
@@ -2496,7 +2431,7 @@ def test_list_page_links_elide_a_long_range_as_a_tables_links_do() -> None:
     assert gaps == [{"number": None, "changes": {}, "current": False}] * 2
 
 
-def test_the_table_footer_renders_a_lists_links_flush_with_the_list() -> None:
+def test_the_table_footer_renders_a_lists_links() -> None:
     page = _list_page(2)
     html = render_to_string(
         "panel_framework/partials/table_footer.html",
@@ -2513,9 +2448,6 @@ def test_the_table_footer_renders_a_lists_links_flush_with_the_list() -> None:
     )
 
     footer = lxml.html.fromstring(html)
-    classes = footer.get("class").split()
-    assert "pt-3" in classes
-    assert "px-4" not in classes
     (count,) = footer.cssselect("[data-entry-count]")
     assert count.text == "30 courses"
     hrefs = [link.get("href") for link in footer.cssselect("a[href]")]

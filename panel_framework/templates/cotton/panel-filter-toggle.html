@@ -28,7 +28,7 @@ default slot is the popover body.
         {{ slot }}
     </details>
 {% elif variant == "add" %}
-    <details class="group/add relative shrink-0">
+    <details class="group/add relative shrink-0" data-testid="add-filter">
         <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">
             <c-panel-chip variant="secondary" class="cursor-pointer">
                 {{ label }}

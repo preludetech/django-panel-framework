@@ -217,6 +217,7 @@ reason, and is nothing below lg.
         {% if any_filter_set %}
             {% querystring request.GET clear_changes as clear_qs %}
             <c-panel-button variant="link" size="small" class="shrink-0 whitespace-nowrap"
+                      data-testid="filters-clear"
                       href="{{ page_url }}{{ clear_qs }}"
                       hx-get="{{ base_url }}{{ clear_qs }}"
                       hx-target="#{{ region_id }}"

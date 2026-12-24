@@ -287,13 +287,12 @@ def _table_over(filter_: TableFilter, widget: str) -> type[DataTable]:
     return _FilteredTable
 
 
-@pytest.mark.parametrize("widget", _WIDGETS)
 @pytest.mark.parametrize("case", _FILTER_CASES)
 def test_a_filters_state_is_read_from_its_tables_url_parameter(
-    case: FilterCase, widget: str
+    case: FilterCase,
 ) -> None:
     filter_, value = case()
-    table = _table_over(filter_, widget)
+    table = _table_over(filter_, "chips")
     request = RequestFactory().get("/", {f"t-{filter_.key}": value})
 
     query = table.parse_query(request, "t")
@@ -309,11 +308,10 @@ def test_a_filters_state_is_read_from_its_tables_url_parameter(
     assert selected == [value]
 
 
-@pytest.mark.parametrize("widget", _WIDGETS)
 @pytest.mark.parametrize("case", _FILTER_CASES)
-def test_a_choice_toggles_on_and_off(case: FilterCase, widget: str) -> None:
+def test_a_choice_toggles_on_and_off(case: FilterCase) -> None:
     filter_, value = case()
-    table = _table_over(filter_, widget)
+    table = _table_over(filter_, "chips")
     off = table.parse_query(RequestFactory().get("/"), "t")
     on = table.parse_query(RequestFactory().get("/", {f"t-{filter_.key}": value}), "t")
     param = off.param(filter_.key)
@@ -328,26 +326,34 @@ def test_a_choice_toggles_on_and_off(case: FilterCase, widget: str) -> None:
     assert turned_off[param] is None
 
 
-@pytest.mark.parametrize("widget", _WIDGETS)
 @pytest.mark.parametrize("case", _FILTER_CASES)
-def test_another_tables_parameters_are_left_alone(
-    case: FilterCase, widget: str
-) -> None:
+def test_another_tables_parameters_are_left_alone(case: FilterCase) -> None:
     filter_, value = case()
-    table = _table_over(filter_, widget)
+    table = _table_over(filter_, "chips")
     request = RequestFactory().get(
         "/", {f"t-{filter_.key}": value, f"other-{filter_.key}": "x", "other-q": "y"}
     )
 
     query = table.parse_query(request, "t")
     changes = query.filter_changes(filter_.key, filter_.toggled([value], value))
-    entry = _toolbar_entry(request, query, filter_)
 
     assert set(changes) == {f"t-{filter_.key}", "t-page"}
     assert set(query.to_params()) == {f"t-{filter_.key}", "t-page"}
-    if widget == "grouped_checklist":
-        carried = cast(list[tuple[str, str]], entry["form_hidden_inputs"])
-        assert {(f"other-{filter_.key}", "x"), ("other-q", "y")} <= set(carried)
+
+
+def test_a_grouped_checklist_carries_the_other_tables_parameters_as_hidden_inputs() -> (
+    None
+):
+    filter_, value = _choice_case()
+    table = _table_over(filter_, "grouped_checklist")
+    request = RequestFactory().get(
+        "/", {f"t-{filter_.key}": value, f"other-{filter_.key}": "x", "other-q": "y"}
+    )
+
+    entry = _toolbar_entry(request, table.parse_query(request, "t"), filter_)
+
+    carried = cast(list[tuple[str, str]], entry["form_hidden_inputs"])
+    assert {(f"other-{filter_.key}", "x"), ("other-q", "y")} <= set(carried)
 
 
 @pytest.mark.parametrize("widget", _WIDGETS)

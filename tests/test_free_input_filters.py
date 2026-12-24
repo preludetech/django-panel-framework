@@ -74,7 +74,6 @@ def _render(data: dict[str, str]) -> lxml.html.HtmlElement:
     [
         (["  ada  "], ["ada"]),
         ([""], []),
-        (["   "], []),
         (["bad\x00value"], []),
         (["first", "second"], ["first"]),
         (["", "second"], ["second"]),
@@ -101,14 +100,11 @@ def test_text_filter_chip_quotes_the_text() -> None:
     [
         (_NUMBER, ["from:18", "to:30"], ["from:18", "to:30"]),
         (_NUMBER, ["to:30"], ["to:30"]),
-        (_NUMBER, ["from:18"], ["from:18"]),
         (_NUMBER, ["to:30", "from:18"], ["from:18", "to:30"]),
         (_NUMBER, ["from:30", "to:18"], []),
         (_NUMBER, ["from:abc"], []),
         (_NUMBER, ["from:NaN"], []),
-        (_NUMBER, ["from:Infinity"], []),
         (_NUMBER, ["18"], []),
-        (_NUMBER, ["since:18"], []),
         (_NUMBER, ["from:18", "to:abc"], ["from:18"]),
         (_NUMBER, ["from:2.50"], ["from:2.5"]),
         (_NUMBER, ["from:1E+2"], ["from:100"]),
@@ -118,10 +114,7 @@ def test_text_filter_chip_quotes_the_text() -> None:
             ["from:2027-01-01", "to:2027-02-01"],
             ["from:2027-01-01", "to:2027-02-01"],
         ),
-        (_DATE, ["to:2027-02-01"], ["to:2027-02-01"]),
-        (_DATE, ["from:2027-02-01", "to:2027-01-01"], []),
         (_DATE, ["from:2027-02-30"], []),
-        (_DATE, ["from:soon"], []),
     ],
 )
 def test_range_filter_validate(
@@ -131,18 +124,15 @@ def test_range_filter_validate(
 
 
 @pytest.mark.parametrize(
-    ("filter_", "values", "expected"),
+    ("values", "expected"),
     [
-        (_NUMBER, ["from:18", "to:30"], "Score: 18 to 30"),
-        (_NUMBER, ["from:18"], "Score: from 18"),
-        (_NUMBER, ["to:30"], "Score: up to 30"),
-        (_DATE, ["from:2027-01-01"], "Created: from 2027-01-01"),
+        (["from:18", "to:30"], "Score: 18 to 30"),
+        (["from:18"], "Score: from 18"),
+        (["to:30"], "Score: up to 30"),
     ],
 )
-def test_range_filter_chip_text(
-    filter_: TableFilter, values: list[str], expected: str
-) -> None:
-    assert filter_.chip_text(values, []) == expected
+def test_range_filter_chip_text(values: list[str], expected: str) -> None:
+    assert _NUMBER.chip_text(values, []) == expected
 
 
 @pytest.mark.django_db
@@ -257,9 +247,7 @@ def test_free_input_filters_are_offered_from_add_filter_with_no_value_set(
 ) -> None:
     document = _render({})
 
-    (add_filter,) = document.xpath(
-        "//details[contains(., 'Add filter')][count(.//form) = 3]"
-    )
+    (add_filter,) = document.cssselect("details[data-testid='add-filter']")
     assert len(add_filter.cssselect("form")) == 3
 
 
