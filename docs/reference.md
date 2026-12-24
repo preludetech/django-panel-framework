@@ -554,6 +554,15 @@ along with the table. The card is flush, so the template sets its own padding. W
   `get_row_template_name(row)` replaces a row's cells, for a note row. Child rows cannot combine
   with `row_detail_template_name`, and a table with child rows cannot have bulk actions. Both raise
   `ImproperlyConfigured` on render.
+- A table keeps every row in the page unless it opts in with `child_rows_on_open = True`, which
+  leaves a closed group's rows out and fetches them when the group is opened. It needs
+  `has_child_rows` and `child_rows_collapsed`, or rendering raises `ImproperlyConfigured`.
+  `get_group_key(row)` must then be unique among the table's groups and the same on every request
+  while the rows that put the group there exist. `?<table_key>-all=1` renders every row.
+- In an opted-in table, a cell, card or note-row template shows content by its group's state with
+  the `childRows` component's `whileClosed` and `whileOpen`, and opens the group with `openGroup`.
+  `tests/templates/panel_framework/test_on_open_cell.html` shows the attributes each needs.
+- `children` and `all` are reserved filter keys, as `q`, `sort`, `page` and `export` are.
 - A table whose rows are computed overrides `get_row_sequence(request)` to return a list of row
   objects. It pages, shows its empty state and may declare filters, and nothing more: no
   `search_fields`, sortable columns, export columns or bulk actions, and `noun` and

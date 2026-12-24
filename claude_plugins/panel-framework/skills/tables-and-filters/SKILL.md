@@ -94,9 +94,23 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
 `has_child_rows = True` with `get_child_rows(row)` nests full rows under a group row.
 
 - A group row carries the row-detail chevron (`size-8`, `aria-expanded`, `aria-controls` naming
-  its child rows) beside its title. Its children are the indented rows under it, open by default.
-  `child_rows_collapsed = True` starts every group closed, nested groups included, once Alpine
-  starts. Every row shows without JavaScript.
+  its child rows once the page holds them) beside its title. Its children are the indented rows
+  under it, open by default. `child_rows_collapsed = True` starts every group closed, nested groups
+  included.
+- A table keeps every row in the page, so every row shows without JavaScript, unless it opts in with
+  `child_rows_on_open = True`. An opted-in table leaves a closed group's rows out and fetches them
+  when the group is opened; opt in when the hidden rows make the page slow. It needs
+  `has_child_rows` and `child_rows_collapsed`, or rendering raises `ImproperlyConfigured`.
+- `get_group_key(row)`, required by `child_rows_on_open`, must be unique among the table's groups,
+  so a record placed twice has two keys, and stable: the same on every request while the rows that
+  put the group there exist.
+- A test or script that reads child rows from an opted-in table's page requests
+  `?<table_key>-all=1`.
+- A cell, card or note-row template in an opted-in table follows its group's state: an element with
+  `data-group-row="{{ group_id }}"` binds `x-show` to `whileClosed` or `whileOpen`, with `x-cloak`
+  on the one that does not match `group_open`, and a button with the same attribute opens the group
+  with `x-on:click="openGroup"`. Use them on group rows only. The worked example is
+  `tests/templates/panel_framework/test_on_open_cell.html`.
 - An empty group shows its note as a child row. A note row is `get_row_template_name(row)`, not a
   column: the template replaces the row's cells from the primary column to the last, and renders
   with `object` and `row`. A note has no checkbox and no row detail.
@@ -108,11 +122,12 @@ Child rows are for a hierarchy shown in one table, a course outline or a folder 
   as its own group left it. The ids travel in data attributes because the CSP build of Alpine
   passes no arguments. There is no transition: a table row's display cannot animate. One instance wraps
   the table and the card list, so both read the same map. A swap of the region starts a fresh
-  instance, which puts back the groups the reader toggled, remembered per region id until the page is
-  left; a row id the new region lacks is dropped, and an untoggled group takes the table's starting
-  state.
-- The worked examples are `StubChildRowsDataTable` and `StubCollapsedChildRowsDataTable` in
-  `tests/stub_panels.py`, with `compact = True` in `StubCompactDataTable`.
+  instance. In a table that has not opted in, it puts back the groups the reader toggled, remembered
+  per region id until the page is left; a row id the new region lacks is dropped, and an untoggled
+  group takes the table's starting state. In an opted-in table the server renders each group's state,
+  from the open groups the swap's request names.
+- The worked examples are `StubChildRowsDataTable`, `StubCollapsedChildRowsDataTable` and
+  `StubOnOpenDataTable` in `tests/stub_panels.py`, with `compact = True` in `StubCompactDataTable`.
 
 ### Row reordering
 
@@ -242,7 +257,8 @@ An entry stream has its own paging and boxes (see "Entry streams").
 ## Filters
 
 `filters.py` holds the declared filters. Each is a `TableFilter` with a `key`, a `label` and a
-`lookup`:
+`lookup`. `children` and `all` are reserved keys, as `q`, `sort`, `page` and `export` are: each
+names one of the table's own query parameters.
 
 - `ChoiceFilter`: a fixed, or per-request, set of choices. Each value is read as the lookup field's own
   type, so a boolean field takes `"true"` and `"false"`; never subclass it to convert values.
