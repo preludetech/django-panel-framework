@@ -48,6 +48,7 @@ from panel_framework.row_keys import row_key_of
 from panel_framework.tables import DataTable, EntryStream, TableQuery
 
 __all__ = [
+    "OLDEST_ENTRY_HEADER",
     "DataTablePanel",
     "EditableListPanel",
     "EditableListSummary",
@@ -57,7 +58,6 @@ __all__ = [
     "EntryStreamPanel",
     "FormPanel",
     "InstanceDetailsPanel",
-    "OLDEST_ENTRY_HEADER",
     "Panel",
     "PanelStack",
     "StreamEntry",
