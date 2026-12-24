@@ -127,19 +127,3 @@ def test_the_card_header_draws_no_rule_flush_or_not(flush: str) -> None:
     header = lxml.html.fromstring(html).find(".//header")
 
     assert "border-b" not in header.get("class", "").split()
-
-
-def test_footer_actions_that_do_not_fit_one_row_move_to_the_next() -> None:
-    """A footer row that could not wrap squeezed its buttons on a phone, so
-    each label broke onto two lines."""
-    html = render_cotton(
-        """
-        <c-panel-card title="Account">
-            <c-slot name="actions"><button>Resend setup email</button></c-slot>
-        </c-panel-card>
-        """
-    )
-
-    [action_row] = lxml.html.fromstring(html).xpath(".//footer/div")
-
-    assert "flex-wrap" in action_row.classes

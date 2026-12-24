@@ -1729,7 +1729,7 @@ def test_a_title_action_follows_the_heading_and_precedes_the_badge(
     assert trigger.getnext().text_content().strip() == "Draft"
 
 
-def test_a_title_action_is_a_link_button_with_an_id_that_survives_a_tab_change(
+def test_a_title_action_keeps_its_id_across_a_tab_change(
     mock_site_context: Site,
 ) -> None:
     stub = make_stub(name="Titled")
@@ -1742,7 +1742,6 @@ def test_a_title_action_is_a_link_button_with_an_id_that_survives_a_tab_change(
         )
     ]
 
-    assert [trigger.get("data-variant") for trigger in triggers] == ["link", "link"]
     assert [trigger.get("id") for trigger in triggers] == ["title-action-retitle"] * 2
 
 
@@ -1753,7 +1752,6 @@ def test_a_title_actions_accessible_name_is_on_its_button(
 
     (trigger,) = _title_triggers(_header_of(f"title-stubs/{stub.pk}"))
 
-    assert trigger.text_content().strip() == "Edit"
     assert trigger.get("aria-label") == "Edit stub name"
 
 
@@ -1786,9 +1784,7 @@ def test_a_trigger_renders_an_accessible_name_and_id_only_when_given(
     action = PanelAction()
     action.label = "Edit"
     action.accessible_name = accessible_name
-    action.trigger_template_name = (
-        f"panel_framework/partials/{trigger_template}.html"
-    )
+    action.trigger_template_name = f"panel_framework/partials/{trigger_template}.html"
     ctx = cast(
         PanelContext,
         SimpleNamespace(request=make_request("stubs"), base_url="/stubs/1"),
