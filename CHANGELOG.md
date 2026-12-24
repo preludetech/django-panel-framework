@@ -7,6 +7,67 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.40.0] - 2026-12-24
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - cotton/panel-callout-form.html
+  - cotton/panel-callout-page.html
+  - cotton/panel-callout-text.html
+  - cotton/panel-callout.html
+  - cotton/panel-card.html
+  - panel_framework/modal/confirm.html
+  - panel_framework/modal/delete_confirmation.html
+  - panel_framework/modal/form.html
+  - panel_framework/partials/bulk_confirmation.html
+  - panel_framework/partials/bulk_confirmation_form.html
+  - panel_framework/partials/bulk_confirmation_message.html
+  - panel_framework/partials/bulk_run_stopped.html
+  - panel_framework/partials/error_summary.html
+  - panel_framework/partials/field_error.html
+  - panel_framework/partials/form.html
+  - panel_framework/partials/inline_record_form.html
+  - panel_framework/partials/request_error.html
+  - panel_framework/partials/shell_notices.html
+  - panel_framework/reference/_examples.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- One callout for each place a message sits: `<c-panel-callout-text>` among other values, `<c-panel-callout-form>` at the top of a form or dialog body, `<c-panel-callout>` inside a panel or card body and `<c-panel-callout-page>` on the canvas. See "Callouts by place" in `panel_framework/CUSTOMISING.md`.
+- `ShellNotice` takes `problem`, `item` and `several`. Notices with the same `problem` show as one card that lists each `item` under the `several` heading. `problem` without both of the others, or a `several` without `{count}`, raises `ValueError`. Notices with one `problem` and different links raise `ImproperlyConfigured`.
+- Template rules in `panel_framework.testing.template_rules`: `block_callouts_in_rows_or_fields`, `stacked_callouts` and `callouts_styled_by_the_caller`. A host's tests run them over its own templates.
+- A `message` block in `panel_framework/modal/confirm.html`, for the one message at the top of the dialog.
+
+### Changed
+
+- `<c-panel-callout>` has no icon, outline, tint or padding, so every callout a host draws with it changes unless the host overrides `cotton/panel-callout.html`. With a `title`, only the title takes the tone's colour.
+- Error text in a callout is darker: `--color-error` mixed with black, to meet WCAG AA on white.
+- Shell notices are page callouts and come most severe first: error, warning, info, success. `resolve_shell_notices` returns a `MergedShellNotice`, which has `title` and `items` and no `text`, for notices it merges. `data-panel-box` is on each card, no longer on `#shell-notices`.
+- The form, confirm, delete and bulk dialogs show one message at a time at the top of the body. A failed request's message hides the other form callouts until the next request.
+- The bulk dialog draws `notice` in `partials/bulk_confirmation.html`, above the picker, and no longer in `partials/bulk_confirmation_message.html`. A disabled reason replaces it.
+- In `modal/delete_confirmation.html`, `blocked_reason` is in the `message` block, not `body`. The list of what else is deleted is no longer a callout: it has a line in the error colour at its left.
+- Non-field errors in `partials/form.html` are above the fields, and so is the request error of an inline form. A live form has no request error.
+- `partials/field_error.html` draws a text callout. The element with the field's error id is a `<div>`, not a `<p>`.
+- A `<c-panel-card>` footer centres its items on each other.
+
+### Fixed
+
+- A confirm or delete dialog whose request failed showed no message.
+
+### Removed
+
+- The `extra_class` context variable of `partials/request_error.html`.
+
+`class` on `<c-panel-callout>` is deprecated and the next release removes it. It still works, without a warning.
+
+Upgrade: a host that overrides `cotton/panel-callout.html` passes `{{ attrs }}` to its root. Its override also draws the form and page callouts, so a box it draws shows inside the page callout's card until restyled; it does not reach the text callout. A caller that passes `class` to `<c-panel-callout>` wraps the callout instead. A host that shadows `partials/request_error.html` uses `<c-panel-callout-form>`, and one that shadows `cotton/data-table.html` and reorders rows copies the spacing classes on the `data-table-region` element, which replace `extra_class`. A host that shadows `modal/confirm.html`, `modal/form.html` or `partials/bulk_confirmation.html` takes over the new message order, and one that shadows `partials/bulk_confirmation_message.html` drops its `notice` callout. A template that extends `modal/delete_confirmation.html` and replaces its `body` block tests `blocked_reason` there and leaves the message to `message`. A host that shadows `partials/shell_notices.html` draws `notice.title` and `notice.items` before it sets `problem` on any notice. A host with its own Tailwind build rebuilds it.
+
 ## [0.39.0] - 2026-12-24
 
 ```yaml
