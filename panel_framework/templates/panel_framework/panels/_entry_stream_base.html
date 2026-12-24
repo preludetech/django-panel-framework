@@ -4,8 +4,8 @@ An entry stream panel. The panel header sits above the region and travels with
 every region response, as it does for a table.
 
 The entryStream element wraps the region and is never swapped itself. It holds
-what outlives a swap, and the status line that says what arrived: new entries,
-or how many "Load older" added. It also fits the box to the window; a stream
+what outlives a swap: the status line that says what arrived (new entries, or how
+many "Load older" added) and the toast shown when "Load older" fails. It also fits the box to the window; a stream
 that is an example inside a longer page carries data-entry-stream-embedded on
 that element, which leaves the box and the page's scroll alone.
 {% endcomment %}
@@ -13,6 +13,11 @@ that element, which leaves the box and the page's scroll alone.
 {% block panel_body %}
     <div x-data="entryStream" data-noun="{{ noun }}" data-noun-singular="{{ noun_singular }}" data-new-label="{{ panel.poll_prompt_label }}">
         <p role="status" class="sr-only" data-entry-stream-status></p>
+        <template data-entry-stream-older-failed>
+            {% with older_failed="Older "|add:noun|add:" did not load. Try again." %}
+                {% include "panel_framework/partials/toast_card.html" with level="error" message=older_failed %}
+            {% endwith %}
+        </template>
         {% include region_template_name %}
     </div>
 {% endblock panel_body %}

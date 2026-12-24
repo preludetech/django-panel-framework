@@ -409,6 +409,16 @@ def test_back_leaves_the_page_after_load_older(
     expect(page).to_have_url(before)
 
 
+def _entry_tops_in_the_box(page: Page) -> list[float]:
+    """How far down the box each entry starts. The package's own toast regions are
+    in the page flow, so a toast moves the box itself down the window."""
+    tops = _box(page).evaluate(
+        """box => Array.from(box.querySelectorAll("article"), entry =>
+            entry.getBoundingClientRect().top - box.getBoundingClientRect().top)"""
+    )
+    return [float(top) for top in tops]
+
+
 def _is_older(request: Request) -> bool:
     return "stream-page" in request.url
 
@@ -435,20 +445,28 @@ def test_a_second_click_on_load_older_sends_nothing(
     expect(_entries(page)).to_have_count(6)
 
 
-def test_a_failed_load_older_says_so_until_it_is_retried(
+def test_a_failed_load_older_says_so_in_a_toast_until_it_is_retried(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
 ) -> None:
+    """The message used to be a callout inside the box, pushing the entries down."""
     _open_stream(page, live_server)
     page.route("**/stub-stream?stream-page=2", lambda route: route.fulfill(status=500))
-    error = page.locator("#stream-table").get_by_role("alert")
-    expect(error).to_be_hidden()
+    toasts = page.locator("#toast-region-assertive > *")
+    expect(toasts).to_have_count(0)
+    _older_link(page).scroll_into_view_if_needed()
+    before = _entry_tops_in_the_box(page)
 
     _older_link(page).click()
 
-    expect(error).to_have_text("Older stub messages did not load. Try again.")
+    expect(toasts).to_have_text(["Older stub messages did not load. Try again."])
     expect(_entries(page)).to_have_count(3)
+    assert _entry_tops_in_the_box(page) == before, "the failure moved the entries"
+
+    with page.expect_request_finished(_is_older):
+        _older_link(page).click()
+    expect(toasts).to_have_count(1)
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
@@ -457,9 +475,24 @@ def test_a_failed_load_older_says_so_until_it_is_retried(
     held = HeldRoutes(page, "**/stub-stream**", only=_is_older)
     _older_link(page).click()
     held.wait_for_count(1)
-    expect(error).to_be_hidden()
+    expect(toasts).to_have_count(0)
     held.release(0)
     expect(_entries(page)).to_have_count(6)
+
+
+def test_a_load_older_that_cannot_reach_the_server_says_so_in_a_toast(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+) -> None:
+    _open_stream(page, live_server)
+    page.route("**/stub-stream?stream-page=2", lambda route: route.abort())
+
+    _older_link(page).click()
+
+    expect(page.locator("#toast-region-assertive > *")).to_have_text(
+        ["Older stub messages did not load. Try again."]
+    )
 
 
 def _is_poll(request: Request) -> bool:

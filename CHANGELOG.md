@@ -7,6 +7,22 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/toast.html
+  - panel_framework/partials/toast_card.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `panel_framework/partials/toast_card.html` draws one toast card from `message` and `level` (`info` or `error`), and `partials/toast.html` includes it. A host overrides it to draw its own card, which also covers the error toast an entry stream shows when "Load older" fails.
+
 ## [0.37.0] - 2026-12-24
 
 ```yaml

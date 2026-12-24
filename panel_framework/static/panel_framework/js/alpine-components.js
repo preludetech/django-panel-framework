@@ -2770,7 +2770,6 @@ document.addEventListener("alpine:init", () => {
     // The box is a reversed column, so it measures its scroll position from
     // its end: 0 is the end, and scrolling up is negative.
     Alpine.data("entryStream", () => ({
-        olderError: "",
         // Whether something arrived below what the reader is looking at.
         hasNew: false,
         init() {
@@ -2780,19 +2779,19 @@ document.addEventListener("alpine:init", () => {
             this._before = null;
             // The listener that sends a dropped refresh again.
             this._resend = null;
+            // The elements of the toast saying "Load older" failed.
+            this._olderToast = [];
             this._handlers = [];
             const on = (type, handler) =>
                 trackListener(this._handlers, this.$root, type, handler);
             on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
             on("htmx:afterSwap", () => this.onAfterSwap());
             on("htmx:beforeRequest", (event) => {
-                if (this.isOlderLink(event)) this.olderError = "";
+                if (this.isOlderLink(event)) this.removeOlderToast();
             });
             for (const type of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
                 on(type, (event) => {
-                    if (!this.isOlderLink(event)) return;
-                    this.olderError =
-                        `Older ${this.$root.dataset.noun} did not load. Try again.`;
+                    if (this.isOlderLink(event)) this.showOlderToast();
                 });
             }
             trackListener(this._handlers, window, "resize", () => this.onResize());
@@ -2808,6 +2807,22 @@ document.addEventListener("alpine:init", () => {
             this._handlers.forEach(([target, type, handler]) =>
                 target.removeEventListener(type, handler));
             this.stopResending();
+            this.removeOlderToast();
+        },
+        // Alpine starts any component on the card once it is in the page.
+        showOlderToast() {
+            this.removeOlderToast();
+            const region = document.getElementById("toast-region-assertive");
+            const template = this.$root.querySelector(
+                "template[data-entry-stream-older-failed]");
+            if (!region || !template) return;
+            const card = template.content.cloneNode(true);
+            this._olderToast = Array.from(card.children);
+            region.append(card);
+        },
+        removeOlderToast() {
+            this._olderToast.forEach((element) => element.remove());
+            this._olderToast = [];
         },
         isEmbedded() {
             return this.$root.hasAttribute("data-entry-stream-embedded");

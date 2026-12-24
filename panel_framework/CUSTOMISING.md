@@ -74,6 +74,7 @@ want to change:
 | `scripts.html` | htmx, its configuration and the framework's Alpine components |
 | `alpine.html` | Alpine's CSP build |
 | `toasts.html` | the two toast regions and Django's `messages` |
+| `partials/toast_card.html` | one toast card, from `message` and `level` (`info` or `error`): in `panel_framework/partials/`, not `shell/` |
 | `navigation.html` | the navigation `<dialog>` |
 | `sidebar.html` | what the navigation holds: by default, the menu alone, with the scope switcher above it in a scoped interface |
 | `overlays.html` | the quick view, the modal dialog and the screen-reader announcer |
