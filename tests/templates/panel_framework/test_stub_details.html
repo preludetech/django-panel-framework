@@ -5,4 +5,13 @@ This is only used in the tests: a panel template that extends the framework's
 own, as a consumer's panel would.
 {% endcomment %}
 
-{% block panel_body %}<p data-stub-details>{{ panel.instance }}</p>{% endblock panel_body %}
+{% block panel_body %}
+    <p data-stub-details>{{ panel.instance }}</p>
+    <c-panel-list>
+        <c-panel-list-row title="Linked row" href="#">
+            <c-slot name="trigger">
+                <button type="button">Row trigger</button>
+            </c-slot>
+        </c-panel-list-row>
+    </c-panel-list>
+{% endblock panel_body %}

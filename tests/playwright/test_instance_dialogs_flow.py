@@ -48,6 +48,10 @@ def _check_message_and_confirm_dialogs_and_live_heading(
     page.goto(f"{base}/{stub.pk}/__tabs/details")
     assert_canvas_holds_only_boxes(page)
 
+    # A list row's trigger sits above the row's stretched link, so it takes the
+    # click. A trial click fails when another element is on top.
+    page.get_by_role("button", name="Row trigger").click(trial=True)
+
     # A message dialog focuses its Close button on open.
     page.get_by_role("link", name="View Info").click()
     expect(modal.locator("footer button[x-on\\:click=cancel]")).to_be_focused()

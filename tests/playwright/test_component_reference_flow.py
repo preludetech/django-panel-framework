@@ -238,8 +238,8 @@ def test_component_reference_flow(
     left_edge_pixel = image.getpixel((2, image.size[1] // 2))
     assert left_edge_pixel == _token_colour(page, "--color-primary")
 
-    # The empty end of the track differs from surface-2, the colour a hovered
-    # table row is painted, which once hid an empty bar.
+    # The empty end of the track differs from surface-2. A host may paint a hovered
+    # table row that colour, which would hide an empty bar.
     track_pixel = image.getpixel((image.size[0] - 4, image.size[1] // 2))
     assert track_pixel != _token_colour(page, "--color-surface-2")
 

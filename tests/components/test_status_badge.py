@@ -8,21 +8,25 @@ import pytest
 from tests.cotton_helpers import render_cotton
 
 
-def _tone(source: str, **context: object) -> str | None:
+def _chip(source: str, **context: object) -> lxml.html.HtmlElement:
     html = render_cotton(source, **context)
     root = lxml.html.fragment_fromstring(html, create_parent="div")
     (chip,) = root.cssselect("[data-tone]")
-    return chip.get("data-tone")
+    return chip
 
 
 @pytest.mark.parametrize("tone", ["success", "warning", "error", "info", "muted"])
 def test_known_tone_is_the_chips_tone(tone: str) -> None:
-    assert _tone(f'<c-panel-status-badge tone="{tone}" label="Active" />') == tone
+    chip = _chip(f'<c-panel-status-badge tone="{tone}" label="Active" />')
+
+    assert chip.get("data-tone") == tone
 
 
 @pytest.mark.parametrize("tone", ["primary", "secondary", "unknown", ""])
 def test_unmapped_tone_falls_back_to_muted(tone: str) -> None:
-    assert _tone(f'<c-panel-status-badge tone="{tone}" label="Active" />') == "muted"
+    chip = _chip(f'<c-panel-status-badge tone="{tone}" label="Active" />')
+
+    assert chip.get("data-tone") == "muted"
 
 
 def test_label_is_escaped() -> None:
@@ -48,12 +52,16 @@ class _Badge:
 def test_a_badge_object_supplies_the_tone_and_the_label() -> None:
     source = "<c-panel-status-badge :badge='badge' />"
 
-    assert _tone(source, badge=_Badge()) == "warning"
-    assert "Pending" in render_cotton(source, badge=_Badge())
+    chip = _chip(source, badge=_Badge())
+
+    assert chip.get("data-tone") == "warning"
+    assert "Pending" in chip.text_content()
 
 
 def test_a_badge_object_wins_over_separate_attributes() -> None:
     source = '<c-panel-status-badge :badge="badge" tone="success" label="Active" />'
 
-    assert _tone(source, badge=_Badge()) == "warning"
-    assert "Active" not in render_cotton(source, badge=_Badge())
+    chip = _chip(source, badge=_Badge())
+
+    assert chip.get("data-tone") == "warning"
+    assert "Active" not in chip.text_content()
