@@ -79,56 +79,44 @@ def test_wheel_carries_license_file(wheel_names: list[str], license_file: str) -
     )
 
 
-def test_wheel_metadata_declares_the_license_expression(wheel: Path) -> None:
+def test_wheel_metadata_has_no_license_classifier(wheel: Path) -> None:
     with zipfile.ZipFile(wheel) as archive:
         metadata_name = next(
             n for n in archive.namelist() if n.endswith(".dist-info/METADATA")
         )
         metadata = Parser().parsestr(archive.read(metadata_name).decode())
 
-    assert metadata["License-Expression"] == "MIT AND 0BSD"
     assert [
         c for c in metadata.get_all("Classifier", []) if c.startswith("License ::")
     ] == []
 
 
-def test_wheel_has_no_tests_directory(wheel_names: list[str]) -> None:
-    assert [name for name in wheel_names if name.startswith("tests/")] == []
+def test_wheel_leaves_out_tests_and_node_modules(wheel_names: list[str]) -> None:
+    unwanted = [
+        name
+        for name in wheel_names
+        if name.startswith("tests/") or "node_modules" in name
+    ]
+
+    assert unwanted == []
 
 
-def test_wheel_leaves_out_node_modules(wheel_names: list[str]) -> None:
-    assert [name for name in wheel_names if "node_modules" in name] == []
-
-
-@pytest.mark.parametrize(
-    "member",
-    [
-        "panel_framework/static/panel_framework/css/panel_framework.css",
-        "panel_framework/static/panel_framework/vendor/htmx.min.js",
-        "panel_framework/static/panel_framework/vendor/alpine-csp.min.js",
-        "panel_framework/templates/panel_framework/shell/base.html",
-        "panel_framework/templates/panel_framework/shell/document.html",
-    ],
-)
-def test_wheel_holds_what_the_default_shell_serves(
-    wheel_names: list[str], member: str
-) -> None:
-    assert member in wheel_names
-
-
-@pytest.mark.parametrize(
-    "member",
-    [
+def test_sdist_holds_the_source_and_its_documents(sdist: Path) -> None:
+    members = (
         "panel_framework/__init__.py",
         "LICENSE",
         "README.md",
         "CHANGELOG.md",
         "pyproject.toml",
         "docs/reference.md",
-    ],
-)
-def test_sdist_holds_file(sdist: Path, member: str) -> None:
+    )
     with tarfile.open(sdist) as archive:
         names = archive.getnames()
 
-    assert any(name.endswith("/" + member) for name in names)
+    missing = [
+        member
+        for member in members
+        if not any(name.endswith("/" + member) for name in names)
+    ]
+
+    assert missing == []

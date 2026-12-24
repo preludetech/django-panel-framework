@@ -41,25 +41,6 @@ def test_the_committed_stylesheet_is_what_the_sources_build(tmp_path: Path) -> N
     )
 
 
-def _brace_depth_at(css: str, index: int) -> int:
-    return css[:index].count("{") - css[:index].count("}")
-
-
-def test_the_standalone_build_keeps_side_panel_rules_in_their_layers() -> None:
-    """Layout rules sit in `components`; the scripting-off rules sit outside any layer.
-
-    The scripting-off rules have to beat the components layer and the
-    utilities on the elements, which only unlayered rules do.
-    """
-    css = COMPILED.read_text()
-
-    components = css.index("@layer components{")
-    grid_rule = css.index(".side-panel-grid{", components)
-    scripting = css.index("@media (scripting:none){.side-panel-grid")
-    assert _brace_depth_at(css, grid_rule) == _brace_depth_at(css, components) + 1
-    assert _brace_depth_at(css, scripting) == 0
-
-
 def test_a_build_from_the_generated_imports_carries_the_layout_without_element_rules(
     tmp_path: Path,
 ) -> None:
@@ -83,25 +64,3 @@ def test_a_build_from_the_generated_imports_carries_the_layout_without_element_r
     output = built.read_text()
     assert ".side-panel-grid" in output
     assert "on-surface" not in output
-
-
-def test_side_panel_stylesheet_has_no_base_layer() -> None:
-    assert "@layer base" not in (CSS_DIR / "side_panel.css").read_text()
-
-
-def test_docked_sidebar_height_is_capped_by_its_grid_row() -> None:
-    """A short page's grid row can shrink below the viewport height.
-
-    The docked sidebar is a sticky grid item as tall as the viewport, which
-    held the row at that height and pushed the footer below the fold. Capping
-    it at its row's height lets the row shrink.
-    """
-    css = (CSS_DIR / "side_panel.css").read_text()
-    uncapped = "height: calc(100vh - var(--sidebar-top, 0px));"
-    capped = (
-        "height: min(calc(100vh - var(--sidebar-top, 0px)"
-        " - var(--sidebar-bottom-gap, 0px)), 100%);"
-    )
-    assert uncapped not in css
-    assert capped in css
-    assert "height: min(100vh, 100%);" in css

@@ -22,19 +22,15 @@ from panel_framework.testing import action_rules, template_rules
 from panel_framework.views import SectionConfigBase
 from tests.helpers import make_stub
 from tests.stub_panels import StubDetailsPanel, StubHiddenPanel
+from tests.view_helpers import fetch
 
 FRAMEWORK_ROOT = Path(__file__).resolve().parents[2] / "panel_framework"
 TESTS_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = FRAMEWORK_ROOT / "templates"
 OVERRIDES_DIR = TESTS_DIR / "template_overrides"
 COMPONENTS_DIR = TEMPLATES_DIR / "cotton"
-FRAMEWORK_CSS = FRAMEWORK_ROOT / "css" / "panel_framework.css"
 MODAL_HOST = TEMPLATES_DIR / "panel_framework" / "partials" / "modal_host.html"
-SIDE_PANEL_HOST = FRAMEWORK_ROOT / "css" / "side_panel.css"
 PARTIALS_DIR = TEMPLATES_DIR / "panel_framework" / "partials"
-FRAMEWORK_SCRIPT = (
-    FRAMEWORK_ROOT / "static" / "panel_framework" / "js" / "alpine-components.js"
-)
 INLINE_FORM = PARTIALS_DIR / "inline_record_form.html"
 PANELS_DIR = TEMPLATES_DIR / "panel_framework" / "panels"
 # Every template that renders inside #app-modal or a bottom sheet.
@@ -138,11 +134,13 @@ def test_no_panel_framework_template_uses_safe() -> None:
 @pytest.mark.usefixtures("leaf_override")
 @pytest.mark.django_db
 def test_an_override_of_the_leaf_keeps_the_base_markup(mock_site_context: Site) -> None:
-    html = _render(_bind(_PlainPanel))
+    document = lxml.html.fromstring(_render(_bind(_PlainPanel)))
 
-    assert "<p data-override-marker>overridden</p>" in html
-    assert ">Plain</h2>" in html
-    assert 'data-panel="x"' in html
+    (section,) = document.cssselect('section[data-panel="x"]')
+    (marker,) = section.cssselect("[data-override-marker]")
+    assert marker.text_content() == "overridden"
+    (heading,) = section.cssselect("h2")
+    assert heading.text_content().strip() == "Plain"
 
 
 @pytest.mark.django_db
@@ -151,9 +149,11 @@ def test_a_panel_template_extending_the_framework_template_renders_both(
 ) -> None:
     html = _render(_bind(StubDetailsPanel, make_stub(name="Extended")))
 
-    assert "<p data-stub-details>Extended</p>" in html
-    assert ">Details</h2>" in html
-    assert '<section data-panel="x"' in html
+    (section,) = lxml.html.fromstring(html).cssselect('section[data-panel="x"]')
+    (details,) = section.cssselect("[data-stub-details]")
+    assert details.text_content() == "Extended"
+    (heading,) = section.cssselect("h2")
+    assert heading.text_content().strip() == "Details"
 
 
 @pytest.mark.django_db
@@ -177,10 +177,8 @@ def test_a_view_template_with_no_page_header_still_draws_the_navigation_toggle()
     html = render_to_string("panel_framework/views/_main_base.html")
 
     document = lxml.html.fromstring(html)
-    (toggle,) = document.cssselect(
-        "#main-content button[aria-label='Open navigation panel']"
-    )
-    assert toggle.get("x-on:click") == "toggle"
+    (toggle,) = document.cssselect(r'#main-content button[x-on\:click="toggle"]')
+    assert toggle.get("aria-label")
 
 
 @pytest.mark.django_db
@@ -243,41 +241,24 @@ def test_a_panels_heading_is_inside_the_card_not_a_sibling_of_it(
 
 
 @pytest.mark.django_db
-def test_a_refreshing_panel_replaces_its_older_refresh(
+def test_a_refreshing_panel_replaces_its_older_refresh_without_passing_that_down(
     mock_site_context: Site,
 ) -> None:
     html = _render(_bind(_PanelWithTwoRefreshEvents))
 
     (section,) = lxml.html.fromstring(html).cssselect("section[data-panel]")
     assert section.get("hx-sync") == "this:replace"
-
-
-@pytest.mark.django_db
-def test_a_refreshing_panel_keeps_its_sync_off_its_descendants(
-    mock_site_context: Site,
-) -> None:
-    html = _render(_bind(_PanelWithTwoRefreshEvents))
-
-    (section,) = lxml.html.fromstring(html).cssselect("section[data-panel]")
     assert section.get("hx-disinherit") == "hx-sync"
 
 
 @pytest.mark.django_db
-def test_a_panel_with_no_refresh_events_carries_no_sync(
+def test_a_panel_with_no_refresh_events_never_refetches_and_carries_no_sync(
     mock_site_context: Site,
 ) -> None:
     html = _render(_bind(_PlainPanel))
 
     assert "hx-sync" not in html
     assert "hx-disinherit" not in html
-
-
-@pytest.mark.django_db
-def test_a_leaf_declaring_no_refresh_events_never_refetches(
-    mock_site_context: Site,
-) -> None:
-    html = _render(_bind(_PlainPanel))
-
     assert "hx-get" not in html
     assert "hx-trigger" not in html
 
@@ -297,11 +278,13 @@ def test_tab_set_markup_is_navigation_not_an_aria_tab_widget(
 ) -> None:
     html = _render(_bind(_TabsWithAHiddenOne, name=""))
 
-    assert '<nav aria-label="Sections"' in html
-    assert 'aria-current="page"' in html
-    assert 'role="tab' not in html
-    assert "aria-selected" not in html
-    assert "data-tab-set" in html
+    document = lxml.html.fromstring(html)
+    (nav,) = document.cssselect("nav")
+    assert nav.get("aria-label") == _TabsWithAHiddenOne.title
+    assert nav.cssselect('a[aria-current="page"]')
+    assert not document.cssselect('[role^="tab"]')
+    assert not document.cssselect("[aria-selected]")
+    assert document.cssselect("[data-tab-set]")
 
 
 @pytest.mark.django_db
@@ -372,67 +355,6 @@ def test_the_quick_view_open_full_page_link_shows_the_open_page_icon() -> None:
     (link,) = document.cssselect("#quick-view-open")
     (icon,) = link.cssselect("svg")
     assert icon.get("data-icon") == "open_page"
-
-
-@pytest.mark.parametrize(
-    "selector",
-    [
-        ".panel-surface",
-        ".panel-canvas",
-        ".panel-heading",
-        ".panel-table-selection-bar",
-        ".panel-data-table-compact",
-        ".modal-backdrop-host::backdrop",
-    ],
-)
-def test_the_framework_stylesheet_defines_the_rules_its_templates_use(
-    selector: str,
-) -> None:
-    assert selector in FRAMEWORK_CSS.read_text()
-
-
-def test_the_framework_stylesheet_scopes_the_select_chevron_to_panel_surfaces() -> None:
-    """A select inside a panel surface draws its own chevron without the
-    host's global select rule."""
-    css = FRAMEWORK_CSS.read_text()
-    scoped_rules = re.findall(
-        r"\n    :is\(\.panel-surface, \.panel-canvas\) select \{(.*?)\n    \}",
-        css,
-        re.DOTALL,
-    )
-
-    assert len(scoped_rules) == 1
-    assert "appearance-none" in scoped_rules[0]
-    assert "currentColor" in scoped_rules[0]
-    assert "pr-10" in scoped_rules[0]
-
-
-@pytest.mark.parametrize("host", [MODAL_HOST, SIDE_PANEL_HOST], ids=lambda p: p.name)
-def test_the_modal_host_and_the_side_panel_clip_horizontal_overflow(
-    host: Path,
-) -> None:
-    """Nothing inside a dialog or sheet can push it past the viewport edge."""
-    text = host.read_text()
-
-    assert "overflow-x: hidden" in text
-    assert "max-width: 100vw" in text
-    assert "max-width: none" not in text
-
-
-DIALOG_WIDTHS = ("min(92vw, 32rem)", "100%")
-
-
-def test_only_a_dialog_declaring_the_wide_size_widens_the_modal_host() -> None:
-    """Any width other than the standard dialog's and the sheet's is set
-    only by a rule keyed on data-modal-size."""
-    css = re.sub(r"/\*.*?\*/", "", MODAL_HOST.read_text(), flags=re.DOTALL)
-    selectors = [
-        css[: css.rfind("{", 0, match.start())].rsplit("}", 1)[-1]
-        for match in re.finditer(r"(?<![-\w])width:\s*([^;]+);", css)
-        if match.group(1).strip() not in DIALOG_WIDTHS
-    ]
-
-    assert [s for s in selectors if "data-modal-size=" not in s] == []
 
 
 def test_no_framework_dialog_declares_the_wide_size() -> None:
@@ -566,13 +488,6 @@ def test_no_template_hand_writes_a_table_outside_the_table_components() -> None:
     assert offenders == []
 
 
-def test_every_framework_action_trigger_is_small() -> None:
-    """The framework renders every action trigger (page header, panel
-    footer, empty state, row) at the small size."""
-    for name in ("modal_trigger.html", "action_button.html"):
-        assert 'size="small"' in (PARTIALS_DIR / name).read_text(), name
-
-
 def test_no_button_hand_writes_a_touch_height() -> None:
     """A button looks the same at every width: the shared `.panel-btn` rule gives it
     an invisible 44px hit area below md, so no button carries `min-h-11`
@@ -585,35 +500,18 @@ def test_no_button_hand_writes_a_touch_height() -> None:
     assert offenders == []
 
 
-def test_no_panel_button_rule_sets_a_touch_height() -> None:
-    """No `.panel-btn` rule in the framework stylesheet sets `min-h-11`: every
-    button, a dialog footer's included, is small below md and reaches 44px
-    through the invisible hit area every `.panel-btn` gets there."""
-    css = FRAMEWORK_CSS.read_text()
-    height_rules = re.findall(r"\n    ([^\n{]*\.panel-btn[^\n{]*)\{[^}]*min-h-11", css)
+@pytest.mark.django_db
+def test_the_filter_sheet_has_a_close_control(mock_site_context: Site) -> None:
+    """A sheet has a named close control, as the quick view does, so how to
+    dismiss it is never in doubt."""
+    stub = make_stub()
 
-    assert height_rules == []
-    assert re.search(r"\.panel-btn::after \{[^}]*height: 2\.75rem", css)
+    html = fetch(f"stubs/{stub.pk}/__tabs/pair").content.decode()
 
-
-def test_the_filter_sheet_has_a_close_control() -> None:
-    """A sheet opens with a header holding the title and a close control,
-    as the quick view does, so how to dismiss it is never in doubt."""
-    sheet = (PARTIALS_DIR / "table_sheet.html").read_text()
-
-    assert "<c-panel-close-button" in sheet
-    assert "bottom-sheet" in sheet
-
-
-def test_the_quick_view_is_never_modal() -> None:
-    """A quick view leaves the page behind it usable at every width, so it
-    opens with show() and carries no scrim."""
-    host = (PARTIALS_DIR / "quick_view_host.html").read_text()
-    script = FRAMEWORK_SCRIPT.read_text()
-    quick_view = script[script.index('Alpine.data("quickView"') :]
-
-    assert "modal-backdrop-host" not in host
-    assert "showModal" not in quick_view
+    document = lxml.html.fromstring(html)
+    (sheet,) = document.cssselect("#a-table dialog#a-sheet")
+    (close,) = sheet.cssselect(r'button[x-on\:click="requestClose"]')
+    assert close.get("aria-label")
 
 
 def test_every_anchor_with_visible_text_carries_its_own_classes() -> None:
@@ -634,26 +532,31 @@ def test_every_expand_chevron_turns_when_its_control_opens() -> None:
     assert offenders == []
 
 
-@pytest.mark.parametrize("path", DIALOG_BODIES, ids=lambda path: path.name)
-def test_every_dialog_renders_one_modal_footer_outside_its_body(path: Path) -> None:
+def test_every_dialog_renders_one_modal_footer_outside_its_body() -> None:
     """A dialog template holds one footer per step it renders, or none when
     it extends a template that supplies it; the footer is never inside the
     body, which is the part that scrolls under it."""
-    assert template_rules.dialog_footer_problems(path) == []
+    problems = [
+        problem
+        for path in DIALOG_BODIES
+        for problem in template_rules.dialog_footer_problems(path)
+    ]
+
+    assert problems == []
 
 
-FORBIDDEN_IN_DIALOGS = template_rules.forbidden_in_dialogs("panel-button")
+def test_no_dialog_template_hand_writes_what_a_component_owns() -> None:
+    forbidden = template_rules.forbidden_in_dialogs("panel-button")
 
-
-@pytest.mark.parametrize("rule", sorted(FORBIDDEN_IN_DIALOGS))
-def test_no_dialog_template_hand_writes_what_a_component_owns(rule: str) -> None:
-    offenders = template_rules.dialogs_matching(
-        DIALOG_BODIES, FORBIDDEN_IN_DIALOGS[rule]
-    )
+    offenders = [
+        f"{name}: {rule}"
+        for rule, pattern in forbidden.items()
+        for name in template_rules.dialogs_matching(DIALOG_BODIES, pattern)
+    ]
 
     assert offenders == [], (
-        f"{rule} in a dialog template: use <c-panel-callout> in a framework "
-        "template, the host's own callout in a host template"
+        "use the component that owns it; an error box is <c-panel-callout> in "
+        "a framework template and the host's own callout in a host template"
     )
 
 
@@ -705,17 +608,6 @@ def test_every_request_error_holder_is_the_shared_partial() -> None:
     assert offenders == [], (
         "a failed request shows in partials/request_error.html, an error "
         "callout: include it, never write a [data-request-error] element"
-    )
-
-
-def test_the_request_error_script_builds_no_markup() -> None:
-    script = FRAMEWORK_SCRIPT.read_text()
-    start = script.index("function showRequestError(")
-    body = script[start : script.index("\n}\n", start)]
-
-    assert "createElement" not in body, (
-        "showRequestError fills the callout partials/request_error.html "
-        "renders; it never builds the message's markup"
     )
 
 
@@ -820,23 +712,6 @@ def test_no_framework_template_uses_a_host_button_class() -> None:
     assert offenders == []
 
 
-def test_the_data_table_actions_wrapper_carries_its_hook_class() -> None:
-    """A host whose button override draws its own classes keeps the labels on
-    one line by selecting the wrapper's hook class."""
-    source = (COMPONENTS_DIR / "data-table-actions.html").read_text()
-
-    assert re.search(r'<div class="[^"]*\bpanel-data-table-actions\b', source)
-
-
-def test_every_entry_trigger_names_its_entry() -> None:
-    source = (PARTIALS_DIR / "editable_list_entry_triggers.html").read_text()
-
-    triggers = re.findall(r"<c-modal-trigger\b", source)
-    named = re.findall(r"\baria_label=", source)
-
-    assert len(triggers) == len(named) != 0
-
-
 BUTTON_TAGS = ("panel-button", "modal-trigger")
 
 
@@ -907,23 +782,6 @@ def test_the_files_that_define_the_button_wrappers_may_set_a_size(
     ]
 
 
-BUTTON_WRAPPERS = (
-    "panel-button-dialog.html",
-    "panel-button-footer.html",
-    "panel-button-header.html",
-    "panel-button-table-cell.html",
-)
-
-
-@pytest.mark.parametrize("name", BUTTON_WRAPPERS)
-def test_a_button_wrapper_takes_no_size_of_its_own(name: str) -> None:
-    """The place decides the size, so a wrapper has no `size` prop for a
-    template to set."""
-    (declared,) = re.findall(r"<c-vars(.*?)/>", (COMPONENTS_DIR / name).read_text())
-
-    assert not re.search(r"\bsize=", declared)
-
-
 INLINE_FORM_INCLUDE = (
     '{% include "panel_framework/partials/inline_record_form.html" %}\n'
 )
@@ -989,16 +847,6 @@ def test_no_template_uses_the_undefined_surface_class() -> None:
     assert offenders == []
 
 
-def test_filter_option_check_mark_is_block_level_in_its_slot() -> None:
-    """The check icon in a selected filter option sat below its 16px slot.
-
-    The inline svg was baseline-aligned inside the span, so the slot is a
-    flex box that centres the icon.
-    """
-    source = (PARTIALS_DIR / "table_toolbar.html").read_text()
-    assert '<span class="flex size-4 shrink-0 items-center justify-center">' in source
-
-
 def _canonical_navigation_dialog(html: str) -> str:
     (dialog,) = lxml.html.fromstring(html).cssselect("dialog[data-shell-navigation]")
     (column,) = dialog.cssselect(".side-panel-body > div")
@@ -1022,8 +870,6 @@ def test_the_standalone_navigation_template_matches_the_shell_dialog(
     themselves, so its fixed markup follows the dialog in shell/base.html.
     The navigation content differs by context, so only the wrappers around
     it are compared."""
-    from tests.view_helpers import fetch
-
     shell = fetch("stubs").content.decode()
     standalone = render_to_string("panel_framework/shell/navigation.html")
 

@@ -81,14 +81,13 @@ def scanned_files() -> list[Path]:
     )
 
 
-def test_the_scan_found_files() -> None:
-    assert scanned_files()
-
-
 def test_no_plugin_file_names_a_host() -> None:
+    files = scanned_files()
+    assert files, "the scan found no files"
+
     hits = [
         f"{path.relative_to(REPO_ROOT)}:{number}: {term}"
-        for path in scanned_files()
+        for path in files
         for number, term in denylist_hits(path.read_text())
     ]
 

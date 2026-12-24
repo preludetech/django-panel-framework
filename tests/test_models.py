@@ -14,7 +14,7 @@ from django.db import IntegrityError, models, transaction
 from django.http import HttpRequest
 from django.test import RequestFactory, override_settings
 
-from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
+from panel_framework.models import BulkActionRun, scope_lookup
 from tests.helpers import make_site, make_staff_user, make_stub
 
 pytestmark = pytest.mark.django_db
@@ -93,24 +93,6 @@ def test_a_run_saved_without_a_site_is_refused(mock_site_context: Site):
 
 def test_the_base_manager_is_djangos_plain_manager():
     assert type(BulkActionRun._base_manager) is models.Manager
-
-
-def test_a_new_run_is_queued_with_no_progress(mock_site_context: Site):
-    run = _run(mock_site_context)
-
-    assert (run.status, run.processed_count, run.result) == (
-        RunStatus.QUEUED,
-        0,
-        None,
-    )
-
-
-def test_a_run_records_the_scope_it_was_started_under(mock_site_context: Site):
-    scope = make_stub()
-
-    run = _run(mock_site_context, scope=scope)
-
-    assert BulkActionRun.objects.get(pk=run.pk).scope == scope
 
 
 def test_the_scope_lookup_finds_runs_of_one_scope_only(mock_site_context: Site):

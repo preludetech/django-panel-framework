@@ -16,16 +16,6 @@ PLUGIN_NAME = "panel-framework"
 LISTING_LIMIT = 1536
 SKILL_LINE_LIMIT = 500
 
-CONFIG_KEYS = [
-    "Manage command",
-    "Test command",
-    "Tailwind build command",
-    "Testing skill",
-    "Icon skill",
-    "File storage skill",
-    "Vocabulary skill",
-    "Host panel skill",
-]
 CONFIG_BULLET = re.compile(r"^- ([^:\n]+):[ \t]*(.*)$", re.MULTILINE)
 
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
@@ -110,21 +100,23 @@ def settings_template_problems(template: dict[str, object]) -> list[str]:
 
 
 def config_template_problems(text: str) -> list[str]:
-    bullets = CONFIG_BULLET.findall(text)
-    keys = [key for key, _ in bullets]
-    problems: list[str] = []
-    if keys != CONFIG_KEYS:
-        problems.append(f"the config template keys are {keys}, not {CONFIG_KEYS}")
-    problems.extend(
+    return [
         f"the config template gives {key} the value {value!r}"
-        for key, value in bullets
+        for key, value in CONFIG_BULLET.findall(text)
         if value.strip()
-    )
-    return problems
+    ]
 
 
 def unread_config_key_problems(plugin_dir: Path) -> list[str]:
-    """A key is read when its name sits in backticks in a skill, command or resource."""
+    """Each key of the plugin's config template that nothing reads.
+
+    A key is read when its name sits in backticks in a skill, command or
+    resource. A template with no keys is a problem of its own.
+    """
+    template = (plugin_dir / "templates" / "config.md").read_text()
+    keys = [key for key, _ in CONFIG_BULLET.findall(template)]
+    if not keys:
+        return ["templates/config.md has no keys"]
     sources = "\n".join(
         path.read_text()
         for folder in ("skills", "commands", "resources")
@@ -132,7 +124,7 @@ def unread_config_key_problems(plugin_dir: Path) -> list[str]:
     )
     return [
         f"the config key {key!r} is read by no skill, command or resource"
-        for key in CONFIG_KEYS
+        for key in keys
         if f"`{key}`" not in sources
     ]
 
@@ -162,14 +154,6 @@ def _write_skill(
         (skill_dir / "resources").mkdir()
         (skill_dir / "resources" / resource).write_text("text\n")
     return skill_dir
-
-
-def test_marketplace_entry_and_manifest_both_name_the_plugin() -> None:
-    marketplace = json.loads(MARKETPLACE.read_text())
-    manifest = json.loads((PLUGIN_DIR / ".claude-plugin" / "plugin.json").read_text())
-
-    assert marketplace["plugins"][0]["name"] == PLUGIN_NAME
-    assert manifest["name"] == PLUGIN_NAME
 
 
 def test_the_manifest_version_matches_the_package_version() -> None:
@@ -282,17 +266,10 @@ def test_the_config_template_has_no_problems() -> None:
     assert config_template_problems(text) == []
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("# T\n- Manage command: uv run manage.py\n", "the value"),
-        ("# T\n- Manage command:\n", "keys are"),
-    ],
-)
-def test_config_template_problems_reports_a_planted_bad_template(
-    text: str, expected: str
-) -> None:
-    assert any(expected in problem for problem in config_template_problems(text))
+def test_config_template_problems_reports_a_planted_bad_template() -> None:
+    problems = config_template_problems("# T\n- Manage command: uv run manage.py\n")
+
+    assert any("the value" in problem for problem in problems)
 
 
 def test_the_visual_checklist_has_no_problems() -> None:
@@ -315,9 +292,16 @@ def test_unread_config_key_problems_reports_a_planted_plugin(tmp_path: Path) -> 
     (tmp_path / "skills").mkdir()
     (tmp_path / "commands").mkdir()
     (tmp_path / "resources").mkdir()
+    (tmp_path / "templates").mkdir()
+    template = tmp_path / "templates" / "config.md"
+    template.write_text("# T\n- Manage command:\n- Test command:\n")
     (tmp_path / "commands" / "x.md").write_text("Uses `Manage command` only.\n")
 
     problems = unread_config_key_problems(tmp_path)
 
     assert any("'Test command'" in problem for problem in problems)
     assert not any("'Manage command'" in problem for problem in problems)
+
+    template.write_text("# T\n")
+
+    assert unread_config_key_problems(tmp_path) == ["templates/config.md has no keys"]

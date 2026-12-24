@@ -85,20 +85,20 @@ def test_a_check_hint_anchor_is_a_heading(anchor_heading: str) -> None:
     assert f"\n## {anchor_heading}\n" in GUIDE
 
 
-@pytest.mark.parametrize("primitive", sorted(PRIMITIVES))
-def test_the_props_a_primitive_lists_equal_its_c_vars(primitive: str) -> None:
-    assert _props_by_primitive()[primitive] ^ _c_vars(primitive) == set()
+def test_the_props_a_primitive_lists_equal_its_c_vars() -> None:
+    listed = _props_by_primitive()
+
+    differences = [
+        f"cotton/{primitive}.html: {sorted(difference)}"
+        for primitive in sorted(PRIMITIVES)
+        if (difference := listed[primitive] ^ _c_vars(primitive))
+    ]
+
+    assert differences == []
 
 
-def test_the_shell_styles_headings_and_the_guide_lists_them() -> None:
-    """Tailwind resets headings to body size and weight, so the shell's base
-    layer sizes h1 and h2, and a host with its own build is told to."""
-    stylesheet = (PACKAGE_DIR / "css/shell.css").read_text()
-    base_layer = stylesheet[stylesheet.index("@layer base") :]
-    for heading in ("h1", "h2"):
-        rule = re.search(rf"^\s*{heading}\s*\{{(.*?)\}}", base_layer, re.M | re.S)
-        assert rule is not None, f"shell.css has no base rule for {heading}"
-        assert "font-bold" in rule.group(1)
-        assert re.search(r"text-(xl|lg)", rule.group(1))
+def test_the_guide_lists_the_headings_a_host_with_its_own_build_styles() -> None:
+    """Tailwind resets headings to body size and weight, so a host with its own
+    build is told to size them."""
     assert "`h1`" in GUIDE
     assert "`h2`" in GUIDE

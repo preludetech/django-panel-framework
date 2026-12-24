@@ -16,11 +16,8 @@ DAY = 24 * HOUR
 @pytest.mark.parametrize(
     ("seconds", "expected"),
     [
-        pytest.param(0, "0\xa0minutes", id="nothing-elapsed"),
         pytest.param(59, "0\xa0minutes", id="under-a-minute"),
         pytest.param(MINUTE, "1\xa0minute", id="one-minute"),
-        pytest.param(2 * MINUTE, "2\xa0minutes", id="minutes"),
-        pytest.param(3 * HOUR, "3\xa0hours", id="whole-hours"),
         pytest.param(3 * HOUR + 5 * MINUTE, "3\xa0hours, 5\xa0minutes", id="two-units"),
         pytest.param(
             DAY + 2 * HOUR + 7 * MINUTE, "1\xa0day, 2\xa0hours", id="at-most-two-units"

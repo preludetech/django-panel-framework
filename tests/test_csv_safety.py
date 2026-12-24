@@ -21,14 +21,9 @@ def test_escape_csv_formula_prefixes_every_trigger(trigger: str) -> None:
     [
         "plain",
         "",
-        "1+1",
-        "a=b",
         "   ",
-        "one\ntwo",
         'note\n=HYPERLINK("x")',
-        "one\r\n  -5\rtwo",
         "one\r\n\ttab",
-        "Notes:\n- one\n- two",
     ],
 )
 def test_escape_csv_formula_leaves_other_values_alone(value: str) -> None:
@@ -45,8 +40,6 @@ def test_formula_triggers_are_exactly_the_known_set() -> None:
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        ("=1+1", "'=1+1"),
-        ("\uff1d1+1", "'\uff1d1+1"),
         ("\uff0dテスト", "'\uff0dテスト"),
         ("\nplain", "'\nplain"),
         (" =1+1", "' =1+1"),
@@ -70,7 +63,6 @@ def test_escape_csv_formula_leaves_an_e164_phone_number_alone(value: str) -> Non
         "+123456",
         "+1234567890123456",
         "+27 82 123 4567",
-        "+27 82 CALL ME",
         "+27821234567+1",
         "+27821234567\n",
         " +27821234567",

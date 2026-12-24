@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import importlib
 
-import pytest
-
 FRAMEWORK = "panel_framework"
 PUBLIC_MODULES = [
     "actions",
@@ -35,8 +33,16 @@ PUBLIC_MODULES = [
 ]
 
 
-@pytest.mark.parametrize("module", PUBLIC_MODULES)
-def test_every_public_name_exists(module: str) -> None:
-    imported = importlib.import_module(f"{FRAMEWORK}.{module}")
+def test_every_public_name_exists() -> None:
+    modules = [
+        importlib.import_module(f"{FRAMEWORK}.{module}") for module in PUBLIC_MODULES
+    ]
 
-    assert [name for name in imported.__all__ if not hasattr(imported, name)] == []
+    missing = [
+        f"{module.__file__}: {name}"
+        for module in modules
+        for name in module.__all__
+        if not hasattr(module, name)
+    ]
+
+    assert missing == []

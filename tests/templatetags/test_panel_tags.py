@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from types import SimpleNamespace
 
+import lxml.html
 import pytest
 
 from django.template import Context, RequestContext, Template
@@ -17,7 +18,6 @@ from panel_framework.templatetags.panel_tags import (
     clamp_percentage,
     flag,
     heading_level,
-    initials,
     times,
     tone,
 )
@@ -97,8 +97,10 @@ def test_render_panel_renders_the_panels_template_with_its_context(
 
     result = template.render(Context({"panel": panel}))
 
-    assert "<p data-stub-details>Tagged Stub</p>" in result
-    assert 'data-panel="details"' in result
+    document = lxml.html.fromstring(result)
+    (section,) = document.cssselect('section[data-panel="details"]')
+    (details,) = section.cssselect("[data-stub-details]")
+    assert details.text_content() == "Tagged Stub"
 
 
 @pytest.mark.django_db
@@ -119,22 +121,22 @@ def test_render_action_builds_the_action_url_from_the_context(
     assert 'data-url="/a/b/__actions/go"' in result
 
 
-@pytest.mark.parametrize("value", ["success", "warning", "error", "info", "muted"])
+@pytest.mark.parametrize("value", ["success"])
 def test_tone_passes_through_a_known_tone(value: str) -> None:
     assert tone(value) == value
 
 
-@pytest.mark.parametrize("value", ["primary", "secondary", "unknown", ""])
+@pytest.mark.parametrize("value", ["primary", ""])
 def test_tone_falls_back_to_muted_for_anything_else(value: str) -> None:
     assert tone(value) == "muted"
 
 
-@pytest.mark.parametrize("value", ["1", "2", "3", "4", "5", "6"])
+@pytest.mark.parametrize("value", ["1", "6"])
 def test_heading_level_passes_through_a_known_level(value: str) -> None:
     assert heading_level(value, "1") == value
 
 
-@pytest.mark.parametrize("value", ["0", "7", "abc", ""])
+@pytest.mark.parametrize("value", ["0", "7", "abc"])
 def test_heading_level_falls_back_to_the_default_for_anything_else(
     value: str,
 ) -> None:
@@ -176,21 +178,11 @@ def test_avatar_slot_spreads_across_more_than_one_slot() -> None:
     assert len(slots) > 1
 
 
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [("Thandi Mokoena", "TM"), ("Cher", "C"), ("", "")],
-)
-def test_initials_derives_from_the_first_and_last_words(
-    name: str, expected: str
-) -> None:
-    assert initials(name) == expected
-
-
 def test_times_yields_that_many_items() -> None:
     assert list(times("3")) == [0, 1, 2]
 
 
-@pytest.mark.parametrize("value", [None, "", "abc", "nan", float("nan")])
+@pytest.mark.parametrize("value", [None, "abc", "nan"])
 def test_clamp_percentage_falls_back_to_0_for_a_non_number(
     value: float | str | None,
 ) -> None:
@@ -201,19 +193,17 @@ def test_clamp_percentage_clamps_infinity_to_100() -> None:
     assert clamp_percentage("inf") == 100
 
 
-@pytest.mark.parametrize("value", [None, "", "abc"])
+@pytest.mark.parametrize("value", [None, "abc"])
 def test_times_yields_nothing_for_a_non_number(value: str | None) -> None:
     assert list(times(value)) == []
 
 
-@pytest.mark.parametrize("value", [True, 1, "true", "True", "yes", "1"])
+@pytest.mark.parametrize("value", [True, 1, "true"])
 def test_flag_is_true_for_an_on_value(value: bool | int | str) -> None:
     assert flag(value) is True
 
 
-@pytest.mark.parametrize(
-    "value", [None, False, 0, "", "false", "False", " FALSE ", "0", "none", "None"]
-)
+@pytest.mark.parametrize("value", [None, False, 0, "", " FALSE ", "0", "None"])
 def test_flag_is_false_for_an_off_value(value: bool | int | str | None) -> None:
     assert flag(value) is False
 

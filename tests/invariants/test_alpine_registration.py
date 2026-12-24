@@ -1,5 +1,5 @@
 """Every Alpine component a framework template names is registered by a
-framework script (or, for the few it shares with its host, by the host)."""
+framework script, and by one only."""
 
 from __future__ import annotations
 
@@ -13,10 +13,6 @@ SCRIPTS = (
     PACKAGE_DIR / "static" / "panel_framework" / "js" / "shell-components.js",
 )
 
-# Components the host project registers and framework templates use. The
-# framework does not ship them, so the host has to supply them.
-HOST_SUPPLIED_COMPONENTS: frozenset[str] = frozenset()
-
 X_DATA_NAME = re.compile(r"""x-data=["']([A-Za-z_][\w$]*)["']""")
 REGISTRATION = re.compile(r"""Alpine\.data\(\s*["']([\w$]+)["']""")
 
@@ -29,7 +25,7 @@ def test_every_component_a_framework_template_names_is_registered() -> None:
         f"{template.relative_to(TEMPLATES_DIR)}: {name}"
         for template in sorted(TEMPLATES_DIR.rglob("*.html"))
         for name in X_DATA_NAME.findall(template.read_text())
-        if name not in registered and name not in HOST_SUPPLIED_COMPONENTS
+        if name not in registered
     ]
 
     assert not unregistered, (
@@ -38,16 +34,16 @@ def test_every_component_a_framework_template_names_is_registered() -> None:
     )
 
 
-def test_panel_dropdown_menu_is_registered_exactly_once() -> None:
-    registrations = [
-        name
-        for script in SCRIPTS
-        for name in REGISTRATION.findall(script.read_text())
-        if name == "panelDropdownMenu"
+def test_no_component_name_is_registered_twice() -> None:
+    scripts_by_name: dict[str, list[str]] = {}
+    for script in SCRIPTS:
+        for name in REGISTRATION.findall(script.read_text()):
+            scripts_by_name.setdefault(name, []).append(script.name)
+
+    repeated = [
+        f"{name}: {', '.join(scripts)}"
+        for name, scripts in scripts_by_name.items()
+        if len(scripts) > 1
     ]
 
-    assert registrations == ["panelDropdownMenu"]
-
-
-def test_the_framework_needs_no_host_supplied_component() -> None:
-    assert frozenset() == HOST_SUPPLIED_COMPONENTS
+    assert repeated == []

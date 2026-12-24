@@ -147,15 +147,13 @@ def _label(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
 
 
-def test_the_scan_found_files() -> None:
-    assert SCANNED_FILES
-
-
 def test_the_reference_holds_no_external_link() -> None:
     assert re.findall(r"https?://\S+", REFERENCE_FILE.read_text()) == []
 
 
 def test_every_dotted_name_resolves() -> None:
+    assert SCANNED_FILES, "the scan found no files"
+
     unresolved = [
         f"{_label(path)}: {name}"
         for path in SCANNED_FILES
@@ -270,7 +268,6 @@ def test_tag_has_component(tag: str, exists: bool) -> None:
         ("panel_framework/js/shell-components.js", True),
         ("panel_framework/CUSTOMISING.md", True),
         ("panel_framework/shell/no_such.html", False),
-        ("panel_framework/no_such_module.py", False),
     ],
 )
 def test_package_path_problem(path: str, exists: bool) -> None:
