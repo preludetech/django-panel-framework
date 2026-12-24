@@ -2185,6 +2185,51 @@ def test_a_refresh_with_an_empty_picker_shows_no_error(
     assert field.get("value") is None
 
 
+class _TwoFieldForm(forms.Form):
+    target = forms.CharField()
+    days = forms.IntegerField(max_value=10)
+
+
+class _TwoFieldBulkAction(_PickerBulkAction):
+    """A picker that needs two values before it can preview anything."""
+
+    action_name = "stub_two_field_picker"
+    form_class = _TwoFieldForm
+
+
+@pytest.mark.parametrize(
+    ("days", "expected_status", "fields_with_an_error"),
+    [("", 200, []), ("99", 422, ["id_days_error"])],
+    ids=["still_empty", "filled_in_wrongly"],
+)
+def test_a_refresh_shows_errors_only_on_fields_that_hold_a_value(
+    mock_site_context: Site,
+    days: str,
+    expected_status: int,
+    fields_with_an_error: list[str],
+) -> None:
+    make_stub(name="row-0")
+    request = RequestFactory().post(
+        "/stubs/__actions/stub_two_field_picker",
+        {"mode": "all_matching", "refresh": "1", "target": "Cohort B", "days": days},
+        HTTP_HX_REQUEST="true",
+    )
+    request.user = make_staff_user()
+    panel = _stub_panel(request)
+
+    response = _handle_action(
+        request, _ResolvedAction(_TwoFieldBulkAction(), panel.ctx), panel
+    )
+
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == expected_status
+    document = lxml.html.fromstring(response.content.decode())
+    errors = document.cssselect("[role='alert']:not([data-request-error])")
+    assert [error.get("id") for error in errors] == fields_with_an_error
+    (target,) = document.cssselect("form[hx-vals] input[name='target']")
+    assert target.get("value") == "Cohort B"
+
+
 def _render_plain_short_picker(**data: object) -> lxml.html.HtmlElement:
     """The confirmation a JavaScript-off POST renders into the page."""
     request = RequestFactory().post(

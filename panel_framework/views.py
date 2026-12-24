@@ -1150,6 +1150,13 @@ def _picker_holds_a_value(picker: forms.Form) -> bool:
     return any(field.value() not in field.field.empty_values for field in picker)
 
 
+def _drop_errors_on_empty_fields(picker: forms.Form) -> None:
+    """Clears the error of every field of the bound picker that holds no value."""
+    for field in picker:
+        if field.value() in field.field.empty_values:
+            picker.errors.pop(field.name, None)
+
+
 def _handle_bulk_action(
     request: HttpRequest, action: BulkAction, ctx: PanelContext, panel: DataTablePanel
 ) -> HttpResponse | _BulkConfirmation:
@@ -1219,25 +1226,29 @@ def _handle_bulk_action(
     picker = action.get_form(
         request, request.POST if form.cleaned_data["refresh"] or confirmed else None
     )
-    # A refresh previews the choice made so far. A choice that is still empty is
-    # the dialog's first state, not an error; one that holds a value keeps the
-    # bound picker, so the value and its error stay shown.
+    # Read once, before any error is cleared: a picker still missing a value has
+    # nothing to preview, even when it shows no error.
+    picker_is_complete = picker is not None and picker.is_valid()
     if (
         picker is not None
         and picker.is_bound
         and not confirmed
-        and not picker.is_valid()
-        and not _picker_holds_a_value(picker)
+        and not picker_is_complete
     ):
-        picker = action.get_form(request, None)
+        # A refresh previews the choice made so far. A field that is still
+        # empty has not been reached yet, so it shows no error; one that holds
+        # a value keeps the value and its error.
+        if _picker_holds_a_value(picker):
+            _drop_errors_on_empty_fields(picker)
+        else:
+            picker = action.get_form(request, None)
     cleaned_data: dict[str, object] = {}
     if picker is not None:
-        if picker.is_bound and picker.is_valid():
+        if picker_is_complete:
             cleaned_data = picker.cleaned_data
         else:
-            # Without a valid choice there is nothing to preview. An unbound
-            # picker is the first view of the dialog, so it is not an error;
-            # a bound one that failed is.
+            # Without a valid choice there is nothing to preview. That is an
+            # error only when the picker shows one.
             return _confirmation_response(
                 request,
                 _BulkConfirmation(
@@ -1247,7 +1258,7 @@ def _handle_bulk_action(
                     action_url=action_url,
                     selection=selection,
                     error="",
-                    status=422 if picker.is_bound else 200,
+                    status=422 if picker.errors else 200,
                     wording=ConfirmationWording(
                         sentence=f"{count_noun(queryset.model, count)} selected."
                     ),
