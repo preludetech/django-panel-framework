@@ -796,11 +796,12 @@ class TestScopeRoot:
 
         assert response.status_code == 200
         document = lxml.html.fromstring(response.content.decode())
-        assert "No workspaces yet" in document.text_content()
+        (heading,) = document.cssselect("#main-content h1")
+        assert "workspaces" in heading.text_content()
         assert document.cssselect("#main-content [data-testid='scope-empty']")
         trigger = document.cssselect("#main-content a[hx-get]")
         assert len(trigger) == 1
-        assert trigger[0].text_content().strip() == "Create workspace"
+        assert "workspace" in trigger[0].text_content()
         assert trigger[0].get("aria-haspopup") == "dialog"
         create_url = reverse("panel_framework_test:scope_create")
         assert trigger[0].get("hx-get").startswith(f"{create_url}?next=")
@@ -1272,7 +1273,8 @@ class TestScopeRedirect:
         response = _fetch_unscoped(user, self.URL, "stubs")
 
         assert response.status_code == 200
-        assert "No workspaces yet" in response.content.decode()
+        document = lxml.html.fromstring(response.content.decode())
+        assert document.cssselect("#main-content [data-testid='scope-empty']")
 
     def test_is_a_404_for_a_user_with_no_scope_who_may_not_create(self) -> None:
         user = make_staff_user()

@@ -166,7 +166,7 @@ def test_create_only_landing_flow(
 
     page.goto(f"{live_server.url}/test-panel/workspaces/")
     resize_viewport(page, viewport)
-    expect(page.get_by_role("heading", name="No workspaces yet")).to_be_visible()
+    expect(page.get_by_test_id("scope-empty")).to_be_visible()
     expect(page.locator("#scope-switcher")).to_have_count(0)
     assert_canvas_holds_only_boxes(page)
     assert_no_horizontal_overflow(page)
