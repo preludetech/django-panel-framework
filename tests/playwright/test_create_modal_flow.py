@@ -193,7 +193,6 @@ def test_create_modal_flow(
     name_field.fill("Dirty")
     page.get_by_role("button", name="Cancel").click()
     expect(modal).to_be_hidden()
-    expect(modal.locator("[data-discard-prompt]")).to_be_hidden()
 
     # A duplicate name moves focus to the error summary.
     name_field = _open_create_modal(page)

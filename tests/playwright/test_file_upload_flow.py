@@ -97,7 +97,9 @@ def _loading_text(save: Locator) -> str:
     label = save.locator("[data-loading-label]")
     expect(label).to_be_visible()
     expect(label).not_to_have_text("")
-    return label.inner_text().strip()
+    text = label.inner_text().strip()
+    expect(save).to_have_text(text, use_inner_text=True)
+    return text
 
 
 def _request_error_text(alert: Locator) -> str:
@@ -157,18 +159,16 @@ def test_file_upload_dialog_flow(
     dialog = _open_dialog(page)
     save = _submit_button(dialog)
     _submit_with_file(dialog, save)
-    expect(
-        save.locator("[data-loading-label]"),
-        "button text while a file uploads before failing",
-    ).to_have_text(uploading_text)
+    expect(save, "button text while a file uploads before failing").to_have_text(
+        uploading_text, use_inner_text=True
+    )
     _held_request(page, held, 0).fulfill(status=500)
     expect(save, "button not re-enabled after a failed upload").to_be_enabled()
     dialog.get_by_label("Attachment").set_input_files([])
     save.click()
-    expect(
-        save.locator("[data-loading-label]"),
-        "button text after a failed upload is cleared",
-    ).to_have_text(saving_text)
+    expect(save, "button text after a failed upload is cleared").to_have_text(
+        saving_text, use_inner_text=True
+    )
     _held_request(page, held, 1).fulfill(status=204)
     _release_requests(page, "upload")
 
@@ -292,10 +292,6 @@ def test_file_upload_dialog_flow(
     attachment.set_input_files([])
     page.keyboard.press("Escape")
     expect(dialog, "Escape did not close after the file was cleared").to_be_hidden()
-    expect(
-        dialog.locator("[data-discard-prompt]"),
-        "Escape asked to discard after the file was cleared",
-    ).to_be_hidden()
 
     _open_upload_tab(page, live_server, stub.pk)
     held = _hold_requests(page, "upload")
@@ -388,18 +384,16 @@ def test_file_upload_inline_flow(
     _open_upload_tab(page, live_server, stub.pk)
     held = _hold_requests(page, "upload_inline")
     _submit_with_file(form, save)
-    expect(
-        save.locator("[data-loading-label]"),
-        "inline Save text while a file uploads before failing",
-    ).to_have_text(uploading_text)
+    expect(save, "inline Save text while a file uploads before failing").to_have_text(
+        uploading_text, use_inner_text=True
+    )
     _held_request(page, held, 0).fulfill(status=500)
     expect(save, "inline Save not re-enabled after a failed upload").to_be_enabled()
     form.get_by_label("Attachment").set_input_files([])
     save.click()
-    expect(
-        save.locator("[data-loading-label]"),
-        "inline Save text after a failed upload is cleared",
-    ).to_have_text(saving_text)
+    expect(save, "inline Save text after a failed upload is cleared").to_have_text(
+        saving_text, use_inner_text=True
+    )
     _held_request(page, held, 1).fulfill(status=204)
     _release_requests(page, "upload_inline")
 

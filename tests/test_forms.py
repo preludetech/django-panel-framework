@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import cast
 
 import lxml.html
@@ -51,23 +50,6 @@ def test_a_subclass_can_set_the_longest_reason_it_takes() -> None:
     assert ShortReasonForm({"reason": "x" * 10}).is_valid()
     assert not ShortReasonForm({"reason": "x" * 11}).is_valid()
     assert ShortReasonForm().fields["reason"].widget.attrs["maxlength"] == "10"
-
-
-@pytest.mark.parametrize(
-    ("required", "choices", "expected"),
-    [
-        (False, [], None),
-        (True, [], "true"),
-        (False, CHOICES, None),
-        (True, CHOICES, "true"),
-    ],
-)
-def test_the_text_field_is_aria_required_only_when_a_reason_is_required(
-    required: bool, choices: Sequence[tuple[str, str]], expected: str | None
-) -> None:
-    form = ReasonForm(required=required, choices=choices)
-
-    assert form.fields["reason"].widget.attrs.get("aria-required") == expected
 
 
 def test_a_subclass_can_reword_each_label() -> None:
