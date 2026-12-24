@@ -268,6 +268,7 @@ def test_tag_has_component(tag: str, exists: bool) -> None:
         ("panel_framework/js/shell-components.js", True),
         ("panel_framework/CUSTOMISING.md", True),
         ("panel_framework/shell/no_such.html", False),
+        ("panel_framework/no_such_module.py", False),
     ],
 )
 def test_package_path_problem(path: str, exists: bool) -> None:
