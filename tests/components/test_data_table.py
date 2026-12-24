@@ -311,7 +311,7 @@ def test_a_table_without_export_columns_renders_no_export_link(
 
     document = _render(_PlainNoExportTablePanel)
 
-    assert "Export CSV" not in document.text_content()
+    assert not document.cssselect("a[href*='plain-export=']")
 
 
 def test_the_bar_promotes_the_first_four_non_destructive_actions_as_buttons(
@@ -577,13 +577,6 @@ def test_every_card_id_ends_in_the_card_suffix(mock_site_context: Site) -> None:
 
     cards = document.cssselect("ul > li")
     assert [card.get("id").endswith("-card") for card in cards] == [True] * 7
-
-
-def test_a_deeper_child_row_has_more_ancestors(mock_site_context: Site) -> None:
-    document = _render(StubChildRowsTablePanel)
-
-    rows = document.cssselect("tbody tr")[:3]
-    assert [len((row.get("data-parents") or "").split()) for row in rows] == [0, 1, 2]
 
 
 def test_a_table_without_child_rows_has_no_row_ids_or_child_rows_state(

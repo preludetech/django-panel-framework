@@ -1128,9 +1128,9 @@ def test_data_table_no_js_flow(
 
         modal.get_by_role("button", name="Mark processed").click()
         expect(no_js_page).to_have_url(f"{live_server.url}{_FRAMEWORK_PATH}/stubs")
-        expect(no_js_page.locator("ul[role='status'] li")).to_contain_text(
-            re.compile(r"\b2\b")
-        )
+        flash = no_js_page.locator("ul[role='status'] li")
+        expect(flash).to_be_visible()
+        expect(flash).to_contain_text(re.compile(r"\b2\b"))
         active_by_name = dict(StubModel.objects.values_list("name", "is_active"))
         assert active_by_name["row-00"] is False
         assert active_by_name["row-01"] is False
@@ -1373,14 +1373,13 @@ def _check_groups_stay_closed_through_a_refresh(page: Page, tab_url: str) -> Non
     outer.click()
     expect(grandchild).to_be_hidden()
 
+    table.evaluate("(node) => { window.oldTable = node; }")
     page.evaluate(
         """() => htmx.ajax("GET", window.location.href, {
             target: "#childrows-table", select: "#childrows-table", swap: "outerHTML",
         })"""
     )
-    page.wait_for_function(
-        "() => !document.querySelector('#childrows-table.htmx-swapping')"
-    )
+    page.wait_for_function("() => !window.oldTable.isConnected")
 
     expect(outer).to_have_attribute("aria-expanded", "false")
     expect(grandchild).to_be_hidden()

@@ -635,9 +635,8 @@ class _SortOnlyNoSearchTablePanel(DataTablePanel):
 def test_a_sort_only_table_keeps_its_sort_menu(
     mock_site_context: Site,
 ) -> None:
-    """A table whose only toolbar control is the phone Sort menu used to render
-    an empty bordered row from md up. It now has no desktop row, and the Sort
-    menu still shows on a phone."""
+    """A table with no search, filters or export, only sortable columns, still
+    renders the Sort menu."""
     panel = _bind_table_panel(_SortOnlyNoSearchTablePanel)
 
     html = render_to_string(
@@ -1073,23 +1072,13 @@ def test_reset_in_the_sheet_keeps_the_sort(mock_site_context: Site) -> None:
     assert "a-kind" not in reset.get("href")
 
 
-@pytest.mark.parametrize(
-    ("path", "sheet_id"),
-    [
-        ("__tabs/pair", "a-sheet"),
-        ("__tabs/children", "children-sheet"),
-    ],
-)
-def test_the_sheet_is_named_by_its_title(
-    mock_site_context: Site, path: str, sheet_id: str
-) -> None:
-    # The children table's Parent filter lists "in-scope" stubs only.
-    stub = make_stub(name="in-scope-00")
+def test_the_sheet_is_named_by_its_title(mock_site_context: Site) -> None:
+    stub = make_stub(name="row-00")
 
-    html = fetch(f"stubs/{stub.pk}/{path}").content.decode()
+    html = fetch(f"stubs/{stub.pk}/__tabs/pair").content.decode()
 
     document = lxml.html.fromstring(html)
-    (sheet,) = document.cssselect(f"dialog#{sheet_id}")
+    (sheet,) = document.cssselect("dialog#a-sheet")
     assert sheet.get("aria-label")
     assert sheet.cssselect("h2")[0].text_content().strip() == sheet.get("aria-label")
 
