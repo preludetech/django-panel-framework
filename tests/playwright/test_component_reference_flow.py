@@ -202,7 +202,7 @@ def test_component_reference_flow(
     # A rejected cookie would land on the admin login instead.
     expect(page).to_have_url(re.compile(r"/test-panel/components/$"))
     # `> h2` excludes the card examples' own titles, which are nested in cards.
-    expect(page.locator("section > h2")).to_have_count(27)
+    expect(page.locator("section > h2")).to_have_count(28)
 
     # The entry stream example sits far down the page, which must not scroll to
     # it as it starts. Its button for new entries loses its cloak once it has.
