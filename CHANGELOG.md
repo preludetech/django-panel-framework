@@ -7,6 +7,43 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.39.0] - 2026-12-24
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/modal-trigger.html
+  - cotton/panel-card.html
+  - cotton/panel-page-header.html
+  - panel_framework/partials/action_button.html
+  - panel_framework/partials/modal_trigger.html
+  - panel_framework/partials/post_trigger.html
+  - panel_framework/reference/_examples.html
+  - panel_framework/views/_instance_header.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `InstanceView.get_title_actions()`, default `[]`, picks the actions drawn as text buttons directly after an instance page's title, for an action that changes what the title says. Each stays in `get_actions()`, and `get_header_actions()` leaves it out.
+- `PanelAction.accessible_name` becomes the trigger's `aria-label`, for a label such as "Edit" that does not say what it acts on.
+- `<c-panel-page-header>` has a `title_actions` slot, and `<c-modal-trigger>` takes an `id`.
+- `{% render_action %}` takes `variant` and `trigger_id`. The `id` lets htmx return focus to a trigger that a swap re-rendered.
+- A title action example on the component reference page.
+
+### Changed
+
+- The buttons in a card's footer wrap onto a second row when they do not fit one.
+- A `link` button has a minimum width below md, so a short label such as "Edit" is wide enough to tap.
+
+### Fixed
+
+- A dialog no longer opens again after a save that answers `HX-Reswap: none` with a toast out of band.
+
+Upgrade: a host that shadows `views/_instance_header.html` or `cotton/panel-page-header.html` adds the `title_actions` slot, or title actions are not drawn. One that shadows `cotton/modal-trigger.html` or a trigger partial passes `id` and `aria_label` to the button. A host with its own button class copies the `link` variant's minimum width from `.panel-btn-link` in `css/panel_framework.css`. A host with its own Tailwind build rebuilds it.
+
 ## [0.38.0] - 2026-12-24
 
 ```yaml
