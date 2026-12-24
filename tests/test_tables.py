@@ -61,8 +61,7 @@ from tests.stub_panels import (
     StubSequenceTablePanel,
     StubSortableDataTable,
 )
-from tests.view_helpers import bind_table_panel
-from tests.view_helpers import call_view, fetch, make_request
+from tests.view_helpers import bind_table_panel, call_view, fetch, make_request
 
 pytestmark = pytest.mark.django_db
 
