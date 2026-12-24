@@ -8,10 +8,10 @@ from django.db.models import QuerySet
 from django.utils.module_loading import import_string
 
 from panel_framework.actions import count_noun, count_phrase
-from panel_framework.bulk_actions import (
+from panel_framework.bulk_action_base import (
     BulkCount,
     BulkResult,
-    RecordedBulkAction,
+    RebuildableBulkAction,
     run_apply,
 )
 from panel_framework.models import BulkActionRun, RunStatus
@@ -28,7 +28,7 @@ NOT_FOUND = "not found"
 ACTION_UNAVAILABLE = "This action is no longer available."
 
 
-def action_for(run: BulkActionRun) -> RecordedBulkAction | None:
+def action_for(run: BulkActionRun) -> RebuildableBulkAction | None:
     """The action a stored run names, or None once it has been renamed or
     removed: a run outlives the code that recorded it."""
     try:
@@ -36,7 +36,8 @@ def action_for(run: BulkActionRun) -> RecordedBulkAction | None:
     except ImportError:
         return None
     if not (
-        isinstance(action_class, type) and issubclass(action_class, RecordedBulkAction)
+        isinstance(action_class, type)
+        and issubclass(action_class, RebuildableBulkAction)
     ):
         return None
     return action_class()
@@ -130,7 +131,7 @@ def report_finished(run_id: str, site_id: int) -> None:
         action.on_finished(run)
 
 
-def run_label(run: BulkActionRun, action: RecordedBulkAction | None) -> str:
+def run_label(run: BulkActionRun, action: RebuildableBulkAction | None) -> str:
     """The action's label, or its stored name spelled out when the action is
     no longer registered."""
     if action is not None:
@@ -138,13 +139,13 @@ def run_label(run: BulkActionRun, action: RecordedBulkAction | None) -> str:
     return run.action_name.replace("_", " ").capitalize()
 
 
-def _counted(action: RecordedBulkAction | None, count: int) -> str:
+def _counted(action: RebuildableBulkAction | None, count: int) -> str:
     if action is None:
         return count_phrase(count, "row", "rows")
     return count_noun(action.noun_model, count)
 
 
-def stopped_after(run: BulkActionRun, action: RecordedBulkAction | None) -> str:
+def stopped_after(run: BulkActionRun, action: RebuildableBulkAction | None) -> str:
     """Where a run that did not finish got to: "after 1 of 2 learners"."""
     return f"after {run.processed_count} of {_counted(action, len(run.keys))}"
 

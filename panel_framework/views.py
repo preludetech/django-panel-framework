@@ -1387,7 +1387,7 @@ def _handle_run_status(request: HttpRequest, resolved: _Resolved) -> HttpRespons
     if run.status in (RunStatus.QUEUED, RunStatus.RUNNING):
         return HttpResponse(status=204)
     action = action_for(run)
-    if action is not None:
+    if isinstance(action, RecordedBulkAction):
         action.on_result_shown(request, run)
     # Not the run's keys: a background run can cover thousands of rows,
     # more than REFRESH_IDS_LIMIT allows, and only a quick view reads the ids.
