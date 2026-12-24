@@ -45,7 +45,8 @@ directory listed in the host's template `DIRS`, or in an app listed before `pane
 the settings' installed-apps list. Override the smallest piece: the shell is split into small templates for that
 reason (`panel_framework/CUSTOMISING.md`, "Templates"). An override keeps the ids, `data-*`
 attributes and Alpine names the original carries, because the framework's scripts find elements
-through them (`panel-framework:host-contract` lists the ids).
+through them (`panel-framework:host-contract` lists the ids). It need not carry `data-testid`,
+which only the framework's own tests read.
 
 A host's own wrapper around a primitive (its button, its back link) is the host's. A framework
 template never includes a host component or template: it draws every control with its own

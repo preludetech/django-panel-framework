@@ -61,7 +61,8 @@ roles and `focus-ring` follow the role they are mixed from unless you set them.
 
 Django uses the first template it finds for a path: a `DIRS` entry beats every app, and apps resolve
 in `INSTALLED_APPS` order. To replace a framework template, add one at the same path in an app
-listed before `panel_framework`.
+listed before `panel_framework`. An override need not carry `data-testid`, which only the
+framework's own tests read.
 
 The shell is built from small templates in `panel_framework/shell/`, so you override the piece you
 want to change:

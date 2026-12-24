@@ -1084,8 +1084,9 @@ the `panel-*` set draws everything else. `panel_framework/templates/panel_framew
 Django uses the first template it finds for a path. To replace a framework template, add one at
 the same path in a directory listed in the project's template `DIRS`, or in an app listed before
 `panel_framework` in `INSTALLED_APPS`. Override the smallest piece. An override keeps the ids,
-`data-*` attributes and Alpine names the original carries. `panel_framework/CUSTOMISING.md` lists
-every primitive, the shell pieces and the hooks an override keeps.
+`data-*` attributes and Alpine names the original carries. It need not carry `data-testid`, which
+only the framework's own tests read. `panel_framework/CUSTOMISING.md` lists every primitive, the
+shell pieces and the hooks an override keeps.
 
 ### Controls
 
