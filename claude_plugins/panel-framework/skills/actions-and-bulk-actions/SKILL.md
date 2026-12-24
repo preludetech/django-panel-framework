@@ -229,7 +229,10 @@ small below it. A panel holds at most one `primary` button outside a dialog.
   the row, it is a disabled button whose own short label says why ("Needs permission"); no text
   sits beside it.
 - A cell or card footer that holds buttons holds buttons only. A sentence beside a button wraps in
-  the narrow cell and makes the row tall; the reason goes in the button's label or nowhere.
+  the narrow cell and makes the row tall; the reason goes in the button's label or nowhere. The
+  exception is a `<c-panel-callout-text>` in a panel card's footer (the `actions` slot), which
+  takes its own line above the button when the two do not fit
+  (`panel-framework:components-and-templates`, "Callouts by place").
 - A disabled button does nothing: it renders `disabled` with no `hx-*` or `x-on` attributes, so a
   click opens no dialog and sends no request. The server still refuses a hand-built request for the
   action with the denied dialog.
@@ -261,7 +264,8 @@ rule that no two buttons in a row share a bare verb.
 - Every framework form, in a panel or a dialog, draws each field with `<c-panel-form-field
   :field="field">`. A checkbox sits on one row before its label (`[ ] Verified`), with no colon;
   every other control has its label above. A template that lays out its own form fields uses the
-  component too, and puts anything that belongs to one field (a notice under it) in its slot.
+  component too, and puts anything that belongs to one field (a notice under it, as a
+  `<c-panel-callout-text icon="false">`) in its slot.
 - A long form groups its fields under headings. The default form template
   (`partials/form.html`) reads a `field_headings` dict on the form class, mapping a field name to
   the heading drawn above that field: `field_headings = {"nickname": "Extras"}` puts an `<h3>`
@@ -358,12 +362,16 @@ form. The framework does the rest:
 - While a file is going up, the submit button's loading text reads "Uploading…".
 - The discard prompt counts a chosen file as a change.
 - A request that fails with nothing to swap in (a 413 or 5xx, a network error, a timeout) shows an
-  error callout, the form's `partials/request_error.html`, and Save works again. A 413 says the file
-  may be too large; anything else says the changes could not be saved. A 403 or 404 from a user's
+  error callout, the form's `partials/request_error.html`, and Save works again. It shows at the
+  top of a dialog's body or above an inline form's fields, in place of the other form callouts
+  there (`panel-framework:dialogs-and-quick-view`, "Notices"). A live form has none, because a
+  message appearing above the fields would push them down mid-typing: its footer status says it was
+  not saved and offers Retry. A 413 says the file may be too large; anything else says the changes could not be saved. A 403 or 404 from a user's
   own submit reloads the page instead, except inside `[data-htmx-owns-errors]` or
   `[data-htmx-no-reload]` (a page whose forms must keep what was typed); any other 403 or 404
   gets the message. Every form a dialog submits includes the partial, a template that renders its
-  own form and the bulk confirm form included.
+  own form and the bulk confirm form included. A template of your own puts the include where the
+  message shows, first in the body or above the fields.
 - A form whose failure the generic message misdescribes passes its own to the partial as `message`.
   The bulk confirm form does: a failed run may have changed some records, so "could not be saved" is
   wrong there.

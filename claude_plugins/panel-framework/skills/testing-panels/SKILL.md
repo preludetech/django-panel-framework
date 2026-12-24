@@ -59,6 +59,12 @@ the framework and a host (a button tag, a prose-exempt file, an allowed set) is 
   text, disabled elements, the wide size). Their meaning is in
   `panel-framework:tables-and-filters`, `panel-framework:actions-and-bulk-actions` and
   `panel-framework:dialogs-and-quick-view`. Read the module's `__all__` for the full list.
+  Three rules hold the callouts to their places
+  (`panel-framework:components-and-templates`, "Callouts by place"):
+  `block_callouts_in_rows_or_fields`, `stacked_callouts` and `callouts_styled_by_the_caller`. Each
+  takes the callout tag names without `c-`, a host's own included: the first two the block
+  callouts (every kind but `panel-callout-text`), the third every callout. Give the first a
+  `row_or_field_templates` glob for the cell and field notice templates that Python names.
 - `panel_framework.testing.action_rules` checks actions: `subclasses_of(PanelAction)` gathers every
   subclass at any depth, and `add_actions_not_in_header` fails an action whose label starts with
   an add verb (the module's list of add verbs) and that renders in the footer. A class a host exempts is named by its

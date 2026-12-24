@@ -253,10 +253,12 @@ offered.
 ## Layout inside a panel
 
 - Everything on the canvas sits inside a box: a `<c-panel-card>`, a boxed `<c-panel-stat-tile>` or
-  a table panel. The canvas holds boxes and nothing else. A callout (other than a shell notice), a date line ("Figures as
-  of..."), a paragraph, a button, an empty state or a stepper is never a sibling of the cards. It
-  goes inside the card it is about:
-  - a notice at the top of that card's body;
+  a table panel. The canvas holds boxes and nothing else. `<c-panel-callout-page>` is a box of its
+  own, for a notice about the whole page or account
+  (`panel-framework:components-and-templates`, "Callouts by place"). A `<c-panel-callout>`, a date
+  line ("Figures as of..."), a paragraph, a button, an empty state or a stepper is never a sibling
+  of the cards. It goes inside the card it is about:
+  - a notice at the top of that card's body, as a `<c-panel-callout>`;
   - the date its data is from, as the card's `description`;
   - an add or create button in the card's header beside the title;
   - a submit in the card's `actions` slot.

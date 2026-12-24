@@ -20,11 +20,12 @@ and its behaviour is the `quickView` component. A host's shell includes both
   the footer is never inside the body or another padded element.
 - A dialog takes one of three shapes. `panel_framework/modal/confirm.html` is one `<form>` holding
   the body, the reason field when `reason_form` is set, and a footer with one confirm button; a
-  subclass keeps only its title, body and hidden fields. `panel_framework/modal/message.html`
+  subclass keeps only its title, body and hidden fields, plus the `message` block when it changes
+  which message shows ("Notices"). `panel_framework/modal/message.html`
   states something and ends in a Close the footer focuses (refusals, "unavailable", empty
   messages). `panel_framework/modal/form.html` is a multi-field form that renders `hidden_fields`.
   A multi-step dialog keeps its own template but still uses `<c-modal-body>`,
-  `partials/error_summary.html` and `<c-panel-callout>`.
+  `partials/error_summary.html` and `<c-panel-callout-form>`.
 - The discard prompt (`panel_framework/partials/discard_prompt.html`) puts its body in
   `<c-modal-body>` and ends in the same footer.
 - Every dialog, confirm or form, is a modal in `#app-modal`, never a page of its own. Without
@@ -75,20 +76,28 @@ rule that no two buttons in a row share a bare verb.
 
 ## Notices
 
-- An error, a warning, a failed request or any other notice on a panel-framework page is
-  `<c-panel-callout tone title>` (`info`, `warning`, `error`, `success`): in a panel, a dialog, a
-  sheet, a quick view and a form's error summary alike. No template or script draws one as
-  coloured text, and none writes `role="alert"`: the callout carries it. Never a hand-built
-  `bg-error/10` box.
-- A message a script fills in is a callout too: a failed request shows in
-  `partials/request_error.html`, the one `[data-request-error]` holder, and the script sets its
-  text and never builds markup. The one exception is a field's own error, a line under its field
-  drawn by `partials/field_error.html`. `hand_drawn_alerts` and `request_error_holders` enforce
-  both.
-- A callout sits inside a card, a dialog body, a sheet or the quick view, never on the canvas.
-  The one exception is a shell notice: `PANEL_FRAMEWORK_SHELL_NOTICES` draws the host's page-wide
-  notices as one-line callouts in `#shell-notices`, under the page title and tabs at the top of the
-  canvas, with an optional link button. Nothing sits above the page title.
+- A message is one of the four callouts, picked by its place
+  (`panel-framework:components-and-templates`, "Callouts by place"): in a dialog body
+  `<c-panel-callout-form>`, in a sheet or the quick view `<c-panel-callout>`. No template or script
+  draws one as coloured text or a hand-built box, or writes its own `role="alert"`.
+- A script fills in one message, the failed request, in `partials/request_error.html`: the one
+  `[data-request-error]` holder, whose text the script sets without building markup. A field's own
+  error is `partials/field_error.html`, a text callout under the field. `hand_drawn_alerts` and
+  `request_error_holders` enforce both.
+- A dialog shows one form callout at a time, first in its body, above any picker or fields. The
+  most severe wins, in this order: request error, refusal, a delete's blocked reason, error
+  summary, disabled reason, a bulk confirm's `notice`, success (`status_message`). Errors under
+  fields stay alongside it.
+- The server chooses among all but the request error. When a request fails, the script hides the
+  other form callouts in the dialog body, a host's included, and shows them again before the next
+  request. A host's callout in a dialog's `body` block or `after_fields_template` is otherwise the
+  host's to keep to one.
+- A `message` block of your own in `confirm.html` keeps the ids `confirm-error` and
+  `confirm-disabled-reason`, which the disabled confirm button names.
+- The one callout on the canvas is `<c-panel-callout-page>`: the shell draws it for each shell
+  notice (`panel-framework:host-contract`), and a host's page template may draw it for a notice
+  about that page. Every other callout sits inside a card, a dialog body, a sheet or the quick
+  view. Nothing sits above the page title.
 - A callout says something that is still true (a connection is down). A toast says what just
   happened (saved, sent) and goes away. A notice about one record goes in that record's row or
   card, and a shell notice is not repeated on the page that already shows it there.
@@ -109,13 +118,14 @@ rule that no two buttons in a row share a bare verb.
   answers after the dialog closed, while a confirm is under way or after the picker was replaced
   is dropped, never aborted: an htmx abort logs a console error.
 - A confirm that would change nothing is disabled, and its reason is a
-  `<c-panel-callout tone="warning">` in the body, which the confirm names with `aria-describedby`.
-  A disabled confirm's reason is never in the footer.
+  `<c-panel-callout-form tone="warning">` in the body. The disabled button names the message that
+  is showing with `aria-describedby`: that reason, or the refusal or error that replaced it. A
+  disabled confirm's reason is never in the footer.
 
 ## Body content
 
-- Body text in a dialog is one size, the base size; only the title in `<c-modal-header>` differs.
-  Lists, consequences, notices and errors in the body take no `text-sm`.
+- Body text in a dialog is one size, the base size; only the title in `<c-modal-header>` and the
+  callouts, which set their own, differ. Lists and consequences in the body take no `text-sm`.
 - A list of options in a dialog (radio choices, search results) is separated by space. An option
   draws no border of its own and options have no dividers between them; the group's own container
   is the one box.

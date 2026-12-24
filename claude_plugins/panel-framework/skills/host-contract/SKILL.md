@@ -82,13 +82,30 @@ two framework scripts itself.
 
 `PANEL_FRAMEWORK_SHELL_NOTICES` is the dotted path of a callable that takes the request and returns
 a sequence of `panel_framework.shell_notices.ShellNotice(tone, text, link_label=None,
-link_url=None)`. The default is `None`: nothing renders. Each notice is a one-line callout
-(announced as `role="status"`, even an error one) in `#shell-notices`, under the header band at the
-top of the canvas. It is part of `#main-content`, so it appears or goes away with the page content.
-Keep the text to one short sentence, and return nothing for a page that already shows the same fact
-beside the thing it is about. The callable
-runs on every shell page and navigation, so it keeps to one cheap query. A path that cannot be
-imported or is not callable raises `ImproperlyConfigured` when resolved; no system check covers it.
+link_url=None, problem="", item="", several="")`. The default is `None`: nothing renders. Each
+notice is a `<c-panel-callout-page>` (announced as `role="status"`, even an error one) in
+`#shell-notices`, under the header band at the top of the canvas. It is part of `#main-content`, so
+it appears or goes away with the page content.
+
+Give notices about the same thing one `problem`, so that they show as one:
+
+- `item` names what each notice is about, and `several` is the heading over the items, with
+  `{count}` for their number ("{count} mailboxes have stopped syncing"). A notice alone in its
+  `problem` shows its own `text`.
+- A merged notice has one button, so its notices share `link_label` and `link_url`. Different ones
+  raise `ImproperlyConfigured`.
+- `problem` without both `item` and `several`, or a `several` without `{count}`, raises
+  `ValueError` when the notice is built.
+
+The most severe notices come first: error, warning, info, success. A merged notice takes the tone
+and `several` of the most severe in its group
+(`panel_framework/shell_notices.py`, `resolve_shell_notices`).
+
+Keep each `text` short (`panel-framework:components-and-templates`, "Callouts by place"), and
+return nothing for a page that already shows the same fact beside the thing it is about. The
+callable runs on every shell page and navigation, so it keeps to one cheap query. A path that
+cannot be imported or is not callable raises `ImproperlyConfigured` when resolved; no system check
+covers it.
 
 ## Sites
 

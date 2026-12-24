@@ -59,7 +59,7 @@ own links change its state; "Clear filters" still returns it to the default.
 Content above the table that describes its rows (totals, a warning) goes in the panel's
 `header_template_name`. It renders inside the card, above the toolbar, with the panel's
 `get_context_data()`, and every response that replaces the table replaces it too. The card is
-flush, so the template pads itself. Never override `region_template_name` to add an out-of-band
+flush, so the template pads itself, around a warning's `<c-panel-callout>` too. Never override `region_template_name` to add an out-of-band
 element for this.
 
 A table's rows per page are its `page_size`, else the project setting `PANEL_TABLE_PAGE_SIZE`
@@ -224,8 +224,9 @@ An entry stream has its own paging and boxes (see "Entry streams").
   width classes to its person cell; to opt one cell out, it passes `[td_&]:min-w-0!` in the
   component's `class`. A card is not a cell, so the floor does not reach it.
 - A record a list cannot show a figure for is a row like the rest, in its place in the list's
-  order. A short warning takes the place of the figure or bar. It is never a callout above the
-  list.
+  order. A short warning takes the place of the figure or bar, as a `<c-panel-callout-text>`
+  (`panel-framework:components-and-templates`, "Callouts by place"). It is never a callout above
+  the list.
 - A list of records in a panel is rows that share one shape: the name in `font-medium`, the detail
   under it in `text-sm text-muted`, the figure at the end in `tabular-nums`. A progress bar in a
   row is `<c-panel-progress-bar size="small">`, with the percentage in a fixed-width,
