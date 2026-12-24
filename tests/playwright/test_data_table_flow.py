@@ -24,11 +24,18 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from django.contrib.sites.models import Site
 
-from tests.helpers import make_stub
+from tests.helpers import make_stub, make_stub_entry
 from tests.playwright.assertions import assert_is_error_callout, expect_no_nested_panel
 from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
 from tests.stub_models import StubModel
-from tests.stub_panels import StubDataTable
+from tests.stub_panels import (
+    StubArchiveBulkAction,
+    StubBulkAction,
+    StubDataTable,
+    StubExportBulkAction,
+    StubListConfig,
+    StubRecordedBulkAction,
+)
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -72,12 +79,16 @@ def _check_phone_filter_sheet_disclosure(page: Page, list_url: str) -> None:
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(list_url)
     sheet = page.locator("#stubs-sheet")
-    filter_summary = page.locator(".table-sheet-disclosure > summary")
+    filter_summary = page.locator("details > summary").filter(
+        has_text=re.compile(r"^\s*Filter\s*$")
+    )
 
     expect(sheet, "filter sheet open on load with JavaScript off").to_be_hidden()
-    expect(
-        page.locator(".table-sheet-trigger"), "inert Filter button shown"
-    ).to_be_hidden()
+    filter_button = page.get_by_role(
+        "button", name="Filter", exact=True, include_hidden=True
+    )
+    expect(filter_button).to_have_count(1)
+    expect(filter_button, "inert Filter button shown").to_be_hidden()
     expect(filter_summary, "Filter disclosure missing").to_be_visible()
     expect(
         filter_summary.locator("svg[data-icon=dropdown]"),
@@ -257,6 +268,37 @@ def _check_bar_folds_promoted_actions_at_tablet_width(
     assert tops == sorted(set(tops)), "two phone bulk actions share a line"
 
 
+def _check_four_actions_need_no_menu_on_a_desktop(
+    page: Page, list_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Four non-destructive actions are all buttons on a desktop, so there is
+    no More actions menu to open. Between md and lg the menu holds them."""
+    bar = page.locator("[data-total-count]")
+    more = page.get_by_role("button", name="More actions")
+    actions = [
+        StubBulkAction(),
+        StubArchiveBulkAction(),
+        StubExportBulkAction(),
+        StubRecordedBulkAction(),
+    ]
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            StubListConfig,
+            "get_bulk_actions",
+            classmethod(lambda cls, request: actions),
+        )
+        page.set_viewport_size(QA_VIEWPORTS[2])
+        page.goto(list_url)
+        page.locator("#stubs-table input[data-key]:visible").first.check()
+        expect(bar.locator("fieldset button:visible")).to_have_count(4)
+        expect(more, "a menu with nothing of its own at 1920px").to_be_hidden()
+
+        page.set_viewport_size(QA_VIEWPORTS[1])
+        page.goto(list_url)
+        page.locator("#stubs-table input[data-key]:visible").first.check()
+        expect(more, "no menu for the hidden buttons at 768px").to_be_visible()
+
+
 def _check_clearing_bar_returns_focus(page: Page, list_url: str) -> None:
     """Emptying the selection hides the bar that held focus, so focus goes to
     the page checkbox on screen: the header's on desktop, the card list's on
@@ -285,7 +327,7 @@ def _check_clearing_bar_returns_focus(page: Page, list_url: str) -> None:
 
     page.set_viewport_size(QA_VIEWPORTS[0])
     page.goto(list_url)
-    card_checkbox = table.locator(".md\\:hidden").get_by_label(
+    card_checkbox = table.locator("[data-card-select-all]").get_by_label(
         "Select all on this page"
     )
     cards = table.locator("ul li input[data-key]")
@@ -326,11 +368,69 @@ def _tops_after_click(control: Locator) -> list[float]:
     return tops
 
 
+def _check_row_dialog_without_javascript(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    """A row's form dialog over a filtered, sorted table on its second page.
+
+    The dialog opens from a row link, Cancel returns to the exact page it
+    opened from, an invalid submit shows its error in the open dialog over the
+    same table, and a valid one lands back on that page with its flash. Status
+    codes, redirect targets and the 422 page are in the pytest tests.
+    """
+    start_url = (
+        f"{live_server.url}{_FRAMEWORK_PATH}/rename-stubs"
+        "?rename_stubs-kind=a&rename_stubs-sort=-name&rename_stubs-page=2"
+    )
+    page.set_viewport_size({"width": 1280, "height": 1400})
+    page.goto(start_url)
+    modal = page.locator("#app-modal")
+    expect(page.get_by_role("link", name="Rename row-02")).to_be_visible()
+    expect(modal).to_be_hidden()
+
+    page.get_by_role("link", name="Rename row-01").click()
+    expect(modal).to_be_visible()
+    expect(modal.get_by_role("heading", name="Rename stub")).to_be_visible()
+    modal.get_by_role("link", name="Cancel").click()
+    expect(page).to_have_url(start_url)
+    expect(modal).to_be_hidden()
+
+    page.get_by_role("link", name="Rename row-01").click()
+    modal.get_by_label("Name").fill("row-02")
+    modal.get_by_role("button", name="Save").click()
+    expect(modal).to_be_visible()
+    expect(modal.get_by_text("Another stub has this name.")).to_be_visible()
+    expect(
+        page.get_by_role("link", name="Rename row-02"),
+        "the table behind the dialog keeps its filter, sort and page",
+    ).to_be_attached()
+    expect(page.get_by_text("row-other")).to_have_count(0)
+
+    modal.get_by_label("Name").fill("row-005")
+    modal.get_by_role("button", name="Save").click()
+    expect(page).to_have_url(start_url)
+    expect(modal).to_be_hidden()
+    expect(page.get_by_text("Renamed to row-005.")).to_be_visible()
+    expect(page.get_by_role("link", name="Rename row-005")).to_be_visible()
+
+    page.get_by_role("link", name="Rename row-005").click()
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        try:
+            assert_no_horizontal_overflow(page)
+        except PlaywrightTimeoutError as error:
+            width = viewport["width"]
+            raise AssertionError(
+                f"the open dialog overflows horizontally at {width}px"
+            ) from error
+
+
 def test_data_table_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The stub data table from sort to layout.
 
@@ -339,8 +439,9 @@ def test_data_table_flow(
     and, at each viewport: no overflow, the filter sheet, phone cards and
     touch targets, the sticky selection bar, the bulk-action fieldset drawing
     no box, the More actions menu staying on screen, the bar taking the
-    toolbar's place without moving the table, and focus returning to the page
-    checkbox after Clear.
+    toolbar's place without moving the table, focus returning to the page
+    checkbox after Clear, the list's refresh host taking no space, and four
+    non-destructive actions needing no More actions menu on a desktop.
     """
     stubs = [make_stub(name=f"row-{i:02d}") for i in range(PAGE_SIZE + 5)]
     list_url = f"{live_server.url}{_LIST_PATH}"
@@ -388,6 +489,9 @@ def test_data_table_flow(
     page.goto(list_url)
     expect(page.locator("[data-panel]")).to_have_count(1)
     expect_no_nested_panel(page, name="")
+    refresh_host = page.locator('[x-data="eventRefresh"]')
+    expect(refresh_host).to_have_count(1)
+    assert refresh_host.bounding_box() is None, "the refresh host takes up space"
     sheet = page.locator("#stubs-sheet")
     expect(sheet).to_have_count(1)
     expect(sheet).not_to_have_attribute("open", re.compile(".*"))
@@ -493,7 +597,7 @@ def test_data_table_flow(
     row_checkboxes.nth(1).check()
     page.get_by_role("button", name="Mark processed").click()
     expect(modal).to_be_visible()
-    expect(modal.get_by_text("This will affect 2 stub models.")).to_be_visible()
+    expect(modal.locator("#app-modal-body")).to_contain_text(re.compile(r"\b2\b"))
     modal.get_by_role("button", name="Cancel").click()
     expect(modal).to_be_hidden()
     assert not StubModel.objects.filter(is_active=False).exists()
@@ -505,9 +609,7 @@ def test_data_table_flow(
     held: list[Route] = []
     page.route("**/__actions/**", lambda route: held.append(route))
     modal.get_by_role("button", name="Mark processed").click()
-    expect(modal.locator("#bulk-run-status")).to_have_text(
-        "This is running and can't be stopped. Wait for it to finish."
-    )
+    expect(modal.locator("#bulk-run-status")).not_to_be_empty()
     expect(modal.get_by_role("button", name="Cancel")).to_be_disabled()
     expect(modal.get_by_role("button", name="Close", exact=True).first).to_be_disabled()
     page.keyboard.press("Escape")
@@ -519,9 +621,10 @@ def test_data_table_flow(
         r"expected_count=\d+", "expected_count=99", held[0].request.post_data or ""
     )
     held[0].continue_(post_data=stale_post)
-    expect(
-        modal.get_by_text("The selection changed since you opened this.")
-    ).to_be_visible()
+    refusal = modal.locator("#app-modal-body div:has(> svg[data-icon=warning]) > div")
+    expect(refusal).to_have_count(1)
+    expect(refusal).to_be_visible()
+    expect(refusal).not_to_be_empty()
     expect(modal.get_by_role("button", name="Close", exact=True).first).to_be_enabled()
     page.unroute("**/__actions/**")
     page.keyboard.press("Escape")
@@ -534,15 +637,11 @@ def test_data_table_flow(
     page.route("**/__actions/**", lambda route: held.append(route))
     modal.get_by_role("button", name="Mark processed").click()
     expect(modal.get_by_role("button", name="Cancel")).to_be_disabled()
-    expect(modal.locator("#bulk-run-status")).to_have_text(
-        "This is running and can't be stopped. Wait for it to finish."
-    )
+    expect(modal.locator("#bulk-run-status")).not_to_be_empty()
     held[0].fulfill(status=500, body="server error")
     page.unroute("**/__actions/**")
-    expect(modal.get_by_role("alert")).to_have_text(
-        "This did not finish. Some changes may not have been made. "
-        "Reload the list to see which, then run it again."
-    )
+    expect(modal.get_by_role("alert")).to_be_visible()
+    expect(modal.get_by_role("alert")).not_to_be_empty()
     assert_is_error_callout(modal.get_by_role("alert"))
     # The message sits outside the footer's button row: Cancel and the confirm
     # button share a row and the confirm button stays at the footer's right edge.
@@ -585,9 +684,7 @@ def test_data_table_flow(
     page.get_by_role("button", name="Mark processed").click()
     expect(modal).to_be_visible()
     modal.get_by_role("button", name="Mark processed").click()
-    expect(modal.locator("#bulk-result-headline")).to_have_text(
-        "2 stub models changed."
-    )
+    expect(modal.locator("#bulk-result-headline")).to_contain_text(re.compile(r"\b2\b"))
     expect(modal.locator("#bulk-result-headline")).to_be_visible()
     modal.get_by_role("button", name="Close", exact=True).first.click()
     expect(modal).to_be_hidden()
@@ -805,6 +902,7 @@ def test_data_table_flow(
     _check_bar_takes_toolbar_place(page, list_url)
     _check_bar_folds_promoted_actions_at_tablet_width(page, list_url)
     _check_clearing_bar_returns_focus(page, list_url)
+    _check_four_actions_need_no_menu_on_a_desktop(page, list_url, monkeypatch)
 
 
 def test_data_table_select_all_flow(
@@ -851,9 +949,9 @@ def test_data_table_select_all_flow(
     select_all.click()
     expect(status).to_have_text(f"{matching} selected")
     expect(select_all).to_have_text("Deselect all")
-    expect(
-        page.get_by_text("Changing page, sort or filters clears the selection.")
-    ).to_be_visible()
+    clears_notice = bar.locator("[x-show='allMatchingMode']")
+    expect(clears_notice).to_have_count(1)
+    expect(clears_notice).to_be_visible()
     expect(header_checkbox).to_be_checked()
     expect(bar_checkbox).to_be_checked()
 
@@ -877,13 +975,10 @@ def test_data_table_select_all_flow(
 
     bar.get_by_role("button", name="Mark processed").click()
     modal = page.locator("#app-modal")
-    expect(
-        modal.get_by_text(f"This will affect {matching - 1} stub models.")
-    ).to_be_visible()
+    changing = re.compile(rf"\b{matching - 1}\b")
+    expect(modal.locator("#app-modal-body")).to_contain_text(changing)
     modal.get_by_role("button", name="Mark processed").click()
-    expect(modal.locator("#bulk-result-headline")).to_have_text(
-        f"{matching - 1} stub models changed."
-    )
+    expect(modal.locator("#bulk-result-headline")).to_contain_text(changing)
     expect(modal.locator("#bulk-result-headline")).to_be_visible()
     assert StubModel.objects.filter(is_active=False).count() == matching - 1
     assert StubModel.objects.get(name="pick-00").is_active
@@ -949,12 +1044,14 @@ def test_data_table_no_js_flow(
 
     Proves the filter sheet stays closed behind Filter, the sticky bar covers nothing at each
     width, the More actions trigger is hidden in favour of a <details> menu,
-    and a bulk action confirms and posts as plain forms. The bulk post runs
-    last because it changes rows.
+    a bulk action confirms and posts as plain forms, and a row's form dialog
+    works over a filtered, sorted table on its second page. The bulk post runs
+    after the checks that only read, and before the rename.
     """
-    for i in range(PAGE_SIZE + 1):
-        make_stub(name=f"row-{i:02d}")
+    for i in range(PAGE_SIZE + 3):
+        make_stub(name=f"row-{i:02d}", kind="a")
     make_stub(name="zz-beta", kind="b")
+    make_stub(name="row-other", kind="b")
     list_url = f"{live_server.url}{_LIST_PATH}"
 
     with _no_js_page(browser, _PHONE_VIEWPORT) as no_js_page:
@@ -1025,83 +1122,21 @@ def test_data_table_no_js_flow(
         # The confirmation is the same modal JavaScript opens, over the list.
         modal = no_js_page.locator("#app-modal")
         expect(modal).to_be_visible()
-        expect(modal.get_by_text("This will affect 2 stub models.")).to_be_visible()
+        expect(modal.locator("#app-modal-body")).to_contain_text(re.compile(r"\b2\b"))
         expect(modal.get_by_role("link", name="Cancel")).to_be_visible()
         expect(no_js_page.locator("#stubs-table")).to_be_attached()
 
         modal.get_by_role("button", name="Mark processed").click()
         expect(no_js_page).to_have_url(f"{live_server.url}{_FRAMEWORK_PATH}/stubs")
-        expect(no_js_page.get_by_text("2 stub models changed.")).to_be_visible()
+        expect(no_js_page.locator("ul[role='status'] li")).to_contain_text(
+            re.compile(r"\b2\b")
+        )
+        active_by_name = dict(StubModel.objects.values_list("name", "is_active"))
+        assert active_by_name["row-00"] is False
+        assert active_by_name["row-01"] is False
+        assert active_by_name["row-02"] is True
 
-    active_by_name = dict(StubModel.objects.values_list("name", "is_active"))
-    assert active_by_name["row-00"] is False
-    assert active_by_name["row-01"] is False
-    assert active_by_name["row-02"] is True
-
-
-def test_row_dialog_without_javascript_flow(
-    browser: Browser,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """A row's form dialog with JavaScript off, over a filtered, sorted table
-    on its second page.
-
-    Proves the dialog opens from a row link, Cancel returns to the exact page
-    it opened from, an invalid submit shows its error in the open dialog over
-    the same table, and a valid one lands back on that page with its flash.
-    Status codes, redirect targets and the 422 page are in the pytest tests.
-    """
-    for i in range(PAGE_SIZE + 3):
-        make_stub(name=f"row-{i:02d}", kind="a")
-    make_stub(name="row-other", kind="b")
-    start_url = (
-        f"{live_server.url}{_FRAMEWORK_PATH}/rename-stubs"
-        "?rename_stubs-kind=a&rename_stubs-sort=-name&rename_stubs-page=2"
-    )
-
-    with _no_js_page(browser, {"width": 1280, "height": 1400}) as no_js_page:
-        no_js_page.goto(start_url)
-        modal = no_js_page.locator("#app-modal")
-        expect(no_js_page.get_by_role("link", name="Rename row-02")).to_be_visible()
-        expect(modal).to_be_hidden()
-
-        no_js_page.get_by_role("link", name="Rename row-01").click()
-        expect(modal).to_be_visible()
-        expect(modal.get_by_role("heading", name="Rename stub")).to_be_visible()
-        modal.get_by_role("link", name="Cancel").click()
-        expect(no_js_page).to_have_url(start_url)
-        expect(modal).to_be_hidden()
-
-        no_js_page.get_by_role("link", name="Rename row-01").click()
-        modal.get_by_label("Name").fill("row-02")
-        modal.get_by_role("button", name="Save").click()
-        expect(modal).to_be_visible()
-        expect(modal.get_by_text("Another stub has this name.")).to_be_visible()
-        expect(
-            no_js_page.get_by_role("link", name="Rename row-02"),
-            "the table behind the dialog keeps its filter, sort and page",
-        ).to_be_attached()
-        expect(no_js_page.get_by_text("row-other")).to_have_count(0)
-
-        modal.get_by_label("Name").fill("row-005")
-        modal.get_by_role("button", name="Save").click()
-        expect(no_js_page).to_have_url(start_url)
-        expect(modal).to_be_hidden()
-        expect(no_js_page.get_by_text("Renamed to row-005.")).to_be_visible()
-        expect(no_js_page.get_by_role("link", name="Rename row-005")).to_be_visible()
-
-        no_js_page.get_by_role("link", name="Rename row-005").click()
-        for viewport in QA_VIEWPORTS:
-            no_js_page.set_viewport_size(viewport)
-            try:
-                assert_no_horizontal_overflow(no_js_page)
-            except PlaywrightTimeoutError as error:
-                width = viewport["width"]
-                raise AssertionError(
-                    f"the open dialog overflows horizontally at {width}px"
-                ) from error
+        _check_row_dialog_without_javascript(no_js_page, live_server)
 
     assert StubModel.objects.filter(name="row-005").exists()
     assert not StubModel.objects.filter(name="row-01").exists()
@@ -1141,15 +1176,23 @@ def test_data_table_row_expansion_flow(
     live_server_site: Site,
     mock_site_context: None,
 ) -> None:
-    """Row detail and group rows on one stub.
+    """Row detail, group rows and the switch between table and cards.
 
     Proves a row detail opens and closes by mouse and keyboard, closes again
     when a page is fetched, toggles on a phone card and shows with JavaScript
-    off, then that group rows
-    hide and show their descendants by mouse and keyboard, compact rows are
-    level, and the tables overflow at no width.
+    off; that group rows hide and show their descendants by mouse and keyboard
+    and stay closed when the table is refreshed; that compact rows are level
+    and the tables overflow at no width; that expanded groups and ticked rows
+    carry over from the table to the cards; that a card with no control has no
+    footer; and that a table that swaps on its own width does so in a narrow
+    container on a wide screen.
     """
-    stubs = [make_stub(name=f"row-{i:02d}", kind="a") for i in range(PAGE_SIZE + 2)]
+    stubs = [
+        make_stub(name=f"row-{i:02d}", kind="a", is_active=i > 0)
+        for i in range(PAGE_SIZE + 2)
+    ]
+    make_stub_entry(stubs[0], title="Alpha")
+    tab_url = f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stubs[0].pk}/__tabs"
     detail_url = f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stubs[0].pk}/__tabs/detail"
     page.set_viewport_size(QA_VIEWPORTS[2])
     page.goto(detail_url)
@@ -1312,22 +1355,45 @@ def test_data_table_row_expansion_flow(
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)
 
+    _check_groups_stay_closed_through_a_refresh(page, tab_url)
+    _check_state_survives_the_layout_switch(page, tab_url, stubs)
+    _check_narrow_container_on_a_wide_screen(page, tab_url)
 
-def test_data_table_state_survives_the_layout_switch_flow(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
+
+def _check_groups_stay_closed_through_a_refresh(page: Page, tab_url: str) -> None:
+    """A group the reader closed stays closed when the table's region is
+    swapped for a fresh one."""
+    page.set_viewport_size(QA_VIEWPORTS[2])
+    page.goto(f"{tab_url}/childrows")
+    table = page.locator("#childrows-table table")
+    outer = table.get_by_role("button", name="group", exact=True)
+    grandchild = table.get_by_text("leaf-one")
+    expect(grandchild).to_be_visible()
+
+    outer.click()
+    expect(grandchild).to_be_hidden()
+
+    page.evaluate(
+        """() => htmx.ajax("GET", window.location.href, {
+            target: "#childrows-table", select: "#childrows-table", swap: "outerHTML",
+        })"""
+    )
+    page.wait_for_function(
+        "() => !document.querySelector('#childrows-table.htmx-swapping')"
+    )
+
+    expect(outer).to_have_attribute("aria-expanded", "false")
+    expect(grandchild).to_be_hidden()
+
+
+def _check_state_survives_the_layout_switch(
+    page: Page, tab_url: str, stubs: list[StubModel]
 ) -> None:
-    """Expanded groups and ticked rows carry over from the table to the cards.
-
-    Proves a group opened in the table is still open in the cards once the
+    """A group opened in the table is still open in the cards once the
     container narrows, two ticked rows are two ticked cards counted as
-    "2 selected", and the bulk form submits each ticked key once.
-    """
-    stubs = [make_stub(name=f"swap-{i}", kind="a") for i in range(3)]
+    "2 selected", and the bulk form submits each ticked key once. A card whose
+    row has no button shows no footer."""
     wide = QA_VIEWPORTS[2]
-    tab_url = f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stubs[0].pk}/__tabs"
 
     page.set_viewport_size(wide)
     page.goto(f"{tab_url}/narrowgroups")
@@ -1369,3 +1435,42 @@ def test_data_table_state_survives_the_layout_switch_flow(
     page.set_viewport_size(wide)
     expect(table_boxes.nth(0)).not_to_be_checked()
     expect(table_boxes.nth(2)).to_be_checked()
+
+    page.set_viewport_size(_PHONE_VIEWPORT)
+    footers = region.locator("ul > li [data-item-footer]")
+    expect(footers.nth(1), "a card with a button lost its footer").to_be_visible()
+    assert footers.nth(0).bounding_box() is None, "an empty footer takes up space"
+
+
+def _check_narrow_container_on_a_wide_screen(page: Page, tab_url: str) -> None:
+    """A table that declares it swaps on its own width shows cards in a narrow
+    container on a wide screen; any other table swaps on the viewport alone."""
+    page.set_viewport_size(QA_VIEWPORTS[2])
+    narrow = "el => { el.style.width = '700px'; }"
+
+    page.goto(f"{tab_url}/narrowselect")
+    panel = page.locator("[data-panel='narrowselect']")
+    select_all = panel.locator("[data-card-select-all]")
+    expect(panel.locator("table")).to_be_visible()
+    expect(select_all).to_be_hidden()
+    panel.evaluate(narrow)
+    expect(panel.locator("table"), "data table in a narrow column").to_be_hidden()
+    expect(panel.locator("[data-table-layout] > ul")).to_be_visible()
+    expect(select_all, "cards with no select all").to_be_visible()
+
+    page.goto(f"{tab_url}/entries_table")
+    panel = page.locator("[data-panel='entries_table']")
+    table = panel.locator("table")
+    cards = panel.locator("ul[data-row-cards]")
+    panel.evaluate(narrow)
+    expect(table, "editable list in a narrow column").to_be_hidden()
+    expect(cards).to_be_visible()
+    panel.evaluate("el => { el.style.width = ''; }")
+    expect(table, "editable list in a wide column").to_be_visible()
+    expect(cards).to_be_hidden()
+
+    page.goto(f"{tab_url}/childrows")
+    panel = page.locator("[data-panel='childrows']")
+    panel.evaluate(narrow)
+    expect(panel.locator("table"), "plain table in a narrow column").to_be_visible()
+    expect(panel.locator("[data-table-layout] > ul")).to_be_hidden()

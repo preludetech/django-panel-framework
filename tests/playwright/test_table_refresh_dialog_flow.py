@@ -1,5 +1,5 @@
-"""Browser flow for a table refreshed around an open dialog: focus, the groups
-a reader opened, and the dirty-form guard over a region swapped inside it.
+"""Browser flows for a table refreshed around an open dialog: focus, and the
+dirty-form guard over a region swapped inside it.
 
 The stub views have no authentication, so the flow needs no login.
 """
@@ -18,7 +18,6 @@ from tests.stub_models import StubModel
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _LIST_PATH = "/test-panel/framework/notes-stubs/"
-_CHILD_ROWS_PATH = "/test-panel/framework/stubs/{pk}/__tabs/childrows"
 
 
 def _open_notes(page: Page, stub: StubModel) -> Locator:
@@ -29,47 +28,15 @@ def _open_notes(page: Page, stub: StubModel) -> Locator:
     return note
 
 
-def test_child_row_groups_the_reader_toggled_survive_a_refresh_of_the_table(
+def test_focus_returns_to_the_row_trigger_after_the_table_refreshes(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: None,
 ) -> None:
-    """A group the reader closed stays closed when the table's region is
-    swapped for a fresh one."""
-    stub = make_stub(name="row-a")
-    page.goto(f"{live_server.url}{_CHILD_ROWS_PATH.format(pk=stub.pk)}")
-    table = page.locator("#childrows-table table")
-    outer = table.get_by_role("button", name="group", exact=True)
-    grandchild = table.get_by_text("leaf-one")
-    expect(grandchild).to_be_visible()
-
-    outer.click()
-    expect(grandchild).to_be_hidden()
-
-    page.evaluate(
-        """() => htmx.ajax("GET", window.location.href, {
-            target: "#childrows-table", select: "#childrows-table", swap: "outerHTML",
-        })"""
-    )
-    page.wait_for_function(
-        "() => !document.querySelector('#childrows-table.htmx-swapping')"
-    )
-
-    expect(table.get_by_role("button", name="group", exact=True)).to_have_attribute(
-        "aria-expanded", "false"
-    )
-    expect(table.get_by_text("leaf-one")).to_be_hidden()
-
-
-def test_focus_returns_to_the_row_trigger_after_a_save_refreshes_the_table(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """A save closes the dialog and refreshes the table, which replaces the
-    trigger that opened it; focus lands on the same row's new trigger."""
+    """A refresh replaces the trigger that opened the dialog, whether a save
+    closes it or the refresh happens behind it; focus lands on the same row's
+    new trigger."""
     first = make_stub(name="row-a")
     make_stub(name="row-b")
     page.goto(f"{live_server.url}{_LIST_PATH}")
@@ -94,23 +61,14 @@ def test_focus_returns_to_the_row_trigger_after_a_save_refreshes_the_table(
         page.get_by_role("link", name=f"Notes {first.name}").locator("visible=true")
     ).to_be_focused()
 
-
-def test_focus_returns_to_the_row_trigger_when_the_table_refreshed_under_the_dialog(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """A refresh behind an open dialog replaces its trigger; closing the
-    dialog puts focus on the same row's new trigger."""
-    stub = make_stub(name="row-a")
+    # A refresh behind the open dialog, then Escape.
     page.goto(f"{live_server.url}{_LIST_PATH}")
-    trigger = page.get_by_role("link", name=f"Notes {stub.name}").locator(
+    trigger = page.get_by_role("link", name=f"Notes {first.name}").locator(
         "visible=true"
     )
     trigger.evaluate("(link) => { window.oldTrigger = link; }")
 
-    _open_notes(page, stub)
+    _open_notes(page, first)
     page.evaluate("htmx.trigger(document.body, 'itemChanged')")
     page.wait_for_function("() => !window.oldTrigger.isConnected")
     page.keyboard.press("Escape")
@@ -126,7 +84,9 @@ def test_text_typed_in_any_form_of_the_dialog_is_guarded_until_its_region_is_rep
     mock_site_context: None,
 ) -> None:
     """Text typed in a second form holds the dialog open, and a swap that
-    brings that form back empty lets it close."""
+    brings that form back empty lets it close. Forms a script moves about are
+    not an edit, while a form added or removed still counts, identical to
+    another or not."""
     stub = make_stub(name="row-a")
     region = '<form id="second"><input name="extra" aria-label="Extra" value=""></form>'
     page.route(
@@ -157,16 +117,7 @@ def test_text_typed_in_any_form_of_the_dialog_is_guarded_until_its_region_is_rep
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
 
-
-def test_reordering_the_forms_of_a_dialog_is_not_an_edit(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: None,
-) -> None:
-    """Forms a script moves about used to read as edited, while a form added
-    or removed still counts, identical to another or not."""
-    stub = make_stub(name="row-a")
+    page.unroute("**/fake-region")
     region = "".join(
         f'<form><input name="extra" aria-label="{label}" value="{value}"></form>'
         for label, value in [("First", "one"), ("Second", "two")]
@@ -176,8 +127,6 @@ def test_reordering_the_forms_of_a_dialog_is_not_an_edit(
         lambda route: route.fulfill(body=region, content_type="text/html"),
     )
     page.goto(f"{live_server.url}{_LIST_PATH}")
-    modal = page.locator("#app-modal")
-    keep = modal.get_by_role("button", name="Keep editing")
 
     def open_with_three_forms() -> Locator:
         """Open the dialog and give it two more forms; return its own field."""

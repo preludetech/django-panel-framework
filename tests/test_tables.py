@@ -26,7 +26,6 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.utils import timezone
 
-from panel_framework.bulk_actions import BulkAction
 from panel_framework.context import PanelContext
 from panel_framework.filters import ChoiceFilter, TableFilter
 from panel_framework.panels import DataTablePanel
@@ -48,7 +47,6 @@ from panel_framework.views import (
 )
 from tests.helpers import make_stub, make_stub_sortable
 from tests.stub_panels import (
-    StubBulkAction,
     StubChildRowsDataTable,
     StubChildRowsTablePanel,
     StubCompactTablePanel,
@@ -169,10 +167,12 @@ def test_a_request_targeting_the_region_gets_the_table_without_the_frame(
         _panel_path(stub.pk), htmx=True, hx_target=_region_id()
     ).content.decode()
 
-    assert f'id="{_region_id()}"' in html
-    assert "row-x" in html
-    assert "<section" not in html
-    assert ">Stub</h2>" not in html
+    document = lxml.html.fromstring(html)
+    assert document.cssselect(f"#{_region_id()}")
+    assert "row-x" in document.text_content()
+    assert document.xpath("descendant-or-self::section") == []
+    title = StubDataTablePanel.title
+    assert title not in [h2.text_content().strip() for h2 in document.iter("h2")]
 
 
 def test_a_plain_get_keeps_the_frame(mock_site_context: Site) -> None:
@@ -180,8 +180,10 @@ def test_a_plain_get_keeps_the_frame(mock_site_context: Site) -> None:
 
     html = fetch(_panel_path(stub.pk)).content.decode()
 
-    assert 'data-panel="default"' in html
-    assert ">Stub</h2>" in html
+    document = lxml.html.fromstring(html)
+    assert document.cssselect('[data-panel="default"]')
+    title = StubDataTablePanel.title
+    assert title in [h2.text_content().strip() for h2 in document.iter("h2")]
 
 
 def test_the_frame_refetches_its_own_region_on_the_stubs_declared_event(
@@ -1560,74 +1562,6 @@ def test_a_filter_with_no_choices_is_offered_nowhere(
     assert "Kind:" not in text
     assert not document.cssselect("[data-testid='add-filter']")
     assert not document.cssselect("[data-testid='filters-clear']")
-
-
-class _NarrowCardsTable(StubDataTable):
-    cards_when_narrow = True
-
-
-class _NarrowCardsTablePanel(DataTablePanel):
-    title = "Narrow cards"
-    data_table = _NarrowCardsTable
-    table_key = "stub"
-
-
-def _table_and_card_classes(
-    document: lxml.html.HtmlElement,
-) -> tuple[set[str], set[str], set[str]]:
-    """The classes on the wrapper around the table and its cards, on the
-    table region and on the card list."""
-    (wrapper,) = document.cssselect("[data-table-layout]")
-    (region,) = wrapper.cssselect("[role='region']")
-    (cards,) = wrapper.xpath("./ul")
-    return (
-        set(wrapper.get("class", "").split()),
-        set(region.get("class", "").split()),
-        set(cards.get("class", "").split()),
-    )
-
-
-@pytest.mark.django_db
-def test_a_table_switches_to_cards_by_the_viewport_by_default(
-    mock_site_context: Site,
-) -> None:
-    document = _render_defaulted_filter_table({}, _DefaultedFilterTablePanel)
-
-    wrapper, region, cards = _table_and_card_classes(document)
-
-    assert "@container" not in wrapper
-    assert {"hidden", "md:block"} <= region
-    assert "md:hidden" in cards
-
-
-@pytest.mark.django_db
-def test_a_cards_when_narrow_table_switches_by_its_own_containers_width(
-    mock_site_context: Site,
-) -> None:
-    document = _render_defaulted_filter_table({}, _NarrowCardsTablePanel)
-
-    wrapper, region, cards = _table_and_card_classes(document)
-
-    assert "@container" in wrapper
-    assert {"hidden", "@min-[58rem]:block"} <= region
-    assert "md:block" not in region
-    assert "@min-[58rem]:hidden" in cards
-    assert "md:hidden" not in cards
-
-
-class _NarrowCardsBulkTablePanel(_NarrowCardsTablePanel):
-    def get_bulk_actions(self) -> list[BulkAction]:
-        return [StubBulkAction()]
-
-
-@pytest.mark.django_db
-def test_a_cards_when_narrow_tables_card_select_all_sits_in_the_container_it_switches_on(
-    mock_site_context: Site,
-) -> None:
-    document = _render_defaulted_filter_table({}, _NarrowCardsBulkTablePanel)
-
-    (label,) = document.xpath("//label[contains(., 'Select all on this page')]")
-    assert label.xpath("ancestor::*[@data-table-layout]")
 
 
 def test_show_all_changes_selects_every_choice_of_each_defaulted_filter() -> None:

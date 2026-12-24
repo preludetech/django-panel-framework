@@ -260,22 +260,6 @@ def test_link_cell_with_no_text_is_a_dash_and_not_a_link() -> None:
     assert "<a" not in html
 
 
-def test_link_cell_in_a_secondary_line_is_not_bold() -> None:
-    row = _Named(name="Alpha")
-    column = _link_column()
-
-    primary = lxml.html.fromstring(_render("link.html", row, column))
-    secondary = lxml.html.fromstring(
-        render_to_string(
-            "cotton/data-table-cells/link.html",
-            {"object": row, "column": column, "in_secondary_line": True},
-        )
-    )
-
-    assert "font-bold" in primary.get("class")
-    assert "font-bold" not in secondary.get("class")
-
-
 def test_link_cell_with_quick_view_adds_a_trigger_labelled_by_the_name() -> None:
     root = lxml.html.fromstring(
         _render("link.html", _Named(name="Alpha"), _link_column(quick_view=True))

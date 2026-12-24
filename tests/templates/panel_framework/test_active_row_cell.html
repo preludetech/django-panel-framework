@@ -1,0 +1,7 @@
+{% comment %}
+An action cell with a button for an active row only, so an inactive row's cell
+renders no control.
+{% endcomment %}
+<c-data-table-actions>
+    {% if object.is_active %}<c-panel-button type="button" size="small" aria_label="Inspect {{ object.name }}">Inspect</c-panel-button>{% endif %}
+</c-data-table-actions>

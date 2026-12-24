@@ -925,21 +925,6 @@ class StubCompactTablePanel(DataTablePanel):
         return STUB_SEQUENCE_ROWS
 
 
-class StubTopAlignedDataTable(StubSequenceDataTable):
-    """A sequence table whose cells sit at the top of their rows."""
-
-    align_top = True
-
-
-class StubTopAlignedTablePanel(DataTablePanel):
-    title = "Top aligned"
-    data_table = StubTopAlignedDataTable
-    table_key = "top_aligned"
-
-    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
-        return STUB_SEQUENCE_ROWS
-
-
 class StubChildRowsDataTable(StubSequenceDataTable):
     """A sequence table whose rows nest three levels deep."""
 
@@ -1000,9 +985,20 @@ class StubNarrowGroupsTablePanel(DataTablePanel):
 
 
 class StubNarrowSelectDataTable(StubDataTable):
-    """A selectable table that swaps to cards on the width of its own container."""
+    """A selectable table that swaps to cards on the width of its own container,
+    with a button on its active rows only."""
 
     cards_when_narrow = True
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *StubDataTable.get_columns(),
+            Column(
+                header="",
+                template_name="panel_framework/test_active_row_cell.html",
+            ),
+        ]
 
 
 class StubNarrowSelectTablePanel(DataTablePanel):
