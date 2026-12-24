@@ -175,9 +175,7 @@ def render_action(
     if variant:
         context["variant"] = variant
     context["trigger_id"] = trigger_id
-    return render_to_string(
-        action.trigger_template_name, context, request=ctx.request
-    )
+    return render_to_string(action.trigger_template_name, context, request=ctx.request)
 
 
 @register.filter

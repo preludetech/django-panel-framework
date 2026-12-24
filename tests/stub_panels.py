@@ -83,11 +83,11 @@ from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
-    StatusBadge,
     ListTab,
     ListViewConfig,
     NavGroup,
     SectionConfigBase,
+    StatusBadge,
 )
 
 if TYPE_CHECKING:

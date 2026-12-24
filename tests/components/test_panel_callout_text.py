@@ -74,7 +74,7 @@ def test_a_hosts_boxed_callout_override_does_not_box_the_text_kind(
 ) -> None:
     override = tmp_path / "cotton" / "panel-callout.html"
     override.parent.mkdir()
-    override.write_text('<div data-host-box>{{ slot }}</div>')
+    override.write_text("<div data-host-box>{{ slot }}</div>")
     templates = copy.deepcopy(settings.TEMPLATES)
     templates[0]["DIRS"] = [str(tmp_path), *templates[0]["DIRS"]]
 

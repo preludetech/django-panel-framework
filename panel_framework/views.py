@@ -1508,9 +1508,7 @@ def _main_for(
     section = resolved.section
     if resolved.instance_view is not None:
         actions = _available(resolved.instance_view.get_header_actions(), root.ctx)
-        title_actions = _available(
-            resolved.instance_view.get_title_actions(), root.ctx
-        )
+        title_actions = _available(resolved.instance_view.get_title_actions(), root.ctx)
         if resolved.instance is None:
             raise ValueError("An instance view must resolve with its instance")
         return (
