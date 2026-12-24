@@ -3,8 +3,9 @@
 What a review checks in a screenshot of a panel-framework page, at every viewport. The framework's
 components already fix button sizes, dialog layout, the selection bar, table footers and pagers,
 filter search, sheets, the quick view's frame and the canvas of its own views, and
-`panel_framework.testing.template_rules` lints hand-styled links, chevrons and forms. This list is
-what the host's own templates, content and configuration decide.
+`panel_framework.testing.template_rules` lints hand-styled links, chevrons and forms, and misplaced,
+stacked or caller-styled callouts. This list is what the host's own templates, content and
+configuration decide.
 
 - A panel's Add, Create, Register and Import buttons sit in the panel header, never in the footer
   under the list.
@@ -31,9 +32,17 @@ what the host's own templates, content and configuration decide.
   before, and the address bar keeps its query.
 - The table toolbar is one row at tablet and desktop widths. If the filters wrap it, the table has
   too many filters.
-- An error or a warning in a host panel, sheet or quick view is a toned callout with its icon,
-  never a bare red or muted line. A sentence standing in for withheld content is plain body text,
-  with no callout or icon.
+- A message takes the callout of its place (`panel-framework:components-and-templates`, "Callouts
+  by place"), never a bare red or muted line, and its words say what is wrong or done without the
+  colour.
+- In a table cell or row, row detail, list row, definition row, card footer, under a field or
+  beside a button, it is a text callout: toned text with no box, one short sentence or two, with no
+  icon under a field or in a row that already shows one.
+- About a whole form or dialog, it is one form callout at the top of the body, above the fields:
+  toned text with no icon or box.
+- Inside a panel, card, quick view or sheet, or above a table's rows, it is a panel callout: toned
+  text with no icon or box, one to a panel or card body. A sentence standing in for withheld
+  content is plain body text, with no callout or icon.
 - In a dialog the host writes: header, body and footer come from the modal components, body text
   is one size, two buttons in one row never share a bare verb, and the labels are short enough that
   Cancel and the confirm share one line at the phone viewport. Options (radio choices, search
@@ -42,16 +51,17 @@ what the host's own templates, content and configuration decide.
 - A tab row with tabs past an edge fades that edge, and the page never scrolls sideways at 375px:
   only the tab row scrolls. Tab labels stay on one line.
 - A quick view's body has no link to the record's full page; the header icon is the only one.
-- Nothing sits above the page title. A page-wide notice is a one-line callout under the title and
-  tabs, and is absent from a page whose own rows already show the same fact.
+- Nothing sits above the page title. A page-wide notice is a page callout under the title and
+  tabs, one for each problem, most severe first, and is absent from a page whose own rows already
+  show the same fact.
 - A file a record carries is a file card with its format, name, size and a Download button, never a
   line of text.
 - A page header states each fact once and shows a state badge only for a state that differs from
   the default. A list page starts at its heading and toolbar, with help in a dialog or the docs,
   not an intro paragraph above the list.
 - Every page of a panel-built area shows the header band, the grey canvas and bordered cards.
-  Nothing sits on the canvas outside a bordered box: a notice is inside the card it is about, and
-  the date a card's figures are from is the card's description line.
+  Nothing sits on the canvas outside a bordered box: a notice about one card is inside that card,
+  and the date a card's figures are from is the card's description line.
 - Each panel does one job: no second heading for a different job, and content embedded in a panel
   shows no second header or rule.
 - An action that changes what a page title says is a text button directly after the title, not a
@@ -64,7 +74,8 @@ what the host's own templates, content and configuration decide.
 - A row the viewer cannot act on shows its fields and an empty buttons column, with no note or link
   in its place. An action deliberately kept for show is a disabled button with a short label and no
   text beside it.
-- No cell or card footer that holds a button also holds a sentence; no text wraps beside a button.
+- No cell or card footer that holds a button also holds a sentence, and no text wraps beside a
+  button. A text callout is the exception.
 - The browser tab title names each thing once: no segment repeats, and a page whose record is the
   current scope names the page rather than the scope twice.
 - With JavaScript off at the phone and tablet viewports, the shell navigation is a closed "Menu"
