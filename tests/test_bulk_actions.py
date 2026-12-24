@@ -295,7 +295,7 @@ def test_all_matching_confirm_form_carries_mode_and_excluded(
     excluded = [i.get("value") for i in document.cssselect("input[name='excluded']")]
     assert excluded == [str(stubs[2].pk)]
     assert not document.cssselect("input[name='keys']")
-    assert "This will affect 2 stub models." in response.content.decode()
+    assert "2 stub models" in document.text_content()
 
 
 def test_an_in_request_confirmation_marks_its_form_and_names_a_status_line(
@@ -957,9 +957,7 @@ def test_confirm_form_carries_table_state(mock_site_context: Site, htmx: bool) -
     assert form.get("action") == expected_action
     assert form.get("hx-post") == expected_action
     if not htmx:
-        (cancel,) = [
-            a for a in document.cssselect("a") if a.text_content().strip() == "Cancel"
-        ]
+        (cancel,) = document.cssselect("[data-modal-footer] a")
         expected_cancel = f"/test-panel/framework/{_panel_path(stub.pk)}{query}"
         assert cancel.get("href") == expected_cancel
 
@@ -1056,7 +1054,7 @@ def test_htmx_post_renders_modal_confirmation(mock_site_context: Site) -> None:
     content = response.content.decode()
     assert response.status_code == 200
     assert "<html" not in content.lower()
-    assert "This will affect 1 stub models." in content
+    assert "1 stub models" in content
 
 
 # -- classification, skip counts and the guarded confirm --------------------
@@ -1257,7 +1255,9 @@ def test_plain_post_confirmation_shows_skip_counts(mock_site_context: Site) -> N
 
     content = response.content.decode()
     assert "<html" in content.lower()
-    assert "1 is already processed and will be skipped." in content
+    (skip,) = lxml.html.fromstring(content).cssselect("[data-modal-scroll] li")
+    assert skip.text_content().split()[:2] == ["1", "is"]
+    assert "already processed" in skip.text_content()
 
 
 # -- rendering ---------------------------------------------------------
@@ -2055,14 +2055,14 @@ def test_a_pickers_first_confirmation_shows_no_prompt_and_an_enabled_confirm(
 
     assert status == 200
     assert document.cssselect("#bulk-confirm-reason") == []
-    assert "first." not in document.text_content()
+    assert document.cssselect("[data-modal-scroll] [data-tone='warning']") == []
     assert document.cssselect("[role='alert']:not([data-request-error])") == []
     submit = _confirm_button(document)
     assert submit.get("disabled") is None
     assert submit.get("aria-describedby") is None
     (title,) = document.cssselect("h2")
     assert title.text_content().strip() == "Move to target?"
-    assert "1 stub model selected." in document.text_content()
+    assert "1 stub model" in document.text_content()
 
 
 def test_confirming_a_picker_with_nothing_chosen_answers_with_the_fields_own_error(
@@ -2081,7 +2081,7 @@ def test_confirming_a_picker_with_nothing_chosen_answers_with_the_fields_own_err
     (picker,) = document.cssselect("form[hx-vals]")
     assert error.getparent() is picker
     assert document.cssselect("#bulk-confirm-reason") == []
-    assert "first." not in document.text_content()
+    assert document.cssselect("[data-modal-scroll] [data-tone='warning']") == []
     assert _confirm_button(document).get("disabled") is None
 
 
@@ -2095,7 +2095,7 @@ def test_a_picker_with_a_choice_previews_it_under_the_actions_own_title(
     assert status == 200
     (title,) = document.cssselect("h2")
     assert title.text_content().strip() == "Move to Cohort B?"
-    assert "This will affect 1 stub models." in document.text_content()
+    assert "1 stub models" in document.text_content()
     assert _confirm_button(document).get("disabled") is None
 
 

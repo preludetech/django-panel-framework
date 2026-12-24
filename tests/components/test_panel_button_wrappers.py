@@ -15,6 +15,10 @@ SMALL_WRAPPERS = [
     "panel-button-header",
 ]
 WRAPPERS = [*SMALL_WRAPPERS, "panel-button-dialog"]
+DEFAULT_VARIANTS = [
+    *((tag, "secondary") for tag in SMALL_WRAPPERS),
+    ("panel-button-dialog", "primary"),
+]
 
 
 def _button(tag: str, attrs: str = "", slot: str = "Go") -> lxml.html.HtmlElement:
@@ -73,19 +77,20 @@ def test_extra_attributes_and_classes_reach_the_button(tag: str) -> None:
     assert "ms-auto" in _classes(button)
 
 
-@pytest.mark.parametrize("tag", WRAPPERS)
-def test_with_an_href_the_button_is_a_link(tag: str) -> None:
+@pytest.mark.parametrize(("tag", "variant"), DEFAULT_VARIANTS)
+def test_with_an_href_the_button_is_a_link(tag: str, variant: str) -> None:
     link = _button(tag, 'href="/courses/1"')
 
     assert link.tag == "a"
     assert link.get("href") == "/courses/1"
     assert link.get("type") is None
-    expected_variant = "primary" if tag == "panel-button-dialog" else "secondary"
-    assert link.get("data-variant") == expected_variant
+    assert link.get("data-variant") == variant
 
 
-@pytest.mark.parametrize("tag", WRAPPERS)
-def test_with_a_url_and_label_the_button_opens_that_urls_dialog(tag: str) -> None:
+@pytest.mark.parametrize(("tag", "variant"), DEFAULT_VARIANTS)
+def test_with_a_url_and_label_the_button_opens_that_urls_dialog(
+    tag: str, variant: str
+) -> None:
     trigger = _button(tag, 'url="/rows/1/__actions/edit" label="Edit" data-x="1"', "")
 
     assert trigger.tag == "a"
@@ -95,8 +100,7 @@ def test_with_a_url_and_label_the_button_opens_that_urls_dialog(tag: str) -> Non
     assert trigger.get("hx-target") == "#app-modal-body"
     assert trigger.get("aria-haspopup") == "dialog"
     assert trigger.get("data-x") == "1"
-    expected_variant = "primary" if tag == "panel-button-dialog" else "secondary"
-    assert trigger.get("data-variant") == expected_variant
+    assert trigger.get("data-variant") == variant
 
 
 @pytest.mark.parametrize("tag", WRAPPERS)
