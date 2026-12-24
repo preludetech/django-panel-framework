@@ -75,12 +75,12 @@ is `[]`. The package's `tests/invariants/test_templates.py` calls the same funct
 framework's templates and is the pattern to copy. Pass a host template directory only after the
 host's components are named the way the rule expects, or pass the host's names as the arguments.
 
-Three package invariants also cover code a host extends: `test_reason_mixin.py` (every
+Three package invariants also guard what a host builds on: `test_reason_mixin.py` (every
 `ReasonMixin` subclass submits through the mixin's `handle_submit`), `test_alpine_registration.py`
 (every `x-data` name a framework template uses is registered by `Alpine.data`, unless the host
-supplies it) and `test_public_names.py` (a file outside the framework imports only names a module
-lists in `__all__`). `tests/test_import_guard.py` fails on a framework import of any host module:
-reach host behaviour through a setting.
+supplies it) and `test_public_names.py` (every name a public module lists in `__all__` exists).
+`tests/test_import_guard.py` fails on a framework import of any host module: reach host behaviour
+through a setting.
 
 ## The bulk-run scoping guard
 
@@ -109,7 +109,7 @@ in `tests/stub_panels.py` (`StubEditorLayout`: a live form in `main`, a preview 
 form's event in `pane`) stands in for a host's page, because the reference page renders static data
 and has no record a save can reach. Copy its shape.
 
-- One journey per file, each case a helper that leaves the form ready for the next. The first case
+- One test per journey, each case a helper that leaves the form ready for the next. The first case
   is the no-lost-keystrokes flow: type a sentence at speed with the save route held, then assert
   every character is in the field, focus is still on it, the caret is at the end, and the status
   line reads "Saving..." while held. Release the save, then assert "Saved", the preview shows the
@@ -131,7 +131,7 @@ and has no record a save can reach. Copy its shape.
   `hx-disabled-elt` or `hx-indicator`, the `<noscript>` Save button, each `ImproperlyConfigured`
   case, a valid POST's `HX-Trigger`, an invalid POST's 422.
 - `test_editor_layout_flow.py` shows the layout checks: side by side or stacked by container width
-  at each QA viewport, and no horizontal scroll.
+  at each layout viewport (listed in the playwright helpers), and no horizontal scroll.
 
 ## Playwright against the reference page
 
@@ -144,8 +144,12 @@ committed.
 - The test URLconf has no login page, so a flow signs in with a Django `Client` and adds its
   session cookie to the browser context of that test only.
 - Run each flow at the three QA viewports (listed in the playwright helpers) and call
-  `assert_no_horizontal_overflow`. `assert_canvas_holds_only_boxes` fails on visible text or a
-  control on the canvas outside a panel box; call it from the browser test of any new page.
+  `assert_no_horizontal_overflow`. A journey that changes no data loops over the viewports inside
+  one test. A journey that writes data is not looped: give it a case per viewport
+  (`test_scope_switcher_flow.py`), so each width starts from fresh rows, or run it once and loop
+  only the layout checks.
+- `assert_canvas_holds_only_boxes` fails on visible text or a control on the canvas outside a panel
+  box; call it from the browser test of any new page.
 - An autouse fixture removes htmx's settle delay: a click that lands inside it is dropped, which
   makes flows flaky and cannot happen to a person.
 - `test_component_reference_flow.py` drives the reference page: `panel_framework.urls` mounts it
