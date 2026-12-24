@@ -883,8 +883,7 @@ in the flow instead: the dialog grows while the list is open, and the body scrol
 
 ### Bulk actions
 
-`panel_framework.bulk_actions` holds row selection and the action that runs once over the
-selected rows.
+`panel_framework.bulk_actions` holds the action that runs once over the selected rows.
 
 - `PermittedBulkAction[ActorT]` is the base a project subclasses. It changes only the rows its
   user may change: `permitted` decides which, read once for the preview and once for the run so

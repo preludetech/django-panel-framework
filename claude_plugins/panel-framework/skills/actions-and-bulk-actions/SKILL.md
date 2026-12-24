@@ -133,7 +133,7 @@ closed without a change returns focus to its trigger.
 
 ## Bulk actions
 
-`bulk_actions.py` holds row selection and the action that runs once over the selected rows.
+`bulk_actions.py` holds the action that runs once over the selected rows.
 
 - `PermittedBulkAction[ActorT]` is the base a host subclasses. It changes only the rows its user
   may change: `permitted` decides which, read once per preview and once per run so the two agree.
