@@ -843,6 +843,9 @@ def test_the_new_entries_button_takes_the_reader_to_the_end(
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
 
+    assert _new_button(page).evaluate(
+        "button => getComputedStyle(button.parentElement).backgroundColor"
+    ) not in ("rgba(0, 0, 0, 0)", "transparent"), "entries show through the button"
     _new_button(page).click()
 
     _expect_at_end(page)

@@ -14,6 +14,7 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - cotton/panel-entry-disclosure.html
+  - panel_framework/panels/_entry_stream_region_base.html
   - panel_framework/partials/toast.html
   - panel_framework/partials/toast_card.html
 requires_settings_change: false
@@ -24,6 +25,10 @@ requires_tailwind_rebuild: true
 
 - `panel_framework/partials/toast_card.html` draws one toast card from `message` and `level` (`info` or `error`), and `partials/toast.html` includes it. A host overrides it to draw its own card, which also covers the error toast an entry stream shows when "Load older" fails.
 - `<c-panel-entry-disclosure label="…" :entry_label="entry.label">` is a `<details>` inside an entry stream's entry. It opens without moving the entry's top, stays open through every swap and works without JavaScript.
+
+### Fixed
+
+- An entry stream's "New items" button stands on a surface, so the entries under it no longer show through.
 
 ## [0.37.0] - 2026-12-24
 

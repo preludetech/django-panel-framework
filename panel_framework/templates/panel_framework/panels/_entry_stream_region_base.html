@@ -12,7 +12,8 @@ it new text.
 
 The button for new entries lies over the foot of the box, from a wrapper of no
 height after it. The entryStream element shows it to a reader who is not at the
-end when something arrives.
+end when something arrives. The button is see-through, so it stands on a surface
+of its own.
 {% endcomment %}
 <div id="{{ region_id }}" data-entry-stream data-oldest-entry="{{ oldest_entry }}"{% if panel.poll_marker %} data-poll-marker="{{ panel.poll_marker }}"{% endif %} class="min-w-0">
     {% include "panel_framework/partials/table_toolbar.html" %}
@@ -35,7 +36,7 @@ end when something arrives.
         </div>
         <div class="relative">
             <div class="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-                <c-panel-button variant="secondary" size="small" class="pointer-events-auto shadow-md" data-entry-stream-new x-show="hasNew" x-cloak x-transition x-on:click="goToEnd">{{ panel.poll_prompt_label }}</c-panel-button>
+                <div class="rounded-md bg-surface"><c-panel-button variant="secondary" size="small" class="pointer-events-auto shadow-md" data-entry-stream-new x-show="hasNew" x-cloak x-transition x-on:click="goToEnd">{{ panel.poll_prompt_label }}</c-panel-button></div>
             </div>
         </div>
     {% elif empty_state_template_name %}
