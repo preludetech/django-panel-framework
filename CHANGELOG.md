@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.40.2] - 2026-12-24
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Changed
+
+- Ten framework templates gained a `data-testid` attribute that only the framework's own tests read. A host's override need not carry it.
+- The framework's tests were rewritten to stop asserting fixed wording, classes and markup.
+
 ## [0.40.1] - 2026-12-24
 
 ```yaml
