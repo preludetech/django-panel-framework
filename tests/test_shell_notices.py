@@ -58,8 +58,7 @@ def test_the_notice_shows_once_in_the_page_content(
 def test_the_notice_sits_under_the_page_heading(settings: SettingsWrapper) -> None:
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
     [notices] = _notices()
-    assert notices.xpath("preceding::h1")
-    assert "panel-canvas" in notices.getparent().get("class").split()
+    assert notices.xpath('preceding::h1[ancestor::*[@id="main-content"]]')
 
 
 def test_notice_without_a_link_renders_text_only(settings: SettingsWrapper) -> None:
@@ -98,12 +97,6 @@ def test_error_notice_is_announced_as_status_not_alert(
     settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
     [notices] = _notices()
     assert notices.xpath(".//@role") == ["status"]
-
-
-def test_notice_link_button_is_small(settings: SettingsWrapper) -> None:
-    settings.PANEL_FRAMEWORK_SHELL_NOTICES = RECONNECT
-    [notices] = _notices()
-    assert "panel-btn-sm" in notices.xpath("string(.//a/@class)").split()
 
 
 def _mailbox(

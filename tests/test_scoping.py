@@ -797,7 +797,7 @@ class TestScopeRoot:
         assert response.status_code == 200
         document = lxml.html.fromstring(response.content.decode())
         assert "No workspaces yet" in document.text_content()
-        assert "Create one to get started." in document.text_content()
+        assert document.cssselect("#main-content [data-testid='scope-empty']")
         trigger = document.cssselect("#main-content a[hx-get]")
         assert len(trigger) == 1
         assert trigger[0].text_content().strip() == "Create workspace"

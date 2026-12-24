@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import lxml.html
 import pytest
 import time_machine
 
@@ -71,6 +72,10 @@ def _render(panel_class: type[LazyBodyPanel], query: str = "") -> str:
         config=SectionConfigBase,
     )
     return render_region(panel_class(ctx)).content.decode()
+
+
+def _stamps(html: str) -> list[lxml.html.HtmlElement]:
+    return lxml.html.fromstring(html).cssselect("[data-testid='as-of']")
 
 
 def test_the_first_render_is_a_busy_skeleton_that_fetches_the_body(
@@ -142,11 +147,13 @@ def test_the_stamp_shows_the_render_time_in_the_active_zone(
     ):
         html = _render(_StampedPanel, LOADED_QUERY)
 
-    assert "As of" in html
-    assert "3 Nov 2026" in html
-    assert "07:37" in html
-    assert "SAST" in html
-    assert 'datetime="2026-11-03T07:37:00+02:00"' in html
+    (stamp,) = _stamps(html)
+    text = stamp.text_content()
+    assert "3 Nov 2026" in text
+    assert "07:37" in text
+    assert "SAST" in text
+    (moment,) = stamp.cssselect("time")
+    assert moment.get("datetime") == "2026-11-03T07:37:00+02:00"
 
 
 def test_a_value_returned_as_as_of_is_the_one_shown(mock_site_context: Site) -> None:
@@ -171,20 +178,20 @@ def test_an_as_of_of_none_shows_the_body_without_a_stamp(
     html = _render(_StampedNotYetComputedPanel, LOADED_QUERY)
 
     assert "gathered-value" in html
-    assert "As of" not in html
+    assert not _stamps(html)
 
 
 def test_the_skeleton_has_no_stamp(mock_site_context: Site) -> None:
     html = _render(_StampedPanel)
 
-    assert "As of" not in html
+    assert not _stamps(html)
 
 
 def test_the_too_large_notice_has_no_stamp(mock_site_context: Site) -> None:
     html = _render(_StampedTooLargePanel, LOADED_QUERY)
 
     assert "Far too big to show." in html
-    assert "As of" not in html
+    assert not _stamps(html)
 
 
 def test_a_panel_that_does_not_ask_for_the_stamp_shows_none(
@@ -192,4 +199,4 @@ def test_a_panel_that_does_not_ask_for_the_stamp_shows_none(
 ) -> None:
     html = _render(_StubLazyPanel, LOADED_QUERY)
 
-    assert "As of" not in html
+    assert not _stamps(html)

@@ -14,12 +14,10 @@ import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, Request, Route, expect
 
-from django.conf import settings
 from django.contrib.sites.models import Site
-from django.test import Client
 
-from tests.helpers import make_staff_user, make_stub
-from tests.playwright.helpers import HeldRoutes
+from tests.helpers import make_stub
+from tests.playwright.helpers import HeldRoutes, sign_in_as_staff
 from tests.stub_panels import StubPollTablePanel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
@@ -61,22 +59,6 @@ class _PollCounter:
     def _seen(self, request: Request) -> None:
         if _POLL_HEADER in request.headers:
             self.count += 1
-
-
-def _sign_in(
-    page: Page, live_server: pytest_django.live_server_helper.LiveServer
-) -> None:
-    client = Client()
-    client.force_login(make_staff_user())
-    page.context.add_cookies(
-        [
-            {
-                "name": settings.SESSION_COOKIE_NAME,
-                "value": client.cookies[settings.SESSION_COOKIE_NAME].value,
-                "url": live_server.url,
-            }
-        ]
-    )
 
 
 def _open(
@@ -217,7 +199,7 @@ def test_panel_polling_flow(
 ) -> None:
     for number in range(1, 6):
         make_stub(name=f"Row {number}")
-    _sign_in(page, live_server)
+    sign_in_as_staff(page, live_server)
     _open(page, live_server)
     polls = _PollCounter(page)
 
@@ -248,14 +230,14 @@ def _serve_clip(route: Route) -> None:
 def _open_row_media(
     page: Page, live_server: pytest_django.live_server_helper.LiveServer
 ) -> Locator:
-    """The player in the newest row's open detail."""
+    """The player in the open row detail: every row has its own, hidden."""
     make_stub(name="Row 1")
-    _sign_in(page, live_server)
+    sign_in_as_staff(page, live_server)
     page.route("**/stub-clip.wav", _serve_clip)
     _open(page, live_server)
     table = page.locator("#polled-table table")
     table.get_by_role("button", name="More about Row 1").click()
-    return table.locator("audio")
+    return table.locator("tr[data-row-detail]:not([hidden]) audio")
 
 
 def _play(page: Page, media: Locator) -> None:
@@ -270,13 +252,9 @@ def _wait_for_ticks(page: Page, count: int) -> None:
     )
 
 
-def test_media_playing_in_the_region_holds_off_polls_until_it_stops(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
+def _check_playing_media_holds_off_polls_until_it_stops(
+    page: Page, media: Locator
 ) -> None:
-    media = _open_row_media(page, live_server)
     page.evaluate(_COUNT_TICKS)
     _play(page, media)
     player = media.element_handle()
@@ -294,20 +272,16 @@ def test_media_playing_in_the_region_holds_off_polls_until_it_stops(
     ).to_be_visible(timeout=_SHOWS_WITHIN_MS)
 
 
-def test_a_poll_answered_after_playback_started_is_not_swapped_in(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
+def _check_a_poll_answered_after_playback_started_is_not_swapped_in(
+    page: Page, media: Locator
 ) -> None:
-    media = _open_row_media(page, live_server)
-    make_stub(name="Fresh row")
     held = HeldRoutes(
         page,
         f"**{_POLL_PATH}*",
         only=lambda request: _POLL_HEADER in request.headers,
     )
     held.wait_for_count(1)
+    make_stub(name="Later row")
     _play(page, media)
     player = media.element_handle()
     page.evaluate(
@@ -320,9 +294,21 @@ def test_a_poll_answered_after_playback_started_is_not_swapped_in(
 
     assert player.evaluate("(audio) => audio.isConnected"), "the player was replaced"
     assert player.evaluate(_IS_PLAYING), "the player stopped"
-    expect(_row(page, "Fresh row")).to_have_count(0)
+    expect(_row(page, "Later row")).to_have_count(0)
     media.evaluate(_PAUSE)
     expect(
-        _row(page, "Fresh row"),
+        _row(page, "Later row"),
         "the change shows once playback stops",
     ).to_be_visible(timeout=_SHOWS_WITHIN_MS)
+
+
+def test_media_playing_in_the_region_holds_off_polls_until_it_stops(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    media = _open_row_media(page, live_server)
+
+    _check_playing_media_holds_off_polls_until_it_stops(page, media)
+    _check_a_poll_answered_after_playback_started_is_not_swapped_in(page, media)

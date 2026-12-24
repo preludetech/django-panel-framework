@@ -380,6 +380,12 @@ def _view(
     )
 
 
+def _headings(html: str, tag: str) -> list[str]:
+    """The text of every `tag` heading in `html`."""
+    document = lxml.html.fromstring(html)
+    return [heading.text_content().strip() for heading in document.cssselect(tag)]
+
+
 def test_an_object_view_renders_its_object_at_the_section_url(
     mock_site_context: Site,
 ) -> None:
@@ -387,8 +393,9 @@ def test_an_object_view_renders_its_object_at_the_section_url(
 
     html = _view("first-stub").content.decode()
 
-    assert '<h1 id="instance-title">alpha</h1>' in html
-    assert ">Deletable</h2>" in html
+    (title,) = lxml.html.fromstring(html).cssselect("h1#instance-title")
+    assert title.text_content() == "alpha"
+    assert "Deletable" in _headings(html, "h2")
 
 
 def test_an_instance_view_renders_its_badge_and_stats_in_the_header(
@@ -431,8 +438,8 @@ def test_a_base_view_renders_an_instance_free_table_panel(
     html = fetch("stub-base").content.decode()
 
     assert "row-in-base-view" in html
-    assert ">Stub</h2>" in html
-    assert 'id="instance-title"' not in html
+    assert "Stub" in _headings(html, "h2")
+    assert not lxml.html.fromstring(html).cssselect("#instance-title")
 
 
 def test_a_list_view_renders_exactly_one_h1_with_the_section_heading(
@@ -442,8 +449,7 @@ def test_a_list_view_renders_exactly_one_h1_with_the_section_heading(
 
     html = fetch("stubs").content.decode()
 
-    assert html.count("<h1") == 1
-    assert "<h1>Stubs</h1>" in html
+    assert _headings(html, "h1") == ["Stubs"]
 
 
 def test_a_base_view_renders_exactly_one_h1_with_the_section_heading(
@@ -451,8 +457,7 @@ def test_a_base_view_renders_exactly_one_h1_with_the_section_heading(
 ) -> None:
     html = fetch("stub-base").content.decode()
 
-    assert html.count("<h1") == 1
-    assert "<h1>Stub base</h1>" in html
+    assert _headings(html, "h1") == ["Stub base"]
 
 
 def test_a_base_view_missing_a_required_request_attribute_404s(
@@ -477,7 +482,7 @@ def test_a_hidden_panel_is_not_rendered(mock_site_context: Site) -> None:
 
     html = _view("first-stub").content.decode()
 
-    assert ">Hidden</h2>" not in html
+    assert "Hidden" not in _headings(html, "h2")
 
 
 def test_a_hidden_panels_url_404s(mock_site_context: Site) -> None:
@@ -745,9 +750,11 @@ def test_a_plain_get_of_a_tab_url_renders_the_full_page_with_that_tab_current(
     response = fetch(f"stubs/{stub.pk}/__tabs/details")
 
     html = response.content.decode()
-    assert 'id="sidebar-nav"' in html
+    document = lxml.html.fromstring(html)
+    assert document.cssselect("#sidebar-nav")
     assert _tab_links(html)["Details"].get("aria-current") == "page"
-    assert "<p data-stub-details>Tabbed Stub</p>" in html
+    (details,) = document.cssselect("p[data-stub-details]")
+    assert details.text_content() == "Tabbed Stub"
 
 
 def test_tab_links_push_their_own_url_into_the_tab_region(
@@ -776,12 +783,13 @@ def test_a_tab_click_returns_that_tab_and_an_announcement(
         hx_target=_tab_region_id(stub.pk),
     )
 
-    html = response.content.decode()
-    assert "<p data-stub-details>Tabbed Stub</p>" in html
-    assert 'hx-swap-oob="innerHTML:#scope-announcer"' in html
-    assert "Showing Details" in html
-    assert 'id="sidebar-nav"' not in html
-    assert "<nav" not in html
+    document = lxml.html.fromstring(response.content.decode())
+    (details,) = document.cssselect("p[data-stub-details]")
+    assert details.text_content() == "Tabbed Stub"
+    (announcement,) = document.cssselect("[hx-swap-oob='innerHTML:#scope-announcer']")
+    assert announcement.text_content().strip() == "Showing Details"
+    assert not document.cssselect("#sidebar-nav")
+    assert not document.cssselect("nav")
 
 
 def test_a_history_restore_of_a_tab_url_returns_the_full_page(

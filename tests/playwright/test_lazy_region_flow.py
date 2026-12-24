@@ -8,11 +8,9 @@ import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Page, Route, expect
 
-from django.conf import settings
 from django.contrib.sites.models import Site
-from django.test import Client
 
-from tests.helpers import make_staff_user
+from tests.playwright.helpers import HeldRoutes, sign_in_as_staff
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -22,53 +20,26 @@ _CONTENT_ADDRESS = "**/test-panel/lazy-content/"
 def _open_reference(
     page: Page, live_server: pytest_django.live_server_helper.LiveServer
 ) -> None:
-    staff_client = Client()
-    staff_client.force_login(make_staff_user())
-    page.context.add_cookies(
-        [
-            {
-                "name": settings.SESSION_COOKIE_NAME,
-                "value": staff_client.cookies[settings.SESSION_COOKIE_NAME].value,
-                "url": live_server.url,
-            }
-        ]
-    )
     page.goto(f"{live_server.url}/test-panel/components/")
 
 
-def test_a_region_shows_a_skeleton_and_is_busy_until_its_content_arrives(
+def test_a_region_shows_a_busy_skeleton_then_swaps_in_its_content(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
-    held: list[Route] = []
-
-    def hold(route: Route) -> None:
-        held.append(route)
-
-    page.route(_CONTENT_ADDRESS, hold)
+    sign_in_as_staff(page, live_server)
+    held = HeldRoutes(page, _CONTENT_ADDRESS)
     _open_reference(page, live_server)
     region = page.locator("#lazy-region-default [data-lazy-region]")
 
     expect(region.locator("[data-skeleton-line]").first).to_be_visible()
     expect(region).to_have_attribute("aria-busy", "true")
 
-
-def test_a_region_swaps_in_its_content_and_clears_its_busy_state(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
-) -> None:
-    page.route(
-        _CONTENT_ADDRESS,
-        lambda route: route.fulfill(
-            content_type="text/html", body="<p>The content</p>"
-        ),
-    )
-    _open_reference(page, live_server)
-    region = page.locator("#lazy-region-default [data-lazy-region]")
+    held.wait_for_count(1)
+    route, _ = held.held[0]
+    route.fulfill(content_type="text/html", body="<p>The content</p>")
 
     expect(region.get_by_text("The content")).to_be_visible()
     expect(region).to_have_attribute("aria-busy", "false")
@@ -88,37 +59,36 @@ def _drop_connection(route: Route) -> None:
     route.abort()
 
 
-@pytest.mark.parametrize(
-    "handler",
-    [_fail_with_status(500), _fail_with_status(404), _drop_connection],
-    ids=["server error", "not found", "dropped connection"],
-)
-def test_a_region_whose_request_fails_shows_a_notice_and_hides_the_skeleton(
-    page: Page,
-    live_server: pytest_django.live_server_helper.LiveServer,
-    live_server_site: Site,
-    mock_site_context: Site,
-    handler: Callable[[Route], None],
-) -> None:
-    page.route(_CONTENT_ADDRESS, handler)
-    _open_reference(page, live_server)
-    region = page.locator("#lazy-region-default [data-lazy-region]")
-
-    expect(region.get_by_text("This could not be loaded")).to_be_visible()
-    expect(region.locator("[data-skeleton-line]").first).to_be_hidden()
-    expect(region).to_have_attribute("aria-busy", "false")
+_FAILURES: dict[str, Callable[[Route], None]] = {
+    "server error": _fail_with_status(500),
+    "not found": _fail_with_status(404),
+    "dropped connection": _drop_connection,
+}
 
 
-def test_a_region_whose_request_fails_does_not_reload_the_page(
+def test_a_region_whose_request_fails_shows_a_notice_and_does_not_reload(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
-    page.route(_CONTENT_ADDRESS, _fail_with_status(500))
-    _open_reference(page, live_server)
-    page.evaluate("window.stayedOnPage = true")
+    sign_in_as_staff(page, live_server)
     region = page.locator("#lazy-region-default [data-lazy-region]")
 
-    expect(region.get_by_text("This could not be loaded")).to_be_visible()
-    assert page.evaluate("window.stayedOnPage") is True
+    for failure, handler in _FAILURES.items():
+        page.route(_CONTENT_ADDRESS, handler)
+        _open_reference(page, live_server)
+        page.evaluate("window.stayedOnPage = true")
+
+        expect(
+            region.locator("[data-lazy-failure]"), f"no notice: {failure}"
+        ).to_be_visible()
+        expect(
+            region.locator("[data-skeleton-line]").first,
+            f"skeleton still shown: {failure}",
+        ).to_be_hidden()
+        expect(region, f"still busy: {failure}").to_have_attribute("aria-busy", "false")
+        assert page.evaluate("window.stayedOnPage") is True, (
+            f"the page reloaded: {failure}"
+        )
+        page.unroute(_CONTENT_ADDRESS, handler)

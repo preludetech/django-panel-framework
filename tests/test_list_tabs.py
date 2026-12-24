@@ -42,7 +42,7 @@ def _post(path_string: str) -> HttpResponse:
 
 def _tab_links(response: HttpResponse) -> list[lxml.html.HtmlElement]:
     page = lxml.html.fromstring(response.content.decode())
-    return page.cssselect("ul.panel-tab-strip a")
+    return page.cssselect("#main-content nav a")
 
 
 def _active_tab_label(response: HttpResponse) -> str:
@@ -206,7 +206,8 @@ class TestUntabbedSectionUnchanged:
 
         response = client.get(url)
 
-        assert b"panel-tab-strip" not in response.content
+        page = lxml.html.fromstring(response.content.decode())
+        assert page.cssselect("#main-content nav") == []
 
     def test_untabbed_section_rejects_a_tab_segment(
         self, mock_site_context: Site

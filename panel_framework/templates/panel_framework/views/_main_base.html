@@ -20,7 +20,7 @@ that fills in no heading (the empty path renders this template bare) draws
 the toggle on its own, or a phone has no way into the navigation.
 {% endcomment %}
 <div id="main-content" class="flex flex-1 flex-col" tabindex="-1">
-    <div class="panel-surface border-b border-border px-4 pt-4 sm:px-6 lg:px-8 {% block page_header_padding %}pb-5{% endblock page_header_padding %}">
+    <div data-testid="page-header" class="panel-surface border-b border-border px-4 pt-4 sm:px-6 lg:px-8 {% block page_header_padding %}pb-5{% endblock page_header_padding %}">
         {% include "panel_framework/partials/breadcrumbs.html" with breadcrumbs=breadcrumbs only %}
         {% block page_header %}<div class="flex items-center gap-3">{% include "panel_framework/partials/panel_toggle.html" %}</div>{% endblock page_header %}
     </div>

@@ -12,7 +12,7 @@ opens the same dialog the switcher's create item does.
 
 {% block main %}
     <c-panel-card>
-        <c-panel-empty-state message="Create one to get started.">
+        <c-panel-empty-state message="Create one to get started." data-testid="scope-empty">
             <c-modal-trigger url="{{ main.create_url }}" label="Create {{ main.noun }}" />
         </c-panel-empty-state>
     </c-panel-card>

@@ -116,7 +116,8 @@ class TestBackLinkPlacement:
         document = lxml.html.fromstring(fetch(f"stubs/{stub.pk}").content.decode())
 
         (link,) = document.cssselect(
-            "#main-content .panel-surface #breadcrumbs a[hx-target='#main-content']"
+            "#main-content [data-testid='page-header'] #breadcrumbs "
+            "a[hx-target='#main-content']"
         )
         assert link.get("href").endswith("/stubs")
         assert not document.cssselect("#interface-main > #breadcrumbs")
@@ -127,7 +128,9 @@ class TestBackLinkPlacement:
     ) -> None:
         document = lxml.html.fromstring(fetch("stubs").content.decode())
 
-        (target,) = document.cssselect("#main-content .panel-surface #breadcrumbs")
+        (target,) = document.cssselect(
+            "#main-content [data-testid='page-header'] #breadcrumbs"
+        )
         assert target.text_content().strip() == ""
         assert not target.cssselect("a")
 
@@ -1326,7 +1329,8 @@ class TestListRootActions:
 
         html = _row_actions_page()
 
-        assert f'<span class="stub-row-action">{ROW_URL}</span>' in html
+        cells = lxml.html.fromstring(html).cssselect("span.stub-row-action")
+        assert {cell.text_content() for cell in cells} == {ROW_URL}
 
     def test_a_full_page_load_checks_each_actions_availability_once(
         self, mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
