@@ -7,7 +7,9 @@ from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
-from panel_framework.views import NavGroup, panel_framework_view
+from panel_framework.context import PanelContext
+from panel_framework.panels import DataTablePanel
+from panel_framework.views import NavGroup, SectionConfigBase, panel_framework_view
 from tests.helpers import make_staff_user
 from tests.stub_panels import STUB_CONFIG
 
@@ -96,3 +98,17 @@ def fetch_scoped(
         kwargs={"workspace_slug": workspace_slug, "path_string": path_string},
     )
     return client.get(url, **headers)
+
+
+def bind_table_panel(panel_class: type[DataTablePanel]) -> DataTablePanel:
+    """The panel as a plain GET of its own page builds it."""
+    return panel_class(
+        PanelContext(
+            request=RequestFactory().get("/p"),
+            instance=None,
+            base_url="/p",
+            name="",
+            config=SectionConfigBase,
+            page_url="/p",
+        )
+    )

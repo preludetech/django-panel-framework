@@ -22,7 +22,7 @@ from tests.stub_panels import (
     StubOnOpenDataTable,
     StubOnOpenTablePanel,
 )
-from tests.test_tables import _bind_table_panel
+from tests.view_helpers import bind_table_panel
 from tests.view_helpers import call_view, make_request
 
 pytestmark = pytest.mark.django_db
@@ -112,7 +112,7 @@ def test_more_children_add_no_row_to_the_first_response(
 def test_a_table_that_has_not_opted_in_holds_every_row(
     mock_site_context: Site,
 ) -> None:
-    panel = _bind_table_panel(StubCollapsedChildRowsTablePanel)
+    panel = bind_table_panel(StubCollapsedChildRowsTablePanel)
 
     region = lxml.html.fromstring(
         render_to_string(
@@ -270,4 +270,4 @@ def test_rows_on_open_needs_collapsed_child_rows(
     )
 
     with pytest.raises(ImproperlyConfigured):
-        _bind_table_panel(panel_class).get_context_data()
+        bind_table_panel(panel_class).get_context_data()

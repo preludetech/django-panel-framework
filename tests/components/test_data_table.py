@@ -49,7 +49,7 @@ from tests.stub_panels import (
     StubSortableDataTable,
     StubSortableTablePanel,
 )
-from tests.test_tables import _bind_table_panel
+from tests.view_helpers import bind_table_panel
 
 pytestmark = pytest.mark.django_db
 
@@ -99,7 +99,7 @@ class _CardDetailTablePanel(DataTablePanel):
 
 
 def _render(panel_class: type[DataTablePanel]) -> lxml.html.HtmlElement:
-    panel = _bind_table_panel(panel_class)
+    panel = bind_table_panel(panel_class)
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
     )

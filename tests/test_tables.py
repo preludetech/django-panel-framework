@@ -61,6 +61,7 @@ from tests.stub_panels import (
     StubSequenceTablePanel,
     StubSortableDataTable,
 )
+from tests.view_helpers import bind_table_panel
 from tests.view_helpers import call_view, fetch, make_request
 
 pytestmark = pytest.mark.django_db
@@ -637,7 +638,7 @@ def test_a_sort_only_table_keeps_its_sort_menu(
 ) -> None:
     """A table with no search, filters or export, only sortable columns, still
     renders the Sort menu."""
-    panel = _bind_table_panel(_SortOnlyNoSearchTablePanel)
+    panel = bind_table_panel(_SortOnlyNoSearchTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -674,30 +675,17 @@ def test_a_filters_choices_are_fetched_once_per_request(
     mock_site_context: Site,
 ) -> None:
     _CountingFilter.calls = 0
-    panel = _bind_table_panel(_CountingTablePanel)
+    panel = bind_table_panel(_CountingTablePanel)
 
     panel.get_context_data()
 
     assert _CountingFilter.calls == 1
 
 
-def _bind_table_panel(panel_class: type[DataTablePanel]) -> DataTablePanel:
-    return panel_class(
-        PanelContext(
-            request=RequestFactory().get("/p"),
-            instance=None,
-            base_url="/p",
-            name="",
-            config=SectionConfigBase,
-            page_url="/p",
-        )
-    )
-
-
 def test_a_table_without_search_fields_renders_no_search_input(
     mock_site_context: Site,
 ) -> None:
-    panel = _bind_table_panel(_NoSearchTablePanel)
+    panel = bind_table_panel(_NoSearchTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -710,7 +698,7 @@ def test_a_table_without_search_fields_renders_no_search_input(
 def test_a_table_with_search_fields_renders_a_search_input(
     mock_site_context: Site,
 ) -> None:
-    panel = _bind_table_panel(StubDataTablePanel)
+    panel = bind_table_panel(StubDataTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -848,7 +836,7 @@ def test_clear_all_keeps_search_and_sort(mock_site_context: Site) -> None:
 def test_search_input_keeps_its_id_and_name_and_has_a_label(
     mock_site_context: Site,
 ) -> None:
-    panel = _bind_table_panel(StubDataTablePanel)
+    panel = bind_table_panel(StubDataTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -864,7 +852,7 @@ def test_search_input_keeps_its_id_and_name_and_has_a_label(
 def test_a_table_with_nothing_for_a_toolbar_renders_no_toolbar_form(
     mock_site_context: Site,
 ) -> None:
-    panel = _bind_table_panel(_NoSearchTablePanel)
+    panel = bind_table_panel(_NoSearchTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -1351,7 +1339,7 @@ def test_with_no_sort_the_default_column_links_to_descending(
     mock_site_context: Site,
 ) -> None:
     make_stub(name="row-x")
-    panel = _bind_table_panel(_DefaultSortedTablePanel)
+    panel = bind_table_panel(_DefaultSortedTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -1364,7 +1352,7 @@ def test_with_no_sort_another_column_still_links_to_ascending(
     mock_site_context: Site,
 ) -> None:
     make_stub(name="row-x")
-    panel = _bind_table_panel(_DefaultSortedTablePanel)
+    panel = bind_table_panel(_DefaultSortedTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -1377,7 +1365,7 @@ def test_with_no_sort_the_default_column_reads_as_sorted(
     mock_site_context: Site,
 ) -> None:
     make_stub(name="row-x")
-    panel = _bind_table_panel(_DefaultSortedTablePanel)
+    panel = bind_table_panel(_DefaultSortedTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -1607,7 +1595,7 @@ class _EmptyStateTablePanel(DataTablePanel):
 
 
 def _render_empty_state_table() -> lxml.html.HtmlElement:
-    panel = _bind_table_panel(_EmptyStateTablePanel)
+    panel = bind_table_panel(_EmptyStateTablePanel)
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
     )
@@ -1696,7 +1684,7 @@ def test_an_empty_state_template_is_not_rendered_on_a_page_with_rows(
 def test_a_table_without_an_empty_state_template_keeps_the_fixed_text(
     mock_site_context: Site,
 ) -> None:
-    panel = _bind_table_panel(StubDataTablePanel)
+    panel = bind_table_panel(StubDataTablePanel)
 
     html = render_to_string(
         panel.region_template_name, panel.get_context_data(), request=panel.request
@@ -1766,13 +1754,13 @@ class _NamedTablePanel(StubDataTablePanel):
 
 
 def test_a_tables_noun_names_its_caption_and_region(mock_site_context: Site) -> None:
-    assert _bind_table_panel(_NamedTablePanel).get_context_data()["noun"] == "widgets"
+    assert bind_table_panel(_NamedTablePanel).get_context_data()["noun"] == "widgets"
 
 
 def test_a_table_without_a_noun_is_named_after_its_model(
     mock_site_context: Site,
 ) -> None:
-    context = _bind_table_panel(StubDataTablePanel).get_context_data()
+    context = bind_table_panel(StubDataTablePanel).get_context_data()
 
     assert (
         context["noun"]
@@ -1787,7 +1775,7 @@ def test_get_context_marks_each_row_with_the_has_row_detail_predicate(
 ) -> None:
     make_stub(name="row-a", kind="a")
     make_stub(name="row-b", kind="b")
-    panel = _bind_table_panel(StubDataTablePanel)
+    panel = bind_table_panel(StubDataTablePanel)
     query, queryset = panel.narrow(panel.request)
 
     context = StubDetailDataTable.get_context(
@@ -1815,7 +1803,7 @@ def test_get_context_has_no_row_detail_for_a_plain_table(
     mock_site_context: Site,
 ) -> None:
     make_stub(name="row-a", kind="a")
-    panel = _bind_table_panel(StubDataTablePanel)
+    panel = bind_table_panel(StubDataTablePanel)
     query, queryset = panel.narrow(panel.request)
 
     context = StubPlainDataTable.get_context(
