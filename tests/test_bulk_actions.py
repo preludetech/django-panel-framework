@@ -1899,19 +1899,36 @@ def test_overridden_skip_wording_replaces_both_tenses() -> None:
     assert Reworded().result_line(item) == "3 rows needed no change."
 
 
-def test_a_confirmation_renders_the_skip_lines_it_is_given() -> None:
+@pytest.mark.parametrize(
+    ("skip_lines", "consequences", "items", "paragraphs"),
+    [
+        (["Skipped."], ["First.", "Second."], ["Skipped.", "First.", "Second."], []),
+        ([], ["First.", "Second."], ["First.", "Second."], []),
+        (["Skipped."], [], ["Skipped."], []),
+        ([], ["Only."], [], ["Only."]),
+    ],
+)
+def test_a_confirmation_lists_its_skip_lines_and_consequences_together(
+    skip_lines: list[str],
+    consequences: list[str],
+    items: list[str],
+    paragraphs: list[str],
+) -> None:
     html = render_to_string(
         "panel_framework/partials/bulk_confirmation_message.html",
         {
             "wording": ConfirmationWording(
-                sentence="Retire 1 rows.", skip_lines=["Two rows need no change."]
+                sentence="Retire 1 rows.",
+                skip_lines=skip_lines,
+                consequences=consequences,
             )
         },
     )
 
-    assert [li.text_content() for li in lxml.html.fromstring(html).cssselect("li")] == [
-        "Two rows need no change."
-    ]
+    body = lxml.html.fragment_fromstring(html, create_parent="div")
+    assert [li.text_content() for li in body.cssselect("li")] == items
+    assert len(body.cssselect("ul")) == (1 if items else 0)
+    assert [p.text_content() for p in body.cssselect("p")] == paragraphs
 
 
 def test_bulk_actions_for_table_lists_one_tables_actions_in_registration_order(
@@ -2334,9 +2351,9 @@ def test_the_body_leaves_out_a_sentence_the_title_was_worded_from() -> None:
     (body,) = document.cssselect("[data-modal-scroll]")
     assert "Retire 2 rows" not in body.text_content()
     assert [li.text_content().strip() for li in body.cssselect("li")] == [
-        "1 is already retired and will be skipped."
+        "1 is already retired and will be skipped.",
+        "They stay retired.",
     ]
-    assert "They stay retired." in body.text_content()
 
 
 def test_the_body_shows_the_sentence_under_a_title_the_action_words_itself() -> None:
