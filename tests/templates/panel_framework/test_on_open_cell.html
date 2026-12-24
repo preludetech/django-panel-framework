@@ -1,2 +1,10 @@
-{% comment %}Only used by the rows-on-open tests: names a row of any of the three models.{% endcomment %}
+{% comment %}
+Only used by the rows-on-open tests: names a row of any of the three models.
+A group's cell also shows one line while the group is closed, with a button
+that opens it, and another while it is open.
+{% endcomment %}
 <span data-stub-row>{{ object }}</span>
+<span data-stub-closed data-group-row="{{ group_id }}" x-show="whileClosed"{% if group_open %} x-cloak{% endif %}>
+    <c-panel-button-table-cell aria_label="Open {{ object }}" data-group-row="{{ group_id }}" x-on:click="openGroup">Open</c-panel-button-table-cell>
+</span>
+<span data-stub-open data-group-row="{{ group_id }}" x-show="whileOpen"{% if not group_open %} x-cloak{% endif %}>Showing</span>

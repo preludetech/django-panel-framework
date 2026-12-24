@@ -3291,6 +3291,12 @@ document.addEventListener("alpine:init", () => {
     // that fails for any reason leaves an error row in place of the loading
     // row, and the rows are fetched again by its button or by closing and
     // opening the group.
+    //
+    // A cell can show something only while its group is closed, or only while
+    // it is open: the element names the group row in data-group-row and binds
+    // x-show to whileClosed or whileOpen, with x-cloak on the one that does
+    // not match the template's group_open. A button naming its group the same
+    // way opens it with x-on:click="openGroup".
     Alpine.data("childRows", () => ({
         collapsed: {},
         openKeys: [],
@@ -3333,8 +3339,23 @@ document.addEventListener("alpine:init", () => {
         },
         toggle(event) {
             const button = event.currentTarget;
+            this.setOpen(button, Boolean(this.collapsed[button.dataset.row]));
+        },
+        // Focus moves to the group's toggle in the same layout, since opening
+        // may hide the button that was pressed.
+        openGroup(event) {
+            const rowId = event.currentTarget.dataset.groupRow;
+            const inCards = event.currentTarget.closest(`[id="${rowId}-card"]`);
+            const toggle = this.groupToggle(rowId, inCards ? "-card" : "");
+            toggle.focus();
+            this.setOpen(toggle, true);
+        },
+        groupToggle(rowId, suffix) {
+            return this._root.querySelector(`[id="${rowId}${suffix}"] [data-row]`);
+        },
+        setOpen(button, open) {
             const rowId = button.dataset.row;
-            this.collapsed[rowId] = !this.collapsed[rowId];
+            this.collapsed[rowId] = !open;
             if (this._childrenUrl) {
                 this.noteGroup(button.dataset.groupKey, !this.collapsed[rowId]);
                 if (!this.collapsed[rowId]) this.fetchRows(button);
@@ -3384,7 +3405,7 @@ document.addEventListener("alpine:init", () => {
             const row = event.currentTarget.closest("[data-child-rows-error]");
             const rowId = row.dataset.parents.split(" ").at(-1);
             const suffix = row.matches("li") ? "-card" : "";
-            const toggle = this._root.querySelector(`[id="${rowId}${suffix}"] [data-row]`);
+            const toggle = this.groupToggle(rowId, suffix);
             toggle.focus();
             this.fetchRows(toggle);
         },
@@ -3453,6 +3474,12 @@ document.addEventListener("alpine:init", () => {
         },
         expandedAttr() {
             return this.collapsed[this.$el.dataset.row] ? "false" : "true";
+        },
+        whileClosed() {
+            return Boolean(this.collapsed[this.$el.dataset.groupRow]);
+        },
+        whileOpen() {
+            return !this.collapsed[this.$el.dataset.groupRow];
         },
         shown() {
             const parents = (this.$el.dataset.parents || "").split(" ");

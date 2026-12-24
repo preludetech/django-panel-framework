@@ -137,6 +137,11 @@ class TableQuery:
             self.param("page"): None,
         }
 
+    def all_rows_changes(self) -> dict[str, object]:
+        """The `{% querystring %}` changes that render every row of a table
+        that otherwise fetches a group's rows when it is opened."""
+        return {self.param("all"): "1"}
+
     def clear_filters_changes(self, filter_keys: list[str]) -> dict[str, object]:
         """The `{% querystring %}` changes "Clear all" applies: every filter
         removed and the page reset. Search and sort are left alone."""
@@ -768,6 +773,11 @@ class DataTable:
             "has_child_rows": cls.has_child_rows,
             "child_rows_collapsed": cls.child_rows_collapsed,
             "child_rows_on_open": cls.child_rows_on_open,
+            # Empty unless a group's rows are left out, which only scripting
+            # can then fetch.
+            "all_rows_changes": query.all_rows_changes()
+            if any(row["is_group"] and not row["is_open"] for row in rows)
+            else {},
             "compact": cls.compact,
             "align_top": cls.align_top,
             "leading_columns": leading_columns,

@@ -39,6 +39,7 @@
         has_child_rows=""
         child_rows_collapsed=""
         child_rows_on_open="False"
+        all_rows_changes=""
         compact=""
         align_top=""
         leading_columns=""
@@ -50,7 +51,10 @@
     <div tabindex="-1" data-table-anchor></div>
     {% include "panel_framework/partials/table_toolbar.html" %}{% if reorder %}
     {% include "panel_framework/partials/request_error.html" with message="The new order was not saved. Try again." %}
-    <span id="{{ region_id }}-reorder-help" class="sr-only">Press Space to pick up, the arrow keys to move, Space to drop and Escape to cancel.</span>{% endif %}
+    <span id="{{ region_id }}-reorder-help" class="sr-only">Press Space to pick up, the arrow keys to move, Space to drop and Escape to cancel.</span>{% endif %}{% if all_rows_changes %}
+    <noscript>
+        <div class="px-4 py-2 sm:px-6">{% querystring request.GET all_rows_changes as all_rows_qs %}<c-panel-button variant="link" size="small" href="{{ page_url }}{{ all_rows_qs }}">Show all rows</c-panel-button></div>
+    </noscript>{% endif %}
 
     {% if bulk_actions %}
     {% comment %}

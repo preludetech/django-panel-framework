@@ -194,6 +194,30 @@ def test_a_refresh_renders_the_rows_of_the_open_groups(
         assert set(str(toggle.get("aria-controls")).split()) <= ids
 
 
+def _show_all_queries(region: lxml.html.HtmlElement) -> list[dict[str, list[str]]]:
+    """The query of each link a browser without JavaScript is offered."""
+    return [
+        parse_qs(urlsplit(str(link.get("href"))).query)
+        for link in region.cssselect("noscript a")
+    ]
+
+
+def test_a_closed_group_offers_a_link_to_every_row(mock_site_context: Site) -> None:
+    others = {"onopen-page": "1", "onopenquery-all": "1", "colour": "red"}
+
+    region = _region(make_stub(), "onopen", others)
+
+    assert _show_all_queries(region) == [
+        {key: [value] for key, value in {**others, "onopen-all": "1"}.items()}
+    ]
+
+
+def test_a_page_with_every_row_offers_no_link(mock_site_context: Site) -> None:
+    region = _region(make_stub(), "onopen", {"onopen-all": "1"})
+
+    assert _show_all_queries(region) == []
+
+
 def test_a_refreshed_region_varies_on_the_open_groups(
     mock_site_context: Site,
 ) -> None:

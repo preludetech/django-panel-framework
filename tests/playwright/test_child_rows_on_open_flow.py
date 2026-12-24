@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Locator, Page, Route, expect
+from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from django.contrib.sites.models import Site
 from django.template.loader import render_to_string
@@ -180,6 +180,50 @@ def _an_answer_after_a_swap_adds_no_row(page: Page) -> None:
         expect(_naming(page, layout, toggle)).to_have_count(1)
 
 
+def _content_follows_each_group(table: Locator, stub: StubModel) -> None:
+    """A group's cell swaps what it shows as the group opens and closes, and
+    its own button opens the group."""
+    toggle = table.get_by_role("button", name=str(stub), exact=True)
+    row = table.locator(f"[id='{toggle.get_attribute('data-row')}']")
+    closed = row.locator("[data-stub-closed]")
+    opened = row.locator("[data-stub-open]")
+    button = row.get_by_role("button", name=f"Open {stub}", exact=True)
+    expect(closed).to_be_visible()
+    expect(opened).to_be_hidden()
+
+    button.click()
+
+    expect(toggle).to_be_focused()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(opened).to_be_visible()
+    expect(closed).to_be_hidden()
+
+    toggle.click()
+
+    expect(closed).to_be_visible()
+    expect(opened).to_be_hidden()
+
+
+def _a_browser_without_javascript_loads_every_row(
+    browser: Browser,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    stub: StubModel,
+) -> None:
+    context = browser.new_context(java_script_enabled=False, viewport=QA_VIEWPORTS[2])
+    page = context.new_page()
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}{_FRAMEWORK_PATH}/stubs/{stub.pk}/__tabs/onopen")
+    table = page.locator(f"{_REGION} table")
+    grandchild = table.get_by_text("beta-inner-one", exact=True)
+    expect(grandchild).to_have_count(0)
+
+    page.locator(f"{_REGION} a[href*='onopen-all=1']").click()
+
+    expect(grandchild).to_be_visible()
+    expect(page.locator(f"{_REGION} a[href*='onopen-all=1']")).to_have_count(0)
+    context.close()
+
+
 def _swap_stored_region(page: Page, swap: Callable[[], object]) -> None:
     replaced = page.locator(_STORED_REGION).element_handle()
     swap()
@@ -205,9 +249,11 @@ def _open_groups_are_kept_over_a_swap(
     outer = table.get_by_role("button", name=str(stub), exact=True)
     inner = table.get_by_role("button", name=str(child), exact=True)
     leaf = table.get_by_text(str(grandchild), exact=True)
+    _content_follows_each_group(table, stub)
     outer.click()
     inner.click()
     expect(leaf).to_be_visible()
+    # The group's own button and its chevron share one fetch.
     assert len(requests) == 2
 
     def sort() -> None:
@@ -228,6 +274,11 @@ def _open_groups_are_kept_over_a_swap(
     outer.click()
     _swap_stored_region(page, sort)
     expect(leaf).to_have_count(0)
+    # With JavaScript on, a swapped-in region with a closed group does not show
+    # the link that is there for a browser without it.
+    show_all = page.locator(f"{_STORED_REGION} a[href*='onopenquery-all=1']")
+    expect(show_all).to_have_count(1)
+    expect(show_all).to_be_hidden()
     outer.click()
     expect(leaf).to_be_visible()
     expect(inner).to_have_attribute("aria-expanded", "true")
@@ -248,6 +299,7 @@ def test_a_group_is_fetched_when_it_is_opened_flow(
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
     mock_site_context: None,
+    browser: Browser,
 ) -> None:
     stub = make_stub()
     sign_in_as_staff(page, live_server)
@@ -339,6 +391,7 @@ def test_a_group_is_fetched_when_it_is_opened_flow(
     _a_group_closed_while_it_loads_stays_closed(page)
     _an_answer_after_a_swap_adds_no_row(page)
     _open_groups_are_kept_over_a_swap(page, live_server.url, stub)
+    _a_browser_without_javascript_loads_every_row(browser, live_server, stub)
 
 
 def test_only_the_groups_opened_last_stay_open_past_the_header_limit_flow(
