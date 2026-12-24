@@ -37,6 +37,7 @@ from panel_framework.actions import (
 )
 from panel_framework.bulk_actions import BulkAction
 from panel_framework.context import PanelContext
+from panel_framework.editable_list import EditableListSummary
 from panel_framework.field_display import (
     display_for_field,
     display_for_value,
@@ -1157,14 +1158,6 @@ class InstanceDetailsPanel(Panel):
         context = super().get_context_data()
         context["rows"] = self.get_rows()
         return context
-
-
-@dataclass(frozen=True)
-class EditableListSummary:
-    """How one entry reads in the list: its name and an optional line under it."""
-
-    title: str
-    detail: str = ""
 
 
 def editable_list_cap_line(max_entries: int | None) -> str:

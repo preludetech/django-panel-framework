@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING, Literal, Protocol, cast
+from typing import Literal, Protocol, cast
 from urllib.parse import urlsplit
 
 from django import forms
@@ -28,6 +28,7 @@ from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 
 from panel_framework.context import PanelContext
+from panel_framework.editable_list import EditableList
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
 from panel_framework.return_url import validated_return_url
@@ -37,9 +38,6 @@ from panel_framework.widgets import (
     PanelClearableFileInput,
     SearchChoiceInput,
 )
-
-if TYPE_CHECKING:
-    from panel_framework.panels import EditableListPanel
 
 __all__ = [
     "ADD_ANOTHER_BUTTON",
@@ -1294,7 +1292,7 @@ class _EditableListAction(PanelAction):
     derive_capability: bool = True
     capability_verb: str = ""
 
-    def __init__(self, panel: EditableListPanel) -> None:
+    def __init__(self, panel: EditableList) -> None:
         self.panel = panel
         self.success_events = panel.refresh_events
 
@@ -1313,7 +1311,7 @@ class EditableListAddAction(_EditableListAction, FormPanelAction):
     renders_in_header = True
     submit_buttons = [{"label": "Add", "variant": "primary", "loading_text": "Adding…"}]
 
-    def __init__(self, panel: EditableListPanel) -> None:
+    def __init__(self, panel: EditableList) -> None:
         super().__init__(panel)
         self.form_class = panel.get_form_class()
         self.label = self.form_title = f"Add {panel.get_noun()}"
@@ -1402,7 +1400,7 @@ class EditableListEditAction(_EditableListEntryAction, FormPanelAction):
     action_name = "edit_entry"
     capability_verb = "change"
 
-    def __init__(self, panel: EditableListPanel) -> None:
+    def __init__(self, panel: EditableList) -> None:
         super().__init__(panel)
         self.form_class = panel.get_form_class()
         self.form_title = f"Edit {panel.get_noun()}"

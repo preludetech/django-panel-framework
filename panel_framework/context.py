@@ -4,19 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from django.db.models import Model
 from django.http import HttpRequest
 
+from panel_framework.sections import SectionConfigBase
+
 __all__ = [
     "PanelContext",
 ]
-
-if TYPE_CHECKING:
-    # Under TYPE_CHECKING only: views.py imports context.py, so a runtime
-    # import the other way round would cycle.
-    from panel_framework.views import SectionConfigBase
 
 
 @dataclass(frozen=True, kw_only=True)
