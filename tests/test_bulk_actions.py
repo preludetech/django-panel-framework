@@ -37,12 +37,11 @@ from panel_framework.bulk_actions import (
     BulkResultEntry,
     ConfirmationWording,
     PermittedBulkAction,
-    Selection,
     bulk_actions_for_table,
     register_bulk_action,
-    resolve_selection,
 )
 from panel_framework.bulk_runs import run_bulk_action
+from panel_framework.bulk_selection import Selection, resolve_selection
 from panel_framework.context import PanelContext
 from panel_framework.models import BulkActionRun, RunStatus
 from panel_framework.views import (

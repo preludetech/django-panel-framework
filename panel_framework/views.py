@@ -56,15 +56,17 @@ from panel_framework.bulk_actions import (
     BulkResult,
     ConfirmationWording,
     RecordedBulkAction,
-    Selection,
-    parse_selection,
-    resolve_selection,
 )
 from panel_framework.bulk_runs import (
     action_for,
     run_label,
     run_summary,
     stopped_after,
+)
+from panel_framework.bulk_selection import (
+    Selection,
+    parse_selection,
+    resolve_selection,
 )
 from panel_framework.context import PanelContext
 from panel_framework.csv_safety import UTF8_BOM, EchoWriter
