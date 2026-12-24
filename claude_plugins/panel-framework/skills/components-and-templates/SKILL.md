@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, making a list draggable, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), callouts by place (which callout a message takes, and its tone, title, action and length), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, adding or rewording a callout, warning, error or notice, making a list draggable, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -15,7 +15,7 @@ directory, which is always current.
 - `panel_framework/templates/cotton/`: the cotton components. `data-table`, `data-table-card`,
   `data-table-actions` and `data-table-cells/` draw tables; `modal-header`, `modal-body`,
   `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs; the `panel-*` set draws
-  everything else (page, header, toolbar, card, file card, file preview, entry disclosure, lazy region, list, callout,
+  everything else (page, header, toolbar, card, file card, file preview, entry disclosure, lazy region, list, the four callouts,
   button, chip, badge, date, pagination, dropdown menu, skeleton, stat tiles, definition lists).
 - `panel_framework/templates/panel_framework/`: `partials/` (the page chrome: toolbar, footer,
   selection bar, empty state, modal host, quick view host, discard prompt, error summary,
@@ -79,7 +79,7 @@ is drawn from it too.
 
 Framework templates draw their buttons, chips, callouts, dates, pagination and dropdown menus with
 the package's primitives: `panel-button`, `panel-button-group`, `panel-chip`, `panel-callout`,
-`panel-back-link`, `panel-date`, `panel-datetime`, `panel-time-since`, `panel-pagination`, `panel-dropdown-menu`,
+`panel-callout-text`, `panel-callout-form`, `panel-callout-page`, `panel-back-link`, `panel-date`, `panel-datetime`, `panel-time-since`, `panel-pagination`, `panel-dropdown-menu`,
 `panel-dropdown-menu-separator`, `panel-icon` and `panel-page`. The framework's own styles
 (`.panel-surface`, `.panel-canvas`, `.panel-heading`, `.panel-btn`, the modal host, the selection
 bar and the compact table) live in the package's compiled stylesheet, not in a host's component
@@ -124,6 +124,38 @@ component for its job:
 An anchor whose class list names neither `no-underline` nor `btn` has been forgotten.
 `panel_framework.testing.template_rules.anchors_without_classes` and `hand_styled_control_links`
 enforce this; the Alpine and button rules are in `panel-framework:actions-and-bulk-actions`.
+
+## Callouts by place
+
+The place a message sits in picks its callout:
+
+| | Text | Form | Panel or card body | Page |
+| --- | --- | --- | --- | --- |
+| Component | `panel-callout-text` | `panel-callout-form` | `panel-callout` | `panel-callout-page` |
+| Place | table cell or row, row detail, list row, definition row, under a field, card footer, beside a button | top of a form or dialog body, above the fields | inside a panel, card, quick view or sheet; above a table's rows | on the canvas, under the title and tabs |
+| Look | toned text; a 16px icon level with the first line, which `icon="false"` drops where the row already shows one; no icon under a field | toned text, no icon, no box | same as form | white card with a toned edge, no icon |
+| Title | never | none by default | optional; toned, with the text below it in the normal colour | same as panel or card body |
+| Tones | error, warning, info; success only in a card footer or beside a button | all | all | all |
+| Action | a link inside the sentence | none: the footer holds the buttons | one small button under the text | one small button, at the right from `md`, under the text below it |
+| Length | one short sentence, two at most | one or two sentences | one or two sentences | one or two sentences |
+
+For every kind:
+
+- `error` means something failed or is broken, `warning` that something needs attention, `info` is
+  neutral, and `success` is the result of what the user just did.
+- The words say what is wrong or done, because colour alone never carries it. An icon, where there
+  is one, is the tone's.
+- Bold lead text is the `title`, never a `<strong>` in the slot.
+- Several items are a lead line and a list. The text kind takes no list. A merged shell notice is a
+  heading with its items as a list under it (`panel-framework:host-contract`).
+- One message per region, and the most severe wins. A region is one form or dialog body, one panel
+  or card body, one row or one field. Under the page title, each problem is its own region.
+- The place owns the spacing: pass no `class`, `style` or margin, and wrap a callout that needs
+  space around it.
+- Instructions and steps are body text, not a callout.
+
+`panel_framework/CUSTOMISING.md`, "Callouts by place", has what a host's override of each kind
+keeps.
 
 ## Padding, gaps and phones
 
