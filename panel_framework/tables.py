@@ -4,7 +4,7 @@ import itertools
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import Page, Paginator
@@ -16,6 +16,7 @@ from panel_framework.config import config
 from panel_framework.csv_safety import escape_csv_formula
 from panel_framework.filters import TableFilter
 from panel_framework.row_keys import row_key_of
+from panel_framework.status_badge import StatusBadge
 from panel_framework.templatetags.data_table_tags import getattr_str
 
 __all__ = [
@@ -28,9 +29,6 @@ __all__ = [
     "TableQuery",
     "list_page_links",
 ]
-
-if TYPE_CHECKING:
-    from panel_framework.views import StatusBadge
 
 #: A filter with more options than this opens with a search field that narrows
 #: them by label.

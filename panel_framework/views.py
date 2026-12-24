@@ -94,6 +94,7 @@ from panel_framework.scoping import (
     scope_url,
 )
 from panel_framework.sites import resolve_site
+from panel_framework.status_badge import StatusBadge
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
 
@@ -119,14 +120,6 @@ __all__ = [
     "scope_root_view",
     "sections_by_url_name",
 ]
-
-
-@dataclass(frozen=True)
-class StatusBadge:
-    """A status chip: a `panel-status-badge` tone and its label."""
-
-    tone: str
-    label: str
 
 
 @dataclass(frozen=True)

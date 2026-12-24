@@ -39,6 +39,29 @@ packages = ["panel_framework"]
 [tool.hatch.build.targets.sdist]
 include = ["panel_framework", "docs", "LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml"]
 
+[tool.layers]
+root = "panel_framework"
+order = [
+    [
+        "app_settings", "csv_safety", "editable_list", "errors", "events",
+        "field_display", "filters", "initials", "management", "quick_view",
+        "return_url", "row_keys", "sections", "status_badge",
+        "templatetags.data_table_tags", "time_since", "widgets",
+    ],
+    ["config", "context", "forms", "scoping", "templatetags.return_url_tags"],
+    ["actions", "context_processors", "shell_notices", "sites", "tables"],
+    ["models", "testing"],
+    ["bulk_action_base", "run_records"],
+    "bulk_runs",
+    ["housekeeping", "tasks"],
+    "bulk_actions",
+    "panels",
+    ["bulk_selection", "lazy_panels", "templatetags.panel_tags"],
+    "views",
+    ["checks", "reference"],
+    ["apps", "urls"],
+]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 DJANGO_SETTINGS_MODULE = "tests.standalone_settings"
