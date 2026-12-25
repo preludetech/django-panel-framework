@@ -19,6 +19,7 @@ the form posts plainly, which is why it carries a method, an action and a CSRF
 token. An htmx render has no return URL, so those links and the field are
 absent. A server-opened dialog takes focus itself, since no script does: the
 refusal or the reason's error summary when there is one, otherwise Cancel.
+A blocked delete has nothing to cancel, so there that button reads Close.
 Blocks: title, hidden_fields, message, body, reason and confirm_button.
 {% endcomment %}
 {% load return_url_tags %}{% panel_return_url as return_url %}
@@ -54,7 +55,7 @@ Blocks: title, hidden_fields, message, body, reason and confirm_button.
         {% block reason %}{% if reason_form %}{% include "panel_framework/partials/reason_field.html" with hide_non_field_errors=True %}{% endif %}{% endblock reason %}
     </c-modal-body>
 
-    <c-modal-footer focus_cancel="{% if not return_url or not refusal and not reason_form.errors or blocked_reason and not refusal %}true{% endif %}" cancel_href="{{ return_url }}">
+    <c-modal-footer cancel="{% if blocked_reason %}Close{% else %}Cancel{% endif %}" focus_cancel="{% if not return_url or not refusal and not reason_form.errors or blocked_reason and not refusal %}true{% endif %}" cancel_href="{{ return_url }}">
         {% block confirm_button %}
             <c-panel-button type="submit"
                       variant="{{ confirm_variant }}"

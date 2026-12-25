@@ -1647,6 +1647,42 @@ def test_a_refused_delete_renders_the_reason_as_the_error_summary(
     assert "1 stub protected child" in summary.text_content()
 
 
+def _leave_button_label(html: str) -> str:
+    """The label of the footer's left button, which leaves without changing."""
+    (button,) = lxml.html.fromstring(html).cssselect(
+        "footer[data-modal-footer] > div:first-child button"
+    )
+    return button.text_content().strip()
+
+
+@pytest.mark.django_db
+def test_a_blocked_delete_offers_only_close(mock_site_context: Site) -> None:
+    """A blocked delete used to offer "Cancel", with nothing to cancel."""
+    item = make_stub(name="close-label")
+    make_stub_protected_child(parent=item)
+    action = DeleteAction(success_url="/items")
+    get = RequestFactory().get("/")
+    post = RequestFactory().post("/")
+    get.user = post.user = make_staff_user()
+
+    opened = _render(action, _ctx(get, item))
+    refused = action.handle_submit(_ctx(post, item)).content.decode()
+
+    assert _leave_button_label(opened) == "Close"
+    assert _leave_button_label(refused) == "Close"
+
+
+@pytest.mark.django_db
+def test_a_delete_that_can_run_offers_cancel(mock_site_context: Site) -> None:
+    item = make_stub(name="cancel-label")
+    request = RequestFactory().get("/")
+    request.user = make_staff_user()
+
+    html = _render(DeleteAction(success_url="/items"), _ctx(request, item))
+
+    assert _leave_button_label(html) == "Cancel"
+
+
 @pytest.mark.django_db
 def test_delete_action_deletes_on_post(mock_site_context: Site) -> None:
     item = make_stub(name="post-delete")
