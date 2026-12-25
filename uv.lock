@@ -57,7 +57,7 @@ wheels = [
 
 [[package]]
 name = "django-panel-framework"
-version = "0.42.0"
+version = "0.42.1"
 source = { editable = "." }
 dependencies = [
     { name = "django" },

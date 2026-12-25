@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.42.1] - 2026-12-25
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- When an action is refused on submit and answers with a message dialog, keyboard focus goes to its Close button. It used to land on the dialog's heading.
+
 ## [0.42.0] - 2026-12-25
 
 ```yaml
