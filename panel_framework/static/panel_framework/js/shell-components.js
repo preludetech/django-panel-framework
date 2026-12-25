@@ -79,6 +79,82 @@ function stopPollOnSessionEnd(root, { isOwn, requestedPath, onEnded }) {
     };
 }
 
+// Feedback for a navigation: an htmx GET the user starts that replaces a
+// loading area. It is recognised by its target and by who started it, so a
+// link a host writes itself gets the same treatment with no extra markup.
+
+// The elements a navigation replaces: the page, or a tab, table or entry
+// stream region.
+const LOADING_AREAS = "#main-content, [data-tab-set], [data-table-region], [data-entry-stream]";
+
+// With less end padding than this, a control has no room for its spinner
+// inside it.
+const CONTROL_SPINNER_ROOM_PX = 10;
+
+// A copy of one piece of the feedback markup
+// (partials/navigation_feedback.html), or null when the page's shell does not
+// carry it.
+function navigationPiece(name) {
+    const template = document.querySelector(`template[data-navigation-template="${name}"]`);
+    return template ? template.content.firstElementChild.cloneNode(true) : null;
+}
+
+// The link or button the user activated; null for a text field.
+function pendingControl(triggeringEvent) {
+    return (
+        triggeringEvent.submitter || triggeringEvent.target.closest?.("a, button") || null
+    );
+}
+
+// The pending state has its own attribute rather than htmx's request class:
+// a menu count polls from inside its sidebar link, which would mark the link
+// on every poll.
+function markPending(control) {
+    const padding = parseFloat(getComputedStyle(control).paddingInlineEnd);
+    control.setAttribute(
+        "data-navigation-pending",
+        padding >= CONTROL_SPINNER_ROOM_PX ? "inside" : "outside",
+    );
+    const spinner = navigationPiece("control-spinner");
+    if (spinner) control.append(spinner);
+}
+
+function clearPending(control) {
+    control.removeAttribute("data-navigation-pending");
+    control.querySelector(":scope > [data-navigation-control-spinner]")?.remove();
+}
+
+function startNavigation(navigation, detail) {
+    if (navigation.control) markPending(navigation.control);
+    // The request's own event, not an htmx one: htmx fires its ending events
+    // on the element that sent the request, and they never reach the document
+    // once that element has left the page. loadend follows success, an error
+    // status, a dropped connection, a timeout and an abort.
+    detail.xhr.addEventListener("loadend", () => endNavigation(navigation));
+}
+
+function endNavigation(navigation) {
+    if (navigation.control) clearPending(navigation.control);
+}
+
+// htmx:confirm is the one event that carries what started the request. The
+// `etc` object it hands over is the one htmx:beforeSend gets.
+document.addEventListener("htmx:confirm", (event) => {
+    const { verb, target, elt, triggeringEvent, etc } = event.detail;
+    if (verb !== "get" || !target?.matches(LOADING_AREAS)) return;
+    // "Load older" adds to a list and has its own loading label. Polls, event
+    // refreshes and lazy loads start from no event or a synthetic one.
+    if (elt.hasAttribute("data-entry-stream-older") || !triggeringEvent?.isTrusted) return;
+    etc.panelNavigation = { control: pendingControl(triggeringEvent) };
+});
+
+// Nothing shows before the request is really sent, so a click cancelled at
+// htmx:beforeRequest shows nothing.
+document.addEventListener("htmx:beforeSend", (event) => {
+    const navigation = event.detail.etc?.panelNavigation;
+    if (navigation) startNavigation(navigation, event.detail);
+});
+
 document.addEventListener("alpine:init", () => {
     // Unified side panel (shell/navigation.html).
     //

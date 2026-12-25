@@ -69,6 +69,36 @@
 }
 
 @layer components {
+    /* A link or button whose navigation is in flight shows a spinner, out of
+     * the flow so that nothing moves: inside its end padding when that has
+     * room, else just past its end edge. :where() gives way to a control that
+     * is already positioned. */
+    :where([data-navigation-pending]) {
+        position: relative;
+    }
+
+    [data-navigation-control-spinner] {
+        position: absolute;
+        top: calc(50% - 0.375rem);
+        width: 0.75rem;
+        height: 0.75rem;
+        pointer-events: none;
+    }
+
+    [data-navigation-control-spinner] > * {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    [data-navigation-pending="inside"] > [data-navigation-control-spinner] {
+        inset-inline-end: 0;
+    }
+
+    [data-navigation-pending="outside"] > [data-navigation-control-spinner] {
+        inset-inline-start: 100%;
+    }
+
     /* Panel-framework surfaces: the canvas an interface page sits on, and
      * the raised surface its cards, table card, page header band, quick
      * panel and modal are drawn in. Default is a grey canvas under white

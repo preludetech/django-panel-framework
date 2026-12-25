@@ -1712,6 +1712,13 @@ class StubEditorMainOnlyLayout(EditorLayout):
     children = {"main": StubMainPanel}
 
 
+class StubHostLinkPanel(Panel):
+    """A leaf holding a link a host wrote itself, with htmx attributes only."""
+
+    title = "Host link"
+    template_name = "panel_framework/test_host_link.html"
+
+
 class StubTabSet(TabSet):
     title = "Stub sections"
     children = {
@@ -1951,6 +1958,15 @@ class StubNotesConfig(RecordingCapabilityConfig, ListViewConfig):
         return [StubNotesAction()]
 
 
+class StubHostLinkConfig(RecordingCapabilityConfig, BaseViewConfig):
+    """A page with a host-written link, reached by URL only."""
+
+    url_name = "host-link"
+    menu_label = "Host link"
+    in_menu = False
+    panel = StubHostLinkPanel
+
+
 STUB_CONFIG = [
     NavGroup(
         "Stubs",
@@ -1960,6 +1976,7 @@ STUB_CONFIG = [
             StubRenameConfig,
             StubNotesConfig,
             StubTitleActionConfig,
+            StubHostLinkConfig,
         ],
     )
 ]

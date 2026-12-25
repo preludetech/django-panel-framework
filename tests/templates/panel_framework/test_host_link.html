@@ -1,0 +1,17 @@
+{% extends "panel_framework/panels/panel.html" %}
+
+{% comment %}
+This is only used in the tests: a navigation link written the way a host
+writes its own, with htmx attributes and no class or spinner markup.
+{% endcomment %}
+
+{% block panel_body %}
+    <p>
+        <a href="{% url 'panel_framework_test:framework' 'stubs' %}"
+           hx-get="{% url 'panel_framework_test:framework' 'stubs' %}"
+           hx-target="#main-content"
+           hx-push-url="true"
+           hx-swap="outerHTML">Host link</a>
+        <span data-host-neighbour>Beside the link</span>
+    </p>
+{% endblock panel_body %}

@@ -1,0 +1,8 @@
+{% comment %}
+What a navigation in flight shows, as templates shell-components.js copies into
+the page. A shell without them still navigates, and shows nothing for the piece
+it lacks. The spinner has no accessible name, so the control it is copied into
+is still read by its own label. The template holds no whitespace, so none is
+added to the control's text.
+{% endcomment %}
+<template data-navigation-template="control-spinner"><span data-navigation-control-spinner><c-panel-icon name="loading" class="animate-spin motion-reduce:animate-none" /></span></template>
