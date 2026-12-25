@@ -29,6 +29,7 @@ from django.utils.safestring import SafeString
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
     FormPanelAction,
+    PanelAction,
     ReorderRowAction,
     count_phrase,
     field_error_count,
@@ -535,6 +536,32 @@ def _after_fields_context(request: HttpRequest) -> PanelContext:
     )
 
 
+class _ExampleCreateAction(PanelAction):
+    """The empty table example's create button. It leads back to the page."""
+
+    label = "Add item"
+    action_name = "add_item"
+    renders_in_header = True
+    creates_record = True
+
+    def get_action_url(self, ctx: PanelContext) -> str:
+        return ctx.base_url
+
+
+def _render_empty_table(request: HttpRequest) -> SafeString:
+    """A table's "nothing yet" state with its create button. The example
+    tables have no panel, so a stand-in holds what the template reads from
+    one."""
+    panel = {
+        "create_action": _ExampleCreateAction(),
+        "ctx": _after_fields_context(request),
+    }
+    return render_to_string(
+        "panel_framework/partials/table_empty.html",
+        {"panel": panel, "empty_message": "No items yet."},
+    )
+
+
 def _render_after_fields_dialog(request: HttpRequest) -> SafeString:
     """The dialog a `FormPanelAction` with an after-fields region opens,
     drawn by the action itself and live: changing Topic asks this page for the
@@ -774,6 +801,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "after_fields_dialog": _render_after_fields_dialog(request),
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,
+        "empty_table": _render_empty_table(request),
         "time_since_example": timezone.now() - datetime.timedelta(hours=3),
     }
 

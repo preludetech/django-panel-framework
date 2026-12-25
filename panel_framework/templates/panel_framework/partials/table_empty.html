@@ -3,10 +3,12 @@ The empty cell of a data table. A search or filter in play means nothing
 matched, so the way back is offered, named for what the table declares: "Clear
 filters" when it has filters, "Clear search" when search is all it has. A page emptied by the filters' own
 defaults offers every choice instead, since clearing would return to those
-defaults. Otherwise there is nothing yet, and only the message shows: the page
-header already holds the add action. A table's end note, when it has one,
-shows under whichever message renders.
+defaults. Otherwise there is nothing yet, and the panel's one create action, when
+it has one, is offered under the message. That trigger takes no id: a table draws
+this state twice, in its row and in its card list. A table's end note, when it
+has one, shows under whichever message renders.
 {% endcomment %}
+{% load panel_tags %}
 {% if any_filter_set or query.search %}
     {% querystring request.GET clear_changes clear_search_changes as qs %}
     <c-panel-empty-state message="{{ empty_no_results }}">
@@ -18,6 +20,8 @@ shows under whichever message renders.
         <c-panel-button variant="link" size="small" data-testid="table-reset" href="{{ page_url }}{{ qs }}" hx-get="{{ base_url }}{{ qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML">Show all {{ noun }}</c-panel-button>
     </c-panel-empty-state>
 {% else %}
-    <c-panel-empty-state message="{{ empty_message }}" />
+    <c-panel-empty-state message="{{ empty_message }}">
+        {% if panel.create_action %}{% render_action panel.create_action panel.ctx variant="secondary" %}{% endif %}
+    </c-panel-empty-state>
 {% endif %}
 {% if end_note %}<p class="pb-6 text-sm text-muted" data-testid="table-end-note">{{ end_note }}</p>{% endif %}

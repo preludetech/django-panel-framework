@@ -17,6 +17,7 @@ import lxml.html
 import pytest
 
 from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
@@ -74,7 +75,14 @@ def _render_examples() -> str:
     )
 
 
-def test_examples_partial_renders_with_no_queries(django_assert_num_queries) -> None:
+def test_examples_partial_renders_with_no_queries(
+    django_assert_num_queries, mock_site_context: Site
+) -> None:
+    # A rendered trigger runs the project's context processors, and the test
+    # project's one looks the site up. Every page pays that whatever it shows,
+    # so it is done before the count.
+    Site.objects.get_current(RequestFactory().get("/"))
+
     with django_assert_num_queries(0):
         _render_examples()
 
@@ -488,3 +496,9 @@ def test_reference_entry_stream_example_shows_each_kind_of_entry() -> None:
     assert len(example.cssselect("[data-entry-toggle]")) == 1
     # The page has no panel to answer the request.
     assert example.cssselect("[data-entry-stream-older]") == []
+
+
+def test_the_empty_table_example_shows_its_create_button() -> None:
+    root = lxml.html.fromstring(_render_examples())
+
+    assert len(root.xpath("//*[@id='empty-state-table']//button")) == 1

@@ -357,7 +357,7 @@ somewhere on the page to land.
             <p class="text-sm text-muted">Use above a table: the search form, then each filter as a popover. The "Clear all" link and the actions sit at the end of the row.</p>
             <c-panel-toolbar>
                 <c-slot name="search">
-                    <form method="get" class="md:w-auto md:min-w-40 md:max-w-72 md:flex-1">
+                    <form method="get" class="md:w-auto md:min-w-40 md:max-w-88 md:flex-1">
                         <c-panel-search-field name="q" label="Search learners" label_hidden="true" placeholder="Search by name" />
                     </form>
                 </c-slot>
@@ -376,7 +376,7 @@ somewhere on the page to land.
             <p class="text-sm text-muted">Use once a filter is applied: the toggle's summary names the applied value and carries a remove link. Below md the applied chips move to the mobile row.</p>
             <c-panel-toolbar>
                 <c-slot name="search">
-                    <form method="get" class="md:w-auto md:min-w-40 md:max-w-72 md:flex-1">
+                    <form method="get" class="md:w-auto md:min-w-40 md:max-w-88 md:flex-1">
                         <c-panel-search-field name="q-applied" label="Search learners" label_hidden="true" placeholder="Search by name" />
                     </form>
                 </c-slot>
@@ -446,6 +446,11 @@ somewhere on the page to land.
         <div id="empty-state-compact">
             <p class="text-sm text-muted">Use for a section inside a panel: a muted line, no icon.</p>
             <c-panel-empty-state size="compact" message="No reports yet." />
+        </div>
+
+        <div id="empty-state-table">
+            <p class="text-sm text-muted">What a table with nothing yet shows. Set <code>creates_record</code> on an action and the table offers it here, when it is the only one the viewer may use.</p>
+            {{ empty_table }}
         </div>
     </section>
 

@@ -2638,3 +2638,118 @@ class StubStreamConfig(RecordingCapabilityConfig, BaseViewConfig):
 
 
 STREAM_CONFIG = [NavGroup("Stream", [StubStreamConfig])]
+
+
+class StubAddAction(FormPanelAction):
+    """An action that adds a row to the table it sits with."""
+
+    label = "Add item"
+    action_name = "add_item"
+    form_class = _StubRenameForm
+    form_title = "Add item"
+    creates_record = True
+    renders_in_header = True
+
+
+class StubImportAction(StubAddAction):
+    label = "Import items"
+    action_name = "import_items"
+
+
+class StubForbiddenAddAction(StubAddAction):
+    action_name = "forbidden_add"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return False
+
+
+class StubRowAddAction(StubAddAction):
+    action_name = "copy_item"
+    renders_in_footer = False
+    row_param = "item"
+
+
+class StubCreatingTablePanel(DataTablePanel):
+    title = "Creating"
+    data_table = StubDataTable
+    table_key = "creating"
+    actions: list[PanelAction] = [StubAddAction()]
+
+    def get_actions(self) -> list[PanelAction]:
+        return self.actions
+
+
+class StubDefaultedDataTable(StubDataTable):
+    """A table whose filter default can hide every row."""
+
+    @staticmethod
+    def get_filters() -> list[TableFilter]:
+        return [
+            ChoiceFilter(
+                "kind",
+                "Kind",
+                lookup="kind",
+                choices=[("a", "Alpha"), ("b", "Beta")],
+                default=("b",),
+            )
+        ]
+
+
+class StubDefaultedTablePanel(StubCreatingTablePanel):
+    data_table = StubDefaultedDataTable
+
+
+class StubCreatingStreamPanel(StubStreamPanel):
+    rows: list[StubStreamRow] = []
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubAddAction()]
+
+
+class StubCreatingTableConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "creating-table"
+    menu_label = "Creating table"
+    panel = StubCreatingTablePanel
+
+
+class StubDefaultedTableConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "defaulted-table"
+    menu_label = "Defaulted table"
+    panel = StubDefaultedTablePanel
+
+
+class StubCreatingStreamConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "creating-stream"
+    menu_label = "Creating stream"
+    panel = StubCreatingStreamPanel
+
+
+class StubCreatingTabsConfig(RecordingCapabilityConfig, ListViewConfig):
+    url_name = "creating-tabs"
+    menu_label = "Creating tabs"
+    model = None
+
+    @classmethod
+    def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
+        return [
+            ListTab(
+                name="all",
+                label="All items",
+                list_view=StubDataTable,
+                table_key="creating_all",
+                actions=lambda request: [StubAddAction()],
+            )
+        ]
+
+
+CREATING_CONFIG = [
+    NavGroup(
+        "Creating",
+        [
+            StubCreatingTableConfig,
+            StubDefaultedTableConfig,
+            StubCreatingStreamConfig,
+            StubCreatingTabsConfig,
+        ],
+    )
+]

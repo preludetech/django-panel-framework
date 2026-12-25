@@ -222,6 +222,10 @@ class PanelAction:
     #: footer. Read only while `renders_in_footer` is True; a page header
     #: still renders it like any other panel-level action.
     renders_in_header: bool = False
+    #: True for an action that adds a record to the table it sits with. While
+    #: that table has nothing yet, its empty state offers the action too, when
+    #: it is the only one and `renders_in_footer` is True.
+    creates_record: bool = False
     #: The request parameter naming the row a row-scoped action acts on.
     row_param: str | None = None
     #: The one model this row action acts on, for a list over several models.
@@ -933,6 +937,7 @@ class CreateInstanceAction(FormPanelAction):
 
     variant: str = "primary"
     renders_in_header = True
+    creates_record = True
     submit_buttons: list[dict[str, str]] = [
         ADD_ANOTHER_BUTTON,
         {"label": "Add", "variant": "primary", "loading_text": "Adding…"},

@@ -603,6 +603,18 @@ class DataTablePanel(Panel):
         if overrides_sequence and hasattr(cls, "data_table"):
             _check_sequence_table(cls.data_table)
 
+    @cached_property
+    def create_action(self) -> PanelAction | None:
+        """The one action that adds a row to this table, for the empty state to
+        offer. None when there are several, since the table cannot tell which
+        one the reader wants."""
+        creating = [
+            action
+            for action in self.available_actions
+            if action.creates_record and action.renders_in_footer
+        ]
+        return creating[0] if len(creating) == 1 else None
+
     def get_queryset(self, request: HttpRequest) -> QuerySet:
         """The rows this panel may show.
 
