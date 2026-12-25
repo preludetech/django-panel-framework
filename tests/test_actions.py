@@ -1404,6 +1404,7 @@ def test_a_refusal_from_before_delete_is_answered_and_keeps_the_row(
 
     assert response.status_code == 422
     assert "Not today." in response.content.decode()
+    assert not lxml.html.fromstring(response.content.decode()).cssselect("ul")
     assert StubModel.objects.filter(pk=item.pk).exists()
 
 
@@ -1533,6 +1534,99 @@ def test_delete_action_handle_submit_refuses_a_restricted_instance(
     (summary,) = document.cssselect("[data-error-summary]")
     assert "1 stub restricted child" in summary.text_content()
     assert StubModel.objects.filter(pk=item.pk).exists()
+
+
+def _protect(item: StubModel) -> None:
+    make_stub_protected_child(parent=item)
+    make_stub_protected_child(parent=item)
+    make_stub_entry_protected_child(make_stub_entry(item, "kept"))
+
+
+def _restrict(item: StubModel) -> None:
+    make_stub_restricted_child(parent=item)
+    make_stub_restricted_child(parent=item)
+    make_stub_entry_restricted_child(make_stub_entry(item, "kept"))
+
+
+_BLOCKING_RELATIONS = [
+    pytest.param(
+        _protect,
+        ["1 stub entry protected child", "2 stub protected children"],
+        id="protected",
+    ),
+    pytest.param(
+        _restrict,
+        ["1 stub entry restricted child", "2 stub restricted children"],
+        id="restricted",
+    ),
+]
+
+
+def _listed_blockers(html: str) -> list[str]:
+    """The list items of the dialog's one form callout."""
+    document = lxml.html.fromstring(html)
+    (callout,) = _visible_form_callouts(document)
+    return [item.text_content().strip() for item in callout.cssselect("ul > li")]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("block", "blockers"), _BLOCKING_RELATIONS)
+def test_a_blocked_delete_lists_each_blocking_type_when_it_opens(
+    mock_site_context: Site,
+    block: Callable[[StubModel], None],
+    blockers: list[str],
+) -> None:
+    item = make_stub(name="blockers-on-open")
+    block(item)
+    request = RequestFactory().get("/")
+    request.user = make_staff_user()
+
+    html = _render(DeleteAction(success_url="/items"), _ctx(request, item))
+
+    assert _listed_blockers(html) == blockers
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("block", "blockers"), _BLOCKING_RELATIONS)
+def test_a_refused_submit_lists_each_blocking_type(
+    mock_site_context: Site,
+    block: Callable[[StubModel], None],
+    blockers: list[str],
+) -> None:
+    item = make_stub(name="blockers-on-submit")
+    block(item)
+    request = RequestFactory().post("/")
+    request.user = make_staff_user()
+
+    response = DeleteAction(success_url="/items").handle_submit(_ctx(request, item))
+
+    assert response.status_code == 422
+    assert _listed_blockers(response.content.decode()) == blockers
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "blockers",
+    [
+        pytest.param([], id="reason-alone"),
+        pytest.param(["3 learners", "1 invite"], id="reason-and-list"),
+    ],
+)
+def test_a_known_blocked_reason_lists_only_the_blockers_the_host_gives(
+    mock_site_context: Site, blockers: list[str]
+) -> None:
+    class _KnownBlocked(StubRecordingDelete):
+        def get_known_blockers(self, ctx: PanelContext, instance: Model) -> list[str]:
+            return blockers
+
+    item = make_stub(name="known-blockers")
+    request = RequestFactory().get("/")
+    request.user = make_staff_user()
+    action = _KnownBlocked(known_reason="This item is still in use.")
+
+    html = _render(action, _ctx(request, item))
+
+    assert _listed_blockers(html) == blockers
 
 
 @pytest.mark.django_db

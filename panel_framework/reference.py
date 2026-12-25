@@ -462,21 +462,21 @@ def _render_reason_dialog(
     return render_to_string("panel_framework/reference/_reason_dialog.html", context)
 
 
-def _render_delete_dialog(request: HttpRequest) -> SafeString:
-    """The dialog a `DeleteAction` shows after a refused submit, with the list
-    of what else the delete removes."""
+def _render_delete_dialog(
+    request: HttpRequest, title_id: str, state: dict[str, object]
+) -> SafeString:
+    """The dialog a `DeleteAction` shows, in the `state` given."""
     context: dict[str, object] = {
         "title": "Delete this report",
-        "title_id": "delete_refused_title",
+        "title_id": title_id,
         "action_url": request.path,
         "hidden_fields": {},
         "confirm_label": "Delete report",
         "confirm_variant": "error",
         "loading_text": "Deleting…",
         "noun": "report",
-        "refusal": "This report was not deleted because it is being exported.",
-        "cascade_summary": ["3 attachments", "2 comments"],
         "csrf_token": get_token(request),
+        **state,
     }
     return render_to_string("panel_framework/modal/delete_confirmation.html", context)
 
@@ -809,7 +809,24 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,
-        "delete_dialog": _render_delete_dialog(request),
+        "delete_dialog": _render_delete_dialog(
+            request,
+            "delete_refused_title",
+            {
+                "refusal": "This report was not deleted because it is being exported.",
+                "cascade_summary": ["3 attachments", "2 comments"],
+            },
+        ),
+        "blocked_delete_dialog": _render_delete_dialog(
+            request,
+            "delete_blocked_title",
+            {
+                "blocked_reason": (
+                    "This report can't be deleted because it still has:"
+                ),
+                "blockers": ["3 schedules", "1 share link"],
+            },
+        ),
         "after_fields_dialog": _render_after_fields_dialog(request),
         "lazy_panel": lazy_panel,
         "data_tables": data_tables,

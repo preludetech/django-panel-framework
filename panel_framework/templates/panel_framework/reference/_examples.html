@@ -848,6 +848,11 @@ somewhere on the page to land.
             <p class="text-sm text-muted">A refused delete says why at the top, and still lists what else the delete removes.</p>
             <div hx-disable class="max-w-lg overflow-hidden rounded-lg border border-border [&_[data-modal-scroll]]:px-6">{{ delete_dialog }}</div>
         </div>
+
+        <div id="delete-dialog-blocked">
+            <p class="text-sm text-muted">A delete that something depends on says why, lists what blocks it and offers no delete button.</p>
+            <div hx-disable class="max-w-lg overflow-hidden rounded-lg border border-border [&_[data-modal-scroll]]:px-6">{{ blocked_delete_dialog }}</div>
+        </div>
     </section>
 
     <section class="space-y-6">

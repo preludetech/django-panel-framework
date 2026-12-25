@@ -1079,21 +1079,19 @@ class ConfirmAction(ModalPanelAction):
         return refusal_response(ctx, title=title, message=message)
 
 
-def _protected_dependents(error: ProtectedError | RestrictedError) -> str:
+def _protected_dependents(error: ProtectedError | RestrictedError) -> list[str]:
     """What still depends on a row a protected or restricted relation would
-    not let go, as prose."""
+    not let go: one count for each type."""
     blocking = (
         error.protected_objects
         if isinstance(error, ProtectedError)
         else error.restricted_objects
     )
     counts: Counter[type[Model]] = Counter(type(obj) for obj in blocking)
-    return join_prose(
-        [
-            count_noun(model, counts[model])
-            for model in sorted(counts, key=lambda m: str(m._meta.verbose_name))
-        ]
-    )
+    return [
+        count_noun(model, counts[model])
+        for model in sorted(counts, key=lambda m: str(m._meta.verbose_name))
+    ]
 
 
 class DeleteAction(ConfirmAction):
@@ -1144,10 +1142,10 @@ class DeleteAction(ConfirmAction):
     def get_blocked_reason(
         self, instance: Model, error: ProtectedError | RestrictedError
     ) -> str:
-        """One plain sentence naming what still depends on this instance."""
+        """The line that leads the list of what still depends on this
+        instance."""
         return (
-            f"This {instance._meta.verbose_name} cannot be deleted because it "
-            f"still has {_protected_dependents(error)}."
+            f"This {instance._meta.verbose_name} can't be deleted because it still has:"
         )
 
     def _instance(self, ctx: PanelContext) -> Model:
@@ -1156,14 +1154,18 @@ class DeleteAction(ConfirmAction):
         return ctx.instance
 
     def _blocked_response(
-        self, ctx: PanelContext, instance: Model, reason: str
+        self,
+        ctx: PanelContext,
+        instance: Model,
+        reason: str,
+        blockers: Sequence[str] = (),
     ) -> HttpResponse:
         """The confirmation re-rendered with `reason` in place of a live
         delete button, the way a form answers an invalid submit. The reason
         is already known, so nothing collects the cascade for it."""
         context = {
             **self._dialog_context(ctx),
-            **self._body_context(instance, reason),
+            **self._body_context(instance, reason, blockers),
         }
         html = render_to_string(self.template_name, context, request=ctx.request)
         return HttpResponse(html, status=422)
@@ -1183,12 +1185,20 @@ class DeleteAction(ConfirmAction):
         when nothing is known to block it."""
         return ""
 
-    def _body_context(self, instance: Model, blocked_reason: str) -> dict[str, object]:
+    def get_known_blockers(self, ctx: PanelContext, instance: Model) -> list[str]:
+        """What to list under get_known_blocked_reason(), one line each. Asked
+        for only when there is a reason."""
+        return []
+
+    def _body_context(
+        self, instance: Model, blocked_reason: str, blockers: Sequence[str] = ()
+    ) -> dict[str, object]:
         return {
             "instance": instance,
             "noun": instance._meta.verbose_name,
             "cascade_summary": [],
             "blocked_reason": blocked_reason,
+            "blockers": list(blockers),
         }
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
@@ -1200,11 +1210,13 @@ class DeleteAction(ConfirmAction):
             instance, self.get_known_blocked_reason(ctx, instance)
         )
         if context["blocked_reason"]:
+            context["blockers"] = self.get_known_blockers(ctx, instance)
             return context
         try:
             context["cascade_summary"] = self.get_cascade_summary(instance)
         except (ProtectedError, RestrictedError) as error:
             context["blocked_reason"] = self.get_blocked_reason(instance, error)
+            context["blockers"] = _protected_dependents(error)
         return context
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
@@ -1225,7 +1237,10 @@ class DeleteAction(ConfirmAction):
             # page or a hand-made request. Rendered after the block, since
             # a transaction marked for rollback cannot run queries.
             return self._blocked_response(
-                ctx, instance, self.get_blocked_reason(instance, error)
+                ctx,
+                instance,
+                self.get_blocked_reason(instance, error),
+                _protected_dependents(error),
             )
         if not self.success_url:
             response = HttpResponse(status=204)
@@ -1482,7 +1497,7 @@ class EditableListRemoveAction(_EditableListEntryAction, ConfirmAction):
             return self.refuse(
                 ctx,
                 f"This {self.panel.get_noun()} cannot be removed because it still has "
-                f"{_protected_dependents(error)}.",
+                f"{join_prose(_protected_dependents(error))}.",
                 title=self.get_title(ctx),
             )
         return changed_response(events)

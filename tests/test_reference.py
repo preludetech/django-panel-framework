@@ -192,6 +192,13 @@ def test_reference_delete_dialog_lists_what_else_goes() -> None:
     assert len(items) == 2
 
 
+def test_reference_blocked_delete_dialog_lists_what_blocks_it() -> None:
+    (dialog,) = _reference_document().xpath('//div[@id="delete-dialog-blocked"]')
+
+    assert len(dialog.cssselect("[data-error-summary] li")) == 2
+    assert not dialog.cssselect("button[type='submit']")
+
+
 def test_reference_delete_dialog_cannot_submit() -> None:
     (form,) = _reference_document().xpath('//div[@id="delete-dialog-refused"]//form')
 
