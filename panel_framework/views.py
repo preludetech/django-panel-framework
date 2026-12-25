@@ -1152,9 +1152,9 @@ def _picker_holds_a_value(picker: forms.Form) -> bool:
 
 def _drop_errors_on_empty_fields(picker: forms.Form) -> None:
     """Clears the error of every field of the bound picker that holds no value."""
-    for field in picker:
-        if field.value() in field.field.empty_values:
-            picker.errors.pop(field.name, None)
+    for bound_field in picker:
+        if bound_field.value() in bound_field.field.empty_values:
+            picker.errors.pop(bound_field.name, None)
 
 
 def _handle_bulk_action(
