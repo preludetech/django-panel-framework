@@ -125,12 +125,15 @@
         pointer-events: none;
     }
 
-    /* Stays below the site header while the page scrolls. --sidebar-top is
-     * the header's height. Any z-index above 0 puts it over the dimmed content,
-     * where each piece keeps its own inside it; the lowest one leaves an open
-     * menu on top. */
+    /* The area spinner is a layer over the loading area, so it shifts nothing,
+     * and whatever holds the layer is what it covers. Any z-index above 0 puts
+     * it over the dimmed content, where each piece keeps its own inside it; the
+     * lowest one leaves an open menu on top. */
+    :where(:has(> [data-navigation-area-spinner])) {
+        position: relative;
+    }
+
     [data-navigation-area-spinner] {
-        top: calc(var(--sidebar-top, 0px) + 1rem);
         z-index: 1;
     }
 

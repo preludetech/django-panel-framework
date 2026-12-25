@@ -27,7 +27,7 @@ QA_VIEWPORTS: tuple[ViewportSize, ...] = (
 # it is replacing once it is slow to answer.
 NAVIGATION_PENDING = "[data-navigation-pending]"
 NAVIGATION_LOADING = "[data-navigation-loading]"
-# The area spinner's wrapper has no height, so what is seen is the icon inside it.
+# The area spinner's layer covers the area, so what is seen is the disc inside it.
 NAVIGATION_AREA_ICON = "[data-navigation-area-spinner] > *"
 
 # Widths an editor layout is checked at: phone, tablet, a laptop where the

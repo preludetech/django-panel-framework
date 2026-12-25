@@ -6,7 +6,7 @@ is still read by its own label. The template holds no whitespace, so none is
 added to the control's text.
 {% endcomment %}
 <template data-navigation-template="control-spinner"><span data-navigation-control-spinner><c-panel-icon name="loading" class="animate-spin motion-reduce:animate-none" /></span></template>
-<template data-navigation-template="area-spinner"><div data-navigation-area-spinner class="pointer-events-none sticky m-0! flex h-0 justify-center"><c-panel-icon name="loading" class="size-8 animate-spin text-primary motion-reduce:animate-none" /></div></template>
+<template data-navigation-template="area-spinner"><div data-navigation-area-spinner class="pointer-events-none absolute inset-0 m-0! flex items-center justify-center pt-16"><span class="sticky top-[40vh] bottom-[50vh] flex size-12 items-center justify-center rounded-full bg-surface shadow-lg"><c-panel-icon name="loading" class="size-8 animate-spin text-primary motion-reduce:animate-none" /></span></div></template>
 <template data-navigation-template="page-error"><c-panel-callout-page tone="error" role="" data-navigation-error="page"><p>This page could not be loaded. Try again.</p></c-panel-callout-page></template>
 <template data-navigation-template="list-error"><div data-navigation-error="list" class="px-4 py-3 sm:px-6"><c-panel-callout tone="error"><p>The list could not be loaded. Try again.</p></c-panel-callout></div></template>
 <template data-navigation-template="saved-error"><c-panel-callout-page tone="error" role="" data-navigation-error="saved"><p>Your change was saved, but the page could not be loaded. Choose a page from the menu.</p></c-panel-callout-page></template>

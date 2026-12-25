@@ -76,7 +76,7 @@ _TAKES_CLICK = """(element) => {
 # no pointer events, so everything takes them while it runs.
 _SPINNER_STACKING = """(menu) => {
     const spinner = document.querySelector("[data-navigation-area-spinner]");
-    const icon = spinner.firstElementChild;
+    const disc = spinner.firstElementChild;
     const centre = (element) => {
         const { x, y, width, height } = element.getBoundingClientRect();
         return [x + width / 2, y + height / 2];
@@ -84,13 +84,13 @@ _SPINNER_STACKING = """(menu) => {
     const style = document.head.appendChild(document.createElement("style"));
     style.textContent = "* { pointer-events: auto !important; }";
     menu.style.visibility = "hidden";
-    const spinnerOverList = spinner.contains(document.elementFromPoint(...centre(icon)));
+    const spinnerOverList = spinner.contains(document.elementFromPoint(...centre(disc)));
     menu.style.visibility = "";
     const [menuX, menuY] = centre(menu);
-    const [iconX, iconY] = centre(icon);
-    icon.style.translate = `${menuX - iconX}px ${menuY - iconY}px`;
+    const [discX, discY] = centre(disc);
+    disc.style.translate = `${menuX - discX}px ${menuY - discY}px`;
     const menuOverSpinner = menu.contains(document.elementFromPoint(menuX, menuY));
-    icon.style.translate = "";
+    disc.style.translate = "";
     style.remove();
     return { menuOverSpinner, spinnerOverList };
 }"""
@@ -101,6 +101,17 @@ _SEEN_OPACITY = """(element) => {
         opacity *= Number(getComputedStyle(node).opacity);
     }
     return opacity;
+}"""
+# How far below the foot of the area's toolbar, or else the top of the layer that
+# holds it, the disc starts, in rem.
+_SPINNER_CLEARANCE = """(disc) => {
+    const layer = disc.parentElement;
+    const toolbar = layer.parentElement.querySelector(":scope > [data-navigation-keep]");
+    const edge = toolbar
+        ? toolbar.getBoundingClientRect().bottom
+        : layer.getBoundingClientRect().top;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return (disc.getBoundingClientRect().top - edge) / rem;
 }"""
 _FOCUSED = """() => {
     const element = document.activeElement;
@@ -344,6 +355,10 @@ def _check_slow_navigation(
         expect(spinner, f"{at}: area spinner").to_be_visible()
         assert spinner.evaluate(_SEEN_OPACITY) == 1, f"{at}: the area spinner is faded"
         assert old.evaluate(_SEEN_OPACITY) == 0.5, f"{at}: old content is not dimmed once"
+        clearance = spinner.evaluate(_SPINNER_CLEARANCE)
+        assert clearance >= 4, f"{at}: the area spinner is cramped, {clearance}rem"
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        expect(spinner, f"{at}: spinner after scrolling").to_be_in_viewport()
         assert_no_horizontal_overflow(page)
 
     if scrolls:

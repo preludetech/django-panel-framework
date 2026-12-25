@@ -213,9 +213,15 @@ function announceToScope(message) {
     }, 50);
 }
 
+// The area's own title and tabs, or list toolbar, which stay usable while it
+// loads.
+function areaToolbar(area) {
+    return area.querySelector(":scope > [data-navigation-keep]");
+}
+
 // Under the title and tabs of a page, under the toolbar of a list.
 function insertAtContentTop(area, node) {
-    const toolbar = area.querySelector(":scope > [data-navigation-keep]");
+    const toolbar = areaToolbar(area);
     if (toolbar) toolbar.after(node);
     else (area.querySelector(".panel-canvas") || area).prepend(node);
 }
@@ -225,7 +231,12 @@ function markLoading(area) {
     area.setAttribute("aria-busy", "true");
     if (area.querySelector("[data-navigation-area-spinner]")) return;
     const spinner = navigationPiece("area-spinner");
-    if (spinner) insertAtContentTop(area, spinner);
+    if (!spinner) return;
+    insertAtContentTop(area, spinner);
+    // The layer starts at the foot of the toolbar, which is only known once
+    // the layer is in the page.
+    const toolbar = areaToolbar(area);
+    if (toolbar) spinner.style.top = `${toolbar.offsetTop + toolbar.offsetHeight}px`;
 }
 
 function showLoading(navigation) {
