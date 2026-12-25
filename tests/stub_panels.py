@@ -2292,6 +2292,44 @@ TABBED_CONFIG = [
 MENULESS_CONFIG = [NavGroup("Menuless", [StubMenulessConfig, StubListConfig])]
 
 
+class StubMenuParentConfig(ListViewConfig):
+    """A section in the menu that other sections name as their menu parent."""
+
+    url_name = "menu-parent"
+    menu_label = "Menu parent"
+
+
+class StubMenuChildConfig(ListViewConfig):
+    """A section outside the menu that names a parent."""
+
+    url_name = "menu-child"
+    menu_label = "Menu child"
+    in_menu = False
+    menu_parent = "menu-parent"
+
+
+class StubMenuOrphanConfig(ListViewConfig):
+    """A section outside the menu that names no parent."""
+
+    url_name = "menu-orphan"
+    menu_label = "Menu orphan"
+    in_menu = False
+
+
+class StubUnknownMenuParentConfig(StubMenuChildConfig):
+    """A section naming a parent that no config holds."""
+
+    url_name = "unknown-menu-parent"
+    menu_parent = "nowhere"
+
+
+MENU_PARENT_CONFIG = [
+    NavGroup(
+        "Parents", [StubMenuParentConfig, StubMenuChildConfig, StubMenuOrphanConfig]
+    )
+]
+
+
 class StubScopedDataTable(StubDataTable):
     """The stub list with row links that stay inside the scoped interface."""
 
@@ -2320,8 +2358,9 @@ def _request_workspace(request: HttpRequest) -> Workspace:
 
 @functools.cache
 def scoped_stub_config() -> list[NavGroup]:
-    """Two sections for the scoped interface: a list whose rows belong to the
-    workspace their name starts with, and a section a workspace can hide.
+    """The sections of the scoped interface: a list whose rows belong to the
+    workspace their name starts with, a section a workspace can hide, and one
+    section outside the menu under each of them.
 
     Built on first use because the list's ``model`` is the lazily fetched stub
     model."""
@@ -2347,7 +2386,28 @@ def scoped_stub_config() -> list[NavGroup]:
         def is_visible(cls, request: HttpRequest) -> bool:
             return _request_workspace(request).slug != GATED_HIDDEN_IN
 
-    return [NavGroup("Scoped", [StubScopedListConfig, StubGatedConfig])]
+    class StubScopedChildConfig(StubMenulessConfig):
+        url_name = "scoped-children"
+        menu_label = "Scoped children"
+        menu_parent = "scoped-stubs"
+        model = _stub_model()
+
+    class StubGatedChildConfig(StubScopedChildConfig):
+        url_name = "gated-children"
+        menu_label = "Gated children"
+        menu_parent = "gated"
+
+    return [
+        NavGroup(
+            "Scoped",
+            [
+                StubScopedListConfig,
+                StubGatedConfig,
+                StubScopedChildConfig,
+                StubGatedChildConfig,
+            ],
+        )
+    ]
 
 
 class ScopeCreationGate:

@@ -680,6 +680,61 @@ class TestSwitchThatCannotKeepItsPage:
 
         assert response.status_code == 404
 
+    def test_a_switch_on_a_childs_instance_page_lands_on_its_menu_parent(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+        acme_row = StubModel.objects.create(name="acme-1")
+
+        response = fetch_scoped(
+            user,
+            "beta",
+            f"scoped-children/{acme_row.pk}",
+            htmx=True,
+            HTTP_X_SCOPE_SWITCH="true",
+        )
+
+        assert response["HX-Push-Url"] == reverse(
+            SCOPED_URL_NAME,
+            kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
+        )
+        (toast,) = _toasts(response, "polite")
+        assert "Beta" in toast
+        assert str(StubModel._meta.verbose_name) in toast
+
+    def test_a_switch_on_a_childs_bare_url_lands_on_its_menu_parent_quietly(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user,
+            "beta",
+            "scoped-children/",
+            htmx=True,
+            HTTP_X_SCOPE_SWITCH="true",
+        )
+
+        assert response["HX-Push-Url"] == reverse(
+            SCOPED_URL_NAME,
+            kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
+        )
+        assert _toasts(response, "polite") == []
+
+    def test_a_switch_whose_menu_parent_is_hidden_lands_on_the_first_section(
+        self,
+    ) -> None:
+        user, _ = _user_with("Acme", "Beta")
+
+        response = fetch_scoped(
+            user, "beta", "gated-children/1", htmx=True, HTTP_X_SCOPE_SWITCH="true"
+        )
+
+        assert response["HX-Push-Url"] == reverse(
+            SCOPED_URL_NAME, kwargs={"workspace_slug": "beta", "path_string": "stubs"}
+        )
+        assert _toasts(response, "polite") == []
+
     def test_a_forged_switch_header_on_a_missing_section_is_a_404(self) -> None:
         user, _ = _user_with("Acme", "Beta")
 

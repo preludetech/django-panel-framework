@@ -54,6 +54,7 @@ from panel_framework.views import (
 from tests.helpers import make_stub, make_stub_child, make_stub_entry
 from tests.stub_models import StubChild, StubModel
 from tests.stub_panels import (
+    MENU_PARENT_CONFIG,
     RecordingCapabilityConfig,
     StubArchiveBulkAction,
     StubATablePanel,
@@ -75,6 +76,7 @@ from tests.stub_panels import (
     StubSequenceDataTable,
     StubSequenceTablePanel,
     StubTabSet,
+    StubUnknownMenuParentConfig,
 )
 from tests.view_helpers import call_view, fetch, make_request
 
@@ -957,6 +959,47 @@ def test_an_instance_page_adds_nothing_about_the_instance_to_the_menu(
     )
 
     assert "Ada" not in str(groups)
+
+
+def _parent_menu(
+    active_section: str, current_instance: Model | None = None
+) -> dict[str, tuple[object, object]]:
+    groups = build_menu_items(
+        MENU_PARENT_CONFIG,
+        MENU_URL_NAME,
+        RequestFactory().get("/"),
+        active_section,
+        current_instance=current_instance,
+    )
+    return {
+        item["url_name"]: (item["active"], item["aria_current"])
+        for group in groups
+        for item in group["items"]
+    }
+
+
+@pytest.mark.django_db
+def test_a_menu_parent_stays_current_on_its_childs_instance_page(
+    mock_site_context: None,
+) -> None:
+    items = _parent_menu("menu-child", current_instance=make_stub(name="Ada"))
+
+    assert items == {"menu-parent": (True, "true")}
+
+
+def test_a_menu_parent_is_not_the_page_on_its_childs_other_pages() -> None:
+    assert _parent_menu("menu-child") == {"menu-parent": (True, "true")}
+
+
+def test_a_section_outside_the_menu_without_a_parent_marks_nothing() -> None:
+    assert _parent_menu("menu-orphan") == {"menu-parent": (False, "")}
+
+
+def test_an_unknown_menu_parent_is_a_configuration_error() -> None:
+    config = [NavGroup("Parents", [StubUnknownMenuParentConfig])]
+
+    with pytest.raises(ImproperlyConfigured, match="nowhere"):
+        sections_by_url_name(config)
 
 
 def _entry(action: StubBulkAction) -> BulkActionEntry:
