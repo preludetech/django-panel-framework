@@ -126,6 +126,8 @@ rule that no two buttons in a row share a bare verb.
 
 - Body text in a dialog is one size, the base size; only the title in `<c-modal-header>` and the
   callouts, which set their own, differ. Lists and consequences in the body take no `text-sm`.
+- A bulk confirm reads its skip lines, then its consequences, as one bulleted list. A lone
+  consequence with no skip lines stays a paragraph.
 - A list of options in a dialog (radio choices, search results) is separated by space. An option
   draws no border of its own and options have no dividers between them; the group's own container
   is the one box.

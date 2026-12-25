@@ -7,6 +7,29 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/bulk_confirmation_message.html
+  - panel_framework/partials/bulk_result_body.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Changed
+
+- A bulk confirmation shows its skip lines and consequences as one bulleted list, skip lines first. A lone consequence with no skip lines is still a paragraph.
+
+### Fixed
+
+- A bulk picker showed an error on a field that was still empty as soon as another field was filled in. An empty field now shows no error until the dialog is confirmed.
+- The bulleted lists in the bulk dialogs were indented twice in a host that styles bare lists. They now set their own margin and padding.
+
+Upgrade: a host that shadows either partial copies the new list markup. A host with its own Tailwind build rebuilds it.
+
 ## [0.41.0] - 2026-12-25
 
 ```yaml
