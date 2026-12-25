@@ -71,6 +71,29 @@ _TAKES_CLICK = """(element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
 }"""
+# Whether the menu is drawn over the area spinner when the spinner is moved onto
+# it, and the spinner over the list where it rests, the menu aside. A hit test skips what takes
+# no pointer events, so everything takes them while it runs.
+_SPINNER_STACKING = """(menu) => {
+    const spinner = document.querySelector("[data-navigation-area-spinner]");
+    const icon = spinner.firstElementChild;
+    const centre = (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x + width / 2, y + height / 2];
+    };
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = "* { pointer-events: auto !important; }";
+    menu.style.visibility = "hidden";
+    const spinnerOverList = spinner.contains(document.elementFromPoint(...centre(icon)));
+    menu.style.visibility = "";
+    const [menuX, menuY] = centre(menu);
+    const [iconX, iconY] = centre(icon);
+    icon.style.translate = `${menuX - iconX}px ${menuY - iconY}px`;
+    const menuOverSpinner = menu.contains(document.elementFromPoint(menuX, menuY));
+    icon.style.translate = "";
+    style.remove();
+    return { menuOverSpinner, spinnerOverList };
+}"""
 _FOCUSED = """() => {
     const element = document.activeElement;
     return [element.tagName, element.id, element.getAttribute("href"),
@@ -97,6 +120,7 @@ def _check_pending_until_the_response_lands(
     *,
     while_held: tuple[dict[str, int], ...] = (),
     menu: Locator | None = None,
+    menu_over_list: bool = False,
 ) -> None:
     """Click `control` with its response held, then let the response land."""
     held = HeldRoutes(page, f"**{held_path}")
@@ -122,6 +146,12 @@ def _check_pending_until_the_response_lands(
         assert menu.evaluate(
             "(element) => element.scrollWidth <= element.clientWidth"
         ), f"{step}: the menu scrolls sideways"
+    if menu is not None and menu_over_list:
+        expect(page.locator(NAVIGATION_AREA_ICON), f"{step}: area spinner").to_be_visible()
+        assert menu.evaluate(_SPINNER_STACKING) == {
+            "menuOverSpinner": True,
+            "spinnerOverList": True,
+        }, f"{step}: stacking"
     for viewport in while_held:
         resize_viewport(page, viewport)
         expect(
@@ -197,6 +227,7 @@ def test_pending_control_flow(
         f"{panel_path('framework', 'stubs')}*kind=*",
         "filter menu choice",
         menu=choice.locator("xpath=.."),
+        menu_over_list=True,
     )
 
     page.goto(live_server.url + reverse("panel_framework_test:component_reference"))
