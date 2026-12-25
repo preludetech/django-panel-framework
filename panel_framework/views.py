@@ -4,6 +4,7 @@ import csv
 import itertools
 import json
 import re
+import warnings
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
@@ -72,6 +73,7 @@ from panel_framework.bulk_selection import (
 )
 from panel_framework.context import PanelContext
 from panel_framework.csv_safety import UTF8_BOM, EchoWriter
+from panel_framework.deprecation import PanelFrameworkDeprecationWarning
 from panel_framework.events import (
     BULK_RUN_STARTED_EVENT,
     CLOSE_MODAL_EVENT,
@@ -217,9 +219,10 @@ class ListTab:
     state. `actions` is called once per request and returns that tab's
     action instances, so one action class can serve two tabs with different
     constructor arguments; a header action shows only on the tab that
-    returns it. `intro_template_name` is rendered on this tab in place of the
-    section's own intro, with the section's `get_intro_context`; None keeps
-    the section's intro. `subtitle` replaces the section's `get_subtitle` on
+    returns it. Deprecated: `intro_template_name` is rendered on this tab in
+    place of the section's own intro, with the section's `get_intro_context`;
+    None keeps the section's intro. Use `subtitle` and a `HelpAction`.
+    `subtitle` replaces the section's `get_subtitle` on
     this tab: None keeps it, and "" shows none.
 
     `row_sequence` supplies this tab's rows when they are computed rather
@@ -244,6 +247,16 @@ class ListTab:
     subtitle: str | None = None
     row_sequence: Callable[[HttpRequest], Sequence[object]] | None = None
     bulk_actions: Callable[[HttpRequest], list[BulkAction]] | None = None
+
+    def __post_init__(self) -> None:
+        if self.intro_template_name:
+            warnings.warn(
+                f'ListTab "{self.name}": intro_template_name is deprecated. '
+                "Use ListTab.subtitle and a HelpAction.",
+                PanelFrameworkDeprecationWarning,
+                # Past this method and the generated __init__, to the call.
+                stacklevel=3,
+            )
 
 
 class ListViewConfig(SectionConfigBase):
@@ -270,6 +283,18 @@ class ListViewConfig(SectionConfigBase):
     #: supplies the rows and `get_model_queryset` scopes each model's lookup.
     #: `model` is then unused. Empty for a list over one model.
     models: tuple[type[Model], ...] = ()
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        # Only what this class sets itself, so its subclasses do not repeat it.
+        own = cls.__dict__
+        if own.get("intro_template_name") or "get_intro_context" in own:
+            warnings.warn(
+                f"{cls.__qualname__}: intro_template_name and get_intro_context "
+                "are deprecated. Use get_subtitle and a HelpAction.",
+                PanelFrameworkDeprecationWarning,
+                stacklevel=2,
+            )
 
     @classmethod
     def get_poll_marker(cls, rows: Sequence[Model], count: int) -> str:
@@ -327,7 +352,8 @@ class ListViewConfig(SectionConfigBase):
 
     @classmethod
     def get_intro_context(cls, request: HttpRequest) -> dict[str, object]:
-        """Context the intro template renders with. Empty by default."""
+        """Deprecated: use `get_subtitle` and a `HelpAction`. Context the intro
+        template renders with, empty by default."""
         return {}
 
     @classmethod

@@ -2149,7 +2149,6 @@ class StubTabbedConfig(RecordingCapabilityConfig, ListViewConfig):
     url_name = "tabbed"
     menu_label = "Tabbed"
     model = None
-    intro_template_name = "panel_framework/test_intro.html"
 
     @classmethod
     def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
@@ -2172,7 +2171,6 @@ class StubTabbedConfig(RecordingCapabilityConfig, ListViewConfig):
                 table_key="active_items",
                 actions=lambda request: [StubTabRowAction("active")],
                 refresh_events=("activeChanged",),
-                intro_template_name="panel_framework/test_tab_intro.html",
             ),
         ]
 

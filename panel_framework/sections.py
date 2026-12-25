@@ -18,6 +18,7 @@ class SectionConfigBase:
     #: authorise its detail views yet. Introspectable, so a test can assert
     #: every exemption is declared rather than accidental.
     check_access_exempt_reason: str | None = None
+    #: Deprecated: use `get_subtitle` and a `HelpAction`.
     #: A template rendered inside the list's card, above the toolbar, for a
     #: notice about the list. The card is flush, so the template pads itself.
     #: None renders nothing there.
