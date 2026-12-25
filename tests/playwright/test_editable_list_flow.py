@@ -39,13 +39,15 @@ def test_editable_list_flow(
     layout's focus; that the dialogs stay inside the viewport; that a list
     without an Edit trigger announces and focuses the entry's Remove; that a
     slow refresh is not taken for the next Add's answer; that saving one entry
-    twice announces both saves; and that each row and card lays out its Edit
+    twice announces both saves; that an Add refused on submit focuses the
+    refusal's Close button; and that each row and card lays out its Edit
     and Remove buttons tidily at every viewport on both layouts.
     """
     _check_add_edit_remove_without_a_page_load(page, live_server)
     _check_entry_without_an_edit_trigger(page, live_server)
     _check_slow_refresh_from_add_another(page, live_server)
     _check_saving_one_entry_twice(page, live_server)
+    _check_add_refused_on_submit_focuses_close(page, live_server)
     for tab in ("entries", "entries_table"):
         _check_footer_layout(page, live_server, tab)
 
@@ -340,6 +342,31 @@ def _check_saving_one_entry_twice(
         "",
         "Saved Alpha.",
     ], "announcer did not clear and refill between the two saves"
+
+
+def _check_add_refused_on_submit_focuses_close(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    """A list that filled up while its Add dialog was open refuses the submit
+    with a message dialog. Focus used to land on that dialog's heading."""
+    parent = make_stub(name="Filled meanwhile parent")
+    modal = page.locator("#app-modal")
+    page.goto(
+        f"{live_server.url}/test-panel/framework/stubs/{parent.pk}/__tabs/entries_capped"
+    )
+    page.locator("[data-panel='entries_capped']").get_by_role(
+        "link", name="Add stub entry"
+    ).click()
+    modal.get_by_label("Title").fill("Late")
+    for title in ("One", "Two"):
+        make_stub_entry(parent, title)
+
+    modal.get_by_role("button", name="Add", exact=True).click()
+
+    expect(modal.locator("#app-modal-body form")).to_have_count(0)
+    expect(modal.locator("footer button[x-on\\:click=cancel]")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
 
 
 def _check_footer_layout(

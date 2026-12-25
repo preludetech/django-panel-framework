@@ -213,7 +213,8 @@ document to a short one keeps the dialog still. On a phone it is the wide size's
 A validation error returns HTTP 422 with the form re-rendered, and htmx swaps it into the body. A
 dialog never closes on 422. `appModal` takes a fresh dirty baseline for every fragment that lands
 (first open, "Add and add another", a 422), then focuses the fragment's `[data-error-summary]`, or
-else its first `[aria-invalid="true"]` field, once the swap has settled. A bulk picker's refresh
+else its first `[aria-invalid="true"]` field, once the swap has settled; a message dialog has
+neither, so its Close (the `[autofocus]` element) takes focus. A bulk picker's refresh
 moves no focus, whatever its status. Every other re-render focuses the fragment's `[autofocus]`
 element, except a `refresh_on_change` re-render that still has the field the user was in, which
 keeps focus there (a field rendered as a hidden input counts as gone). A confirm or message dialog's Cancel carries `autofocus`

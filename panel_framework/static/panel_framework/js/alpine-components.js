@@ -1128,12 +1128,16 @@ document.addEventListener("alpine:init", () => {
                 return;
             }
             if (event.detail.xhr.status === 422) {
-                // The error target is focused once the swap has settled.
+                // The error target is focused once the swap has settled. A
+                // message dialog reports no errors: its autofocus element,
+                // Close, takes focus instead.
+                const fallback = this._body.querySelector("[autofocus]");
                 this._retireAutofocus();
                 const focusError = () => {
                     const target =
                         this._body.querySelector("[data-error-summary]") ||
-                        this._body.querySelector('[aria-invalid="true"]');
+                        this._body.querySelector('[aria-invalid="true"]') ||
+                        fallback;
                     if (target) target.focus();
                 };
                 this._body.addEventListener("htmx:afterSettle", focusError, {
