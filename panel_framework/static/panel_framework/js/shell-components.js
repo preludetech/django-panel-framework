@@ -103,12 +103,22 @@ const TOAST_MARKER = 'hx-swap-oob="beforeend:#toast-region-';
 // The navigations in flight. No two have areas that overlap.
 const navigations = new Set();
 
+// The page load a saved action is about to start, as { path, actionAt }; null
+// at any other moment.
+let saveFollowUp = null;
+
+// When the user last acted to go somewhere else in the page: the latest action
+// behind a navigation sent for an area inside #main-content, or behind Back or
+// Forward.
+let lastNavigationAt = 0;
+
 // A navigation:
 // { areaId, control, elt, path, values, actionAt,      set at htmx:confirm
-//   fromHistory,
+//   afterSave, fromHistory,
 //   xhr, detail, timer, announcement, loading, aborted }  set from htmx:beforeSend on
 //
-// The page load of Back or Forward starts at htmx:historyCacheMiss instead,
+// The page load after a saved action has no control, and <body> as its source
+// element. The page load of Back or Forward starts at htmx:historyCacheMiss instead,
 // with no control and no source element.
 
 function overlaps(area, other) {
@@ -136,8 +146,9 @@ function formValues(elt) {
 // source that has left the page is matched by the one that replaced it.
 function repeats(navigation, inFlight) {
     // The page load of Back or Forward has no source, so a click on a link to
-    // the same page replaces it.
-    if (!inFlight.elt) return false;
+    // the same page replaces it. Every page load after a save comes from
+    // <body>, and each is for a save of its own.
+    if (!inFlight.elt || navigation.afterSave) return false;
     const sameSource =
         inFlight.elt === navigation.elt ||
         (!inFlight.elt.isConnected && inFlight.areaId === navigation.areaId);
@@ -237,8 +248,10 @@ function calloutsInPlaceOf(area) {
     return notices ? [notices] : [];
 }
 
-function showNavigationError(area) {
-    const message = navigationPiece(isList(area) ? "list-error" : "page-error");
+function showNavigationError({ detail, afterSave }) {
+    const area = detail.target;
+    const kind = isList(area) ? "list" : afterSave ? "saved" : "page";
+    const message = navigationPiece(`${kind}-error`);
     if (!message) return;
     calloutsInPlaceOf(area)
         .filter((callout) => !callout.hidden)
@@ -286,6 +299,9 @@ function startNavigation(navigation, detail) {
     navigation.xhr = detail.xhr;
     navigation.detail = detail;
     navigations.add(navigation);
+    if (detail.target.closest("#main-content")) {
+        lastNavigationAt = Math.max(lastNavigationAt, navigation.actionAt);
+    }
     if (navigation.control) markPending(navigation.control);
     // An area that was already loading must not flash back to normal.
     if (superseded.some((other) => other.loading)) {
@@ -321,7 +337,7 @@ function endNavigation(navigation) {
     clearTimeout(navigation.timer);
     if (navigation.control) clearPending(navigation.control);
     clearLoading(navigation);
-    if (needsErrorMessage(navigation)) showNavigationError(navigation.detail.target);
+    if (needsErrorMessage(navigation)) showNavigationError(navigation);
 }
 
 // htmx:confirm is the one event that carries what started the request. The
@@ -329,18 +345,28 @@ function endNavigation(navigation) {
 document.addEventListener("htmx:confirm", (event) => {
     const { verb, path, target, elt, triggeringEvent, etc } = event.detail;
     if (verb !== "get" || !target?.matches(LOADING_AREAS)) return;
+    // htmx starts the page load after a save from <body>, with no event.
+    const afterSave =
+        !triggeringEvent &&
+        elt === document.body &&
+        target.id === "main-content" &&
+        path === saveFollowUp?.path;
     // "Load older" adds to a list and has its own loading label. Polls, event
     // refreshes and lazy loads start from no event or a synthetic one.
-    if (elt.hasAttribute("data-entry-stream-older") || !triggeringEvent?.isTrusted) return;
+    const byUser =
+        triggeringEvent?.isTrusted && !elt.hasAttribute("data-entry-stream-older");
+    if (!afterSave && !byUser) return;
     const navigation = {
         areaId: target.id,
-        control: pendingControl(triggeringEvent),
+        control: afterSave ? null : pendingControl(triggeringEvent),
         elt,
         path,
         values: formValues(elt),
         // When the user acted, which for a debounced search is when they
-        // typed, not when the request goes out.
-        actionAt: triggeringEvent.timeStamp,
+        // typed, and for the page load after a save is when they saved, not
+        // when the request goes out.
+        actionAt: afterSave ? saveFollowUp.actionAt : triggeringEvent.timeStamp,
+        afterSave,
         fromHistory: false,
         loading: false,
         aborted: false,
@@ -348,16 +374,22 @@ document.addEventListener("htmx:confirm", (event) => {
     const inFlight = [...navigations];
     // The last action wins, so a request for an earlier one is dropped. A
     // repeat is dropped here, before htmx queues it to send after the first.
-    const dropped = inFlight.some(
-        (other) =>
-            (other.actionAt > navigation.actionAt && overlaps(target, other.detail.target)) ||
-            repeats(navigation, other),
-    );
+    // The page load after a save is also dropped when the later navigation has
+    // already landed: the user has left the page the save was made on.
+    const dropped =
+        (afterSave && navigation.actionAt < lastNavigationAt) ||
+        inFlight.some(
+            (other) =>
+                (other.actionAt > navigation.actionAt &&
+                    overlaps(target, other.detail.target)) ||
+                repeats(navigation, other),
+        );
     if (dropped) {
         event.preventDefault();
         return;
     }
-    // A form sent again with other values replaces its own request. htmx would
+    // A form sent again with other values replaces its own request, as does
+    // one page load after a save another, both coming from <body>. htmx would
     // queue the new one behind the old, or with hx-sync abort the old one
     // before the user has answered an unsaved-changes prompt, unless it
     // forgets the old one here. That one is aborted once the new one is sent.
@@ -374,10 +406,35 @@ document.addEventListener("htmx:beforeSend", (event) => {
     if (navigation) startNavigation(navigation, event.detail);
 });
 
+// A save answered with HX-Location starts a page load. The listeners go on the
+// request itself, because its form may have left the page by the time it is
+// answered.
+document.addEventListener("htmx:beforeSend", (event) => {
+    const { xhr, requestConfig } = event.detail;
+    if (requestConfig.verb === "get") return;
+    const actionAt = requestConfig.triggeringEvent?.timeStamp ?? performance.now();
+    // htmx starts the page load from the request's load event, which follows
+    // this state and precedes loadend.
+    xhr.addEventListener("readystatechange", () => {
+        if (xhr.readyState !== XMLHttpRequest.DONE) return;
+        const header = xhr.getResponseHeader("HX-Location");
+        if (!header) return;
+        // A path, or JSON naming one, as htmx reads it.
+        const path = header.startsWith("{") ? JSON.parse(header).path : header;
+        saveFollowUp = { path, actionAt };
+    });
+    xhr.addEventListener("loadend", () => {
+        saveFollowUp = null;
+    });
+});
+
 // Back and Forward leave the page that every navigation in flight was for.
 // This listener is added before htmx's, so they are over before htmx asks for
 // the earlier page.
-window.addEventListener("popstate", () => abortNavigations([...navigations]));
+window.addEventListener("popstate", () => {
+    lastNavigationAt = performance.now();
+    abortNavigations([...navigations]);
+});
 
 // With its history cache off, htmx fetches the whole page on Back or Forward,
 // outside htmx:confirm and htmx:beforeSend. That load is a navigation too.
@@ -394,6 +451,7 @@ document.addEventListener("htmx:historyCacheMiss", (event) => {
         path: event.detail.path,
         values: null,
         actionAt: performance.now(),
+        afterSave: false,
         fromHistory: true,
         loading: false,
         aborted: false,
