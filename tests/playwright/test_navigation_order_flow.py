@@ -323,6 +323,45 @@ def test_search_order_flow(
     expect(region).to_contain_text("Row 03")
     expect(region).not_to_contain_text("Row 01")
 
+    # Letters typed just before the response lands, too late for the field's
+    # own delay to have sent them: the list still ends on the whole text.
+    page.goto(live_server.url + panel_path("framework", "stubs"))
+    stop_clock(page)
+    held = _hold_navigations(page)
+    sent.clear()
+    search.press_sequentially("Row 0")
+    page.clock.run_for(_PAST_THE_DELAYS_MS)
+    held.wait_for_count(1)
+    search.press_sequentially("3")
+    held.release(0)
+    held.wait_for_count(2)
+    page.clock.run_for(_PAST_THE_DELAYS_MS)
+    expect(region, "late letters: loading").to_have_attribute("aria-busy", "true")
+    held.release(1)
+    _expect_nothing_in_flight(page, "late letters")
+    expect(region).to_contain_text("Row 03")
+    expect(region).not_to_contain_text("Row 01")
+    expect(search).to_be_focused()
+    # The response for the whole text asks for nothing further.
+    page.clock.run_for(_PAST_THE_DELAYS_MS)
+    assert len(sent) == 2, f"late letters: sent {sent}"
+
+    # The follow-up search gives way to a click made after it.
+    search.fill("")
+    page.clock.run_for(_PAST_THE_DELAYS_MS)
+    held.wait_for_count(3)
+    search.press_sequentially("Row 0")
+    held.release(2)
+    held.wait_for_count(4)
+    page.get_by_role("navigation", name="Sections").get_by_role(
+        "link", name="Stub base"
+    ).click()
+    held.wait_for_count(5)
+    held.release(4)
+    held.release_all_and_stop_holding()
+    _expect_nothing_in_flight(page, "click after late letters")
+    expect(page).to_have_url(live_server.url + panel_path("framework", "stub-base"))
+
 
 def test_cancelling_the_unsaved_changes_prompt_leaves_a_navigation_to_land(
     page: Page,

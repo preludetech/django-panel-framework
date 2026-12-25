@@ -4372,3 +4372,19 @@ document.addEventListener("htmx:beforeSwap", (event) => {
         .getElementById(kept.id);
     if (incoming) kept.value = incoming.getAttribute("value") || "";
 });
+
+// The debounce of a search belongs to the form that was typed in, so a swap
+// that replaces the form drops what was typed since it last sent: the kept
+// input holds text nothing will ask for. The new form sends it, once htmx is
+// listening on it. requestSubmit fires a trusted submit event, so the request
+// is a navigation like one the user's typing sends.
+document.addEventListener("htmx:afterSettle", (event) => {
+    const source = event.detail.requestConfig?.elt;
+    if (!source?.matches("form[id$='-search']")) return;
+    const form = document.getElementById(source.id);
+    if (!form || form === source || !event.target.contains(form)) return;
+    const input = form.querySelector("input[type='search']");
+    if (input.value !== event.detail.requestConfig.parameters[input.name]) {
+        form.requestSubmit();
+    }
+});
