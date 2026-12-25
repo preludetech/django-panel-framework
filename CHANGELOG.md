@@ -33,7 +33,6 @@ requires_tailwind_rebuild: true
 - A "Show all rows" link for readers without JavaScript, above an opted-in table that has rows left out.
 - Cell, card and note-row templates get `group_id` and `group_open`, and the `childRows` component gains `whileClosed`, `whileOpen` and `openGroup`.
 
-- Pressing Esc while a save was on its way no longer leaves the dialog or quick view asking to discard changes that were then saved: a successful save closes it, and a refused one brings the form back.
 ### Changed
 
 - `children` and `all` are reserved filter keys, so `manage.py check` reports `panel_framework.E007` for a filter that uses either.
@@ -44,6 +43,7 @@ requires_tailwind_rebuild: true
 ### Fixed
 
 - A link that holds focus keeps it when its table region refreshes, such as a dialog's trigger focused again before the refresh arrived.
+- Pressing Esc while a save was on its way no longer leaves the dialog or quick view asking to discard changes that were then saved: a successful save closes it, and a refused one brings the form back.
 
 Upgrade: a host that shadows `cotton/data-table.html` reviews it, and moves any row markup it changed to an override of `panel_framework/partials/table_row.html`; an old override cannot open the groups of an opted-in table. The same holds for one that shadows `cotton/data-table-card.html` or `partials/child_rows_toggle.html`: the chevron is drawn for `row.is_group` and `aria-expanded` follows `row.is_open`. One that shadows `panels/_data_table_region_base.html` passes `child_rows_on_open` and `all_rows_changes` on to `c-data-table`. One that shadows `partials/row_indent.html` adds the wider indent for `in_cards`. A host that renders `<c-data-table-card>` with its own row objects gives a group row `is_group`. A host that overrides `DataTable.get_context` accepts `open_groups` and passes it on. A host with a filter keyed `children` or `all` renames it, with any link that sets it. A host with its own Tailwind build rebuilds it.
 
