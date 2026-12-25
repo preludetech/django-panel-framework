@@ -19,6 +19,7 @@ from tests.playwright.helpers import (
 )
 from tests.stub_panels import StubDataTable
 
+# transaction=True: the live server reads the rows on another connection.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _POLL_HEADER = "x-panel-poll-marker"
@@ -31,10 +32,14 @@ _BOXES = """(elements) => elements.map((element) => {
 })"""
 
 
+def _path(name: str, path: str) -> str:
+    return reverse(f"panel_framework_test:{name}", args=[path])
+
+
 def _url(
     live_server: pytest_django.live_server_helper.LiveServer, name: str, path: str
 ) -> str:
-    return live_server.url + reverse(f"panel_framework_test:{name}", args=[path])
+    return live_server.url + _path(name, path)
 
 
 def _check_pending_until_the_response_lands(
@@ -93,7 +98,7 @@ def test_pending_control_flow(
         page,
         details_tab,
         tabs.get_by_role("link"),
-        f"/stubs/{stubs[0].pk}/__tabs/details",
+        _path("framework", f"stubs/{stubs[0].pk}/__tabs/details"),
         "region tab",
     )
     expect(details_tab, "region tab: the tab row survives").to_have_attribute(
@@ -105,7 +110,7 @@ def test_pending_control_flow(
         page,
         sections.get_by_role("link", name="Stub base"),
         sections.get_by_role("link"),
-        "/framework/stub-base",
+        _path("framework", "stub-base"),
         "sidebar item",
     )
     expect(page).to_have_url(_url(live_server, "framework", "stub-base"))
@@ -116,7 +121,7 @@ def test_pending_control_flow(
         page,
         second_page,
         second_page.locator("xpath=..").locator("> *"),
-        "/stubs*page=2*",
+        f"{_path('framework', 'stubs')}*page=2*",
         "table page link",
     )
     expect(page.get_by_role("link", name="1", exact=True).first).to_be_visible()
@@ -127,7 +132,7 @@ def test_pending_control_flow(
         page,
         host_link,
         page.locator("[data-host-neighbour], a:has-text('Host link')"),
-        "/framework/stubs",
+        _path("framework", "stubs"),
         "host link",
         while_held=QA_VIEWPORTS,
     )
@@ -139,7 +144,7 @@ def test_pending_control_flow(
         "document.querySelectorAll('template[data-navigation-template]')"
         ".forEach((template) => template.remove())"
     )
-    held = HeldRoutes(page, "**/framework/stubs")
+    held = HeldRoutes(page, f"**{_path('framework', 'stubs')}")
     host_link.click()
     held.wait_for_count(1)
     expect(host_link, "no markup: still pending").to_have_attribute(
@@ -169,26 +174,26 @@ def test_background_requests_mark_nothing(
 
     polls = HeldRoutes(
         page,
-        "**/poll/stub-poll*",
+        f"**{_path('poll', 'stub-poll')}*",
         only=lambda request: _POLL_HEADER in request.headers,
     )
     page.goto(_url(live_server, "poll", "stub-poll"))
     _expect_nothing_marked(page, polls, "a panel poll")
 
-    counts = HeldRoutes(page, "**/counted-count/")
+    counts = HeldRoutes(page, f"**{reverse('panel_framework_test:counted_count')}")
     page.goto(_url(live_server, "counted", "stub-counted"))
     _expect_nothing_marked(page, counts, "a menu count")
 
     page.goto(_url(live_server, "framework", "stub-base"))
     refreshes = HeldRoutes(
         page,
-        "**/framework/stub-base*",
+        f"**{_path('framework', 'stub-base')}*",
         only=lambda request: _EVENT_REFRESH_HEADER in request.headers,
     )
     page.evaluate("document.body.dispatchEvent(new Event('itemChanged'))")
     _expect_nothing_marked(page, refreshes, "a panel event refresh")
 
-    older = HeldRoutes(page, "**/stream/stub-stream?*")
+    older = HeldRoutes(page, f"**{_path('stream', 'stub-stream')}?*")
     page.goto(_url(live_server, "stream", "stub-stream"))
     page.get_by_role("link", name="Load older").click()
     _expect_nothing_marked(page, older, '"Load older"')
