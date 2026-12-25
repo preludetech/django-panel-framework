@@ -294,7 +294,8 @@ mounts each:
   Mounted by the menu count in `panel_framework/partials/sidebar_nav.html`.
 - `eventRefresh`: refetches its region when a domain event named in `data-refresh-events` fires on
   `<body>`, keeping the current query string; `data-url`, `data-target`, `data-select` and
-  `data-swap` shape the request. Mounted by `panel_framework/partials/list_refresh.html` and
+  `data-swap` shape the request. Row details that were open in the target, named by
+  `data-row-key`, are open again after the swap. Mounted by `panel_framework/partials/list_refresh.html` and
   `panel_framework/views/_instance_header.html`.
 - `panelPoller`: polls a panel's region every `data-poll-seconds` (`Panel.poll_seconds`) through
   `visibilityPoller`, sending the marker it last saw. It swaps the region in place, reopening the row

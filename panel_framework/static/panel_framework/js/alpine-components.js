@@ -573,6 +573,27 @@ function trackListener(handlers, target, type, handler, options) {
     handlers.push([target, type, handler, options]);
 }
 
+// The row-detail toggles open in a region, by the data-row-key that names them
+// across a swap, which the positional detail ids do not survive. Shared by
+// panelPoller and eventRefresh, with reopenRows.
+function openRowKeys(region) {
+    if (region === null) return [];
+    return Array.from(
+        region.querySelectorAll('button[data-row-key][aria-expanded="true"]'),
+    ).map((button) => button.dataset.rowKey);
+}
+
+function reopenRows(region, keys) {
+    if (region === null || keys.length === 0) return;
+    Array.from(region.querySelectorAll("button[data-row-key]"))
+        .filter((button) => keys.includes(button.dataset.rowKey))
+        .forEach((button) => {
+            document.getElementById(button.getAttribute("aria-controls")).hidden =
+                false;
+            button.setAttribute("aria-expanded", "true");
+        });
+}
+
 // The button that opens the `role="menu"` holding `trigger`, or null when
 // `trigger` is not in a menu. The button is found by the markup every dropdown
 // menu shares, so a host's own dropdown works too: the nearest ancestor of the
@@ -1932,7 +1953,10 @@ document.addEventListener("alpine:init", () => {
                 : window.location.pathname + window.location.search;
             const options = { target, swap: swap || "outerHTML" };
             if (select) options.select = select;
-            htmx.ajax("GET", requestUrl, options);
+            const keys = openRowKeys(document.querySelector(target));
+            htmx
+                .ajax("GET", requestUrl, options)
+                .then(() => reopenRows(document.querySelector(target), keys));
         },
     }));
 
@@ -2450,28 +2474,11 @@ document.addEventListener("alpine:init", () => {
             const prompt = this.slot().querySelector("[data-poll-marker]");
             return (prompt || this.region()).dataset.pollMarker || "";
         },
-        // Row-detail toggles are named by data-row-key, which survives a swap
-        // that the positional detail ids do not.
-        openRowKeys() {
-            return Array.from(
-                this.region().querySelectorAll('button[data-row-key][aria-expanded="true"]'),
-            ).map((button) => button.dataset.rowKey);
-        },
-        reopenRows(keys) {
-            const region = this.region();
-            Array.from(region.querySelectorAll("button[data-row-key]"))
-                .filter((button) => keys.includes(button.dataset.rowKey))
-                .forEach((button) => {
-                    document.getElementById(button.getAttribute("aria-controls")).hidden =
-                        false;
-                    button.setAttribute("aria-expanded", "true");
-                });
-        },
         poll() {
             if (this.stopped || this.busy() || this.playing() || !this.region()) return;
             const region = this.region();
             const prompt = this.slot().firstElementChild;
-            const keys = this.openRowKeys();
+            const keys = openRowKeys(region);
             this.requestedPath = this.$root.dataset.pollUrl;
             htmx
                 .ajax("GET", this.$root.dataset.pollUrl + window.location.search, {
@@ -2489,7 +2496,7 @@ document.addEventListener("alpine:init", () => {
             if (region.hasAttribute("data-entry-stream")) return;
             const swapped = this.region() !== region;
             if (swapped) {
-                this.reopenRows(keys);
+                reopenRows(this.region(), keys);
                 this.slot().replaceChildren();
             }
             if (swapped || this.slot().firstElementChild !== prompt) this.announce();
@@ -2893,7 +2900,8 @@ document.addEventListener("alpine:init", () => {
     // is switched through `hidden`, which cannot animate, so there is no
     // x-transition: only the chevron moves, through CSS keyed on aria-expanded.
     // Focus stays on the button. An htmx swap of the region replaces the
-    // <table>, so a fresh instance starts with every row closed.
+    // <table>, so a fresh instance starts with every row closed; a poll and an
+    // eventRefresh then reopen the rows that were open.
     Alpine.data("rowDetail", () => ({
         toggle(event) {
             const button = event.currentTarget;

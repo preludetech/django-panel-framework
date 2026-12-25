@@ -119,7 +119,9 @@ def test_a_table_cell_button_with_post_posts_to_its_url() -> None:
     assert button.tag == "button"
     assert button.text_content().strip() == "Stop"
     assert button.get("hx-post") == "/items/__actions/stop"
-    assert button.get("hx-swap") == "none"
+    assert button.get("hx-target") == "#app-modal-body"
+    assert button.get("hx-swap") == "innerHTML"
+    assert button.get("hx-disabled-elt") == "this"
     assert button.get("data-variant") == "secondary"
 
 
@@ -130,4 +132,4 @@ def test_a_table_cell_button_with_post_carries_no_modal_trigger() -> None:
     )
 
     assert button.get("hx-get") is None
-    assert button.get("hx-target") is None
+    assert button.get("aria-haspopup") is None

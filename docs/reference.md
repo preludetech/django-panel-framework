@@ -761,8 +761,9 @@ Read such a row with `get_row`, not `get_row_object`.
 `PostOnClickAction` is a row action with no dialog. Set `row_param`, `get_row_queryset` and
 `success_events`, and override `perform(ctx)`, which returns the changed row; the action answers with `success_events` and has no template, so a GET is 405. Its
 trigger is `<c-panel-button-table-cell url="..." post="true" label="..." />`, with the row's
-`row_action_url`: it posts on click and swaps nothing, and the row parameter travels in the
-URL's query string, which `get_row_object` reads on a POST.
+`row_action_url`: it posts on click, and the row parameter travels in the URL's query string,
+which `get_row_object` reads on a POST. A 204 swaps nothing. A refusal (`refusal_response`, from
+an override of `handle_submit`) opens in the app modal.
 
 A panel-level `PostOnClickAction` (`renders_in_footer = True`, plus `renders_in_header = True` for
 the page header) renders `panel_framework/partials/post_trigger.html`: a small button that posts
@@ -1165,7 +1166,7 @@ that names an unregistered `x-data` stays inert.
 | `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
 | `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible; stops, without navigating the tab, when the session has ended (a 401, an `HX-Redirect` or a redirect to another path) | the menu count in `panel_framework/partials/sidebar_nav.html` |
 | `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, keeps open row details open, and waits while audio or video plays in the region | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |
-| `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>` | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
+| `eventRefresh` | refetches its region when a domain event named in `data-refresh-events` fires on `<body>`, and keeps open row details open | `panel_framework/partials/list_refresh.html` and `panel_framework/views/_instance_header.html` |
 | `panelTimeSince` | rewords the time since a moment every half minute while the page stays open, counting on from the seconds the server rendered in `data-seconds` | `cotton/panel-time-since.html` |
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |

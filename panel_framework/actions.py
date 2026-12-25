@@ -433,7 +433,7 @@ class PostOnClickAction(PanelAction):
     `perform` does the work and returns the changed row, so `success_events`
     fire for it. The trigger renders as `<c-panel-button-table-cell post>`,
     which posts to the row URL (its query string names the row through
-    `row_param`) and swaps nothing. There is no template,
+    `row_param`) and shows a refusal in the modal. There is no template,
     so a GET answers 405.
 
     A panel-level one (`renders_in_footer` True, with `renders_in_header`

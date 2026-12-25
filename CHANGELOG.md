@@ -7,6 +7,24 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-button-table-cell.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A list refetched by a `refresh_events` event closed every open row detail. The rows that were open are open again.
+- A `<c-panel-button-table-cell post>` button dropped a refusal answered to its post. The refusal now opens in the app modal, and the button is disabled while its request runs.
+
+Upgrade: a host that shadows `cotton/panel-button-table-cell.html` copies the new `hx-target`, `hx-swap` and `hx-disabled-elt` attributes.
+
 ## [0.44.0] - 2026-12-26
 
 ```yaml

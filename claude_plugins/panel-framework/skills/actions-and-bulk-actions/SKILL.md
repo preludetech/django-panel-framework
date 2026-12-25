@@ -42,7 +42,8 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
 with `success_events` for the row it returns. The permission seam applies as for any action, so a
 denied POST answers 403 and `perform` never runs. Its trigger is
 `<c-panel-button-table-cell url="{{ action_url }}" post="true" label="..." />`: small,
-`secondary`, `hx-post` to `url` with `hx-swap="none"`, and no modal trigger. Pass the row's
+`secondary`, `hx-post` to `url`, and no modal trigger. A 204 swaps nothing; a refusal
+(`refusal_response`, from an override of `handle_submit`) opens in the app modal. Pass the row's
 action URL: its query string carries the row parameter, which `get_row_object` reads on a POST
 when the body has none.
 

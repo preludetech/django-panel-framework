@@ -87,6 +87,8 @@ vendored from Django's admin utilities and is private: a host never imports it.
 Alpine component runs the toggle: it finds the detail element named by the button's
 `aria-controls`, flips its `hidden` and sets the button's `aria-expanded`. Without JavaScript the
 detail shows.
+A swap of the region closes every row. A poll and a list's `refresh_events` refresh open again
+the rows that were open.
 
 ### Child rows
 

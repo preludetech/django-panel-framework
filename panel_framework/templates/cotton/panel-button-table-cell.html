@@ -8,8 +8,9 @@ inside <c-data-table-actions>, which owns the gap.
 Attributes:
   url      Given: the button opens the dialog this URL's GET returns
            (a <c-modal-trigger>), labelled by `label`.
-  post     With `url`: the button posts to `url` on click (hx-post, nothing
-           swapped) instead of opening a dialog, labelled by `label`. The
+  post     With `url`: the button posts to `url` on click (hx-post) instead of
+           opening a dialog first, labelled by `label`. A refusal answered
+           to the post opens in the app modal; a 204 swaps nothing. The
            row parameter the action reads is in `url`'s query string, which
            the action accepts on a POST.
   label    The trigger's text, with `url`. Without `url` the default slot is
@@ -20,4 +21,4 @@ Every other attribute (type, href, aria_label, icon_left, hx-*, data-*) reaches
 the button unchanged. There is no `size`: the place decides it.
 {% endcomment %}
 
-{% if url and post %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" hx-post="{{ url }}" hx-swap="none" :attrs="attrs">{{ label }}</c-panel-button>{% elif url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}
+{% if url and post %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" hx-post="{{ url }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" :attrs="attrs">{{ label }}</c-panel-button>{% elif url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}

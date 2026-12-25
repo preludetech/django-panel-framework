@@ -43,10 +43,12 @@ from panel_framework.actions import (
     EditAction,
     FormPanelAction,
     PanelAction,
+    PostOnClickAction,
     ReasonMixin,
     RefreshScope,
     ReorderRowAction,
     changed_response,
+    refusal_response,
 )
 from panel_framework.bulk_actions import (
     BulkAction,
@@ -1967,6 +1969,56 @@ class StubHostLinkConfig(RecordingCapabilityConfig, BaseViewConfig):
     panel = StubHostLinkPanel
 
 
+class StubRefusedPostAction(PostOnClickAction):
+    """A row action that posts on click and is always refused."""
+
+    label = "Stop"
+    action_name = "stop"
+    row_param = "item"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _stub_model().objects.all()
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        return refusal_response(ctx, title="Can't stop", message="It is running.")
+
+
+class StubDetailListDataTable(StubDataTable):
+    """The stub table with a row detail and a Stop button on each row."""
+
+    row_detail_template_name = "panel_framework/test_row_detail.html"
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *StubDataTable.get_columns(),
+            Column(
+                header="Actions",
+                template_name="panel_framework/test_stop_cell.html",
+                card="secondary",
+            ),
+        ]
+
+
+class StubDetailListConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list that refetches its table on an event, reached by URL only."""
+
+    url_name = "detail-list-stubs"
+    refresh_events = ("itemChanged",)
+    menu_label = "Detail list stubs"
+    in_menu = False
+    list_view = StubDetailListDataTable
+    table_key = "detail_list_stubs"
+    instance_view = None
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return [StubRefusedPostAction()]
+
+
 STUB_CONFIG = [
     NavGroup(
         "Stubs",
@@ -1974,6 +2026,7 @@ STUB_CONFIG = [
             StubListConfig,
             StubBaseConfig,
             StubRenameConfig,
+            StubDetailListConfig,
             StubNotesConfig,
             StubTitleActionConfig,
             StubHostLinkConfig,

@@ -1,0 +1,6 @@
+{% comment %}
+One row's Stop trigger, which posts on click.
+{% endcomment %}
+<c-data-table-actions>
+    <c-panel-button-table-cell url="{{ row_action_urls.stop }}?item={{ object.pk }}" post="true" label="Stop" aria_label="Stop {{ object.name }}" />
+</c-data-table-actions>
