@@ -10,8 +10,8 @@ open-page icon ends the primary line, in line with the name and its
 quick-view trigger. Every other value is labelled with its
 column header, since the table headings aren't on screen to explain it; a
 long header wraps at 7rem so the value beside it keeps the room it needs.
-A badge column with no badge for the row is left out of the card, so no label
-stands alone. A column with no header holds the row's buttons; it renders as an item footer
+A column with no value for the row, or a badge column with no badge for it, is
+left out of the card, so no label stands alone. A column with no header holds the row's buttons; it renders as an item footer
 under the values, left edge on the title's left edge, never inside the label and
 value grid.
 Cards only exist below md; a button in one keeps its small look, and the shared
@@ -92,8 +92,8 @@ item footer, after whichever body the card drew.
             {% if secondary_columns %}
                 <c-panel-definition-list layout="inline" class="mt-3">
                     {% for column in secondary_columns %}
-                        {% column_has_no_badge row.object column as no_badge %}
-                        {% if not no_badge %}
+                        {% card_leaves_out row.object column as left_out %}
+                        {% if not left_out %}
                             <c-panel-definition-row :label="column.header">{% include column.template_name with object=row.object column=column in_secondary_line=True group_id=row.row_id group_open=row.is_open %}</c-panel-definition-row>
                         {% endif %}
                     {% endfor %}

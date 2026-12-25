@@ -20,9 +20,9 @@ from panel_framework.bulk_actions import BulkAction
 from panel_framework.context import PanelContext
 from panel_framework.panels import DataTablePanel
 from panel_framework.row_keys import RowKey
-from panel_framework.tables import ExportColumn
+from panel_framework.tables import Column, ExportColumn
 from tests.helpers import make_stub, make_stub_sortable
-from tests.stub_models import StubSortable
+from tests.stub_models import StubModel, StubSortable
 from tests.stub_panels import (
     RecordingCapabilityConfig,
     StubArchiveBulkAction,
@@ -494,6 +494,40 @@ def test_a_card_lists_its_secondary_values_in_an_inline_definition_list(
     assert [dd.text_content().strip() for dd in card.cssselect("dl > div > dd")] == [
         "Alpha"
     ]
+
+
+class _SparseDataTable(StubPlainDataTable):
+    """A table with a column that rows of no kind have no value for."""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *StubPlainDataTable.get_columns(),
+            Column(
+                header="Kind",
+                template_name="cotton/data-table-cells/text.html",
+                attr="kind",
+                has_value=lambda row: bool(cast(StubModel, row).kind),
+            ),
+        ]
+
+
+class _SparseTablePanel(DataTablePanel):
+    title = "Sparse"
+    data_table = _SparseDataTable
+    table_key = "sparse"
+
+
+def test_the_wide_table_keeps_the_cell_of_a_column_the_card_leaves_out(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-a", kind="")
+
+    document = _render(_SparseTablePanel)
+
+    assert len(document.cssselect("tbody tr > *")) == 2
+    (card,) = _cards(document)
+    assert card.cssselect("dl dt") == []
 
 
 def test_a_group_row_has_a_chevron_naming_its_child_rows(

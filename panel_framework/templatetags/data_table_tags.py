@@ -121,6 +121,19 @@ def column_has_no_badge(obj: object, column: object) -> bool:
 
 
 @register.simple_tag
+def card_leaves_out(obj: object, column: object) -> bool:
+    """True when a row's card drops this column: its `has_value` answers False
+    for the row, or it is a `BadgeColumn` with no badge for it.
+
+    Usage: {% card_leaves_out object column as left_out %}
+    """
+    has_value = getattr(column, "has_value", None)
+    if callable(has_value) and not has_value(obj):
+        return True
+    return column_has_no_badge(obj, column)
+
+
+@register.simple_tag
 def pagination_suffix(
     sort_by: str = "",
     sort_order: str = "",

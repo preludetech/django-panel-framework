@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 import lxml.html
 
-from panel_framework.tables import Column
+from panel_framework.status_badge import StatusBadge
+from panel_framework.tables import BadgeColumn, Column
 from tests.cotton_helpers import render_cotton
 
 _TEXT_CELL = "cotton/data-table-cells/text.html"
@@ -91,6 +93,47 @@ def test_the_primary_value_leads_and_secondary_values_are_labelled() -> None:
     )
     assert [dt.text_content() for dt in card.cssselect("dl dt")] == ["Kind"]
     assert [dd.text_content().strip() for dd in card.cssselect("dl dd")] == ["Letter"]
+
+
+def test_a_card_leaves_out_the_columns_its_row_has_no_value_for() -> None:
+    bare = _row()
+    bare.object.kind = ""
+
+    cards = _card(
+        "<ul>"
+        "<c-data-table-card :row='bare' :primary_column='primary' "
+        ":secondary_columns='secondary' />"
+        "<c-data-table-card :row='full' :primary_column='primary' "
+        ":secondary_columns='secondary' />"
+        "</ul>",
+        bare=bare,
+        full=_row(),
+        primary=_name_column(),
+        secondary=[
+            Column(
+                header="Kind",
+                template_name=_TEXT_CELL,
+                attr="kind",
+                has_value=lambda item: bool(cast(_Item, item).kind),
+            ),
+            BadgeColumn(
+                header="State",
+                template_name="cotton/data-table-cells/badge.html",
+                badge=lambda item: (
+                    StatusBadge(tone="success", label="Sent")
+                    if cast(_Item, item).kind
+                    else None
+                ),
+            ),
+        ],
+    )
+
+    bare_card, full_card = cards.cssselect("li")
+    assert bare_card.cssselect("dl dt") == []
+    assert [dt.text_content() for dt in full_card.cssselect("dl dt")] == [
+        "Kind",
+        "State",
+    ]
 
 
 def test_a_card_without_secondary_columns_has_no_definition_list() -> None:
