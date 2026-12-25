@@ -266,6 +266,10 @@ class Column:
     #: What the date and related-list cells show when the row has no value
     #: (the cell's own default when blank).
     empty_text: str = ""
+    #: Whether a row has a value for this column. When it answers False, the
+    #: row's card leaves the column out; the table keeps the cell. With None, a
+    #: card still leaves out a badge column that has no badge.
+    has_value: Callable[[object], bool] | None = None
 
     def __post_init__(self) -> None:
         if self.sortable and not self.sort_field:
