@@ -130,7 +130,9 @@ An `EditableListPanel` sets `form_class` (or overrides `get_form_class()`) and `
 foreign key from an entry to the page's instance. It also sets `refresh_events`, and may set
 `empty_message`, `noun`, `max_entries` (the cap line replaces the Add trigger) and `layout`
 (`"list"`, the default, or `"table"`). It implements `get_entries()` and `get_summary(entry)`,
-which returns an `EditableListSummary(title, detail)`.
+which returns an `EditableListSummary(title, detail, body)`.
+`detail` is a muted line under the title. `body` is plain text under it, with its line breaks
+kept. Both are optional.
 
 ### Polling a panel
 

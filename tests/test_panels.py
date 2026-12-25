@@ -27,6 +27,7 @@ from panel_framework.panels import (
     PROMOTED_BULK_ACTION_COUNT,
     BulkActionEntry,
     DataTablePanel,
+    EditableListSummary,
     InstanceDetailsPanel,
     Panel,
     PanelStack,
@@ -1715,6 +1716,29 @@ def test_a_list_row_or_card_puts_its_buttons_in_an_item_footer(
     assert not footer.xpath("ancestor::dl")
     in_order = list(entry.iter())
     assert in_order.index(detail) < in_order.index(footer)
+
+
+@pytest.mark.parametrize(("tab", "drawn"), [("entries", 1), ("entries_table", 2)])
+def test_an_entrys_body_is_escaped_text_under_its_detail(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch, tab: str, drawn: int
+) -> None:
+    parent = make_stub()
+    make_stub_entry(parent, "Alpha")
+    body = "<b>Plan</b>\nProcess"
+    monkeypatch.setattr(
+        StubEditableListPanel,
+        "get_summary",
+        lambda panel, entry: EditableListSummary(
+            title=entry.title, detail="first note", body=body
+        ),
+    )
+
+    root = _layout_entries_html(parent, tab)
+
+    # A phone card draws the title in a paragraph of its own.
+    paragraphs = root.xpath("//*[@data-editable-list-entry]//p[. != 'Alpha']")
+    assert [p.text_content() for p in paragraphs] == ["first note", body] * drawn
+    assert not root.xpath("//b")
 
 
 def test_a_quote_in_a_title_stays_one_escaped_entry_title_value(

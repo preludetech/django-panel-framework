@@ -1,4 +1,4 @@
-<c-vars title="" detail="" figure="" href="" class="" />
+<c-vars title="" detail="" body="" figure="" href="" class="" />
 
 {% comment %}
 Panel list row — one record in a panel-list: the title in medium weight, the
@@ -7,6 +7,7 @@ detail under it, trailing controls, then the figure at the end.
 Attributes:
   title   The record's name (required).
   detail  A muted line under the title, such as "via Cohort A" (default none).
+  body    Plain text under the detail, its line breaks kept (default none).
   figure  A value at the end of the row, set in tabular figures (default
           none). A value of 0 still renders; only the empty string does not.
   href    Given: the title is a link and the whole row is its tap target,
@@ -22,8 +23,8 @@ left, above the stretched link, never at the row's far end.
 
 The `footer` slot is the item footer: the buttons that act on this entry
 (Edit, Remove), inside <c-data-table-actions>. It sits under the title and
-detail, its left edge on the title's, so every row's buttons line up whatever
-the detail's length.
+detail (and body), its left edge on the title's, so every row's buttons line up
+whatever their length.
 {% endcomment %}
 
 <li class="relative flex items-center gap-3 py-3 {{ class }}" {{ attrs }}>
@@ -36,6 +37,7 @@ the detail's length.
         {% endif %}
         {% if trigger %}<span data-row-trigger class="relative z-10 inline-flex shrink-0">{{ trigger }}</span></div>{% endif %}
         {% if detail %}<p class="text-sm text-muted">{{ detail }}</p>{% endif %}
+        {% if body %}<p class="text-sm whitespace-pre-line wrap-anywhere">{{ body }}</p>{% endif %}
         {% if footer %}<div data-item-footer class="relative z-10 mt-3">{{ footer }}</div>{% endif %}
     </div>
     {% if slot.strip %}<div class="relative z-10 flex shrink-0 items-center gap-2">{{ slot }}</div>{% endif %}

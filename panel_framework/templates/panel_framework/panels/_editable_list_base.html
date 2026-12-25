@@ -7,14 +7,14 @@
                 <c-slot name="head"><tr><th scope="col">{{ noun|capfirst }}</th><th scope="col" class="w-0"><span class="sr-only">Actions</span></th></tr></c-slot>
                 {% for entry in entries %}
                     <tr data-editable-list-entry data-entry-pk="{{ entry.pk }}" data-entry-title="{{ entry.title }}">
-                        <td><span class="font-medium">{{ entry.title }}</span>{% if entry.detail %}<p class="text-sm text-muted">{{ entry.detail }}</p>{% endif %}</td>
+                        <td><span class="font-medium">{{ entry.title }}</span>{% if entry.detail %}<p class="text-sm text-muted">{{ entry.detail }}</p>{% endif %}{% if entry.body %}<p class="text-sm whitespace-pre-line wrap-anywhere">{{ entry.body }}</p>{% endif %}</td>
                         <td>{% include "panel_framework/partials/editable_list_entry_footer.html" with actions_layout="line" %}</td>
                     </tr>
                 {% endfor %}
                 <c-slot name="card_rows">
                     {% for entry in entries %}
                         <c-panel-table-card primary="{{ entry.title }}" data-editable-list-entry data-entry-pk="{{ entry.pk }}" data-entry-title="{{ entry.title }}">
-                            {% if entry.detail %}<c-slot name="content"><p class="text-sm text-muted">{{ entry.detail }}</p></c-slot>{% endif %}
+                            {% if entry.detail or entry.body %}<c-slot name="content">{% if entry.detail %}<p class="text-sm text-muted">{{ entry.detail }}</p>{% endif %}{% if entry.body %}<p class="text-sm whitespace-pre-line wrap-anywhere">{{ entry.body }}</p>{% endif %}</c-slot>{% endif %}
                             <c-slot name="footer">{% include "panel_framework/partials/editable_list_entry_footer.html" %}</c-slot>
                         </c-panel-table-card>
                     {% endfor %}
@@ -25,7 +25,7 @@
     {% elif entries %}
         <c-panel-list>
             {% for entry in entries %}
-                <c-panel-list-row title="{{ entry.title }}" detail="{{ entry.detail }}" data-editable-list-entry data-entry-pk="{{ entry.pk }}" data-entry-title="{{ entry.title }}">
+                <c-panel-list-row title="{{ entry.title }}" detail="{{ entry.detail }}" body="{{ entry.body }}" data-editable-list-entry data-entry-pk="{{ entry.pk }}" data-entry-title="{{ entry.title }}">
                     <c-slot name="footer">{% include "panel_framework/partials/editable_list_entry_footer.html" %}</c-slot>
                 </c-panel-list-row>
             {% endfor %}

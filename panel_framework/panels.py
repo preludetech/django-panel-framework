@@ -1216,6 +1216,7 @@ def editable_list_entry(
         "pk": pk,
         "title": summary.title,
         "detail": summary.detail,
+        "body": summary.body,
         "accessible_name": (
             f"{summary.title}, {summary.detail}" if summary.detail else summary.title
         ),
