@@ -96,9 +96,7 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
         reason.press_sequentially(TYPED_DURING_REFRESH)
         held.release_all_and_stop_holding()
 
-        expect(dialog.locator("#app-modal-body [data-modal-scroll]")).to_contain_text(
-            "1 stub model"
-        )
+        expect(dialog.get_by_role("heading", name="Extend by 3 days?")).to_be_visible()
         expect(reason).to_have_value(TYPED_DURING_REFRESH)
         expect(reason).to_be_focused()
         reason.press_sequentially(TYPED_AFTER_REFRESH)

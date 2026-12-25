@@ -49,10 +49,10 @@ class ConfirmationWording:
     confirmation line "3 are already processed and will be skipped." through
     `BulkAction.confirmation_skip_line` and, through `BulkAction.result_line`,
     the result line "3 were already processed." `skip_lines` holds the
-    finished confirmation lines.
+    finished confirmation lines. An empty `sentence` draws no line of its own.
     """
 
-    sentence: str
+    sentence: str = ""
     skip_lines: list[str] = field(default_factory=list)
     consequences: list[str] = field(default_factory=list)
 
@@ -174,8 +174,9 @@ class BulkAction:
         return self.variant == "error"
 
     def confirmation_title(self, count: int, cleaned_data: dict[str, object]) -> str:
-        """The dialog's heading: a question naming what will change."""
-        return f"{self.label}?"
+        """A heading of the action's own. Empty means it words none, and the
+        dialog asks its label over the number of rows it will change."""
+        return ""
 
     def get_form(
         self, request: HttpRequest, data: QueryDict | None
@@ -234,18 +235,14 @@ class BulkAction:
         classified: dict[str, BulkOutcome] | None,
         cleaned_data: dict[str, object],
     ) -> ConfirmationWording:
-        """The confirmation sentence and one skip line per skip reason."""
-        model = queryset.model
-        if classified is None:
-            count = queryset.count()
-            skips: list[BulkCount] = []
-        else:
-            counts = count_outcomes(classified)
-            count = sum(item.count for item in counts if item.status == "changed")
-            skips = [item for item in counts if item.status != "changed"]
+        """One skip line per skip reason, and no sentence: the dialog's title
+        already says what happens and to how many."""
         return ConfirmationWording(
-            sentence=f"This will affect {count} {model._meta.verbose_name_plural}.",
-            skip_lines=[self.confirmation_skip_line(item) for item in skips],
+            skip_lines=[
+                self.confirmation_skip_line(item)
+                for item in count_outcomes(classified or {})
+                if item.status != "changed"
+            ]
         )
 
     def confirmation_skip_line(self, item: BulkCount) -> str:

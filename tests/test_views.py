@@ -1442,7 +1442,7 @@ def test_the_bulk_confirm_button_takes_its_variant_and_loading_text_from_the_act
     (loading,) = confirm.cssselect("[data-loading-label]")
     assert loading.get("data-loading-label")
     assert document.cssselect("#app-modal-title")[0].text_content().strip() == (
-        "Mark processed?"
+        "Mark processed 1 stub model?"
     )
 
 

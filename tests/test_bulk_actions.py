@@ -58,6 +58,8 @@ from tests.stub_models import StubModel
 from tests.stub_panels import (
     RecordingCapabilityConfig,
     StubBulkAction,
+    StubClassifyingBulkAction,
+    StubDataTable,
     StubDataTablePanel,
     StubDiscardBulkAction,
     StubRecordedBulkAction,
@@ -985,7 +987,6 @@ def test_plain_post_renders_the_confirmation_in_the_open_modal_over_the_page(
     (modal,) = document.cssselect("dialog#app-modal")
     assert modal.get("open") is not None
     (body,) = modal.cssselect("#app-modal-body")
-    assert "1 stub models" in body.text_content()
     assert body.cssselect("header #app-modal-title")
     (close,) = body.cssselect("header a[href]")
     assert close.get("aria-label")
@@ -1061,7 +1062,7 @@ def test_htmx_post_renders_modal_confirmation(mock_site_context: Site) -> None:
     content = response.content.decode()
     assert response.status_code == 200
     assert "<html" not in content.lower()
-    assert "1 stub models" in content
+    assert _title(lxml.html.fromstring(content)) == "Mark processed 1 stub model?"
 
 
 # -- classification, skip counts and the guarded confirm --------------------
@@ -1090,7 +1091,6 @@ def test_confirmation_shows_changed_and_skipped_counts(
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
     (body,) = document.cssselect("[data-modal-scroll]")
-    assert "3 stub models" in body.text_content()
     (skip,) = body.cssselect("li")
     assert skip.text_content().split()[0] == "2"
     assert "already processed" in skip.text_content()
@@ -1218,8 +1218,8 @@ def test_expected_count_mismatch_is_422_and_changes_nothing(
 
     content = response.content.decode()
     assert response.status_code == 422
-    assert "3 stub models" in content
     document = lxml.html.fromstring(content)
+    assert _title(document) == "Mark 3 processed?"
     (notice,) = document.cssselect("[data-modal-scroll] [data-tone='warning']")
     assert notice.text_content().strip()
     (field,) = document.cssselect("input[name='expected_count']")
@@ -1671,10 +1671,6 @@ def test_a_runs_segment_that_is_not_last_is_a_404(mock_site_context: Site) -> No
         call_view(make_request(path), path)
 
 
-def test_the_default_confirmation_title_is_the_label_as_a_question() -> None:
-    assert StubBulkAction().confirmation_title(3, {}) == "Mark processed?"
-
-
 def _render_confirmation(**extra: object) -> lxml.html.HtmlElement:
     request = RequestFactory().post("/bulk")
     context: dict[str, object] = {
@@ -2119,7 +2115,6 @@ def test_a_picker_with_a_choice_previews_it_under_the_actions_own_title(
     assert status == 200
     (title,) = document.cssselect("h2")
     assert title.text_content().strip() == "Move to Cohort B?"
-    assert "1 stub models" in document.text_content()
     assert _confirm_button(document).get("disabled") is None
 
 
@@ -2352,6 +2347,7 @@ def _confirmation(
     return _BulkConfirmation(
         count=2,
         noun="rows",
+        noun_singular="row",
         action=action,
         action_url="/bulk",
         selection=Selection(mode="keys", keys=["a", "b"]),
@@ -2403,27 +2399,143 @@ def test_the_body_leaves_out_a_sentence_the_title_was_worded_from() -> None:
 
 def test_the_body_shows_the_sentence_under_a_title_the_action_words_itself() -> None:
     confirmation = _confirmation(
-        StubBulkAction(),
-        wording=ConfirmationWording(sentence="This will affect 2 stub models."),
+        StubClassifyingBulkAction(),
+        wording=ConfirmationWording(sentence="They leave the queue."),
     )
 
     context = confirmation.context()
     document = _render_confirmation_of(confirmation)
 
-    assert context["title"] == "Mark processed?"
+    assert context["title"] == "Mark 2 processed?"
     assert context["show_sentence"] is True
     (body,) = document.cssselect("[data-modal-scroll]")
-    assert "This will affect 2 stub models." in body.text_content()
+    assert "They leave the queue." in body.text_content()
 
 
-def test_a_confirmation_with_no_wording_still_shows_the_plain_count() -> None:
-    confirmation = _confirmation(StubBulkAction())
+# -- the title and nouns of a confirmation -------------------------------------
 
-    document = _render_confirmation_of(confirmation)
 
-    assert confirmation.context()["show_sentence"] is True
+class _PeopleDataTable(StubDataTable):
+    """Calls its rows something other than the model's names."""
+
+    noun = "people"
+    noun_singular = "person"
+
+
+class _UntitledBulkAction(StubClassifyingBulkAction):
+    """Classifies its rows and words no title or sentence of its own."""
+
+    confirmation_title = BulkAction.confirmation_title
+
+
+class _BackgroundBulkAction(StubBulkAction):
+    def runs_in_background(self, count: int) -> bool:
+        return True
+
+
+class _PeoplePickerBulkAction(StubBulkAction):
+    form_class = _PickerForm
+
+
+def _post_to_people_table(
+    action: BulkAction, stubs: list[StubModel]
+) -> lxml.html.HtmlElement:
+    class _PeoplePanel(StubDataTablePanel):
+        data_table = _PeopleDataTable
+
+    request = RequestFactory().post(
+        "/stubs",
+        {"mode": "keys", "keys": [str(stub.pk) for stub in stubs]},
+        HTTP_HX_REQUEST="true",
+    )
+    request.user = make_staff_user()
+    panel = _PeoplePanel(_stub_panel(request).ctx)
+    response = _handle_action(request, _ResolvedAction(action, panel.ctx), panel)
+    assert isinstance(response, HttpResponse)
+    return lxml.html.fromstring(response.content.decode())
+
+
+def _title(document: lxml.html.HtmlElement) -> str:
+    (title,) = document.cssselect("h2")
+    return title.text_content().strip()
+
+
+def _paragraphs(document: lxml.html.HtmlElement) -> list[str | None]:
+    return [p.get("id") for p in document.cssselect("[data-modal-scroll] > p")]
+
+
+@pytest.mark.parametrize(
+    ("active", "counted"),
+    [([True, False], "1 person"), ([True, True, False], "2 people")],
+)
+def test_an_untitled_action_asks_about_the_rows_it_will_change(
+    mock_site_context: Site, active: list[bool], counted: str
+) -> None:
+    stubs = [
+        make_stub(name=f"row-{i}", is_active=value) for i, value in enumerate(active)
+    ]
+    action = _UntitledBulkAction()
+
+    document = _post_to_people_table(action, stubs)
+
+    assert _title(document) == f"{action.label} {counted}?"
+    # The title says it all, so the body adds only the run's status line.
+    assert _paragraphs(document) == ["bulk-run-status"]
+
+
+@pytest.mark.parametrize(
+    ("rows", "counted"), [(1, "1 selected person"), (2, "2 selected people")]
+)
+def test_nothing_to_change_names_the_tables_rows(
+    mock_site_context: Site, rows: int, counted: str
+) -> None:
+    stubs = [make_stub(name=f"row-{i}", is_active=False) for i in range(rows)]
+    action = _UntitledBulkAction()
+
+    document = _post_to_people_table(action, stubs)
+
+    assert _title(document) == f"{action.label}?"
+    (reason,) = document.cssselect("#bulk-confirm-reason")
+    assert counted in " ".join(reason.text_content().split())
+
+
+@pytest.mark.parametrize(
+    ("action", "title"),
+    [
+        (_UntitledBulkAction(), f"{_UntitledBulkAction.label}?"),
+        (StubClassifyingBulkAction(), "Mark 0 processed?"),
+    ],
+)
+def test_an_error_keeps_only_a_title_the_action_words(
+    mock_site_context: Site, action: BulkAction, title: str
+) -> None:
+    document = _post_to_people_table(action, [])
+
+    assert _title(document) == title
+
+
+def test_a_background_confirmation_counts_in_its_title_alone(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"row-{i}") for i in range(2)]
+    action = _BackgroundBulkAction()
+
+    document = _post_to_people_table(action, stubs)
+
+    assert _title(document) == f"{action.label} 2 people?"
+    (consequence,) = document.cssselect("[data-modal-scroll] > p")
+    assert "2" not in consequence.text_content()
+
+
+def test_an_unfinished_picker_counts_the_selection_in_the_tables_nouns(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name="row-a")]
+
+    document = _post_to_people_table(_PeoplePickerBulkAction(), stubs)
+
     (body,) = document.cssselect("[data-modal-scroll]")
-    assert "2 rows" in body.text_content()
+    assert "1 person selected." in body.text_content()
 
 
 # -- nothing to change -------------------------------------------------------

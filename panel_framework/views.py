@@ -43,6 +43,7 @@ from panel_framework.actions import (
     FormPanelAction,
     PanelAction,
     count_noun,
+    count_phrase,
     denied_response,
     form_fragment_context,
     navigation_response,
@@ -932,6 +933,7 @@ class _BulkConfirmation:
 
     count: int
     noun: str
+    noun_singular: str
     action: BulkAction
     action_url: str
     selection: Selection
@@ -957,6 +959,14 @@ class _BulkConfirmation:
     #: locks until it ends; a background run returns at once.
     runs_in_request: bool = False
 
+    def _default_title(self, count: int) -> str:
+        """The title of an action that words none. An error gives no count,
+        since nothing is about to change."""
+        if self.error:
+            return f"{self.action.label}?"
+        counted = count_phrase(count, self.noun_singular, self.noun)
+        return f"{self.action.label} {counted}?"
+
     def context(self) -> dict[str, object]:
         title_count = self.count if self.changed_count is None else self.changed_count
         # With nothing to change the title is the action's label: a sentence
@@ -966,6 +976,7 @@ class _BulkConfirmation:
             self.title
             or (f"{self.action.label}?" if nothing_to_change else "")
             or self.action.confirmation_title(title_count, self.cleaned_data)
+            or self._default_title(title_count)
         )
         sentence = self.wording.sentence if self.wording else ""
         return {
@@ -973,7 +984,8 @@ class _BulkConfirmation:
             "nothing_to_change": nothing_to_change,
             # The body never repeats the title, so a sentence the title was
             # worded from is left out.
-            "show_sentence": sentence.removesuffix(".") + "?" != title,
+            "show_sentence": bool(sentence)
+            and sentence.removesuffix(".") + "?" != title,
             "action": self.action,
             "action_url": self.action_url,
             "selection": self.selection,
@@ -1125,20 +1137,19 @@ def _confirmation_response(
     return confirmation
 
 
-def _nothing_to_change_reason(model: type[Model], count: int) -> str:
+def _nothing_to_change_reason(count: int, singular: str, plural: str) -> str:
     """Why a confirmation whose every selected row would be skipped offers
     no confirm: the skip lines above it say which reasons apply."""
-    selected = count_noun(model, count).replace(" ", " selected ", 1)
+    selected = count_phrase(count, f"selected {singular}", f"selected {plural}")
     if count == 1:
         return f"Nothing to change: the {selected} will be skipped."
     return f"Nothing to change: all {selected} will be skipped."
 
 
-def _background_wording(queryset: QuerySet, count: int) -> ConfirmationWording:
-    """The confirmation for a run too large to preview: the total, and where
-    the skips will be reported."""
+def _background_wording() -> ConfirmationWording:
+    """The confirmation for a run too large to preview: where the skips will be
+    reported. The title gives the total."""
     return ConfirmationWording(
-        sentence=f"This will affect {count_noun(queryset.model, count)}.",
         consequences=[
             "It runs in the background. You'll get a notification when it finishes."
         ],
@@ -1172,6 +1183,7 @@ def _handle_bulk_action(
 
     action_url = action.get_action_url(ctx)
     noun = panel.noun(request)
+    noun_singular = panel.noun_singular(request)
 
     def error_response(
         selection: Selection, count: int, error: str
@@ -1184,6 +1196,7 @@ def _handle_bulk_action(
             _BulkConfirmation(
                 count,
                 noun,
+                noun_singular,
                 action,
                 action_url,
                 selection,
@@ -1254,13 +1267,14 @@ def _handle_bulk_action(
                 _BulkConfirmation(
                     count=count,
                     noun=noun,
+                    noun_singular=noun_singular,
                     action=action,
                     action_url=action_url,
                     selection=selection,
                     error="",
                     status=422 if picker.errors else 200,
                     wording=ConfirmationWording(
-                        sentence=f"{count_noun(queryset.model, count)} selected."
+                        sentence=f"{count_phrase(count, noun_singular, noun)} selected."
                     ),
                     expected_count=count,
                     # The confirm stays enabled: submitting without a choice
@@ -1283,7 +1297,7 @@ def _handle_bulk_action(
         # The wording's cost grows with the selection, so it is built only
         # for a response that shows it; a confirmed run never does.
         wording = (
-            _background_wording(queryset, count)
+            _background_wording()
             if in_background
             else action.confirmation_wording(
                 request, queryset, classified, cleaned_data
@@ -1292,6 +1306,7 @@ def _handle_bulk_action(
         return _BulkConfirmation(
             count=count,
             noun=noun,
+            noun_singular=noun_singular,
             action=action,
             action_url=action_url,
             selection=selection,
@@ -1306,7 +1321,7 @@ def _handle_bulk_action(
             changed_count=changed_count,
             runs_in_request=not in_background,
             disabled_reason=(
-                _nothing_to_change_reason(queryset.model, count)
+                _nothing_to_change_reason(count, noun_singular, noun)
                 if changed_count == 0 and count
                 else ""
             ),
