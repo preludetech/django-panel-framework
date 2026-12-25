@@ -1,6 +1,6 @@
 ---
 name: host-contract
-description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E013, W001 to W004) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
+description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E013, W001 to W005) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -178,8 +178,10 @@ outside it as internal.
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
 | `panel_framework.W004` | warning | `PANEL_FRAMEWORK_SHELL_PARENT` is not the default and no template backend lists `panel_framework.context_processors.shell_parent` |
+| `panel_framework.W005` | warning | a table's `empty_message` is blank, unless the table is `EntryStream` itself or `empty_state_template_name` names a template of the table's own |
 
 The panel checks (E001 to E009, E011 and E012) walk every `Panel` and `ListViewConfig` subclass reachable from the
 root URLconf, which they import first, since the framework keeps no registry. E013 checks each table those name, and every `DataTable`
-subclass that has no subclass of its own. `panel_framework.W002`
+subclass that has no subclass of its own. `panel_framework.W005` covers the tables E013 does.
+`panel_framework.W002`
 counts sites, so it runs only under `migrate` or `manage.py check --database default`.

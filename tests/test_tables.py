@@ -45,6 +45,7 @@ from panel_framework.views import (
     SectionConfig,
     SectionConfigBase,
 )
+from tests.cotton_helpers import render_cotton
 from tests.helpers import make_stub, make_stub_sortable
 from tests.stub_panels import (
     StubChildRowsDataTable,
@@ -1589,7 +1590,6 @@ def test_an_empty_page_under_a_default_filter_offers_to_show_every_row(
     }
     assert "stub-kind=a" in href
     assert "stub-kind=b" in href
-    assert DataTable.empty_message not in document.text_content()
 
 
 @pytest.mark.django_db
@@ -1598,7 +1598,7 @@ def test_an_empty_table_under_a_default_filter_is_still_first_use(
 ) -> None:
     document = _render_defaulted_filter_table({})
 
-    assert DataTable.empty_message in document.text_content()
+    assert len(document.cssselect("tbody td")) == 1
     assert not document.cssselect("[data-testid='table-reset']")
 
 
@@ -1679,6 +1679,33 @@ def _render_no_results_reset(
     return lxml.html.fromstring(html)
 
 
+@pytest.mark.parametrize("query_string", ["", "searchonly-q=zzz"])
+def test_a_table_that_words_no_message_names_its_rows(
+    mock_site_context: Site, query_string: str
+) -> None:
+    document = _render_no_results_reset(_SearchOnlyTablePanel, query_string)
+
+    noun = bind_table_panel(_SearchOnlyTablePanel).noun(RequestFactory().get("/p"))
+    (cell,) = document.cssselect("tbody td")
+    (card,) = document.cssselect("ul li")
+    assert noun in cell.text_content()
+    assert noun in card.text_content()
+
+
+@pytest.mark.parametrize("empty_state_template_name", ["", None])
+def test_a_table_drawn_without_a_panel_or_a_noun_still_says_something(
+    empty_state_template_name: str | None,
+) -> None:
+    html = render_cotton(
+        "<c-data-table :empty_state_template_name='template'"
+        " :searchable='False' :any_filter_set='False' />",
+        template=empty_state_template_name,
+    )
+
+    (cell,) = lxml.html.fromstring(html).cssselect("tbody td")
+    assert cell.text_content().strip()
+
+
 def test_a_search_with_no_results_on_a_table_without_filters_offers_to_drop_it(
     mock_site_context: Site,
 ) -> None:
@@ -1707,7 +1734,7 @@ def test_an_empty_state_template_is_not_rendered_on_a_page_with_rows(
     assert document.cssselect(".stub-empty-state") == []
 
 
-def test_a_table_without_an_empty_state_template_keeps_the_fixed_text(
+def test_an_empty_table_with_nothing_in_play_offers_no_reset(
     mock_site_context: Site,
 ) -> None:
     panel = bind_table_panel(StubDataTablePanel)
@@ -1716,7 +1743,9 @@ def test_a_table_without_an_empty_state_template_keeps_the_fixed_text(
         panel.region_template_name, panel.get_context_data(), request=panel.request
     )
 
-    assert DataTable.empty_message in html
+    document = lxml.html.fromstring(html)
+    assert len(document.cssselect("tbody td")) == 1
+    assert not document.cssselect("[data-testid='table-reset']")
 
 
 def _rendered_table(data: dict[str, str] | None = None) -> lxml.html.HtmlElement:
@@ -2039,7 +2068,24 @@ def test_an_empty_sequence_renders_the_empty_state(mock_site_context: Site) -> N
     document = _render_sequence_panel(_EmptySequenceTablePanel)
 
     assert document.cssselect("[data-entry-count]") == []
-    assert DataTable.empty_message in document.text_content()
+    assert len(document.cssselect("tbody td")) == 1
+    assert not document.cssselect("[data-testid='table-reset']")
+
+
+@pytest.mark.parametrize("template_name", [DataTable.empty_state_template_name, None])
+def test_an_empty_sequence_that_words_no_message_names_its_rows(
+    mock_site_context: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    template_name: str | None,
+) -> None:
+    monkeypatch.setattr(
+        StubSequenceDataTable, "empty_state_template_name", template_name
+    )
+
+    document = _render_sequence_panel(_EmptySequenceTablePanel)
+
+    (cell,) = document.cssselect("tbody td")
+    assert StubSequenceDataTable.noun in cell.text_content()
 
 
 def test_gathering_a_sequence_tables_context_runs_no_queries(

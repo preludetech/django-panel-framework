@@ -29,6 +29,7 @@ from panel_framework.panels import (
 )
 from panel_framework.tables import (
     DataTable,
+    EntryStream,
     filter_key_hint,
     filter_key_message,
     is_valid_filter_key,
@@ -44,6 +45,7 @@ EDITABLE_LIST_PANEL_ERROR_ID = "panel_framework.E009"
 EDITOR_LAYOUT_ERROR_ID = "panel_framework.E011"
 POLL_SECONDS_ERROR_ID = "panel_framework.E012"
 REORDER_TABLE_ERROR_ID = "panel_framework.E013"
+EMPTY_MESSAGE_WARNING_ID = "panel_framework.W005"
 
 # Backends that run a task inline or never: Django's own and the django_tasks
 # backport's. The backport is optional, so a path that does not import is
@@ -284,8 +286,9 @@ def check_panels(
         errors.extend(table_key_errors(config_class))
         errors.extend(filter_key_errors(config_class))
         errors.extend(default_sort_errors(config_class))
-    for table_class in _tables_to_check_for_reordering():
+    for table_class in _tables_to_check():
         errors.extend(reorder_errors(table_class))
+        errors.extend(empty_message_warnings(table_class))
     return errors
 
 
@@ -523,7 +526,7 @@ def default_sort_errors(cls: type) -> list[CheckMessage]:
     ]
 
 
-def _tables_to_check_for_reordering() -> list[type[DataTable]]:
+def _tables_to_check() -> list[type[DataTable]]:
     """Every table a panel or list config names, plus every `DataTable`
     subclass with no subclasses of its own, which reaches a table only a list
     tab names. A shared base that nothing names is left out: it may rely on
@@ -562,6 +565,30 @@ def reorder_errors(table: type[DataTable]) -> list[CheckMessage]:
             obj=table,
         )
         for offence in offences
+    ]
+
+
+def empty_message_warnings(table: type[DataTable]) -> list[CheckMessage]:
+    """Warn about a table that words no `empty_message`, so its "nothing yet"
+    state can only name its rows. A table with an empty-state template of its
+    own says what it likes there, and `EntryStream` itself is a base no page
+    shows."""
+    own_template = table.empty_state_template_name not in (
+        None,
+        DataTable.empty_state_template_name,
+    )
+    if table.empty_message.strip() or own_template or table is EntryStream:
+        return []
+    return [
+        Warning(
+            f"{table.__name__} has a blank empty_message.",
+            hint=(
+                f"Set {table.__name__}.empty_message to say what the list holds "
+                "when it has nothing yet."
+            ),
+            id=EMPTY_MESSAGE_WARNING_ID,
+            obj=table,
+        )
     ]
 
 

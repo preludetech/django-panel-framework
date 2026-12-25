@@ -48,6 +48,32 @@ def is_blank(value: object) -> bool:
 
 
 @register.filter
+def or_nothing_yet(message: str, noun: str) -> str:
+    """`message`, or when it is blank a sentence saying the list holds nothing
+    yet, naming its rows by the plural `noun` when there is one.
+
+    Usage: {{ empty_message|or_nothing_yet:noun }}
+    """
+    if not is_blank(message):
+        return message
+    return f"No {noun} yet" if noun else "Nothing here yet"
+
+
+@register.filter
+def or_no_results(message: str, noun: str) -> str:
+    """`message`, or when it is blank a sentence saying the search and filters
+    leave nothing, naming the rows by the plural `noun` when there is one.
+
+    Usage: {{ empty_no_results|or_no_results:noun }}
+    """
+    if not is_blank(message):
+        return message
+    if noun:
+        return f"No {noun} match your search or filters."
+    return "Nothing matches your search or filters."
+
+
+@register.filter
 def is_datetime(value: object) -> bool:
     """True for a `datetime`, which the link cell shows through <c-panel-datetime>."""
     return isinstance(value, datetime)

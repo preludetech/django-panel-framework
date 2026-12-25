@@ -300,6 +300,7 @@ class _ExampleTable(DataTable):
 
     noun = "items"
     noun_singular = "item"
+    empty_message = "No items yet."
 
     @staticmethod
     def get_columns() -> list[Column]:
@@ -559,7 +560,11 @@ def _render_empty_table(request: HttpRequest) -> SafeString:
     }
     return render_to_string(
         "panel_framework/partials/table_empty.html",
-        {"panel": panel, "empty_message": "No items yet."},
+        {
+            "panel": panel,
+            "noun": _ExampleTable.noun,
+            "empty_message": _ExampleTable.empty_message,
+        },
     )
 
 

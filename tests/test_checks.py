@@ -29,6 +29,7 @@ from panel_framework.checks import (
     default_sort_errors,
     editable_list_panel_errors,
     editor_layout_errors,
+    empty_message_warnings,
     filter_key_errors,
     panel_errors,
     reorder_errors,
@@ -43,7 +44,15 @@ from panel_framework.panels import (
     Panel,
     PanelStack,
 )
-from panel_framework.tables import Column
+from panel_framework.reference import (
+    ChildRowsExampleTable,
+    CompactExampleTable,
+    EndNoteExampleTable,
+    FreeInputFiltersExampleTable,
+    ReorderExampleTable,
+    RowDetailExampleTable,
+)
+from panel_framework.tables import Column, DataTable, EntryStream
 from panel_framework.views import ListTab, ListViewConfig
 from tests.helpers import make_site
 from tests.stub_models import StubChild, StubEntry, StubModel
@@ -1033,3 +1042,78 @@ def test_a_table_a_panel_names_is_checked_though_it_has_subclasses() -> None:
         data_table = _Table
 
     assert _Table in _e013_tables()
+
+
+@pytest.mark.parametrize("message", ["", "   "], ids=["unset", "spaces"])
+@pytest.mark.parametrize(
+    "template_name",
+    [DataTable.empty_state_template_name, None],
+    ids=["framework-template", "no-template"],
+)
+def test_a_table_with_a_blank_empty_message_raises_w005(
+    message: str, template_name: str | None
+) -> None:
+    table = type(
+        "_BlankTable",
+        (StubDataTable,),
+        {"empty_message": message, "empty_state_template_name": template_name},
+    )
+
+    [warning] = empty_message_warnings(table)
+
+    assert warning.id == "panel_framework.W005"
+    assert warning.obj is table
+    assert "_BlankTable" in warning.msg
+    assert "empty_message" in warning.msg
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        {"empty_message": "No stubs yet."},
+        {"empty_state_template_name": "panel_framework/test_empty_state.html"},
+    ],
+    ids=["message-set", "own-template"],
+)
+def test_a_table_that_says_what_is_empty_raises_no_w005(
+    attributes: dict[str, object],
+) -> None:
+    table = type("_Table", (StubDataTable,), {"empty_message": "", **attributes})
+
+    assert empty_message_warnings(table) == []
+
+
+def test_the_frameworks_own_tables_raise_no_w005() -> None:
+    examples = [
+        RowDetailExampleTable,
+        ChildRowsExampleTable,
+        ReorderExampleTable,
+        CompactExampleTable,
+        EndNoteExampleTable,
+        FreeInputFiltersExampleTable,
+    ]
+
+    warnings = [
+        warning
+        for table in [EntryStream, *examples]
+        for warning in empty_message_warnings(table)
+    ]
+
+    assert warnings == []
+
+
+def test_check_panels_reports_a_blank_empty_message() -> None:
+    class _UnwordedTable(StubDataTable):
+        empty_message = ""
+
+    class _UnwordedPanel(DataTablePanel):
+        data_table = _UnwordedTable
+        table_key = "unworded"
+
+    warned = {
+        message.obj
+        for message in check_panels(app_configs=None)
+        if message.id == "panel_framework.W005"
+    }
+
+    assert _UnwordedTable in warned

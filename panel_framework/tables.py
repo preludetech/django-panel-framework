@@ -405,7 +405,7 @@ class DataTable:
     empty_state_template_name: str | None = "panel_framework/partials/table_empty.html"
     #: What the empty state says when the table has no rows and no search or
     #: filter is in play.
-    empty_message: str = "Nothing to see"
+    empty_message: str = ""
     #: What the empty state says when a search or filter leaves no rows.
     empty_no_results: str = ""
     #: The plural noun the caption, the scroll region's name, the selection

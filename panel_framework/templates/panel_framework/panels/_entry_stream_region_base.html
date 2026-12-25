@@ -15,6 +15,7 @@ height after it. The entryStream element shows it to a reader who is not at the
 end when something arrives. The button is see-through, so it stands on a surface
 of its own.
 {% endcomment %}
+{% load data_table_tags %}
 <div id="{{ region_id }}" data-entry-stream data-oldest-entry="{{ oldest_entry }}"{% if panel.poll_marker %} data-poll-marker="{{ panel.poll_marker }}"{% endif %} class="min-w-0">
     {% include "panel_framework/partials/table_toolbar.html" %}
     {% for entry in toolbar %}<template data-entry-stream-filter="{{ entry.filter.key }}" data-text="{{ entry.chip_text|default:entry.filter.label }}"></template>{% endfor %}
@@ -42,7 +43,7 @@ of its own.
     {% elif empty_state_template_name %}
         {% include empty_state_template_name %}
     {% else %}
-        <c-panel-empty-state message="{{ empty_message }}" />
+        <c-panel-empty-state message="{{ empty_message|or_nothing_yet:noun }}" />
     {% endif %}
     {% if entry_count %}
         <div class="px-4 py-3 sm:px-6">{% include "panel_framework/partials/entry_count.html" %}</div>
