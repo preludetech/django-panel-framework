@@ -201,6 +201,20 @@ def _check_text_callouts(page: Page) -> None:
     assert_no_horizontal_overflow(page)
 
 
+def _check_avatar_fallback_icon_scales_with_its_circle(page: Page) -> None:
+    """The icon that stands in for initials stayed 16px in a 128px circle."""
+    icons = page.locator("#avatar-chip-fallback-icon svg").all()
+    widths = [
+        icon.evaluate(
+            "el => [el.closest('.rounded-full').getBoundingClientRect().width,"
+            " el.getBoundingClientRect().width]"
+        )
+        for icon in icons
+    ]
+    # [circle, icon] for the default, sm, lg and xl sizes.
+    assert widths == [[32, 16], [24, 16], [52, 24], [128, 64]]
+
+
 def _token_colour(page: Page, token: str) -> tuple[int, ...]:
     match = _RGB_PATTERN.match(page.evaluate(_RESOLVE_COLOUR, token))
     assert match is not None
@@ -238,6 +252,7 @@ def test_component_reference_flow(
     _check_callouts_in_a_card(page)
     _check_delete_list_keeps_its_own_indent(page)
     _check_text_callouts(page)
+    _check_avatar_fallback_icon_scales_with_its_circle(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an
