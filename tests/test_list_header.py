@@ -61,13 +61,19 @@ def test_the_help_trigger_sits_beside_the_heading_and_not_among_the_actions(
     assert trigger.get("aria-label") == "Help: What you need"
 
 
-@pytest.mark.parametrize("htmx", [True, False], ids=["over-htmx", "without-script"])
-def test_the_help_dialog_opens_at_its_url(mock_site_context: Site, htmx: bool) -> None:
+@pytest.mark.parametrize(
+    ("htmx", "headings"),
+    [(True, 0), (False, 1)],
+    ids=["over-htmx", "without-script"],
+)
+def test_the_help_dialog_opens_at_its_url(
+    mock_site_context: Site, htmx: bool, headings: int
+) -> None:
     root = _document(HELP, htmx=htmx)
 
     assert len(root.xpath("//*[@id='stub-help-body']")) == 1
     # Without script the dialog comes with the page it opened over.
-    assert len(root.xpath("//h1")) == (0 if htmx else 1)
+    assert len(root.xpath("//h1")) == headings
 
 
 def test_a_tab_without_the_help_action_has_no_help_dialog(
