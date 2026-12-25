@@ -109,14 +109,17 @@
         inset-inline-start: 100%;
     }
 
-    /* A slow navigation dims the loading area's old content, except what the
-     * user can still change their mind with. It dims the largest pieces that
-     * hold nothing to keep, so no opacity is applied twice and a kept control
-     * is never inside a dimmed element. */
-    :is([data-navigation-loading], [data-navigation-loading] :has([data-navigation-keep]))
+    /* A slow navigation dims the loading area's old content, except the area
+     * spinner and what the user can still change their mind with. It dims the
+     * largest pieces that hold neither, so no opacity is applied twice and
+     * neither one is ever inside a dimmed element. */
+    :is(
+            [data-navigation-loading],
+            [data-navigation-loading] :has([data-navigation-keep], [data-navigation-area-spinner])
+        )
         > :not(
-            [data-navigation-keep], [data-navigation-keep] *, :has([data-navigation-keep]),
-            [data-navigation-area-spinner]
+            [data-navigation-keep], [data-navigation-keep] *, [data-navigation-area-spinner],
+            :has([data-navigation-keep], [data-navigation-area-spinner])
         ) {
         opacity: 0.5;
         pointer-events: none;

@@ -94,6 +94,14 @@ _SPINNER_STACKING = """(menu) => {
     style.remove();
     return { menuOverSpinner, spinnerOverList };
 }"""
+# The opacity an element is seen at: its own times every ancestor's.
+_SEEN_OPACITY = """(element) => {
+    let opacity = 1;
+    for (let node = element; node; node = node.parentElement) {
+        opacity *= Number(getComputedStyle(node).opacity);
+    }
+    return opacity;
+}"""
 _FOCUSED = """() => {
     const element = document.activeElement;
     return [element.tagName, element.id, element.getAttribute("href"),
@@ -332,7 +340,10 @@ def _check_slow_navigation(
             assert kept_control.evaluate(_TAKES_CLICK), f"{at}: {selector} is blocked"
         old = page.locator(f"{dimmed}:visible").first
         assert not old.evaluate(_TAKES_CLICK), f"{at}: old content takes a click"
-        expect(page.locator(NAVIGATION_AREA_ICON), f"{at}: area spinner").to_be_visible()
+        spinner = page.locator(NAVIGATION_AREA_ICON)
+        expect(spinner, f"{at}: area spinner").to_be_visible()
+        assert spinner.evaluate(_SEEN_OPACITY) == 1, f"{at}: the area spinner is faded"
+        assert old.evaluate(_SEEN_OPACITY) == 0.5, f"{at}: old content is not dimmed once"
         assert_no_horizontal_overflow(page)
 
     if scrolls:
@@ -393,6 +404,20 @@ def test_slow_navigation_flow(
         "#main-content",
         panel_path("framework", "stub-base"),
         "sidebar item",
+        kept=("#breadcrumbs a", "nav[aria-label='Stub sections'] a"),
+        dimmed="[data-tab-set] h2",
+    )
+    # A tab with no table puts no toolbar in the page's body, so nothing there
+    # is kept and only the spinner keeps the canvas from dimming as one piece.
+    _check_slow_navigation(
+        page,
+        _url(live_server, "framework", f"stubs/{stubs[0].pk}/__tabs/details"),
+        lambda: page.get_by_role("navigation", name="Sections").get_by_role(
+            "link", name="Stub base"
+        ),
+        "#main-content",
+        panel_path("framework", "stub-base"),
+        "sidebar item from a tab with no toolbar",
         kept=("#breadcrumbs a", "nav[aria-label='Stub sections'] a"),
         dimmed="[data-tab-set] h2",
     )
