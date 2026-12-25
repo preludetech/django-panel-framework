@@ -113,6 +113,12 @@ _SPINNER_CLEARANCE = """(disc) => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     return (disc.getBoundingClientRect().top - edge) / rem;
 }"""
+# How far above the end of the layer that holds it the disc ends, in rem.
+_SPINNER_ROOM_BELOW = """(disc) => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const end = disc.parentElement.getBoundingClientRect().bottom;
+    return (end - disc.getBoundingClientRect().bottom) / rem;
+}"""
 _FOCUSED = """() => {
     const element = document.activeElement;
     return [element.tagName, element.id, element.getAttribute("href"),
@@ -357,6 +363,8 @@ def _check_slow_navigation(
         assert old.evaluate(_SEEN_OPACITY) == 0.5, f"{at}: old content is not dimmed once"
         clearance = spinner.evaluate(_SPINNER_CLEARANCE)
         assert clearance >= 4, f"{at}: the area spinner is cramped, {clearance}rem"
+        below = spinner.evaluate(_SPINNER_ROOM_BELOW)
+        assert below >= 3, f"{at}: the area spinner is at the area's foot, {below}rem"
         page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
         expect(spinner, f"{at}: spinner after scrolling").to_be_in_viewport()
         assert_no_horizontal_overflow(page)
