@@ -60,6 +60,13 @@ def assert_canvas_holds_only_boxes(page: Page) -> None:
     assert loose == [], f"content on the canvas outside any box: {loose}"
 
 
+def expect_settled(page: Page) -> None:
+    """No htmx request or swap is under way."""
+    expect(page.locator(".htmx-request, .htmx-swapping, .htmx-settling")).to_have_count(
+        0
+    )
+
+
 def assert_is_error_callout(alert: Locator) -> None:
     """`alert` is the request-error callout: toned text, with no box and no icon."""
     expect(alert).to_be_visible()

@@ -12,12 +12,18 @@ from django.contrib.sites.models import Site
 from django.urls import reverse
 
 from tests.helpers import make_stub
+from tests.playwright.assertions import expect_settled
 from tests.playwright.helpers import (
+    NAVIGATION_AREA_ICON,
+    NAVIGATION_LOADING,
+    NAVIGATION_PENDING,
     QA_VIEWPORTS,
     HeldRoutes,
     assert_no_horizontal_overflow,
+    panel_path,
     resize_viewport,
     sign_in_as_staff,
+    stop_clock,
 )
 from tests.stub_panels import StubDataTable
 
@@ -27,12 +33,8 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 _DEFAULT_VIEWPORT: ViewportSize = {"width": 1280, "height": 720}
 _POLL_HEADER = "x-panel-poll-marker"
 _EVENT_REFRESH_HEADER = "x-panel-event-refresh"
-_PENDING = "[data-navigation-pending]"
 _SPINNER = "[data-navigation-control-spinner]"
-_LOADING = "[data-navigation-loading]"
 _AREA_SPINNER = "[data-navigation-area-spinner]"
-# The wrapper has no height, so what is seen is the icon inside it.
-_AREA_ICON = f"{_AREA_SPINNER} > *"
 _SLOW_DELAY_MS = 300
 # Notes when the clicked link was clicked, when any element went busy and what
 # the announcer was given to say. Every node it watches outlives a navigation.
@@ -79,14 +81,10 @@ _BOXES = """(elements) => elements.map((element) => {
 })"""
 
 
-def _path(name: str, path: str) -> str:
-    return reverse(f"panel_framework_test:{name}", args=[path])
-
-
 def _url(
     live_server: pytest_django.live_server_helper.LiveServer, name: str, path: str
 ) -> str:
-    return live_server.url + _path(name, path)
+    return live_server.url + panel_path(name, path)
 
 
 def _check_pending_until_the_response_lands(
@@ -106,7 +104,7 @@ def _check_pending_until_the_response_lands(
     control.click()
     held.wait_for_count(1)
 
-    expect(page.locator(_PENDING), f"{step}: one control is pending").to_have_count(1)
+    expect(page.locator(NAVIGATION_PENDING), f"{step}: one control is pending").to_have_count(1)
     expect(control.locator(_SPINNER), f"{step}: it shows a spinner").to_be_visible()
     assert neighbours.evaluate_all(_BOXES) == before, f"{step}: a neighbour moved"
     expect(control, f"{step}: focus stays on the control").to_be_focused()
@@ -122,7 +120,7 @@ def _check_pending_until_the_response_lands(
     ):
         held.release_all_and_stop_holding()
 
-    expect(page.locator(_PENDING), f"{step}: nothing stays pending").to_have_count(0)
+    expect(page.locator(NAVIGATION_PENDING), f"{step}: nothing stays pending").to_have_count(0)
     expect(page.locator(_SPINNER), f"{step}: no spinner stays").to_have_count(0)
 
 
@@ -145,7 +143,7 @@ def test_pending_control_flow(
         page,
         details_tab,
         tabs.get_by_role("link"),
-        _path("framework", f"stubs/{stubs[0].pk}/__tabs/details"),
+        panel_path("framework", f"stubs/{stubs[0].pk}/__tabs/details"),
         "region tab",
     )
     expect(details_tab, "region tab: the tab row survives").to_have_attribute(
@@ -157,7 +155,7 @@ def test_pending_control_flow(
         page,
         sections.get_by_role("link", name="Stub base"),
         sections.get_by_role("link"),
-        _path("framework", "stub-base"),
+        panel_path("framework", "stub-base"),
         "sidebar item",
     )
     expect(page).to_have_url(_url(live_server, "framework", "stub-base"))
@@ -168,7 +166,7 @@ def test_pending_control_flow(
         page,
         second_page,
         second_page.locator("xpath=..").locator("> *"),
-        f"{_path('framework', 'stubs')}*page=2*",
+        f"{panel_path('framework', 'stubs')}*page=2*",
         "table page link",
     )
     expect(page.get_by_role("link", name="1", exact=True).first).to_be_visible()
@@ -179,7 +177,7 @@ def test_pending_control_flow(
         page,
         host_link,
         page.locator("[data-host-neighbour], a:has-text('Host link')"),
-        _path("framework", "stubs"),
+        panel_path("framework", "stubs"),
         "host link",
         while_held=QA_VIEWPORTS,
     )
@@ -191,7 +189,7 @@ def test_pending_control_flow(
         "document.querySelectorAll('template[data-navigation-template]')"
         ".forEach((template) => template.remove())"
     )
-    held = HeldRoutes(page, f"**{_path('framework', 'stubs')}")
+    held = HeldRoutes(page, f"**{panel_path('framework', 'stubs')}")
     host_link.click()
     held.wait_for_count(1)
     expect(host_link, "no markup: still pending").to_have_attribute(
@@ -200,13 +198,7 @@ def test_pending_control_flow(
     expect(page.locator(_SPINNER)).to_have_count(0)
     held.release_all_and_stop_holding()
     expect(page).to_have_url(_url(live_server, "framework", "stubs"))
-    expect(page.locator(_PENDING)).to_have_count(0)
-
-
-def _expect_settled(page: Page) -> None:
-    expect(page.locator(".htmx-request, .htmx-swapping, .htmx-settling")).to_have_count(
-        0
-    )
+    expect(page.locator(NAVIGATION_PENDING)).to_have_count(0)
 
 
 def _check_slow_navigation(
@@ -226,13 +218,17 @@ def _check_slow_navigation(
 
     page.goto(start_url)
     page.evaluate(_RECORD)
+    # However long a loaded machine takes to answer, the delay cannot pass first.
+    stop_clock(page)
     with page.expect_response(
         lambda response: "hx-request" in response.request.headers
     ):
         control().click()
-    _expect_settled(page)
+    expect_settled(page)
+    page.clock.run_for(_SLOW_DELAY_MS * 2)
     assert page.evaluate("window.recorded.busyAt") == [], f"{step}: fast went busy"
     focused_after = page.evaluate(_FOCUSED)
+    page.clock.resume()
 
     page.goto(start_url)
     page.evaluate(_RECORD)
@@ -247,7 +243,7 @@ def _check_slow_navigation(
     recorded = page.evaluate("window.recorded")
     waited = recorded["busyAt"][0] - recorded["clickedAt"]
     assert waited >= _SLOW_DELAY_MS - 1, f"{step}: busy after only {waited} ms"
-    expect(page.locator(_AREA_ICON), f"{step}: area spinner").to_be_visible()
+    expect(page.locator(NAVIGATION_AREA_ICON), f"{step}: area spinner").to_be_visible()
     assert area.evaluate(_CONTENT_BOXES) == before, f"{step}: the content moved"
     page.wait_for_function("window.recorded.announced.length > 0")
 
@@ -259,7 +255,7 @@ def _check_slow_navigation(
             assert kept_control.evaluate(_TAKES_CLICK), f"{at}: {selector} is blocked"
         old = page.locator(f"{dimmed}:visible").first
         assert not old.evaluate(_TAKES_CLICK), f"{at}: old content takes a click"
-        expect(page.locator(_AREA_ICON), f"{at}: area spinner").to_be_visible()
+        expect(page.locator(NAVIGATION_AREA_ICON), f"{at}: area spinner").to_be_visible()
         assert_no_horizontal_overflow(page)
 
     if scrolls:
@@ -268,17 +264,17 @@ def _check_slow_navigation(
         top = area.evaluate("(element) => element.getBoundingClientRect().top")
         assert top < 0, f"{step}: the page did not scroll past the area's top"
         expect(
-            page.locator(_AREA_ICON), f"{step}: spinner stays in view"
+            page.locator(NAVIGATION_AREA_ICON), f"{step}: spinner stays in view"
         ).to_be_in_viewport()
 
     resize_viewport(page, _DEFAULT_VIEWPORT)
     control().focus()
     held.release_all_and_stop_holding()
 
-    expect(page.locator(_LOADING), f"{step}: nothing stays dimmed").to_have_count(0)
+    expect(page.locator(NAVIGATION_LOADING), f"{step}: nothing stays dimmed").to_have_count(0)
     expect(page.locator("[aria-busy='true']"), f"{step}: busy").to_have_count(0)
     expect(page.locator(_AREA_SPINNER), f"{step}: area spinner").to_have_count(0)
-    _expect_settled(page)
+    expect_settled(page)
     assert page.evaluate(_FOCUSED) == focused_after, f"{step}: focus moved elsewhere"
     announced = page.evaluate("window.recorded.announced")
     assert announced.count(announced[0]) == 1, f"{step}: announced {announced}"
@@ -297,6 +293,7 @@ def test_slow_navigation_flow(
     ]
     sign_in_as_staff(page, live_server)
     page.set_viewport_size(_DEFAULT_VIEWPORT)
+    page.clock.install()
     instance_url = _url(live_server, "framework", f"stubs/{stubs[0].pk}")
     tabs = page.get_by_role("navigation", name="Stub sections")
 
@@ -305,7 +302,7 @@ def test_slow_navigation_flow(
         instance_url,
         lambda: tabs.get_by_role("link", name="Details"),
         "[data-tab-set]",
-        _path("framework", f"stubs/{stubs[0].pk}/__tabs/details"),
+        panel_path("framework", f"stubs/{stubs[0].pk}/__tabs/details"),
         "region tab",
         kept=("#breadcrumbs a", "nav[aria-label='Stub sections'] a"),
         dimmed="[data-tab-set] h2",
@@ -317,7 +314,7 @@ def test_slow_navigation_flow(
             "link", name="Stub base"
         ),
         "#main-content",
-        _path("framework", "stub-base"),
+        panel_path("framework", "stub-base"),
         "sidebar item",
         kept=("#breadcrumbs a", "nav[aria-label='Stub sections'] a"),
         dimmed="[data-tab-set] h2",
@@ -327,7 +324,7 @@ def test_slow_navigation_flow(
         _url(live_server, "framework", "stubs"),
         lambda: page.get_by_role("link", name="2", exact=True).first,
         "[data-table-region]",
-        f"{_path('framework', 'stubs')}*page=2*",
+        f"{panel_path('framework', 'stubs')}*page=2*",
         "table page link",
         kept=("[data-table-region] input[type='search']",),
         dimmed="[data-table-region] tbody a, [data-table-region] li a",
@@ -345,25 +342,25 @@ def test_entry_stream_filter_shows_the_loading_area(
     page.goto(_url(live_server, "stream", "stub-stream"))
     stream = page.locator("[data-entry-stream]")
 
-    held = HeldRoutes(page, f"**{_path('stream', 'stub-stream')}?*")
+    held = HeldRoutes(page, f"**{panel_path('stream', 'stub-stream')}?*")
     page.locator("#stream-table summary:visible", has_text="Side").click()
     page.locator("#stream-table a[data-filter-option]:visible").first.click()
     held.wait_for_count(1)
 
     expect(stream).to_have_attribute("aria-busy", "true")
-    expect(stream.locator(_AREA_ICON)).to_be_visible()
+    expect(stream.locator(NAVIGATION_AREA_ICON)).to_be_visible()
 
     held.release_all_and_stop_holding()
 
-    expect(page.locator(_LOADING)).to_have_count(0)
+    expect(page.locator(NAVIGATION_LOADING)).to_have_count(0)
     expect(page.locator(_AREA_SPINNER)).to_have_count(0)
 
 
 def _expect_nothing_marked(page: Page, held: HeldRoutes, request_name: str) -> None:
     held.wait_for_count(1)
     page.clock.run_for(_SLOW_DELAY_MS * 2)
-    expect(page.locator(_LOADING), f"{request_name} dimmed an area").to_have_count(0)
-    expect(page.locator(_PENDING), f"{request_name} marked a control").to_have_count(0)
+    expect(page.locator(NAVIGATION_LOADING), f"{request_name} dimmed an area").to_have_count(0)
+    expect(page.locator(NAVIGATION_PENDING), f"{request_name} marked a control").to_have_count(0)
     expect(page.locator(_SPINNER), f"{request_name} showed a spinner").to_have_count(0)
     held.release_all_and_stop_holding()
 
@@ -381,7 +378,7 @@ def test_background_requests_mark_nothing(
 
     polls = HeldRoutes(
         page,
-        f"**{_path('poll', 'stub-poll')}*",
+        f"**{panel_path('poll', 'stub-poll')}*",
         only=lambda request: _POLL_HEADER in request.headers,
     )
     page.goto(_url(live_server, "poll", "stub-poll"))
@@ -394,13 +391,13 @@ def test_background_requests_mark_nothing(
     page.goto(_url(live_server, "framework", "stub-base"))
     refreshes = HeldRoutes(
         page,
-        f"**{_path('framework', 'stub-base')}*",
+        f"**{panel_path('framework', 'stub-base')}*",
         only=lambda request: _EVENT_REFRESH_HEADER in request.headers,
     )
     page.evaluate("document.body.dispatchEvent(new Event('itemChanged'))")
     _expect_nothing_marked(page, refreshes, "a panel event refresh")
 
-    older = HeldRoutes(page, f"**{_path('stream', 'stub-stream')}?*")
+    older = HeldRoutes(page, f"**{panel_path('stream', 'stub-stream')}?*")
     page.goto(_url(live_server, "stream", "stub-stream"))
     page.get_by_role("link", name="Load older").click()
     _expect_nothing_marked(page, older, '"Load older"')

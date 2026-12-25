@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import pytest_django.live_server_helper
 from playwright.sync_api import APIResponse, Page, Request, Route, ViewportSize
@@ -11,6 +12,7 @@ from playwright.sync_api import Error as PlaywrightError
 
 from django.conf import settings
 from django.test import Client
+from django.urls import reverse
 
 from tests.helpers import make_staff_user
 
@@ -21,6 +23,13 @@ QA_VIEWPORTS: tuple[ViewportSize, ...] = (
     {"width": 1920, "height": 1080},
 )
 
+# What a navigation in flight marks: the control that started it, and the area
+# it is replacing once it is slow to answer.
+NAVIGATION_PENDING = "[data-navigation-pending]"
+NAVIGATION_LOADING = "[data-navigation-loading]"
+# The area spinner's wrapper has no height, so what is seen is the icon inside it.
+NAVIGATION_AREA_ICON = "[data-navigation-area-spinner] > *"
+
 # Widths an editor layout is checked at: phone, tablet, a laptop where the
 # shell's sidebar leaves room for two areas but not three, and a wide desktop.
 LAYOUT_VIEWPORTS: tuple[ViewportSize, ...] = (
@@ -29,6 +38,11 @@ LAYOUT_VIEWPORTS: tuple[ViewportSize, ...] = (
     {"width": 1440, "height": 900},
     {"width": 1920, "height": 1080},
 )
+
+
+def panel_path(name: str, path: str) -> str:
+    """The URL path of `path` in the test interface called `name`."""
+    return reverse(f"panel_framework_test:{name}", args=[path])
 
 
 def sign_in_as_staff(
@@ -71,6 +85,13 @@ def resize_viewport(page: Page, viewport: ViewportSize) -> None:
             return Alpine.$data(nav).isMobile === !desktop;
         }"""
     )
+
+
+def stop_clock(page: Page) -> None:
+    """Keep every timer on the page from firing until the test runs the clock on
+    or resumes it. The page's clock must be installed."""
+    now_ms = page.evaluate("Date.now()")
+    page.clock.pause_at(datetime.fromtimestamp(now_ms / 1000 + 1, tz=UTC))
 
 
 class HeldRoutes:

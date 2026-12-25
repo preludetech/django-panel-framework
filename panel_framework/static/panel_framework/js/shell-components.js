@@ -96,6 +96,47 @@ const SLOW_REQUEST_DELAY_MS = 300;
 
 const LOADING_TEXT = "Loading…";
 
+// The navigations in flight. No two have areas that overlap.
+const navigations = new Set();
+
+// A navigation:
+// { areaId, control, elt, path, values, actionAt,      set at htmx:confirm
+//   xhr, detail, timer, announcement, loading, aborted }  set from htmx:beforeSend on
+
+function overlaps(area, other) {
+    return area === other || area.contains(other) || other.contains(area);
+}
+
+// htmx hands its internal API only to an extension. It is read on first use,
+// so a page that loads htmx after this script still works.
+let htmxApi = null;
+function htmxInternals() {
+    if (!htmxApi) {
+        htmx.defineExtension("panel-navigation", { init(api) { htmxApi = api; } });
+    }
+    return htmxApi;
+}
+
+// What a form would send; null for any other source.
+function formValues(elt) {
+    return elt instanceof HTMLFormElement
+        ? new URLSearchParams(new FormData(elt)).toString()
+        : null;
+}
+
+// Whether `navigation` asks again for what `inFlight` is already fetching. A
+// source that has left the page is matched by the one that replaced it.
+function repeats(navigation, inFlight) {
+    const sameSource =
+        inFlight.elt === navigation.elt ||
+        (!inFlight.elt.isConnected && inFlight.areaId === navigation.areaId);
+    return (
+        sameSource &&
+        inFlight.path === navigation.path &&
+        inFlight.values === navigation.values
+    );
+}
+
 // A copy of one piece of the feedback markup
 // (partials/navigation_feedback.html), or null when the page's shell does not
 // carry it.
@@ -156,6 +197,7 @@ function showLoading(navigation) {
     const spinner = navigationPiece("area-spinner");
     if (spinner) insertAtContentTop(area, spinner);
     navigation.announcement = announceToScope(LOADING_TEXT);
+    navigation.loading = true;
 }
 
 // The area is still on the page when the response replaced only its content,
@@ -170,10 +212,35 @@ function clearLoading(navigation) {
     if (announcer?.textContent === LOADING_TEXT) announcer.textContent = "";
 }
 
+// Aborts every navigation in flight whose area overlaps `area`, and returns
+// those it aborted. abort() fires loadend before it returns, so each is ended
+// by the time this is over.
+function abortOverlapping(area) {
+    const overlapping = [...navigations].filter((other) => overlaps(area, other.detail.target));
+    overlapping.forEach((other) => {
+        other.aborted = true;
+        other.xhr.abort();
+    });
+    return overlapping;
+}
+
 function startNavigation(navigation, detail) {
+    const superseded = abortOverlapping(detail.target);
+    // htmx forgets a source's request when one of its requests ends, so ending
+    // the old one lost the new one.
+    if (superseded.some((other) => other.elt === navigation.elt)) {
+        htmxInternals().getInternalData(navigation.elt).xhr = detail.xhr;
+    }
+    navigation.xhr = detail.xhr;
     navigation.detail = detail;
+    navigations.add(navigation);
     if (navigation.control) markPending(navigation.control);
-    navigation.timer = setTimeout(() => showLoading(navigation), SLOW_REQUEST_DELAY_MS);
+    // An area that was already loading must not flash back to normal.
+    if (superseded.some((other) => other.loading)) {
+        showLoading(navigation);
+    } else {
+        navigation.timer = setTimeout(() => showLoading(navigation), SLOW_REQUEST_DELAY_MS);
+    }
     // The request's own event, not an htmx one: htmx fires its ending events
     // on the element that sent the request, and they never reach the document
     // once that element has left the page. loadend follows success, an error
@@ -182,6 +249,7 @@ function startNavigation(navigation, detail) {
 }
 
 function endNavigation(navigation) {
+    navigations.delete(navigation);
     clearTimeout(navigation.timer);
     if (navigation.control) clearPending(navigation.control);
     clearLoading(navigation);
@@ -190,12 +258,43 @@ function endNavigation(navigation) {
 // htmx:confirm is the one event that carries what started the request. The
 // `etc` object it hands over is the one htmx:beforeSend gets.
 document.addEventListener("htmx:confirm", (event) => {
-    const { verb, target, elt, triggeringEvent, etc } = event.detail;
+    const { verb, path, target, elt, triggeringEvent, etc } = event.detail;
     if (verb !== "get" || !target?.matches(LOADING_AREAS)) return;
     // "Load older" adds to a list and has its own loading label. Polls, event
     // refreshes and lazy loads start from no event or a synthetic one.
     if (elt.hasAttribute("data-entry-stream-older") || !triggeringEvent?.isTrusted) return;
-    etc.panelNavigation = { control: pendingControl(triggeringEvent) };
+    const navigation = {
+        areaId: target.id,
+        control: pendingControl(triggeringEvent),
+        elt,
+        path,
+        values: formValues(elt),
+        // When the user acted, which for a debounced search is when they
+        // typed, not when the request goes out.
+        actionAt: triggeringEvent.timeStamp,
+        loading: false,
+        aborted: false,
+    };
+    const inFlight = [...navigations];
+    // The last action wins, so a request for an earlier one is dropped. A
+    // repeat is dropped here, before htmx queues it to send after the first.
+    const dropped = inFlight.some(
+        (other) =>
+            (other.actionAt > navigation.actionAt && overlaps(target, other.detail.target)) ||
+            repeats(navigation, other),
+    );
+    if (dropped) {
+        event.preventDefault();
+        return;
+    }
+    // A form sent again with other values replaces its own request. htmx would
+    // queue the new one behind the old, or with hx-sync abort the old one
+    // before the user has answered an unsaved-changes prompt, unless it
+    // forgets the old one here. That one is aborted once the new one is sent.
+    if (inFlight.some((other) => other.elt === elt)) {
+        htmxInternals().getInternalData(elt).xhr = null;
+    }
+    etc.panelNavigation = navigation;
 });
 
 // Nothing shows before the request is really sent, so a click cancelled at
