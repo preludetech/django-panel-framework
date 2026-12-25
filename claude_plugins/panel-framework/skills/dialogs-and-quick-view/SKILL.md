@@ -191,7 +191,9 @@ document to a short one keeps the dialog still. On a phone it is the wide size's
   edited and changed back reads clean. Every form in the fragment counts, and a region of the
   fragment that a swap replaces takes a fresh baseline with its forms. A dirty form held by Esc or `requestClose()` shows the
   discard prompt in the fragment's place; "Keep editing" brings the form back with everything
-  typed into it, and Discard closes. A backdrop click closes only a fragment with no form.
+  typed into it, and Discard closes. A save that answers while the prompt is up closes the dialog
+  (or the drawer, running what its prompt held) when it succeeds and no other form holds typed text;
+  a 422 brings the form back. A backdrop click closes only a fragment with no form.
 - `running` is true while a confirm that runs in the request (a bulk action on
   `BULK_BACKGROUND_THRESHOLD` rows or fewer, whose form carries `data-runs-in-request`) is under
   way: from the request's start until `htmx:afterRequest` (any outcome) or the dialog's `close`.

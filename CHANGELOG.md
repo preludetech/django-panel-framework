@@ -33,6 +33,7 @@ requires_tailwind_rebuild: true
 - A "Show all rows" link for readers without JavaScript, above an opted-in table that has rows left out.
 - Cell, card and note-row templates get `group_id` and `group_open`, and the `childRows` component gains `whileClosed`, `whileOpen` and `openGroup`.
 
+- Pressing Esc while a save was on its way no longer leaves the dialog or quick view asking to discard changes that were then saved: a successful save closes it, and a refused one brings the form back.
 ### Changed
 
 - `children` and `all` are reserved filter keys, so `manage.py check` reports `panel_framework.E007` for a filter that uses either.

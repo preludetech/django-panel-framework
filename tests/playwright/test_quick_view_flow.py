@@ -13,7 +13,11 @@ from playwright.sync_api import Locator, Page, Request, Route, ViewportSize, exp
 from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub
-from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    HeldRoutes,
+    assert_no_horizontal_overflow,
+)
 from tests.stub_models import StubModel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
@@ -511,3 +515,69 @@ def test_quick_view_flow(
     _check_reopening_a_failed_row_requests_it_again(page, live_server)
     _check_unsent_draft_asks_before_the_drawer_is_left(page, live_server)
     _check_default_discard_wording_after_custom_wording(page, live_server)
+
+
+# A drawer whose "Send" form saves by swapping the message box it sits in, the
+# way a conversation's composer does. No stub quick view sends anything, so the
+# flow serves the drawer, and the answers to its save, from routes.
+_MESSAGE_BOX = """
+<div id="quick-view-message-box">
+    <form hx-post="/stub-send" hx-target="#quick-view-message-box" hx-swap="outerHTML">
+        <textarea name="body" aria-label="Message">{text}</textarea>
+        <button type="submit">Send</button>
+    </form>
+    <p data-send-result>{result}</p>
+</div>
+"""
+
+
+def test_a_send_answering_behind_the_drawer_discard_prompt(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """Esc pressed while a send was on its way left the discard prompt up, saying
+    the message had not been sent, after it had been.
+
+    A successful send closes the drawer; a refused one brings the form back.
+    """
+    make_stub(name="Alpha")
+    drawer = page.locator("#quick-view")
+    prompt = drawer.locator("[data-discard-prompt]")
+    message = drawer.get_by_label("Message")
+    page.route(
+        "**/__quick-view",
+        lambda route: route.fulfill(
+            content_type="text/html",
+            body=_MESSAGE_BOX.format(text="", result=""),
+        ),
+    )
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+
+    def send_then_escape(status: int, text: str, result: str) -> None:
+        _trigger(page, "Alpha").click()
+        message.fill("Typed")
+        held = HeldRoutes(page, "**/stub-send")
+        drawer.get_by_role("button", name="Send").click()
+        held.wait_for_count(1)
+        page.keyboard.press("Escape")
+        expect(prompt).to_be_visible()
+        held.held[0][0].fulfill(
+            status=status,
+            content_type="text/html",
+            body=_MESSAGE_BOX.format(text=text, result=result),
+        )
+        page.unroute("**/stub-send")
+        expect(drawer.locator("[data-send-result]")).to_have_text(result)
+
+    send_then_escape(422, "Typed", "Refused")
+    expect(prompt).to_be_hidden()
+    expect(message).to_have_value("Typed")
+    page.keyboard.press("Escape")
+    prompt.get_by_role("button", name="Discard").click()
+    expect(drawer).to_be_hidden()
+
+    send_then_escape(200, "", "Sent")
+    expect(drawer, "drawer open after a successful send").to_be_hidden()
+    expect(_trigger(page, "Alpha")).to_be_focused()

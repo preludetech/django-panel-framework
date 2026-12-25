@@ -18,7 +18,11 @@ from tests.playwright.assertions import (
     assert_canvas_holds_only_boxes,
     expect_no_nested_panel,
 )
-from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    HeldRoutes,
+    assert_no_horizontal_overflow,
+)
 from tests.stub_models import StubModel
 from tests.stub_panels import StubDataTable
 
@@ -381,3 +385,130 @@ def test_create_modal_flow(
     page.unroute("**/__actions/create_item")
 
     _check_add_another_keeps_a_server_rendered_dialog_open(page, list_url)
+
+
+# A dialog whose "Comment" form saves by replacing the region around it, with a
+# second form outside that region. No stub panel renders such a dialog, so the
+# flow serves it, and the answers to its save, from routes.
+_REGION_DIALOG = """
+<h2 id="app-modal-title">Comments</h2>
+<form><textarea name="other" aria-label="Other"></textarea></form>
+<div id="stub-region">{region}</div>
+"""
+_REGION_FORM = """
+<form hx-post="/stub-save" hx-target="#stub-region" hx-swap="innerHTML">
+    <textarea name="text" aria-label="Comment">{text}</textarea>
+    <button type="submit">Comment</button>
+</form>
+"""
+
+
+def test_a_save_answering_behind_the_discard_prompt(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """Esc pressed while a save was on its way left the discard prompt up, saying
+    the changes had not been saved, after the save had succeeded.
+
+    A successful save closes the dialog. A refused or failed one, or a save
+    that leaves typed text in another form, does not.
+    """
+    make_stub(name="Existing")
+    list_url = f"{live_server.url}{_LIST_PATH}"
+    modal = page.locator("#app-modal")
+    prompt = modal.locator("[data-discard-prompt]")
+    create_button = page.get_by_role("link", name="Create Item")
+    page.goto(list_url)
+
+    # "Add and add another" answers with a fresh dialog body.
+    name_field = _open_create_modal(page)
+    name_field.fill("Kept open")
+    held = HeldRoutes(page, "**/__actions/create_item")
+    page.get_by_role("button", name="Add and add another").click()
+    held.wait_for_count(1)
+    page.keyboard.press("Escape")
+    expect(prompt).to_be_visible()
+    held.release_all_and_stop_holding()
+    expect(_name_cells(page).get_by_text("Kept open", exact=True)).to_be_visible()
+    expect(modal, "dialog open after a successful save").to_be_hidden()
+    expect(create_button).to_be_focused()
+
+    # A refused save brings the form back with its error and its text.
+    name_field = _open_create_modal(page)
+    name_field.fill("Existing")
+    held = HeldRoutes(page, "**/__actions/create_item")
+    page.get_by_role("button", name="Add", exact=True).click()
+    held.wait_for_count(1)
+    page.keyboard.press("Escape")
+    expect(prompt).to_be_visible()
+    held.release_all_and_stop_holding()
+    expect(modal.locator("[data-error-summary]")).to_be_focused()
+    expect(prompt).to_be_hidden()
+    expect(name_field).to_have_value("Existing")
+    modal.get_by_role("button", name="Cancel").click()
+
+    # The dialog with a region of its own.
+    page.route(
+        "**/__actions/create_item*",
+        lambda route: route.fulfill(
+            content_type="text/html",
+            body=_REGION_DIALOG.format(region=_REGION_FORM.format(text="")),
+        ),
+    )
+    comment = modal.get_by_label("Comment", exact=True)
+    other = modal.get_by_label("Other")
+
+    def save_then_escape() -> HeldRoutes:
+        create_button.click()
+        comment.fill("Typed")
+        held = HeldRoutes(page, "**/stub-save")
+        modal.get_by_role("button", name="Comment").click()
+        held.wait_for_count(1)
+        page.keyboard.press("Escape")
+        expect(prompt).to_be_visible()
+        return held
+
+    def answer(held: HeldRoutes, status: int, region: str) -> None:
+        held.held[0][0].fulfill(status=status, content_type="text/html", body=region)
+        page.unroute("**/stub-save")
+
+    saved = _REGION_FORM.format(text="") + "<p>Saved comment</p>"
+
+    held = save_then_escape()
+    answer(held, 200, saved)
+    expect(modal, "dialog open after a successful region save").to_be_hidden()
+    expect(create_button).to_be_focused()
+
+    held = save_then_escape()
+    answer(held, 422, _REGION_FORM.format(text="Typed") + "<p>Refused</p>")
+    expect(modal.get_by_text("Refused")).to_be_visible()
+    expect(prompt).to_be_hidden()
+    expect(comment).to_have_value("Typed")
+    modal.evaluate("dialog => dialog.close()")
+
+    held = save_then_escape()
+    with page.expect_response("**/stub-save"):
+        answer(held, 500, "Server error")
+    expect(prompt).to_be_visible()
+    page.get_by_role("button", name="Keep editing").click()
+    expect(comment).to_have_value("Typed")
+    modal.evaluate("dialog => dialog.close()")
+
+    # Text in the other form is not part of the save, so the prompt still has
+    # something to ask about.
+    create_button.click()
+    other.fill("Unsent")
+    comment.fill("Typed")
+    held = HeldRoutes(page, "**/stub-save")
+    modal.get_by_role("button", name="Comment").click()
+    held.wait_for_count(1)
+    page.keyboard.press("Escape")
+    answer(held, 200, saved)
+    expect(modal.locator("#stub-region p")).to_have_text("Saved comment")
+    expect(prompt).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(prompt).to_be_visible()
+    page.get_by_role("button", name="Keep editing").click()
+    expect(other).to_have_value("Unsent")

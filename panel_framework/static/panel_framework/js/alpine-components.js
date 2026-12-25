@@ -703,7 +703,30 @@ function dirtyTracker(container, ignore = "") {
             const forms = readAll();
             return forms.length > 0 && fingerprint(forms) !== fingerprint(baseline);
         },
+        // Whether any form but `skipped` differs from every form recorded.
+        isDirtyApartFrom(skipped) {
+            const unmatched = baseline.map(serialise);
+            return Array.from(container.querySelectorAll("form")).some((form) => {
+                const match = unmatched.indexOf(serialise(read(form)));
+                if (match === -1) return form !== skipped;
+                unmatched.splice(match, 1);
+                return false;
+            });
+        },
     };
+}
+
+// Whether an htmx response about to swap is a successful save that leaves no
+// typed text behind: the form that sent it is the only one `tracker` finds
+// edited. Asked before the swap, while the forms still hold what was typed.
+function savesEverythingTyped(event, tracker) {
+    const { xhr, requestConfig } = event.detail;
+    return (
+        xhr.status >= 200 &&
+        xhr.status < 300 &&
+        requestConfig.verb !== "get" &&
+        !tracker.isDirtyApartFrom(requestConfig.elt.closest("form"))
+    );
 }
 
 // The fields of a bulk picker the user can change: what a refresh must not
@@ -783,10 +806,17 @@ document.addEventListener("alpine:init", () => {
         // The bulk confirm under way, if any: a picker refresh that answers
         // while it is must not put a confirm back over the run.
         _confirmXhr: null,
+        // Set as each response is about to swap into the body, and the
+        // request whose answer closed the dialog from the discard prompt.
+        _savedEverything: false,
+        _closedXhr: null,
         init() {
             this._dialog = this.$el;
             this._body = document.getElementById("app-modal-body");
             this._tracker = dirtyTracker(this._body);
+            // Hidden inputs are rewritten by scripts, so they are not typed
+            // text a save could leave behind.
+            this._typedTracker = dirtyTracker(this._body, "input[type=hidden]");
 
             // hx-disabled-elt blurs the trigger before showModal() runs, so
             // native focus return cannot be relied on — the trigger is
@@ -853,10 +883,20 @@ document.addEventListener("alpine:init", () => {
                 };
             });
 
+            trackListener(this._handlers, document, "htmx:beforeSwap", (event) => {
+                if (!this._body.contains(event.detail.target)) return;
+                this._savedEverything =
+                    !this._isPickerRefresh(event) &&
+                    savesEverythingTyped(event, this._typedTracker);
+            });
+
             // A history restore's swap carries no target in its detail.
             trackListener(this._handlers, document, "htmx:afterSwap", (event) => {
                 const target = event.detail.target;
                 if (!target) return;
+                // A response fires this once for each element it swaps in,
+                // and a body swap after the close would open the dialog again.
+                if (this._closedXhr && event.detail.xhr === this._closedXhr) return;
                 if (target === this._body) {
                     // A save that answers HX-Reswap: none leaves the body as
                     // it was, but its out-of-band elements (a toast) still fire
@@ -864,10 +904,11 @@ document.addEventListener("alpine:init", () => {
                     // would bring the dialog back after closeModal.
                     if (event.detail.xhr?.getResponseHeader("HX-Reswap") === "none") return;
                     this._afterBodySwap(event);
-                } else if (this._body.contains(target) && target.querySelector("form")) {
+                } else if (this._body.contains(target)) {
+                    if (this._answerDiscardPrompt(event)) return;
                     // A region of the fragment came back with forms of its
                     // own: they are as the server rendered them.
-                    this._snapshotForm();
+                    if (target.querySelector("form")) this._snapshotForm();
                 } else if (target.id === "main-content") {
                     // The HX-Location swap is outerHTML, so the pre-swap
                     // target detail still names the now-detached old
@@ -885,15 +926,13 @@ document.addEventListener("alpine:init", () => {
             // trigger, inside the region it replaces, to move it into the
             // new region.
             trackListener(this._handlers, document.body, "closeModal", () => {
-                this._dialog.close();
-                const target = focusableReturnTarget(this._trigger);
-                if (target) target.focus({ preventScroll: true });
-                rememberReturnTrigger(this._trigger);
+                this._closeAfterSave();
             });
 
             trackListener(this._handlers, this._dialog, "close", () => {
                 this._hideDiscardPrompt();
                 this._tracker.snapshot();
+                this._typedTracker.snapshot();
                 this.dirty = false;
                 this.running = false;
                 this._runXhr = null;
@@ -1034,7 +1073,28 @@ document.addEventListener("alpine:init", () => {
         discard() {
             this._dialog.close();
         },
+        _closeAfterSave() {
+            this._dialog.close();
+            const target = focusableReturnTarget(this._trigger);
+            if (target) target.focus({ preventScroll: true });
+            rememberReturnTrigger(this._trigger);
+        },
+        // A response that lands in the body while the discard prompt is up. A
+        // save that leaves nothing to discard closes the dialog, and returns
+        // true. A refused one brings the form back with its errors.
+        _answerDiscardPrompt(event) {
+            if (!this._body.hidden) return false;
+            if (event.detail.xhr.status === 422) {
+                this._hideDiscardPrompt();
+                return false;
+            }
+            if (!this._savedEverything) return false;
+            this._closedXhr = event.detail.xhr;
+            this._closeAfterSave();
+            return true;
+        },
         _afterBodySwap(event) {
+            if (this._answerDiscardPrompt(event)) return;
             // A refresh's answer gets back what was typed while it was out,
             // before the snapshot below, as input typed before it is.
             const kept = event.detail.requestConfig?.panelRefreshKept;
@@ -1132,7 +1192,10 @@ document.addEventListener("alpine:init", () => {
         },
         _snapshotForm() {
             this._tracker.snapshot();
-            this.dirty = false;
+            this._typedTracker.snapshot();
+            // A discard prompt still up is still unanswered: Esc must not
+            // close the dialog behind it.
+            this.dirty = this._body.hidden;
         },
         _checkDirty() {
             this.dirty = this._tracker.isDirty();
@@ -1178,6 +1241,7 @@ document.addEventListener("alpine:init", () => {
         _stale: false,
         _qvDirty: false,
         _pendingAction: null,
+        _qvSavedEverything: false,
         _entityId: null,
         _refreshHandlers: [],
         _lastUrl: null,
@@ -1266,6 +1330,11 @@ document.addEventListener("alpine:init", () => {
             trackListener(this._qvHandlers, this._qvBody, "input", () => this._checkDirty());
             trackListener(this._qvHandlers, this._qvBody, "change", () => this._checkDirty());
 
+            trackListener(this._qvHandlers, document, "htmx:beforeSwap", (event) => {
+                if (!this._isBoxSwap(event.detail.target)) return;
+                this._qvSavedEverything = savesEverythingTyped(event, this._qvTracker);
+            });
+
             trackListener(this._qvHandlers, document, "htmx:afterSwap", (event) => {
                 if (event.detail.target === this._qvBody) {
                     this._afterBodySwap(event);
@@ -1273,7 +1342,12 @@ document.addEventListener("alpine:init", () => {
                     // A send replaces the form inside the body without
                     // reloading the drawer: what is on screen is the new
                     // baseline, except text the server returned unsent.
-                    this._snapshotBody(event.detail.xhr.status === 422 ? ["body"] : []);
+                    const refused = event.detail.xhr.status === 422;
+                    if (refused) this._hideDiscardPrompt();
+                    this._snapshotBody(refused ? ["body"] : []);
+                    // With the prompt still up, a save that leaves nothing to
+                    // discard goes on to what the prompt was holding.
+                    if (this._qvBody.hidden && this._qvSavedEverything) this.discard();
                 }
                 // Any swap can recreate a trigger (e.g. a table refetch), so
                 // this runs unconditionally rather than only for the body.
@@ -1457,7 +1531,8 @@ document.addEventListener("alpine:init", () => {
         },
         _snapshotBody(blankFields = []) {
             this._qvTracker.snapshot(blankFields);
-            this._qvDirty = false;
+            // A discard prompt still up is still unanswered.
+            this._qvDirty = this._qvBody.hidden;
             if (blankFields.length) this._checkDirty();
         },
         _checkDirty() {
