@@ -2465,20 +2465,22 @@ def _paragraphs(document: lxml.html.HtmlElement) -> list[str | None]:
 
 
 @pytest.mark.parametrize(
-    ("active", "counted"),
-    [([True, False], "1 person"), ([True, True, False], "2 people")],
+    ("active", "title"),
+    [
+        ([True, False], "Mark processed (classified) 1 person?"),
+        ([True, True, False], "Mark processed (classified) 2 people?"),
+    ],
 )
 def test_an_untitled_action_asks_about_the_rows_it_will_change(
-    mock_site_context: Site, active: list[bool], counted: str
+    mock_site_context: Site, active: list[bool], title: str
 ) -> None:
     stubs = [
         make_stub(name=f"row-{i}", is_active=value) for i, value in enumerate(active)
     ]
-    action = _UntitledBulkAction()
 
-    document = _post_to_people_table(action, stubs)
+    document = _post_to_people_table(_UntitledBulkAction(), stubs)
 
-    assert _title(document) == f"{action.label} {counted}?"
+    assert _title(document) == title
     # The title says it all, so the body adds only the run's status line.
     assert _paragraphs(document) == ["bulk-run-status"]
 
@@ -2490,11 +2492,10 @@ def test_nothing_to_change_names_the_tables_rows(
     mock_site_context: Site, rows: int, counted: str
 ) -> None:
     stubs = [make_stub(name=f"row-{i}", is_active=False) for i in range(rows)]
-    action = _UntitledBulkAction()
 
-    document = _post_to_people_table(action, stubs)
+    document = _post_to_people_table(_UntitledBulkAction(), stubs)
 
-    assert _title(document) == f"{action.label}?"
+    assert _title(document) == "Mark processed (classified)?"
     (reason,) = document.cssselect("#bulk-confirm-reason")
     assert counted in " ".join(reason.text_content().split())
 
@@ -2502,7 +2503,7 @@ def test_nothing_to_change_names_the_tables_rows(
 @pytest.mark.parametrize(
     ("action", "title"),
     [
-        (_UntitledBulkAction(), f"{_UntitledBulkAction.label}?"),
+        (_UntitledBulkAction(), "Mark processed (classified)?"),
         (StubClassifyingBulkAction(), "Mark 0 processed?"),
     ],
 )
@@ -2518,11 +2519,10 @@ def test_a_background_confirmation_counts_in_its_title_alone(
     mock_site_context: Site,
 ) -> None:
     stubs = [make_stub(name=f"row-{i}") for i in range(2)]
-    action = _BackgroundBulkAction()
 
-    document = _post_to_people_table(action, stubs)
+    document = _post_to_people_table(_BackgroundBulkAction(), stubs)
 
-    assert _title(document) == f"{action.label} 2 people?"
+    assert _title(document) == "Mark processed 2 people?"
     (consequence,) = document.cssselect("[data-modal-scroll] > p")
     assert "2" not in consequence.text_content()
 
