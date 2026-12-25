@@ -577,7 +577,22 @@ def sections_by_url_name(config: list[NavGroup]) -> dict[str, SectionConfig]:
                     f"Two sections share the url_name '{section.url_name}'."
                 )
             sections[section.url_name] = section
+    for section in sections.values():
+        if section.menu_parent and section.menu_parent not in sections:
+            raise ImproperlyConfigured(
+                f"{section.__name__} names the menu parent "
+                f"'{section.menu_parent}', which no section has as its url_name."
+            )
     return sections
+
+
+def _menu_parent(
+    section: SectionConfig, sections: dict[str, SectionConfig]
+) -> SectionConfig | None:
+    """The section whose menu item stands for `section`, when it has none of its own."""
+    if section.in_menu or not section.menu_parent:
+        return None
+    return sections[section.menu_parent]
 
 
 def first_visible_section(
@@ -1986,18 +2001,22 @@ def build_menu_items(
 ) -> list[dict[str, object]]:
     """Build the sidebar's groups of menu items from the config."""
     extra_url_kwargs = extra_url_kwargs or {}
+    sections = sections_by_url_name(config)
+    active = sections.get(active_section)
+    marked = (active, _menu_parent(active, sections)) if active else ()
     groups: list[dict[str, object]] = []
     for group in config:
         items: list[dict[str, object]] = []
         for section in group.sections:
             if not section.is_in_menu(request):
                 continue
-            is_active = section.url_name == active_section
-            # The section stays marked on its own instance pages, but only
-            # its list is the page itself.
+            is_active = section in marked
+            # A section stays marked on its own instance pages and on the pages
+            # of a section that names it as menu parent, but only its list is
+            # the page itself.
             if not is_active:
                 aria_current = ""
-            elif current_instance is None:
+            elif section is active and current_instance is None:
                 aria_current = "page"
             else:
                 aria_current = "true"
@@ -2129,11 +2148,19 @@ def _scoped_panel_view(
     landed_on: str | None = None
     if is_switch:
         request.panel_announcement = f"Now viewing {request.panel_scope_name}"
-        # The switcher links to the section the visitor is on, which their
-        # roles in the new scope may not show. They land on one it does.
+        # The switcher links to the section the visitor is on, which the menu
+        # may not show them in the new scope. They land on its menu parent when
+        # the menu shows that, and otherwise on the first section it does show.
         asked = sections.get(section_name)
         if asked is not None and not asked.is_in_menu(request):
-            landed_on = _landing_section(config, request).url_name
+            parent = _menu_parent(asked, sections)
+            if parent is not None and parent.is_in_menu(request):
+                landed_on = parent.url_name
+                model: type[Model] | None = getattr(asked, "model", None)
+                if model is not None and _names_an_instance(path_string):
+                    _announce_not_in_scope(request, model, scope_config)
+            else:
+                landed_on = _landing_section(config, request).url_name
             request.path_string = landed_on
     try:
         response = _panel_view(
@@ -2147,13 +2174,7 @@ def _scoped_panel_view(
         section_model = getattr(sections.get(section_name), "model", None)
         if section_model is None:
             raise Http404 from None
-        # The reply is an htmx fragment, so the notice rides in it as a toast
-        # rather than queueing for whichever full page loads next.
-        request.panel_toast = (
-            f"Switched to {request.panel_scope_name} — that "
-            f"{section_model._meta.verbose_name} isn't in this "
-            f"{scope_config.resolved_noun}"
-        )
+        _announce_not_in_scope(request, section_model, scope_config)
         landed_on = section_name
         request.path_string = landed_on
         response = _panel_view(config, request, landed_on, template_name, url_name)
@@ -2365,6 +2386,25 @@ def scope_create_view(
             ],
         ),
         status=status,
+    )
+
+
+def _names_an_instance(path_string: str) -> bool:
+    """Whether a section path goes on to one record, not to a `__` route."""
+    parts = [p for p in path_string.split("/") if p]
+    return len(parts) > 1 and not parts[1].startswith("__")
+
+
+def _announce_not_in_scope(
+    request: HttpRequest, model: type[Model], scope_config: ScopeConfig
+) -> None:
+    """Tell the visitor that the record they were on is not in the new scope."""
+    # The reply is an htmx fragment, so the notice rides in it as a toast
+    # rather than queueing for whichever full page loads next.
+    request.panel_toast = (
+        f"Switched to {request.panel_scope_name} — that "
+        f"{model._meta.verbose_name} isn't in this "
+        f"{scope_config.resolved_noun}"
     )
 
 

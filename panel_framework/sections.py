@@ -43,6 +43,9 @@ class SectionConfigBase:
     #: False keeps the section out of the menu while its paths still resolve,
     #: for a record reached from another section's page rather than a list.
     in_menu: bool = True
+    #: The `url_name` of the section whose menu item is marked on this section's
+    #: pages. Read only while `in_menu` is False. Empty marks nothing.
+    menu_parent: str = ""
 
     @classmethod
     def is_in_menu(cls, request: HttpRequest) -> bool:
