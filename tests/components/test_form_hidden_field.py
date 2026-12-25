@@ -3,6 +3,8 @@ import lxml.html
 from django import forms
 from django.template.loader import render_to_string
 
+from panel_framework.templatetags.panel_tags import DEFAULT_REFRESH_LABEL
+
 
 class _HiddenFirstForm(forms.Form):
     token = forms.CharField(widget=forms.HiddenInput, initial="abc")
@@ -45,7 +47,32 @@ def test_a_hidden_field_with_an_error_is_still_shown() -> None:
     assert error.text_content().strip()
 
 
-def test_a_hidden_field_gets_no_show_what_changes_button() -> None:
+class _ThreeFieldForm(forms.Form):
+    country = forms.CharField()
+    region = forms.CharField()
+    size = forms.CharField()
+
+
+def test_a_refresh_button_says_its_fields_label_or_the_default_or_is_left_out() -> None:
+    """Every no-JavaScript refresh button said the same thing, which did not tell
+    what pressing it would do, and no field could go without one."""
+    root = _render(
+        "panel_framework/partials/form.html",
+        _ThreeFieldForm(),
+        refresh_fields=["country", "region", "size"],
+        refresh_name="refresh",
+        refresh_labels={"country": "Show the provinces", "region": ""},
+    )
+
+    button = "noscript button[type='submit'][name='refresh']"
+    (labelled,) = _wrapper(root, "country").cssselect(button)
+    assert labelled.text_content().strip() == "Show the provinces"
+    assert _wrapper(root, "region").cssselect("noscript") == []
+    (unnamed,) = _wrapper(root, "size").cssselect(button)
+    assert unnamed.text_content().strip() == DEFAULT_REFRESH_LABEL
+
+
+def test_a_hidden_field_gets_no_refresh_button() -> None:
     root = _render(
         "panel_framework/partials/form.html",
         _HiddenFirstForm(),

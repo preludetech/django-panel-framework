@@ -313,9 +313,10 @@ A hand-written dialog template loads `return_url_tags`:
 
 `panel_return_url` is empty for an htmx render, so the links and the field vanish there. For a link
 that opens a dialog, `{% url_with_return_url url as trigger_url %}` appends the current page as
-`next`. A field that refreshes the form on change (`refresh_on_change`) shows a `<noscript>` "Show
-what changes" button; a form that includes `partials/form.html` itself passes `refresh_fields` and
-`refresh_name` (the value of `REFRESH_SUBMIT_NAME`, from `panel_framework.actions`) to get it.
+`next`. A field that refreshes the form on change (`refresh_on_change`) shows a `<noscript>`
+"Update the fields below" button, or what the action's `refresh_labels` says for it; a form that
+includes `partials/form.html` itself passes `refresh_fields` and `refresh_name` (the value of
+`REFRESH_SUBMIT_NAME`, from `panel_framework.actions`) to get it, and may pass `refresh_labels`.
 With the default `refresh_scope = "dialog"` the refresh replaces the dialog body, and the dialog
 puts back whatever was typed while the refresh was out: each field edited since the request was
 sent keeps its new value when the refreshed form still has the field (and, for a choice, the

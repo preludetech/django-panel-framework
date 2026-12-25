@@ -241,6 +241,19 @@ def test_the_noscript_submit_appears_once_for_each_refresh_field(
     assert submits[0].text_content().strip()
 
 
+def test_the_noscript_submit_says_what_the_action_names_it(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(_OrderAction, "refresh_labels", {"item": "Show the sizes"})
+
+    _, document = _post(ORDER_PATH, {"item": "shirt", REFRESH_SUBMIT_NAME: "1"})
+
+    (submit,) = document.cssselect(
+        f"#app-modal noscript button[name='{REFRESH_SUBMIT_NAME}']"
+    )
+    assert submit.text_content().strip() == "Show the sizes"
+
+
 def test_the_noscript_submit_follows_its_field(mock_site_context: Site) -> None:
     html = _post(ORDER_PATH, {REFRESH_SUBMIT_NAME: "1"})[1]
     form_html = lxml.html.tostring(html.cssselect("#app-modal form")[0]).decode()

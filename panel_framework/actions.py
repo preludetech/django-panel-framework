@@ -383,6 +383,7 @@ def form_fragment_context(
     empty_message: str | None = None,
     autofocus: bool = True,
     refresh_fields: tuple[str, ...] = (),
+    refresh_labels: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     """Mark the form's first visible field for autofocus and build the
     context `modal/form.html` renders.
@@ -397,7 +398,8 @@ def form_fragment_context(
     Close button, for a picker with nothing to offer.
 
     `refresh_fields` names the fields that get a `<noscript>` refresh submit
-    after them.
+    after them. `refresh_labels` says what a named field's button reads, and
+    an empty string leaves that button out.
     """
     fields = form.visible_fields()
     if autofocus and fields and not form.errors:
@@ -410,6 +412,7 @@ def form_fragment_context(
         "submit_buttons": submit_buttons,
         "empty_message": empty_message,
         "refresh_fields": refresh_fields,
+        "refresh_labels": refresh_labels or {},
         "refresh_name": REFRESH_SUBMIT_NAME,
     }
 
@@ -547,6 +550,10 @@ class FormPanelAction(ModalPanelAction):
     autofocus_first_field: bool = True
     #: Fields whose change re-renders the dialog, so later fields can depend on them.
     refresh_on_change: tuple[str, ...] = ()
+    #: What each refresh field's no-JavaScript button says, by field name. A
+    #: field not named gets a general label, and an empty string leaves its
+    #: button out, for a field that is no use without JavaScript.
+    refresh_labels: Mapping[str, str] = {}
     #: What a `refresh_on_change` field's change re-renders. `"dialog"` replaces
     #: the whole dialog body. `"after_fields"` replaces only the region after the
     #: fields, so the fields keep their values and the focus; it needs an
@@ -807,6 +814,7 @@ class FormPanelAction(ModalPanelAction):
                 ),
                 autofocus=self.autofocus_first_field,
                 refresh_fields=tuple(self.get_refresh_fields(ctx, form)),
+                refresh_labels=self.refresh_labels,
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
             "form_id": self.inline_form_id,

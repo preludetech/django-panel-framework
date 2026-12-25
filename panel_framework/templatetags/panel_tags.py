@@ -3,6 +3,7 @@ import math
 import re
 import uuid
 import zlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from django import template
@@ -32,6 +33,7 @@ register = template.Library()
 TONES = frozenset({"success", "warning", "error", "info", "muted"})
 HEADING_LEVELS = frozenset({"1", "2", "3", "4", "5", "6"})
 OFF_FLAG_STRINGS = frozenset({"", "false", "0", "none"})
+DEFAULT_REFRESH_LABEL = "Update the fields below"
 
 
 @register.filter
@@ -55,6 +57,16 @@ def field_heading(form: object, field_name: str) -> str:
     """The heading a form names for a field in its `field_headings`, or ""."""
     headings: dict[str, str] = getattr(form, "field_headings", {})
     return headings.get(field_name, "")
+
+
+@register.filter
+def refresh_label(labels: object, field_name: str) -> str:
+    """What the no-JavaScript refresh button of a field says, "" for a field
+    that gets no button. `labels` is empty text when the including template
+    passes no `refresh_labels`."""
+    if not isinstance(labels, Mapping):
+        return DEFAULT_REFRESH_LABEL
+    return str(labels.get(field_name, DEFAULT_REFRESH_LABEL))
 
 
 @register.filter

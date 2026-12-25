@@ -828,6 +828,10 @@ A refresh GET is bound to the query when it names one of those fields. The scope
 that of the field htmx names in `HX-Trigger-Name`, and `refresh_scope` when the header is absent.
 The `<noscript>` refresh submits follow the same names.
 
+`refresh_labels: Mapping[str, str]` says what each field's `<noscript>` submit reads. A field not
+named gets "Update the fields below", and an empty string leaves its submit out, for a field that is
+no use without JavaScript.
+
 ```python
 class SendAction(FormPanelAction):
     after_fields_template = "app/preview.html"

@@ -310,6 +310,9 @@ rule that no two buttons in a row share a bare verb.
   `FormPanelAction.handle_submit` and `ReasonMixin.handle_submit`
   answer a POST carrying it with the dialog re-rendered, bound, no errors, status 200. A form that
   includes `partials/form.html` itself passes `refresh_fields` and `refresh_name`.
+- The button reads "Update the fields below". Say what pressing it does with
+  `FormPanelAction.refresh_labels`, a mapping of field name to text. An empty string leaves the
+  field's button out, for a field that is no use without JavaScript.
 - A form dialog shows a region after its fields with `after_fields_template`, rendered in
   `#app-modal-after-fields` (`panel_framework.actions.AFTER_FIELDS_ID`, `aria-live="polite"`) with the dialog's context plus
   `get_after_fields_context(ctx, form)`. With `refresh_scope = "after_fields"` a `refresh_on_change`
