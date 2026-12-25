@@ -1,0 +1,6 @@
+{% extends "panel_framework/modal/message.html" %}
+{% comment %}
+The dialog a `HelpAction` opens: its title, the host's own body template and
+Close. The body template's name comes from the action, never from the request.
+{% endcomment %}
+{% block body %}{% include body_template_name %}{% endblock body %}

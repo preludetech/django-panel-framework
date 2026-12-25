@@ -41,6 +41,15 @@ somewhere on the page to land.
             </c-panel-page-header>
         </div>
 
+        <div id="page-header-list-with-help">
+            <p class="text-sm text-muted">Use when a list page needs a line under its heading, and help behind a "?" beside it.</p>
+            <c-panel-page-header title="Reports" subtitle="Connect the accounts your reports are built from.">
+                <c-slot name="title_actions">
+                    <c-panel-button href="#page-header-list-with-help" variant="link" size="small" aria_label="Help: What you need">?</c-panel-button>
+                </c-slot>
+            </c-panel-page-header>
+        </div>
+
         <div id="page-header-with-badge-meta-stats">
             <p class="text-sm text-muted">Use when the heading needs a status, a secondary identifier and a stat row alongside it.</p>
             <c-panel-page-header title="Foundations 2026">

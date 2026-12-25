@@ -1,7 +1,8 @@
 """Browser flow for the create button under an empty list's message.
 
 The first record added from it swaps that button out, and focus lands on the
-header's trigger of the same action.
+header's trigger of the same action. The list's "?" opens its help by keyboard
+and takes focus back.
 
 The stub views have no authentication, so the flow needs no login.
 """
@@ -10,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, ViewportSize, expect
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -28,14 +29,49 @@ from tests.stub_models import StubModel
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
+def _check_help_target(page: Page, viewport: ViewportSize) -> None:
+    """The "?" is big enough to hit: 24px each way, and 44px high on a phone,
+    where the reach above and below it is part of the button."""
+    trigger = page.locator("#title-action-help")
+    box = trigger.bounding_box()
+    assert box is not None
+    assert box["width"] >= 24, box
+    assert box["height"] >= 24, box
+    if viewport["width"] >= 768:
+        return
+    for offset in (-21, 21):
+        assert trigger.evaluate(
+            """(link, offset) => {
+                const box = link.getBoundingClientRect();
+                return link === document.elementFromPoint(
+                    box.x + box.width / 2, box.y + box.height / 2 + offset
+                );
+            }""",
+            offset,
+        ), f"the target ends within {offset}px of its middle"
+
+
+def _open_and_close_help_by_keyboard(page: Page) -> None:
+    trigger = page.locator("#title-action-help")
+    trigger.focus()
+    page.keyboard.press("Enter")
+    modal = page.locator("#app-modal")
+    expect(modal.locator("#stub-help-body")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+
 def _check_layout(page: Page) -> None:
-    """The list keeps inside its viewport and its boxes at each width."""
+    """The list keeps inside its viewport and its boxes at each width, its
+    "?" shown."""
     desktop = page.viewport_size
     assert desktop is not None
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
         assert_canvas_holds_only_boxes(page)
+        _check_help_target(page, viewport)
     resize_viewport(page, desktop)
 
 
@@ -88,6 +124,7 @@ def test_focus_survives_the_first_record(
     )
     page.goto(list_url)
     _check_layout(page)
+    _open_and_close_help_by_keyboard(page)
     _sort_twice(page)
 
     modal = _open_from_empty_message(page)

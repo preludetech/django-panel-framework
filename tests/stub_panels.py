@@ -43,6 +43,7 @@ from panel_framework.actions import (
     EditableListEditAction,
     EditAction,
     FormPanelAction,
+    HelpAction,
     PanelAction,
     PostOnClickAction,
     ReasonMixin,
@@ -2176,6 +2177,46 @@ class StubTabbedConfig(RecordingCapabilityConfig, ListViewConfig):
         ]
 
 
+class StubHelpTabsConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list section with a subtitle and help: one tab keeps the section's
+    subtitle and offers the help, one words its own, and one shows none."""
+
+    url_name = "helped"
+    menu_label = "Helped"
+    in_menu = False
+
+    @classmethod
+    def get_subtitle(cls, request: HttpRequest) -> str:
+        return "The section's line."
+
+    @classmethod
+    def get_tabs(cls, request: HttpRequest) -> list[ListTab]:
+        return [
+            ListTab(
+                name="kept",
+                label="Kept",
+                list_view=StubTabbedDataTable,
+                table_key="kept_items",
+                actions=lambda request: [stub_help_action(), StubAddAction()],
+            ),
+            ListTab(
+                name="own",
+                label="Own",
+                list_view=StubTabbedActiveDataTable,
+                table_key="own_line_items",
+                subtitle="The tab's line.",
+            ),
+            ListTab(
+                name="bare",
+                label="Bare",
+                list_view=StubSequenceDataTable,
+                table_key="bare_items",
+                row_sequence=lambda request: [],
+                subtitle="",
+            ),
+        ]
+
+
 class StubRowSourceTabsConfig(RecordingCapabilityConfig, ListViewConfig):
     """A list section whose tabs differ in where their rows come from and in
     their bulk actions: the section's, the tab's own, or a computed tab with
@@ -2241,7 +2282,12 @@ class StubSearchedSequenceTabConfig(RecordingCapabilityConfig, ListViewConfig):
 TABBED_CONFIG = [
     NavGroup(
         "Tabbed",
-        [StubTabbedConfig, StubRowSourceTabsConfig, StubSearchedSequenceTabConfig],
+        [
+            StubTabbedConfig,
+            StubHelpTabsConfig,
+            StubRowSourceTabsConfig,
+            StubSearchedSequenceTabConfig,
+        ],
     )
 ]
 
@@ -2698,8 +2744,16 @@ class StubAddFirstConfig(RecordingCapabilityConfig, ListViewConfig):
     refresh_events = ("itemChanged",)
 
     @classmethod
+    def get_subtitle(cls, request: HttpRequest) -> str:
+        return "Items are what this list holds."
+
+    @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
-        return [StubAddFirstAction()]
+        return [StubAddFirstAction(), stub_help_action()]
+
+
+def stub_help_action() -> HelpAction:
+    return HelpAction("What you need", "panel_framework/test_help.html")
 
 
 class StubCreatingTablePanel(DataTablePanel):

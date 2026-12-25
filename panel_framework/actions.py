@@ -53,6 +53,7 @@ __all__ = [
     "EditableListEditAction",
     "EditableListRemoveAction",
     "FormPanelAction",
+    "HelpAction",
     "ModalPanelAction",
     "PanelAction",
     "PostOnClickAction",
@@ -514,6 +515,31 @@ class ModalPanelAction(PanelAction):
     """An action whose button opens its fragment in the app modal."""
 
     trigger_template_name = "panel_framework/partials/modal_trigger.html"
+
+
+class HelpAction(ModalPanelAction):
+    """A "?" beside a list page's heading. Its dialog explains the page and
+    changes nothing."""
+
+    action_name = "help"
+    label = "?"
+    renders_in_header = True
+    template_name = "panel_framework/modal/help.html"
+
+    def __init__(self, title: str, body_template_name: str) -> None:
+        self.title = title
+        self.body_template_name = body_template_name
+        self.accessible_name = f"Help: {title}"
+
+    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
+        return {
+            **super().get_context_data(ctx),
+            "title": self.title,
+            "body_template_name": self.body_template_name,
+        }
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        return HttpResponseNotAllowed(["GET"])
 
 
 def _page_redirect(ctx: PanelContext) -> HttpResponse:

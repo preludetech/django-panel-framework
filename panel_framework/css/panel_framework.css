@@ -286,6 +286,12 @@
                transition hover:scale-105
     }
 
+    /* A one-character label, such as "?", is narrower than the smallest
+     * target a pointer can be expected to hit. */
+    .panel-btn-link {
+        min-width: 1.5rem;
+    }
+
     .panel-btn-accent {
         @apply bg-accent text-on-accent
                hover:bg-accent-hover focus:ring-accent

@@ -41,6 +41,7 @@ from django.views.decorators.http import require_http_methods
 
 from panel_framework.actions import (
     FormPanelAction,
+    HelpAction,
     PanelAction,
     count_noun,
     count_phrase,
@@ -218,7 +219,8 @@ class ListTab:
     constructor arguments; a header action shows only on the tab that
     returns it. `intro_template_name` is rendered on this tab in place of the
     section's own intro, with the section's `get_intro_context`; None keeps
-    the section's intro.
+    the section's intro. `subtitle` replaces the section's `get_subtitle` on
+    this tab: None keeps it, and "" shows none.
 
     `row_sequence` supplies this tab's rows when they are computed rather
     than a queryset. The tab's table is then a sequence table, with no
@@ -239,6 +241,7 @@ class ListTab:
     #: queryset instead of the section's mixed row sequence.
     model: type[Model] | None = None
     intro_template_name: str | None = None
+    subtitle: str | None = None
     row_sequence: Callable[[HttpRequest], Sequence[object]] | None = None
     bulk_actions: Callable[[HttpRequest], list[BulkAction]] | None = None
 
@@ -315,6 +318,12 @@ class ListViewConfig(SectionConfigBase):
         section's list. A record reached from another page's row returns
         that page, so going back returns to where the reader came from."""
         return None
+
+    @classmethod
+    def get_subtitle(cls, request: HttpRequest) -> str:
+        """One or two short sentences of plain text under the page's heading,
+        or "" for none."""
+        return ""
 
     @classmethod
     def get_intro_context(cls, request: HttpRequest) -> dict[str, object]:
@@ -1572,6 +1581,9 @@ def _main_for(
         ]
         tab = root.tab if isinstance(root, ListViewPanel) else None
         refresh_events = tab.refresh_events if tab else section.refresh_events
+        subtitle = tab.subtitle if tab else None
+        if subtitle is None:
+            subtitle = section.get_subtitle(request)
         intro_template_name = section.intro_template_name
         if tab is not None and tab.intro_template_name is not None:
             intro_template_name = tab.intro_template_name
@@ -1580,7 +1592,15 @@ def _main_for(
             {
                 "heading": section.menu_label,
                 "panel": root,
-                "actions": list_actions,
+                "actions": [
+                    action
+                    for action in list_actions
+                    if not isinstance(action, HelpAction)
+                ],
+                "title_actions": [
+                    action for action in list_actions if isinstance(action, HelpAction)
+                ],
+                "subtitle": subtitle,
                 "ctx": root.ctx,
                 # Space-separated event names: simple identifiers, so no JSON
                 # escaping is needed in the data-* attribute.
