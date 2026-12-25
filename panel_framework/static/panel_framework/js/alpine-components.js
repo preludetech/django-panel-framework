@@ -460,17 +460,34 @@ function rememberReturnTrigger(trigger) {
     returnTrigger = href ? { href, at: Date.now() } : null;
 }
 
+// `href` without the address a dialog returns to, which differs between two
+// triggers of one action.
+function withoutReturnUrl(href) {
+    const url = new URL(href, window.location.href);
+    url.searchParams.delete("next");
+    return url.href;
+}
+
+// The shown link in `root` to `href`: the same address first, else one that
+// only returns somewhere else.
+function shownLinkTo(href, root) {
+    const links = Array.from(root.querySelectorAll("a[href]")).filter(
+        (link) => link.offsetParent !== null,
+    );
+    const wanted = withoutReturnUrl(href);
+    return (
+        links.find((link) => link.getAttribute("href") === href) ||
+        links.find((link) => withoutReturnUrl(link.getAttribute("href")) === wanted) ||
+        null
+    );
+}
+
 // The shown link in `region` with the remembered address, once.
 function takeReturnTrigger(region) {
     const wanted = returnTrigger;
     returnTrigger = null;
     if (!wanted || Date.now() - wanted.at > RETURN_TRIGGER_WINDOW_MS) return null;
-    const links = Array.from(region.querySelectorAll("a[href]"));
-    return (
-        links.find(
-            (link) => link.getAttribute("href") === wanted.href && link.offsetParent !== null,
-        ) || null
-    );
+    return shownLinkTo(wanted.href, region);
 }
 
 // The link that took the place of `trigger` when its region was refreshed: a
@@ -481,11 +498,7 @@ function replacedTrigger(trigger, root = document) {
     if (!trigger || trigger.isConnected) return null;
     const href = trigger.getAttribute("href");
     if (!href) return null;
-    const link = Array.from(root.querySelectorAll("a[href]")).find(
-        (candidate) =>
-            candidate.getAttribute("href") === href && candidate.offsetParent !== null,
-    );
-    return link || rowToggle(trigger);
+    return shownLinkTo(href, root) || rowToggle(trigger);
 }
 
 // The shown toggle of the row `trigger` was in. The trigger still sits in its
@@ -4342,7 +4355,13 @@ document.addEventListener("htmx:afterSwap", (event) => {
         handle.focus();
         return;
     }
-    const returned = takeReturnTrigger(region) || replacedTrigger(focused, region);
+    // A dialog's trigger can leave the region for good, as the button under an
+    // empty list's message does with the first row: the same action's trigger
+    // elsewhere on the page takes its place.
+    const returned =
+        takeReturnTrigger(region) ||
+        replacedTrigger(focused, region) ||
+        (focused?.getAttribute("aria-haspopup") === "dialog" ? replacedTrigger(focused) : null);
     if (returned) {
         returned.focus();
         return;

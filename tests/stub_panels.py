@@ -35,6 +35,7 @@ from django.utils.datastructures import MultiValueDict
 from django.utils.text import slugify
 
 from panel_framework.actions import (
+    ADD_ANOTHER_BUTTON,
     INLINE_FORM_TEMPLATE,
     ConfirmAction,
     CreateInstanceAction,
@@ -2669,6 +2670,38 @@ class StubRowAddAction(StubAddAction):
     row_param = "item"
 
 
+class StubAddFirstAction(StubAddAction):
+    """Adds a stub and stays on the list: "Add and add another" keeps the
+    dialog open, a plain save closes it."""
+
+    action_name = "add_first"
+    submit_buttons: list[dict[str, str]] = [
+        ADD_ANOTHER_BUTTON,
+        {"label": "Add", "variant": "primary"},
+    ]
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        stub = _stub_model().objects.create(name=form.cleaned_data["name"])
+        events = {"itemChanged": [str(stub.pk)]}
+        if self.wants_add_another(ctx):
+            return self.add_another_response(ctx, events, f"Added {stub}.")
+        return changed_response(events)
+
+
+class StubAddFirstConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list that refreshes itself around the dialog that adds to it."""
+
+    url_name = "adding-first"
+    menu_label = "Adding first"
+    list_view = StubTabbedDataTable
+    table_key = "adding_first"
+    refresh_events = ("itemChanged",)
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return [StubAddFirstAction()]
+
+
 class StubCreatingTablePanel(DataTablePanel):
     title = "Creating"
     data_table = StubDataTable
@@ -2750,6 +2783,7 @@ CREATING_CONFIG = [
             StubDefaultedTableConfig,
             StubCreatingStreamConfig,
             StubCreatingTabsConfig,
+            StubAddFirstConfig,
         ],
     )
 ]

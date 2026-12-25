@@ -1,0 +1,105 @@
+"""Browser flow for the create button under an empty list's message.
+
+The first record added from it swaps that button out, and focus lands on the
+header's trigger of the same action.
+
+The stub views have no authentication, so the flow needs no login.
+"""
+
+from __future__ import annotations
+
+import pytest
+import pytest_django.live_server_helper
+from playwright.sync_api import Locator, Page, expect
+
+from django.contrib.sites.models import Site
+
+from tests.playwright.assertions import assert_canvas_holds_only_boxes
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+    resize_viewport,
+)
+from tests.stub_models import StubModel
+
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+_LIST_PATH = "/test-panel/creating/adding-first"
+
+
+def _check_layout(page: Page) -> None:
+    """The list keeps inside its viewport and its boxes at each width."""
+    desktop = page.viewport_size
+    assert desktop is not None
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        assert_no_horizontal_overflow(page)
+        assert_canvas_holds_only_boxes(page)
+    resize_viewport(page, desktop)
+
+
+def _sort_twice(page: Page) -> None:
+    """Sort the empty list both ways. The region's render takes its return URL
+    from the address the browser was at when it asked, so only the second sort
+    leaves the button under the message with one the header's does not have."""
+    for direction in ("descending", "ascending"):
+        page.locator("[data-table-region] th a").first.click()
+        expect(page.locator(f"th[aria-sort='{direction}']")).to_be_visible()
+    header = page.get_by_role("link", name="Add item").first
+    under_message = page.locator("[data-table-region] [aria-haspopup='dialog']:visible")
+    assert header.get_attribute("href") != under_message.get_attribute("href")
+
+
+def _open_from_empty_message(page: Page) -> Locator:
+    """Press the button under the empty list's message and return the dialog."""
+    page.locator("[data-table-region] [aria-haspopup='dialog']:visible").click()
+    modal = page.locator("#app-modal")
+    expect(modal.get_by_label("Name")).to_be_visible()
+    return modal
+
+
+def _expect_the_row_and_focus_on_the_header(page: Page, name: str) -> None:
+    expect(page.locator("#app-modal")).to_be_hidden()
+    expect(page.get_by_role("cell", name=name)).to_be_visible()
+    expect(page.locator("[data-table-region] [aria-haspopup='dialog']")).to_have_count(0)
+    # The region holds no trigger by now, so this is the header's.
+    expect(page.get_by_role("link", name="Add item")).to_be_focused()
+
+
+def test_focus_survives_the_first_record(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """The first record, added both ways from the button under the message.
+
+    "Add and add another" refreshes the list behind the open dialog, and the
+    close that follows finds the button gone. A plain save closes the dialog
+    with focus on the button, which the refresh then swaps out. Sorting first
+    makes the button under the message carry a return URL the header's does
+    not.
+    """
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+    _check_layout(page)
+    _sort_twice(page)
+
+    modal = _open_from_empty_message(page)
+    modal.get_by_label("Name").fill("First")
+    modal.get_by_role("button", name="Add and add another").click()
+    expect(modal.get_by_text("Added First.")).to_be_visible()
+    expect(page.locator("[data-table-region] [aria-haspopup='dialog']")).to_have_count(0)
+    page.keyboard.press("Escape")
+
+    _expect_the_row_and_focus_on_the_header(page, "First")
+    _check_layout(page)
+
+    StubModel.objects.all().delete()
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+    _sort_twice(page)
+
+    modal = _open_from_empty_message(page)
+    modal.get_by_label("Name").fill("Again")
+    modal.get_by_role("button", name="Add", exact=True).click()
+
+    _expect_the_row_and_focus_on_the_header(page, "Again")
