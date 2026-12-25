@@ -112,6 +112,11 @@ let saveFollowUp = null;
 // Forward.
 let lastNavigationAt = 0;
 
+// The navigation sheet whose history entry is on top, as its <dialog>; null
+// when no sheet's is. The element rather than its component: Alpine gives each
+// evaluation its own proxy, so `this` would never compare equal.
+let sheetWithHistoryEntry = null;
+
 // A navigation:
 // { areaId, control, elt, path, values, actionAt,      set at htmx:confirm
 //   afterSave, fromHistory,
@@ -394,16 +399,20 @@ document.addEventListener("htmx:confirm", (event) => {
     // repeat is dropped here, before htmx queues it to send after the first.
     // The page load after a save is also dropped when the later navigation has
     // already landed: the user has left the page the save was made on.
+    const repeated = inFlight.some((other) => repeats(navigation, other));
     const dropped =
+        repeated ||
         (afterSave && navigation.actionAt < lastNavigationAt) ||
         inFlight.some(
             (other) =>
-                (other.actionAt > navigation.actionAt &&
-                    overlaps(target, other.detail.target)) ||
-                repeats(navigation, other),
+                other.actionAt > navigation.actionAt && overlaps(target, other.detail.target),
         );
     if (dropped) {
         event.preventDefault();
+        // No request goes out to close a sheet the repeat was made in.
+        if (repeated) {
+            elt.dispatchEvent(new CustomEvent("panel-navigation-repeat", { bubbles: true }));
+        }
         return;
     }
     // A form sent again with other values replaces its own request, as does
@@ -472,10 +481,29 @@ document.addEventListener(
 
 // Back and Forward leave the page that every navigation in flight was for.
 // This listener is added before htmx's, so they are over before htmx asks for
-// the earlier page.
-window.addEventListener("popstate", () => {
+// the earlier page. Going back over a sheet's history entry, by Back or by
+// closing the sheet, leaves no page.
+window.addEventListener("popstate", (event) => {
+    const closedSheet = sheetWithHistoryEntry !== null;
+    sheetWithHistoryEntry = null;
+    // Only a modal sheet: a breakpoint flip may have docked the panel already.
+    document.querySelector("dialog.side-panel-dialog:modal")?.close();
+    if (closedSheet) {
+        // The page under the sheet's entry is still showing. htmx would fetch
+        // it again and wipe a navigation that is on its way.
+        event.stopImmediatePropagation();
+        return;
+    }
     lastNavigationAt = performance.now();
     abortNavigations([...navigations]);
+});
+
+// An entry htmx pushes or takes over is a page's, so closing a sheet that is
+// still open must not go back over it.
+["htmx:pushedIntoHistory", "htmx:replacedInHistory"].forEach((type) => {
+    document.addEventListener(type, () => {
+        sheetWithHistoryEntry = null;
+    });
 });
 
 // With its history cache off, htmx fetches the whole page on Back or Forward,
@@ -552,9 +580,6 @@ document.addEventListener("alpine:init", () => {
         _mobileOnly: false,
         _mq: null,
         _mqHandler: null,
-        _popstateHandler: null,
-        _historyPushed: false,
-        _closingFromPopstate: false,
         _closingForHtmxNav: false,
         _refocusAfterHtmxNav: false,
         _afterSwapHandler: null,
@@ -585,8 +610,9 @@ document.addEventListener("alpine:init", () => {
             if (!this._mobileOnly) this._watchSidebarBottom();
 
             // Single point every dismiss route (Escape, scrim, programmatic,
-            // Back) funnels through. Unwind the pushed history entry here unless
-            // Back is what closed us (in which case the entry is already gone).
+            // Back) funnels through. Unwind the sheet's history entry here if
+            // it is still on top: after Back, or a navigation's own entry, it
+            // is not.
             // The close event is queued, not synchronous: a breakpoint flip
             // closes the modal sheet and re-shows the panel docked before
             // this runs, so `open` is read back off the dialog rather than
@@ -601,12 +627,10 @@ document.addEventListener("alpine:init", () => {
                 } else if (this.triggerEl) {
                     this.triggerEl.focus();
                 }
-                if (this._historyPushed) {
-                    this._historyPushed = false;
-                    if (!this._closingFromPopstate && !this._closingForHtmxNav) {
-                        history.back();
-                    }
-                    this._closingFromPopstate = false;
+                if (sheetWithHistoryEntry === this.dialog) {
+                    // A sheet closed for a navigation leaves its entry.
+                    if (this._closingForHtmxNav) sheetWithHistoryEntry = null;
+                    else history.back();
                 }
                 this._closingForHtmxNav = false;
             });
@@ -656,15 +680,20 @@ document.addEventListener("alpine:init", () => {
             // htmx stamps the current entry as its own and caches the outgoing
             // page against it immediately before pushing the new URL, and that
             // entry is what makes Back restore this page. Unwinding it first
-            // (history.back() races the in-flight request, and its popstate
-            // makes htmx swap the whole document out from under the pending
-            // swap) or collapsing htmx's push into a replace (which discards
+            // (history.back() is asynchronous and races the URL the response
+            // pushes) or collapsing htmx's push into a replace (which discards
             // the entry htmx just anchored its snapshot to) both end with Back
             // showing a URL the content no longer matches.
             this.dialog.addEventListener("htmx:beforeRequest", () => {
                 if (!this.isMobile || !this.dialog.open) return;
                 this._closingForHtmxNav = true;
                 this.close();
+            });
+
+            // A repeat of the navigation in flight sends no request, so the
+            // sheet it was made in is closed here. The docked panel stays.
+            this.dialog.addEventListener("panel-navigation-repeat", () => {
+                if (this.isMobile && this.dialog.open) this.close();
             });
 
             // The browser hands focus back to the toggle as the sheet closes,
@@ -681,19 +710,6 @@ document.addEventListener("alpine:init", () => {
                 if (main) main.focus();
             };
             document.addEventListener("htmx:afterSwap", this._afterSwapHandler);
-
-            // Back closes the modal sheet instead of navigating the page. The
-            // entry pushed on open has just been popped, so only close here.
-            // Only the mobile sheet ever pushed an entry: the docked panel
-            // is left alone, including the one a breakpoint flip has just
-            // re-shown while the sheet's own entry is still being unwound.
-            this._popstateHandler = () => {
-                if (this.dialog.open && this.isMobile) {
-                    this._closingFromPopstate = true;
-                    this.dialog.close();
-                }
-            };
-            window.addEventListener("popstate", this._popstateHandler);
 
             // On desktop, default to the persisted state (open if never set);
             // when locked (player TOC) always open and ignore stored state.
@@ -765,6 +781,11 @@ document.addEventListener("alpine:init", () => {
             sync();
         },
         destroy() {
+            // Only its own: a table toolbar's sidePanel is destroyed on every
+            // region swap, whichever sheet is open.
+            if (this.dialog && sheetWithHistoryEntry === this.dialog) {
+                sheetWithHistoryEntry = null;
+            }
             if (this._bottomGapHandler) {
                 window.removeEventListener("scroll", this._bottomGapHandler);
                 window.removeEventListener("resize", this._bottomGapHandler);
@@ -772,9 +793,6 @@ document.addEventListener("alpine:init", () => {
             }
             if (this._mq && this._mqHandler) {
                 this._mq.removeEventListener("change", this._mqHandler);
-            }
-            if (this._popstateHandler) {
-                window.removeEventListener("popstate", this._popstateHandler);
             }
             if (this._afterSwapHandler) {
                 document.removeEventListener("htmx:afterSwap", this._afterSwapHandler);
@@ -852,7 +870,7 @@ document.addEventListener("alpine:init", () => {
                     // showModal() pushes no history entry; add one so Back
                     // dismisses the sheet instead of navigating the page.
                     history.pushState({ flsSidePanel: true }, "");
-                    this._historyPushed = true;
+                    sheetWithHistoryEntry = this.dialog;
                 }
             } else {
                 if (this._desktopLock) return;
