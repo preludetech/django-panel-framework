@@ -1264,26 +1264,6 @@ document.addEventListener("alpine:init", () => {
             // edits count towards an unsent draft.
             this._qvTracker = dirtyTracker(this._qvBody, "input[type=hidden]");
 
-            // htmx only leaves modifier-key clicks alone on boosted anchors.
-            // This trigger is a plain hx-get anchor, so without this it would
-            // still be intercepted; capture phase gets in ahead of htmx's own
-            // (bubble-phase) click listener so the browser follows the
-            // trigger's href natively instead.
-            trackListener(
-                this._qvHandlers,
-                document,
-                "click",
-                (event) => {
-                    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-                        return;
-                    }
-                    if (event.target.closest('[aria-controls="quick-view"]')) {
-                        event.stopPropagation();
-                    }
-                },
-                true,
-            );
-
             trackListener(this._qvHandlers, document, "htmx:confirm", (event) => {
                 // A history restore (Back, with historyCacheSize 0) replaces
                 // the whole <body>, recreating this component on a fresh

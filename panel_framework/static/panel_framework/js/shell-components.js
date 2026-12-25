@@ -454,6 +454,22 @@ document.addEventListener("htmx:beforeSend", (event) => {
     });
 });
 
+// htmx leaves a modified click to the browser on a boosted link only, so on any
+// other link it would load here what the user asked to open elsewhere. Stopped
+// in the capture phase, the click never reaches htmx's listener on the link and
+// the browser follows the href.
+document.addEventListener(
+    "click",
+    (event) => {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) return;
+        const link = event.target.closest("a[href]");
+        if (!link?.hasAttribute("hx-get")) return;
+        const target = htmxInternals().getTarget(link);
+        if (target?.matches(`${LOADING_AREAS}, #quick-view-body`)) event.stopPropagation();
+    },
+    true,
+);
+
 // Back and Forward leave the page that every navigation in flight was for.
 // This listener is added before htmx's, so they are over before htmx asks for
 // the earlier page.
