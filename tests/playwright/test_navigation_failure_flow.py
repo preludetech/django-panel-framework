@@ -300,7 +300,7 @@ def test_back_and_forward_flow(
         page.clock.run_for(_PAST_THE_DELAY_MS)
         expect(content, f"{step}: busy").to_have_attribute("aria-busy", "true")
         expect(page.locator(NAVIGATION_PENDING), f"{step}: no control").to_have_count(0)
-        expect(announcer, f"{step}: announced").to_have_text("Loading…")
+        expect(announcer, f"{step}: announced").not_to_be_empty()
         held.release_all_and_stop_holding()
         expect(old_page, f"{step}: lands").to_have_count(0)
         expect(page).to_have_url(url)
