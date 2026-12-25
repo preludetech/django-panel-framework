@@ -537,7 +537,8 @@ def _after_fields_context(request: HttpRequest) -> PanelContext:
 
 
 class _ExampleCreateAction(PanelAction):
-    """The empty table example's create button. It leads back to the page."""
+    """The empty table example's create button. It leads back to the page,
+    so pressing it reaches no unknown URL."""
 
     label = "Add item"
     action_name = "add_item"
