@@ -9,6 +9,7 @@ by its id to post the live fields, and appModal finds it by data-bulk-picker
 to keep what was typed while a refresh was on its way.
 Context: form, action_url, selection.
 {% endcomment %}
+{% load panel_tags %}
 {% querystring request.GET as qs %}
 <form method="post"
       id="bulk-picker"
@@ -24,7 +25,7 @@ Context: form, action_url, selection.
     {% csrf_token %}
     {% include "panel_framework/partials/bulk_selection_inputs.html" %}
     {% for field in form %}
-        <label for="{{ field.id_for_label }}" class="block text-sm font-medium">{{ field.label }}</label>
+        <label for="{{ field.id_for_label }}" class="block text-sm font-medium">{% marked_label field %}</label>
         {{ field }}
         {% include "panel_framework/partials/field_error.html" with field=field extra_class="text-sm" only %}
     {% endfor %}

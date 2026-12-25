@@ -1,9 +1,11 @@
 <c-vars field />
+{% load panel_tags %}
 
 {% comment %}
 One form field: its label, control, help text and error. A checkbox sits on
 one row before its label ("[ ] Verified"); every other control has its label
-above it. A hidden field renders its input alone, in a wrapper that takes
+above it, which says
+"(optional)" when the field can stay blank. A hidden field renders its input alone, in a wrapper that takes
 no space unless the field has an error to show.
 
 Attributes:
@@ -21,7 +23,7 @@ the field, such as a notice that loads under it.
             <label for="{{ field.id_for_label }}" class="mb-0">{{ field.label }}</label>
         </div>
     {% else %}
-        {{ field.label_tag }}
+        {% marked_label_tag field %}
         {{ field }}
     {% endif %}
     {% if field.help_text %}

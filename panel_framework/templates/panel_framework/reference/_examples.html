@@ -765,6 +765,19 @@ somewhere on the page to land.
     </section>
 
     <section class="space-y-6">
+        <h2>Optional field</h2>
+
+        <div id="form-field-optional">
+            <p class="text-sm text-muted">A dialog form's fields: the label of one that can stay blank says so.</p>
+            <c-panel-card>
+                <form class="space-y-4">
+                    {% include "panel_framework/partials/form.html" with form=optional_field_form %}
+                </form>
+            </c-panel-card>
+        </div>
+    </section>
+
+    <section class="space-y-6">
         <h2>File field</h2>
 
         <div id="file-field-dialog">

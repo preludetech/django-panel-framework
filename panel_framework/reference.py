@@ -70,6 +70,11 @@ class _ExampleFile:
     name = "certificates/2026/first-aid-certificate.pdf"
 
 
+class _OptionalFieldForm(forms.Form):
+    name = forms.CharField(label="Name")
+    nickname = forms.CharField(label="Nickname", required=False)
+
+
 class _OptionalFileForm(forms.Form):
     title = forms.CharField()
     attachment = forms.FileField(required=False, widget=PanelClearableFileInput)
@@ -152,6 +157,7 @@ EXAMPLE_CONTEXT: dict[str, object] = {
     "file_field_error_count": field_error_count(_FILE_FIELD_ERROR_FORM),
     "file_field_inline_form": file_field_inline_form(),
     "search_choice_form": search_choice_form(),
+    "optional_field_form": _OptionalFieldForm(prefix="form-field-optional"),
     "polling_options": [
         (
             "poll_seconds",

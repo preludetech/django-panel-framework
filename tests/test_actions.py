@@ -3342,6 +3342,24 @@ def test_a_refused_plain_post_to_an_inline_form_action_redirects_with_its_errors
     assert str(message).startswith("Attachment: ")
 
 
+class _OptionalNumberForm(forms.Form):
+    age = forms.IntegerField(label="Age", required=False)
+
+
+class _InlineOptionalNumberAction(_InlineUploadAction):
+    form_class = _OptionalNumberForm
+
+
+def test_an_error_line_names_an_optional_field_without_its_marker() -> None:
+    request = _plain_post({"age": "old"})
+    action = _InlineOptionalNumberAction()
+
+    action.handle_submit(_page_ctx(request))
+
+    (message,) = get_messages(request)
+    assert str(message).startswith("Age: ")
+
+
 def test_a_plain_post_to_a_dialog_form_action_still_answers_with_the_fragment() -> None:
     request = _plain_post({"name": "Ada", "attachment": _upload()})
 

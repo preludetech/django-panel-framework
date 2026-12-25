@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from django import forms
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db.models import Model, QuerySet
+from django.forms import BoundField
+from django.utils.html import format_html
 
 from panel_framework.widgets import SearchChoiceInput
 
@@ -17,10 +19,28 @@ __all__ = [
     "SearchCallable",
     "SearchChoiceField",
     "SearchResults",
+    "marked_label",
 ]
 
 #: The longest reason a dialog accepts unless its form says otherwise.
 REASON_LENGTH = 500
+
+
+def marked_label(field: BoundField) -> str:
+    """The field's label, saying when it can stay blank. `field.label` itself
+    stays bare, since error lines use it.
+
+    A form names in `no_optional_marker`, on its class or an instance, the
+    fields that are not `required` yet are refused blank in some cases."""
+    if (
+        field.field.required
+        or field.field.disabled
+        or field.is_hidden
+        or field.widget_type == "checkbox"
+        or field.name in getattr(field.form, "no_optional_marker", ())
+    ):
+        return field.label
+    return format_html("{} (optional)", field.label)
 
 
 class ReasonForm(forms.Form):
@@ -31,11 +51,11 @@ class ReasonForm(forms.Form):
     reasons in. When a choice is offered, the text field is the details that
     go with it."""
 
-    reason_label = "Reason (optional)"
+    reason_label = "Reason"
     reason_required_label = "Reason"
     reason_choice_label = "Reason"
     reason_choice_placeholder = "Choose a reason"
-    reason_detail_label = "Details (optional)"
+    reason_detail_label = "Details"
     reason_detail_required_label = "Details"
     reason_help_text = ""
     reason_max_length = REASON_LENGTH

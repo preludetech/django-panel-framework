@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from django import template
 from django.db.models import Model
+from django.forms import BoundField
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -16,6 +17,7 @@ from django.utils.safestring import SafeString
 from panel_framework.actions import PanelAction
 from panel_framework.callouts import callout_tone as _callout_tone
 from panel_framework.context import PanelContext
+from panel_framework.forms import marked_label as _marked_label
 from panel_framework.initials import name_initials
 from panel_framework.panels import Panel
 from panel_framework.row_keys import RowKey
@@ -57,6 +59,19 @@ def field_heading(form: object, field_name: str) -> str:
     """The heading a form names for a field in its `field_headings`, or ""."""
     headings: dict[str, str] = getattr(form, "field_headings", {})
     return headings.get(field_name, "")
+
+
+@register.simple_tag
+def marked_label(field: BoundField) -> str:
+    """The field's label text, saying when it can stay blank."""
+    return _marked_label(field)
+
+
+@register.simple_tag
+def marked_label_tag(field: BoundField) -> SafeString:
+    """The field's `<label>`, marked as `marked_label` is, ahead of the form's
+    label suffix."""
+    return field.label_tag(contents=_marked_label(field))
 
 
 @register.filter

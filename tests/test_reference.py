@@ -148,6 +148,7 @@ def test_reference_has_each_example() -> None:
         "data-table-reorder",
         "data-table-post-button",
         "data-table-polling",
+        "form-field-optional",
         "file-field-dialog",
         "file-field-error",
         "file-field-inline",

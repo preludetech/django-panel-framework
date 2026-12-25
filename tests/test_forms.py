@@ -9,8 +9,9 @@ import pytest
 
 from django import forms
 from django.template.loader import render_to_string
+from django.test import RequestFactory
 
-from panel_framework.forms import REASON_LENGTH, ReasonForm
+from panel_framework.forms import REASON_LENGTH, ReasonForm, marked_label
 
 CHOICES = [("moved", "Moved away"), ("other", "Other")]
 
@@ -139,3 +140,67 @@ def test_the_default_form_renders_no_heading_without_field_headings() -> None:
     document = _render_default_form(_TwoFieldForm())
 
     assert document.cssselect("[data-testid='form-heading']") == []
+
+
+class _MarkedForm(forms.Form):
+    no_optional_marker = ("needed_later",)
+
+    nickname = forms.CharField(label="Nickname", required=False)
+    name = forms.CharField(label="Name")
+    agreed = forms.BooleanField(label="Agreed", required=False)
+    code = forms.CharField(label="Code", required=False, disabled=True)
+    token = forms.CharField(label="Token", required=False, widget=forms.HiddenInput)
+    needed_later = forms.CharField(label="Needed later", required=False)
+
+
+def test_an_optional_field_is_marked_as_optional() -> None:
+    assert marked_label(_MarkedForm()["nickname"]) == "Nickname (optional)"
+
+
+@pytest.mark.parametrize("name", ["name", "agreed", "code", "token", "needed_later"])
+def test_a_field_that_cannot_simply_stay_blank_keeps_its_bare_label(
+    name: str,
+) -> None:
+    field = _MarkedForm()[name]
+
+    assert marked_label(field) == field.label
+
+
+def test_a_form_instance_can_name_the_fields_that_take_no_marker() -> None:
+    form = _MarkedForm()
+    form.no_optional_marker = ("nickname",)
+
+    assert marked_label(form["nickname"]) == "Nickname"
+
+
+def _label_texts(template_name: str, context: dict[str, object]) -> dict[str, str]:
+    """The text of each `<label>` in the rendered template, by its `for`."""
+    # `request` goes in the context, not to the renderer, so no context
+    # processor runs and no query is made.
+    html = render_to_string(
+        template_name, {**context, "request": RequestFactory().get("/")}
+    )
+    return {
+        label.get("for", ""): " ".join(label.text_content().split())
+        for label in lxml.html.fromstring(html).iter("label")
+    }
+
+
+def test_a_form_field_marks_its_label_before_the_suffix() -> None:
+    form = _MarkedForm()
+
+    labels = _label_texts("panel_framework/partials/form.html", {"form": form})
+
+    assert labels["id_nickname"] == f"Nickname (optional){form.label_suffix}"
+    assert labels["id_name"] == f"Name{form.label_suffix}"
+    assert labels["id_agreed"] == "Agreed"
+
+
+def test_the_bulk_picker_marks_an_optional_field_in_its_label() -> None:
+    labels = _label_texts(
+        "panel_framework/partials/bulk_picker.html",
+        {"form": _MarkedForm(), "action_url": "/run", "selection": None},
+    )
+
+    assert labels["id_nickname"] == "Nickname (optional)"
+    assert labels["id_name"] == "Name"
