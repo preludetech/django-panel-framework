@@ -212,12 +212,16 @@ function insertAtContentTop(area, node) {
     else (area.querySelector(".panel-canvas") || area).prepend(node);
 }
 
-function showLoading(navigation) {
-    const area = navigation.detail.target;
+function markLoading(area) {
     area.setAttribute("data-navigation-loading", "");
     area.setAttribute("aria-busy", "true");
+    if (area.querySelector("[data-navigation-area-spinner]")) return;
     const spinner = navigationPiece("area-spinner");
     if (spinner) insertAtContentTop(area, spinner);
+}
+
+function showLoading(navigation) {
+    markLoading(navigation.detail.target);
     navigation.announcement = announceToScope(LOADING_TEXT);
     navigation.loading = true;
 }
@@ -283,6 +287,20 @@ function clearNavigationErrors(area) {
 // ended by the time this is over.
 function abortNavigations(doomed) {
     doomed.forEach((navigation) => navigation.xhr.abort());
+}
+
+// Something else may replace the area a navigation is waiting on, or only what
+// is in it. The response then lands in the element that now holds the area's id,
+// which carries the loading state on. With no such element there is nowhere for
+// the response to go.
+function followArea(navigation) {
+    const area = document.getElementById(navigation.areaId);
+    if (!area) {
+        abortNavigations([navigation]);
+        return;
+    }
+    navigation.detail.target = area;
+    if (navigation.loading) markLoading(area);
 }
 
 function startNavigation(navigation, detail) {
@@ -404,6 +422,14 @@ document.addEventListener("htmx:confirm", (event) => {
 document.addEventListener("htmx:beforeSend", (event) => {
     const navigation = event.detail.etc?.panelNavigation;
     if (navigation) startNavigation(navigation, event.detail);
+});
+
+// A navigation's own swap is left alone: handlers of its htmx:afterSettle still
+// compare detail.target with the source to place focus.
+document.addEventListener("htmx:afterSwap", (event) => {
+    [...navigations]
+        .filter((navigation) => navigation.xhr !== event.detail.xhr)
+        .forEach(followArea);
 });
 
 // A save answered with HX-Location starts a page load. The listeners go on the

@@ -2519,17 +2519,30 @@ document.addEventListener("alpine:init", () => {
             this.poller.destroy();
         },
         // The prompt loads the first page with the filters kept.
-        loadFirstPage() {
+        // The button is the request's source, so it is a navigation the reader
+        // started. The <section> as source would also mark it as an event
+        // refresh on a panel with refresh events, which keeps the current page.
+        loadFirstPage(event) {
+            const region = this.region();
             const params = new URLSearchParams(window.location.search);
             params.delete(this.$root.dataset.pollPageParam);
             const query = params.toString();
             htmx
                 .ajax("GET", this.$root.dataset.pollUrl + (query ? `?${query}` : ""), {
-                    source: this.$root,
+                    event,
+                    source: event.currentTarget,
                     target: `#${this.$root.dataset.pollRegion}`,
                     swap: "outerHTML",
                 })
-                .then(() => this.slot().replaceChildren());
+                .then(
+                    () => {
+                        // A dropped repeat click resolves too, with nothing loaded.
+                        if (this.region() !== region) this.slot().replaceChildren();
+                    },
+                    // The navigation's own error message says the load failed,
+                    // and the prompt stays to be clicked again.
+                    () => {},
+                );
         },
     }));
 
