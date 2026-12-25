@@ -96,7 +96,11 @@ class SearchResults:
 class SearchChoiceField(forms.ModelChoiceField):
     """Picks one row of `queryset` by typing. The search callable narrows the
     field's own queryset, so a result can never be a row the field would
-    refuse on submit."""
+    refuse on submit.
+
+    `search_with` names other fields of the same form whose current values
+    travel with a search. The form that answers the search is bound to them and
+    not validated, so its `__init__` can read them to narrow `search`."""
 
     widget = SearchChoiceInput
 
@@ -108,6 +112,7 @@ class SearchChoiceField(forms.ModelChoiceField):
         max_results: int = 20,
         min_term_length: int = 2,
         no_results_message: str = "No matches.",
+        search_with: tuple[str, ...] = (),
         **kwargs: object,
     ) -> None:
         super().__init__(queryset, **kwargs)
@@ -116,6 +121,7 @@ class SearchChoiceField(forms.ModelChoiceField):
         self.min_term_length = min_term_length
         self.widget.min_term_length = min_term_length
         self.no_results_message = no_results_message
+        self.search_with = search_with
 
     def search_results(self, term: str) -> SearchResults:
         """At most `max_results` options, and whether more matched. Spaces around the

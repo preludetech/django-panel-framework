@@ -709,19 +709,27 @@ class FormPanelAction(ModalPanelAction):
     def _mark_search_fields(self, ctx: PanelContext, form: forms.BaseForm) -> None:
         """Point each search field's text box at this action's URL, with the
         row a row-scoped action acts on, so a search is answered by the action
-        that holds the dialog."""
+        that holds the dialog, and with the fields its `search_with` names."""
         url = self.get_action_url(ctx)
-        include = f"#app-modal-body [name='{self.row_param}']" if self.row_param else ""
+        row = [f"#app-modal-body [name='{self.row_param}']"] if self.row_param else []
+        form_selector = f"#{self.inline_form_id or 'app-modal-body'}"
         for field in form.fields.values():
             if isinstance(field, SearchChoiceField):
                 widget = cast(SearchChoiceInput, field.widget)
                 widget.search_url = url
-                widget.search_include = include
+                widget.search_include = ", ".join(
+                    row
+                    + [
+                        f"{form_selector} [name='{form.add_prefix(name)}']"
+                        for name in field.search_with
+                    ]
+                )
 
     def render_fragment(self, ctx: PanelContext) -> HttpResponse:
         """The dialog, or the options of a search field when the GET carries
         its `__search` term. A row-scoped action resolves its row first, so a
-        search for a missing or out-of-scope row is a 404 like its dialog."""
+        search for a missing or out-of-scope row is a 404 like its dialog. A
+        field with `search_with` is searched on a form bound to the query."""
         if not any(key.endswith(SEARCH_SUFFIX) for key in ctx.request.GET):
             return super().render_fragment(ctx)
         if self.row_param:
@@ -730,6 +738,17 @@ class FormPanelAction(ModalPanelAction):
         for name, field in form.fields.items():
             key = f"{form.add_prefix(name)}{SEARCH_SUFFIX}"
             if isinstance(field, SearchChoiceField) and key in ctx.request.GET:
+                if field.search_with:
+                    # Never validated: the query holds only the searched
+                    # fields, and nothing has been submitted.
+                    form = self.form_class(
+                        **{
+                            **self.get_form_kwargs(ctx),
+                            "data": ctx.request.GET,
+                            "files": None,
+                        }
+                    )
+                    field = cast(SearchChoiceField, form.fields[name])
                 return self._search_response(
                     ctx, form, name, field, ctx.request.GET[key]
                 )

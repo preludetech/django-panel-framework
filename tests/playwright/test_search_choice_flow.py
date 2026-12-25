@@ -249,3 +249,26 @@ def test_a_search_field_that_refreshes_the_form_flow(
     _check_picking_re_renders_the_dialog(page, tab_url, picked)
     _check_leaving_an_emptied_field_re_renders_once(page, tab_url)
     _check_focus_stays_when_a_refresh_hides_the_field(page, tab_url)
+
+
+def test_a_search_narrowed_by_another_field_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """The search sends the other field as the dialog holds it, before any save."""
+    host = make_stub("Host")
+    make_stub("Ada Alpha", kind="a")
+    make_stub("Ada Beta", kind="b")
+    tab_url = f"{live_server.url}/test-panel/framework/stubs/{host.pk}/__tabs/pick"
+    dialog = _open_pick_dialog(page, tab_url, "Pick by kind")
+    box = dialog.get_by_role("combobox", name="Parent")
+    options = dialog.get_by_role("listbox").get_by_role("option")
+
+    for label, match in (("Kind B", "Ada Beta"), ("Kind A", "Ada Alpha")):
+        replaced = box.element_handle()
+        dialog.get_by_label("Kind").select_option(label=label)
+        page.wait_for_function("box => !box.isConnected", arg=replaced)
+        box.press_sequentially("ada")
+        expect(options).to_have_text([match])

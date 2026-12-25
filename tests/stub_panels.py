@@ -1432,6 +1432,38 @@ class StubLongPickAction(StubPickAction):
     form_class = _StubLongPickForm
 
 
+def _search_stub_names_of_kind(queryset: QuerySet, term: str, kind: str) -> QuerySet:
+    return _search_stub_names(queryset, term).filter(kind=kind)
+
+
+class _StubPickByKindForm(forms.Form):
+    """A kind, and a pick among the stubs of that kind."""
+
+    kind = forms.ChoiceField(choices=[("a", "Kind A"), ("b", "Kind B")])
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["parent"] = SearchChoiceField(
+            _stub_model().objects.all(),
+            search=functools.partial(
+                _search_stub_names_of_kind, kind=self["kind"].value() or "a"
+            ),
+            search_with=("kind",),
+            # Not required, so a change of kind re-renders the dialog with it kept.
+            required=False,
+        )
+
+
+class StubPickByKindAction(StubPickAction):
+    """The pick dialog whose search is narrowed by the kind, re-rendered when
+    the kind changes."""
+
+    label = "Pick by kind"
+    action_name = "pick_by_kind"
+    form_class = _StubPickByKindForm
+    refresh_on_change = ("kind",)
+
+
 class StubPickPanel(Panel):
     """A panel holding the search-to-pick dialog actions."""
 
@@ -1443,6 +1475,7 @@ class StubPickPanel(Panel):
             StubRefreshingPickAction(),
             StubPickKeepAction(),
             StubLongPickAction(),
+            StubPickByKindAction(),
         ]
 
 

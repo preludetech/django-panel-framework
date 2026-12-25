@@ -3,6 +3,7 @@ validation of a picked value and how a chosen value survives a re-render."""
 
 from __future__ import annotations
 
+from functools import partial
 from typing import cast
 
 import lxml.html
@@ -15,7 +16,7 @@ from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.test import RequestFactory
 
-from panel_framework.actions import FormPanelAction
+from panel_framework.actions import EditAction, FormPanelAction
 from panel_framework.context import PanelContext
 from panel_framework.forms import SearchChoiceField
 from panel_framework.views import _handle_action, _ResolvedAction
@@ -471,3 +472,189 @@ def test_a_refresh_leaves_the_typed_search_term_off_its_query(
 
     (value,) = dialog.xpath("//input[@name='parent']")
     assert value.get("hx-params") == "not csrfmiddlewaretoken,parent__search"
+
+
+def _search_by_name_and_kind(
+    queryset: QuerySet[StubModel], term: str, kind: str = ""
+) -> QuerySet[StubModel]:
+    return queryset.filter(name__icontains=term, kind=kind).order_by("name")
+
+
+class _NarrowedPickForm(forms.Form):
+    """The pick is narrowed by `kind`, which `__init__` reads from the form."""
+
+    kind = forms.ChoiceField(choices=[("a", "Alpha"), ("b", "Beta")])
+    name = forms.CharField()
+    parent = SearchChoiceField(
+        StubModel.objects.all(),
+        search=_search_by_name_and_kind,
+        search_with=("kind", "name"),
+    )
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        field = cast(SearchChoiceField, self.fields["parent"])
+        field.search = partial(
+            _search_by_name_and_kind, kind=self["kind"].value() or ""
+        )
+
+
+class _NarrowedPickAction(_PickAction):
+    form_class = _NarrowedPickForm
+
+
+class _PrefixedNarrowedPickForm(_NarrowedPickForm):
+    prefix = "p"
+
+
+class _PrefixedNarrowedPickAction(_PickAction):
+    form_class = _PrefixedNarrowedPickForm
+
+
+class _InlineNarrowedPickAction(_NarrowedPickAction):
+    renders_in_footer = False
+    inline_form_id = "pick-form"
+
+
+class _RowNarrowedPickAction(_NarrowedPickAction):
+    row_param = "item"
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[Model]:
+        return cast(QuerySet[Model], StubModel.objects.all())
+
+
+class _NarrowedEditForm(forms.ModelForm):
+    parent = SearchChoiceField(
+        StubModel.objects.all(),
+        search=_search_by_name_and_kind,
+        search_with=("kind",),
+        required=False,
+    )
+
+    class Meta:
+        model = StubModel
+        fields = ["name", "kind"]
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        field = cast(SearchChoiceField, self.fields["parent"])
+        field.search = partial(
+            _search_by_name_and_kind, kind=self["kind"].value() or ""
+        )
+
+
+class _NarrowedEditAction(EditAction):
+    refresh_on_change = ("kind",)
+
+
+class _DataReadingForm(forms.Form):
+    """Offers no rows once it is bound."""
+
+    parent = SearchChoiceField(StubModel.objects.all(), search=_search_by_name)
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        if self.is_bound:
+            field = cast(SearchChoiceField, self.fields["parent"])
+            field.queryset = StubModel.objects.none()
+
+
+class _DataReadingPickAction(_PickAction):
+    form_class = _DataReadingForm
+
+
+def _search_include(action: FormPanelAction, field_name: str = "parent") -> str:
+    request = RequestFactory().get("/", {"item": str(make_stub().pk)})
+    request.user = make_staff_user()
+    form = action.get_form(_ctx(request))
+    (text_box,) = _root(HttpResponse(str(form["parent"]))).xpath(
+        f"//input[@name='{form.add_prefix(field_name)}__search']"
+    )
+    return str(text_box.get("hx-include"))
+
+
+@pytest.mark.django_db
+def test_the_search_text_box_includes_the_named_fields_of_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    assert _search_include(_NarrowedPickAction()) == (
+        "#app-modal-body [name='kind'], #app-modal-body [name='name']"
+    )
+
+
+@pytest.mark.django_db
+def test_the_named_fields_are_included_by_their_prefixed_names(
+    mock_site_context: Site,
+) -> None:
+    assert _search_include(_PrefixedNarrowedPickAction()) == (
+        "#app-modal-body [name='p-kind'], #app-modal-body [name='p-name']"
+    )
+
+
+@pytest.mark.django_db
+def test_an_inline_form_includes_the_named_fields_from_its_own_form(
+    mock_site_context: Site,
+) -> None:
+    assert _search_include(_InlineNarrowedPickAction()) == (
+        "#pick-form [name='kind'], #pick-form [name='name']"
+    )
+
+
+@pytest.mark.django_db
+def test_a_row_action_includes_its_row_with_the_named_fields(
+    mock_site_context: Site,
+) -> None:
+    assert _search_include(_RowNarrowedPickAction()) == (
+        "#app-modal-body [name='item'], "
+        "#app-modal-body [name='kind'], #app-modal-body [name='name']"
+    )
+
+
+@pytest.mark.django_db
+def test_a_search_reads_the_other_fields_value_without_a_complete_form(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Alpha", kind="a")
+    make_stub("Ada Beta", kind="b")
+
+    response = _get(_NarrowedPickAction(), {"parent__search": "ada", "kind": "b"})
+
+    assert _option_labels(response) == ["Ada Beta"]
+
+
+@pytest.mark.django_db
+def test_a_search_reads_the_other_fields_prefixed_value(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Alpha", kind="a")
+    make_stub("Ada Beta", kind="b")
+
+    response = _get(
+        _PrefixedNarrowedPickAction(), {"p-parent__search": "ada", "p-kind": "b"}
+    )
+
+    assert _option_labels(response) == ["Ada Beta"]
+
+
+@pytest.mark.django_db
+def test_an_edit_dialog_search_reads_the_chosen_value_over_the_saved_one(
+    mock_site_context: Site,
+) -> None:
+    saved = make_stub("Ada Alpha", kind="a")
+    make_stub("Ada Beta", kind="b")
+    action = _NarrowedEditAction(_NarrowedEditForm, "Edit", saved)
+
+    response = _get(action, {"parent__search": "ada", "kind": "b"})
+
+    assert _option_labels(response) == ["Ada Beta"]
+
+
+@pytest.mark.django_db
+def test_a_search_field_without_search_with_is_answered_from_an_unbound_form(
+    mock_site_context: Site,
+) -> None:
+    make_stub("Ada Lovelace")
+
+    response = _get(_DataReadingPickAction(), {"parent__search": "ada"})
+
+    assert _option_labels(response) == ["Ada Lovelace"]
