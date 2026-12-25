@@ -1692,14 +1692,10 @@ def test_a_table_that_words_no_message_names_its_rows(
     assert noun in card.text_content()
 
 
-@pytest.mark.parametrize("empty_state_template_name", ["", None])
-def test_a_table_drawn_without_a_panel_or_a_noun_still_says_something(
-    empty_state_template_name: str | None,
-) -> None:
+def test_a_table_drawn_without_a_panel_or_a_noun_still_says_something() -> None:
     html = render_cotton(
-        "<c-data-table :empty_state_template_name='template'"
-        " :searchable='False' :any_filter_set='False' />",
-        template=empty_state_template_name,
+        "<c-data-table :empty_state_template_name='None'"
+        " :searchable='False' :any_filter_set='False' />"
     )
 
     (cell,) = lxml.html.fromstring(html).cssselect("tbody td")

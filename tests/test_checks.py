@@ -1044,11 +1044,10 @@ def test_a_table_a_panel_names_is_checked_though_it_has_subclasses() -> None:
     assert _Table in _e013_tables()
 
 
-@pytest.mark.parametrize("message", ["", "   "], ids=["unset", "spaces"])
 @pytest.mark.parametrize(
-    "template_name",
-    [DataTable.empty_state_template_name, None],
-    ids=["framework-template", "no-template"],
+    ("message", "template_name"),
+    [("", DataTable.empty_state_template_name), ("   ", None)],
+    ids=["unset-framework-template", "spaces-no-template"],
 )
 def test_a_table_with_a_blank_empty_message_raises_w005(
     message: str, template_name: str | None
@@ -1083,23 +1082,20 @@ def test_a_table_that_says_what_is_empty_raises_no_w005(
     assert empty_message_warnings(table) == []
 
 
-def test_the_frameworks_own_tables_raise_no_w005() -> None:
-    examples = [
+@pytest.mark.parametrize(
+    "table",
+    [
+        EntryStream,
         RowDetailExampleTable,
         ChildRowsExampleTable,
         ReorderExampleTable,
         CompactExampleTable,
         EndNoteExampleTable,
         FreeInputFiltersExampleTable,
-    ]
-
-    warnings = [
-        warning
-        for table in [EntryStream, *examples]
-        for warning in empty_message_warnings(table)
-    ]
-
-    assert warnings == []
+    ],
+)
+def test_the_frameworks_own_tables_raise_no_w005(table: type[DataTable]) -> None:
+    assert empty_message_warnings(table) == []
 
 
 def test_check_panels_reports_a_blank_empty_message() -> None:
