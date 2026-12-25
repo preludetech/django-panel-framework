@@ -146,7 +146,8 @@ reason, and is nothing below lg.
 <c-panel-toolbar layout="{% if searchable or toolbar or exports %}row{% elif bulk_actions %}reserve{% else %}none{% endif %}"
                  bound_class="{% if bulk_actions %}toolbarClass{% endif %}"
                  sheet_key="{% if toolbar %}{{ query.key }}-sheet{% endif %}"
-                 mobile_rule="{% if not bulk_actions %}true{% endif %}">
+                 mobile_rule="{% if not bulk_actions %}true{% endif %}"
+                 data-navigation-keep="true">
     <c-slot name="search">
         {% if searchable %}
             <form id="{{ query.key }}-search"

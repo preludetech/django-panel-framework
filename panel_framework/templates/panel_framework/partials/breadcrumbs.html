@@ -8,7 +8,7 @@ It renders at the top of the page header band (views/_main_base.html), inside
 #breadcrumbs id on a page with no link.
 {% endcomment %}
 {% if breadcrumbs|length > 1 and breadcrumbs.0.url %}
-    <nav id="breadcrumbs" aria-label="Back">
+    <nav id="breadcrumbs" aria-label="Back" data-navigation-keep>
         <c-panel-back-link href="{{ breadcrumbs.0.url }}"
                      hx-get="{{ breadcrumbs.0.url }}"
                      hx-target="#main-content"

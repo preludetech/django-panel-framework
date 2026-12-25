@@ -91,6 +91,11 @@ const LOADING_AREAS = "#main-content, [data-tab-set], [data-table-region], [data
 // inside it.
 const CONTROL_SPINNER_ROOM_PX = 10;
 
+// A request that answers sooner never shows that it is being waited for.
+const SLOW_REQUEST_DELAY_MS = 300;
+
+const LOADING_TEXT = "Loading…";
+
 // A copy of one piece of the feedback markup
 // (partials/navigation_feedback.html), or null when the page's shell does not
 // carry it.
@@ -124,8 +129,51 @@ function clearPending(control) {
     control.querySelector(":scope > [data-navigation-control-spinner]")?.remove();
 }
 
+// A live region whose text is set to what it already says is not read again,
+// so the same message twice would be heard once. The region is emptied first
+// and the message set a moment later, so it always changes. Returns the timer
+// that sets it.
+function announceToScope(message) {
+    const announcer = document.getElementById("scope-announcer");
+    if (!announcer) return null;
+    announcer.textContent = "";
+    return setTimeout(() => {
+        announcer.textContent = message;
+    }, 50);
+}
+
+// Under the title and tabs of a page, under the toolbar of a list.
+function insertAtContentTop(area, node) {
+    const toolbar = area.querySelector(":scope > [data-navigation-keep]");
+    if (toolbar) toolbar.after(node);
+    else (area.querySelector(".panel-canvas") || area).prepend(node);
+}
+
+function showLoading(navigation) {
+    const area = navigation.detail.target;
+    area.setAttribute("data-navigation-loading", "");
+    area.setAttribute("aria-busy", "true");
+    const spinner = navigationPiece("area-spinner");
+    if (spinner) insertAtContentTop(area, spinner);
+    navigation.announcement = announceToScope(LOADING_TEXT);
+}
+
+// The area is still on the page when the response replaced only its content,
+// or never came.
+function clearLoading(navigation) {
+    const area = navigation.detail.target;
+    area.removeAttribute("data-navigation-loading");
+    area.removeAttribute("aria-busy");
+    area.querySelector("[data-navigation-area-spinner]")?.remove();
+    clearTimeout(navigation.announcement);
+    const announcer = document.getElementById("scope-announcer");
+    if (announcer?.textContent === LOADING_TEXT) announcer.textContent = "";
+}
+
 function startNavigation(navigation, detail) {
+    navigation.detail = detail;
     if (navigation.control) markPending(navigation.control);
+    navigation.timer = setTimeout(() => showLoading(navigation), SLOW_REQUEST_DELAY_MS);
     // The request's own event, not an htmx one: htmx fires its ending events
     // on the element that sent the request, and they never reach the document
     // once that element has left the page. loadend follows success, an error
@@ -134,7 +182,9 @@ function startNavigation(navigation, detail) {
 }
 
 function endNavigation(navigation) {
+    clearTimeout(navigation.timer);
     if (navigation.control) clearPending(navigation.control);
+    clearLoading(navigation);
 }
 
 // htmx:confirm is the one event that carries what started the request. The

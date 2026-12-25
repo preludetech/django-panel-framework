@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, ViewportSize, expect
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -22,10 +24,55 @@ from tests.stub_panels import StubDataTable
 # transaction=True: the live server reads the rows on another connection.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
+_DEFAULT_VIEWPORT: ViewportSize = {"width": 1280, "height": 720}
 _POLL_HEADER = "x-panel-poll-marker"
 _EVENT_REFRESH_HEADER = "x-panel-event-refresh"
 _PENDING = "[data-navigation-pending]"
 _SPINNER = "[data-navigation-control-spinner]"
+_LOADING = "[data-navigation-loading]"
+_AREA_SPINNER = "[data-navigation-area-spinner]"
+# The wrapper has no height, so what is seen is the icon inside it.
+_AREA_ICON = f"{_AREA_SPINNER} > *"
+_SLOW_DELAY_MS = 300
+# Notes when the clicked link was clicked, when any element went busy and what
+# the announcer was given to say. Every node it watches outlives a navigation.
+_RECORD = """() => {
+    window.recorded = { clickedAt: null, busyAt: [], announced: [] };
+    document.addEventListener(
+        "click",
+        () => { window.recorded.clickedAt = performance.now(); },
+        { capture: true, once: true },
+    );
+    new MutationObserver((changes) => {
+        for (const { target } of changes) {
+            if (target.getAttribute("aria-busy") === "true") {
+                window.recorded.busyAt.push(performance.now());
+            }
+        }
+    }).observe(document.body, { subtree: true, attributeFilter: ["aria-busy"] });
+    const announcer = document.getElementById("scope-announcer");
+    new MutationObserver(() => {
+        if (announcer.textContent) window.recorded.announced.push(announcer.textContent);
+    }).observe(announcer, { childList: true });
+}"""
+# The boxes of everything in the area but the two spinners.
+_CONTENT_BOXES = """(area) => [...area.querySelectorAll("*")]
+    .filter((element) => !element.closest(
+        "[data-navigation-area-spinner], [data-navigation-control-spinner]"))
+    .map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+    })"""
+_TAKES_CLICK = """(element) => {
+    element.scrollIntoView({ block: "center" });
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+}"""
+_FOCUSED = """() => {
+    const element = document.activeElement;
+    return [element.tagName, element.id, element.getAttribute("href"),
+            element.getAttribute("aria-label")];
+}"""
 _BOXES = """(elements) => elements.map((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x, y, width, height };
@@ -156,8 +203,166 @@ def test_pending_control_flow(
     expect(page.locator(_PENDING)).to_have_count(0)
 
 
+def _expect_settled(page: Page) -> None:
+    expect(page.locator(".htmx-request, .htmx-swapping, .htmx-settling")).to_have_count(
+        0
+    )
+
+
+def _check_slow_navigation(
+    page: Page,
+    start_url: str,
+    control: Callable[[], Locator],
+    area_selector: str,
+    held_path: str,
+    step: str,
+    *,
+    kept: tuple[str, ...],
+    dimmed: str,
+    scrolls: bool = False,
+) -> None:
+    """Click `control` on `start_url` twice over: answered at once, then held."""
+    area = page.locator(area_selector)
+
+    page.goto(start_url)
+    page.evaluate(_RECORD)
+    with page.expect_response(
+        lambda response: "hx-request" in response.request.headers
+    ):
+        control().click()
+    _expect_settled(page)
+    assert page.evaluate("window.recorded.busyAt") == [], f"{step}: fast went busy"
+    focused_after = page.evaluate(_FOCUSED)
+
+    page.goto(start_url)
+    page.evaluate(_RECORD)
+    held = HeldRoutes(page, f"**{held_path}")
+    control().scroll_into_view_if_needed()
+    before = area.evaluate(_CONTENT_BOXES)
+    control().click()
+    held.wait_for_count(1)
+
+    expect(area, f"{step}: busy").to_have_attribute("aria-busy", "true")
+    expect(area, f"{step}: dimmed").to_have_attribute("data-navigation-loading", "")
+    recorded = page.evaluate("window.recorded")
+    waited = recorded["busyAt"][0] - recorded["clickedAt"]
+    assert waited >= _SLOW_DELAY_MS - 1, f"{step}: busy after only {waited} ms"
+    expect(page.locator(_AREA_ICON), f"{step}: area spinner").to_be_visible()
+    assert area.evaluate(_CONTENT_BOXES) == before, f"{step}: the content moved"
+    page.wait_for_function("window.recorded.announced.length > 0")
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        at = f"{step} at {viewport['width']}"
+        for selector in kept:
+            kept_control = page.locator(f"{selector}:visible").first
+            assert kept_control.evaluate(_TAKES_CLICK), f"{at}: {selector} is blocked"
+        old = page.locator(f"{dimmed}:visible").first
+        assert not old.evaluate(_TAKES_CLICK), f"{at}: old content takes a click"
+        expect(page.locator(_AREA_ICON), f"{at}: area spinner").to_be_visible()
+        assert_no_horizontal_overflow(page)
+
+    if scrolls:
+        resize_viewport(page, {"width": 1280, "height": 400})
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        top = area.evaluate("(element) => element.getBoundingClientRect().top")
+        assert top < 0, f"{step}: the page did not scroll past the area's top"
+        expect(
+            page.locator(_AREA_ICON), f"{step}: spinner stays in view"
+        ).to_be_in_viewport()
+
+    resize_viewport(page, _DEFAULT_VIEWPORT)
+    control().focus()
+    held.release_all_and_stop_holding()
+
+    expect(page.locator(_LOADING), f"{step}: nothing stays dimmed").to_have_count(0)
+    expect(page.locator("[aria-busy='true']"), f"{step}: busy").to_have_count(0)
+    expect(page.locator(_AREA_SPINNER), f"{step}: area spinner").to_have_count(0)
+    _expect_settled(page)
+    assert page.evaluate(_FOCUSED) == focused_after, f"{step}: focus moved elsewhere"
+    announced = page.evaluate("window.recorded.announced")
+    assert announced.count(announced[0]) == 1, f"{step}: announced {announced}"
+    expect(page.locator("#scope-announcer"), step).not_to_have_text(announced[0])
+
+
+def test_slow_navigation_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    stubs = [
+        make_stub(name=f"Row {number:02}")
+        for number in range(StubDataTable.get_page_size() + 1)
+    ]
+    sign_in_as_staff(page, live_server)
+    page.set_viewport_size(_DEFAULT_VIEWPORT)
+    instance_url = _url(live_server, "framework", f"stubs/{stubs[0].pk}")
+    tabs = page.get_by_role("navigation", name="Stub sections")
+
+    _check_slow_navigation(
+        page,
+        instance_url,
+        lambda: tabs.get_by_role("link", name="Details"),
+        "[data-tab-set]",
+        _path("framework", f"stubs/{stubs[0].pk}/__tabs/details"),
+        "region tab",
+        kept=("#breadcrumbs a", "nav[aria-label='Stub sections'] a"),
+        dimmed="[data-tab-set] h2",
+    )
+    _check_slow_navigation(
+        page,
+        instance_url,
+        lambda: page.get_by_role("navigation", name="Sections").get_by_role(
+            "link", name="Stub base"
+        ),
+        "#main-content",
+        _path("framework", "stub-base"),
+        "sidebar item",
+        kept=("#breadcrumbs a", "nav[aria-label='Stub sections'] a"),
+        dimmed="[data-tab-set] h2",
+    )
+    _check_slow_navigation(
+        page,
+        _url(live_server, "framework", "stubs"),
+        lambda: page.get_by_role("link", name="2", exact=True).first,
+        "[data-table-region]",
+        f"{_path('framework', 'stubs')}*page=2*",
+        "table page link",
+        kept=("[data-table-region] input[type='search']",),
+        dimmed="[data-table-region] tbody a, [data-table-region] li a",
+        scrolls=True,
+    )
+
+
+def test_entry_stream_filter_shows_the_loading_area(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    sign_in_as_staff(page, live_server)
+    page.goto(_url(live_server, "stream", "stub-stream"))
+    stream = page.locator("[data-entry-stream]")
+
+    held = HeldRoutes(page, f"**{_path('stream', 'stub-stream')}?*")
+    page.locator("#stream-table summary:visible", has_text="Side").click()
+    page.locator("#stream-table a[data-filter-option]:visible").first.click()
+    held.wait_for_count(1)
+
+    expect(stream).to_have_attribute("aria-busy", "true")
+    expect(stream.locator(_AREA_ICON)).to_be_visible()
+
+    held.release_all_and_stop_holding()
+
+    expect(page.locator(_LOADING)).to_have_count(0)
+    expect(page.locator(_AREA_SPINNER)).to_have_count(0)
+
+
 def _expect_nothing_marked(page: Page, held: HeldRoutes, request_name: str) -> None:
     held.wait_for_count(1)
+    page.clock.run_for(_SLOW_DELAY_MS * 2)
+    expect(page.locator(_LOADING), f"{request_name} dimmed an area").to_have_count(0)
     expect(page.locator(_PENDING), f"{request_name} marked a control").to_have_count(0)
     expect(page.locator(_SPINNER), f"{request_name} showed a spinner").to_have_count(0)
     held.release_all_and_stop_holding()
@@ -171,6 +376,8 @@ def test_background_requests_mark_nothing(
 ) -> None:
     make_stub(name="Row 1")
     sign_in_as_staff(page, live_server)
+    # Lets the test move past the delay before the loading state without waiting.
+    page.clock.install()
 
     polls = HeldRoutes(
         page,

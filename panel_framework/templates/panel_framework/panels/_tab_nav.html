@@ -11,7 +11,7 @@ a gap below. Labels stay on one line and the row scrolls sideways on a
 narrow screen, where tabStrip keeps the active tab in view and the row
 fades an edge that has tabs past it.
 {% endcomment %}
-<nav aria-label="{{ title }}" class="{% if in_band %}-mb-px -ms-3 mt-1{% else %}mb-6{% endif %}">
+<nav aria-label="{{ title }}" data-navigation-keep class="{% if in_band %}-mb-px -ms-3 mt-1{% else %}mb-6{% endif %}">
     <ul x-data="tabStrip" x-on:scroll.passive="updateOverflow" x-on:focusin="showFocusedTab" class="panel-tab-strip flex list-none ml-0 gap-1 overflow-x-auto {% if not in_band %}shadow-[inset_0_-1px_0_var(--color-border)]{% endif %}">
         {% for tab in tabs %}
             <li class="py-0">

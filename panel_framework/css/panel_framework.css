@@ -99,6 +99,25 @@
         inset-inline-start: 100%;
     }
 
+    /* A slow navigation dims the loading area's old content, except what the
+     * user can still change their mind with. It dims the largest pieces that
+     * hold nothing to keep, so no opacity is applied twice and a kept control
+     * is never inside a dimmed element. */
+    :is([data-navigation-loading], [data-navigation-loading] :has([data-navigation-keep]))
+        > :not(
+            [data-navigation-keep], [data-navigation-keep] *, :has([data-navigation-keep]),
+            [data-navigation-area-spinner]
+        ) {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
+    /* Stays below the site header while the page scrolls. --sidebar-top is
+     * the header's height. */
+    [data-navigation-area-spinner] {
+        top: calc(var(--sidebar-top, 0px) + 1rem);
+    }
+
     /* Panel-framework surfaces: the canvas an interface page sits on, and
      * the raised surface its cards, table card, page header band, quick
      * panel and modal are drawn in. Default is a grey canvas under white

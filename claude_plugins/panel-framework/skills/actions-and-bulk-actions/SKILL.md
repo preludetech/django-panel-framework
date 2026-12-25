@@ -125,7 +125,7 @@ parent instance. A subclass sets `derive_capability = False` to state its own `c
 `None`). The panel itself is in `panel-framework:defining-a-panel`.
 
 After an add, edit or remove, focus lands on a named element and a polite announcement is made in
-`#scope-announcer` (`pendingEntryAction` and `announceEntryChange` in `alpine-components.js`).
+`#scope-announcer` (`pendingEntryAction` in `alpine-components.js`).
 Add focuses the cap line when the add filled the list, else the new entry's Edit trigger ("Added
 <title>."). Edit focuses that entry's Edit trigger ("Saved <title>."). Remove focuses the next
 entry's Edit trigger, else the previous one's, else the Add trigger ("Removed <title>."). A dialog

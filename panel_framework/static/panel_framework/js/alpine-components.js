@@ -124,8 +124,6 @@ const REQUEST_ERROR_GENERIC = "Your changes could not be saved. Try again.";
 const TOAST_MARKER = 'hx-swap-oob="beforeend:#toast-region-';
 // Long enough that a typist mid-word is not saved on every keystroke.
 const LIVE_SAVE_DELAY_MS = 500;
-// A save that answers sooner never flashes "Saving…".
-const LIVE_SAVING_LABEL_DELAY_MS = 300;
 const LIVE_SAVING_TEXT = "Saving…";
 const LIVE_SAVED_TEXT = "Saved";
 const LIVE_INVALID_TEXT = "Not saved. Fix the highlighted field.";
@@ -2681,7 +2679,7 @@ document.addEventListener("alpine:init", () => {
             this.queued = false;
             clearTimeout(this.savingTimer);
             this.savingTimer = setTimeout(
-                () => this.show("saving"), LIVE_SAVING_LABEL_DELAY_MS);
+                () => this.show("saving"), SLOW_REQUEST_DELAY_MS);
         },
         // What the form holds now differs from what the request carried.
         sentIsOutdated(event) {
@@ -4202,18 +4200,6 @@ function finishEntryAction() {
     }, 0);
 }
 
-// A live region whose text is set to what it already says is not read again,
-// so saving one entry twice would be heard once. The region is emptied first
-// and the message set a moment later, so it always changes.
-function announceEntryChange(message) {
-    const announcer = document.getElementById("scope-announcer");
-    if (!announcer) return;
-    announcer.textContent = "";
-    setTimeout(() => {
-        announcer.textContent = message;
-    }, 50);
-}
-
 // After a confirmed change the list refreshes; mark the element that takes
 // focus and announce the change. This runs before the generic focus fallback
 // below, which focuses the marked element once the old trigger is gone.
@@ -4253,7 +4239,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
         message = "Saved " + entryTitle(panel, pk) + ".";
     }
     if (focusTarget) focusTarget.setAttribute("data-focus-target", "");
-    announceEntryChange(message);
+    announceToScope(message);
     pendingEntryAction.refreshedTarget = focusTarget;
 });
 
