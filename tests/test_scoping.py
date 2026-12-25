@@ -32,7 +32,7 @@ from panel_framework.views import (
     scope_redirect_view,
     scope_root_view,
 )
-from tests.helpers import add_member, make_staff_user, make_workspace
+from tests.helpers import add_member, make_staff_user, make_stub, make_workspace
 from tests.stub_models import StubModel, Workspace
 from tests.stub_panels import (
     STUB_CONFIG,
@@ -684,7 +684,7 @@ class TestSwitchThatCannotKeepItsPage:
         self,
     ) -> None:
         user, _ = _user_with("Acme", "Beta")
-        acme_row = StubModel.objects.create(name="acme-1")
+        acme_row = make_stub("acme-1")
 
         response = fetch_scoped(
             user,
