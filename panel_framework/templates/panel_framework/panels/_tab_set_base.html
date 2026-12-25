@@ -14,7 +14,7 @@ tab_nav_in_band so this template draws only the region.
             {% include "panel_framework/panels/_tab_nav.html" with tabs=tabs title=title region_id=region_id in_band=False only %}
         {% endif %}
     {% endblock tab_nav %}
-    <div id="{{ region_id }}" data-tab-set>
+    <div id="{{ region_id }}" class="space-y-6" data-tab-set>
         {% render_panel active_child %}
     </div>
 </div>

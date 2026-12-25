@@ -38,6 +38,9 @@ _TIMEOUT_MS = 3000
 _IS_FIRST_IN = """(element, selector) =>
     element.parentElement.matches(selector)
     && element.parentElement.firstElementChild === element"""
+_CLEAR_OF_WHAT_FOLLOWS = """(element) =>
+    element.nextElementSibling.getBoundingClientRect().top
+    > element.getBoundingClientRect().bottom"""
 
 
 def _is_htmx(request: Request) -> bool:
@@ -105,6 +108,7 @@ def test_failures_flow(
     message = _expect_one_error(page, "page", "500")
     _expect_nothing_in_flight(page, "500")
     assert message.evaluate(_IS_FIRST_IN, "[data-tab-set]"), "500: under the tabs"
+    assert message.evaluate(_CLEAR_OF_WHAT_FOLLOWS), "500: clear of the content"
     expect(region, "500: old content").to_contain_text(stubs[0].name)
     expect(notices, "500: shell notice").to_be_hidden()
 
