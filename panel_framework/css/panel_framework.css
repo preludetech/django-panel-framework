@@ -118,6 +118,11 @@
         top: calc(var(--sidebar-top, 0px) + 1rem);
     }
 
+    /* Scrolled to, a failed navigation's message clears the site header. */
+    [data-navigation-error] {
+        scroll-margin-top: var(--sidebar-top, 0px);
+    }
+
     /* Panel-framework surfaces: the canvas an interface page sits on, and
      * the raised surface its cards, table card, page header band, quick
      * panel and modal are drawn in. Default is a grey canvas under white

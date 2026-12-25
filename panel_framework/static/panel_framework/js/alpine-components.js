@@ -119,9 +119,6 @@ document.addEventListener("htmx:beforeRequest", (event) => {
 const REQUEST_ERROR_TOO_LARGE =
     "The file may be too large to upload. Choose a smaller file.";
 const REQUEST_ERROR_GENERIC = "Your changes could not be saved. Try again.";
-// How a response carries a toast: an out-of-band fragment that appends to
-// one of the shell's two toast regions (shell/toasts.html).
-const TOAST_MARKER = 'hx-swap-oob="beforeend:#toast-region-';
 // Long enough that a typist mid-word is not saved on every keystroke.
 const LIVE_SAVE_DELAY_MS = 500;
 const LIVE_SAVING_TEXT = "Saving…";

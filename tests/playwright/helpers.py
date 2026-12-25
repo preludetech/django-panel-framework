@@ -151,6 +151,12 @@ class HeldRoutes:
         for index in indexes:
             self.held[index][0].fulfill(status=500, body="Server error")
 
+    def drop(self, *indexes: int) -> None:
+        """Lose the connection of the held requests at `indexes`, in that
+        order."""
+        for index in indexes:
+            self.held[index][0].abort()
+
     def release_all_and_stop_holding(self) -> None:
         self.open = True
         self.release(*range(len(self.held)))

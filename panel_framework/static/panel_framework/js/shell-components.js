@@ -96,12 +96,20 @@ const SLOW_REQUEST_DELAY_MS = 300;
 
 const LOADING_TEXT = "Loading…";
 
+// How a response carries a toast: an out-of-band fragment that appends to
+// one of the shell's two toast regions (shell/toasts.html).
+const TOAST_MARKER = 'hx-swap-oob="beforeend:#toast-region-';
+
 // The navigations in flight. No two have areas that overlap.
 const navigations = new Set();
 
 // A navigation:
 // { areaId, control, elt, path, values, actionAt,      set at htmx:confirm
+//   fromHistory,
 //   xhr, detail, timer, announcement, loading, aborted }  set from htmx:beforeSend on
+//
+// The page load of Back or Forward starts at htmx:historyCacheMiss instead,
+// with no control and no source element.
 
 function overlaps(area, other) {
     return area === other || area.contains(other) || other.contains(area);
@@ -127,6 +135,9 @@ function formValues(elt) {
 // Whether `navigation` asks again for what `inFlight` is already fetching. A
 // source that has left the page is matched by the one that replaced it.
 function repeats(navigation, inFlight) {
+    // The page load of Back or Forward has no source, so a click on a link to
+    // the same page replaces it.
+    if (!inFlight.elt) return false;
     const sameSource =
         inFlight.elt === navigation.elt ||
         (!inFlight.elt.isConnected && inFlight.areaId === navigation.areaId);
@@ -212,20 +223,61 @@ function clearLoading(navigation) {
     if (announcer?.textContent === LOADING_TEXT) announcer.textContent = "";
 }
 
-// Aborts every navigation in flight whose area overlaps `area`, and returns
-// those it aborted. abort() fires loadend before it returns, so each is ended
-// by the time this is over.
-function abortOverlapping(area) {
-    const overlapping = [...navigations].filter((other) => overlaps(area, other.detail.target));
-    overlapping.forEach((other) => {
-        other.aborted = true;
-        other.xhr.abort();
+// A table's or entry stream's failure says the list did not load; a page's or
+// tab's says the page did not.
+function isList(area) {
+    return area.matches("[data-table-region], [data-entry-stream]");
+}
+
+// The callouts a navigation error in `area` takes the place of: a list's own,
+// or the shell's notices for a page or tab.
+function calloutsInPlaceOf(area) {
+    if (isList(area)) return [...area.querySelectorAll(":scope > [data-panel-callout-form]")];
+    const notices = document.getElementById("shell-notices");
+    return notices ? [notices] : [];
+}
+
+function showNavigationError(area) {
+    const message = navigationPiece(isList(area) ? "list-error" : "page-error");
+    if (!message) return;
+    calloutsInPlaceOf(area)
+        .filter((callout) => !callout.hidden)
+        .forEach((callout) => {
+            callout.hidden = true;
+            callout.setAttribute("data-hidden-by-navigation-error", "");
+        });
+    insertAtContentTop(area, message);
+    message.scrollIntoView({ block: "nearest" });
+}
+
+// Takes down the errors whose area overlaps `area`, and brings back the
+// callouts they hid.
+function clearNavigationErrors(area) {
+    document.querySelectorAll("[data-navigation-error]").forEach((message) => {
+        const place = message.closest(LOADING_AREAS);
+        if (!overlaps(area, place)) return;
+        message.remove();
+        calloutsInPlaceOf(place)
+            .filter((callout) => callout.hasAttribute("data-hidden-by-navigation-error"))
+            .forEach((callout) => {
+                callout.hidden = false;
+                callout.removeAttribute("data-hidden-by-navigation-error");
+            });
     });
-    return overlapping;
+}
+
+// abort() fires abort and loadend before it returns, so each navigation is
+// ended by the time this is over.
+function abortNavigations(doomed) {
+    doomed.forEach((navigation) => navigation.xhr.abort());
 }
 
 function startNavigation(navigation, detail) {
-    const superseded = abortOverlapping(detail.target);
+    const superseded = [...navigations].filter((other) =>
+        overlaps(detail.target, other.detail.target),
+    );
+    abortNavigations(superseded);
+    clearNavigationErrors(detail.target);
     // htmx forgets a source's request when one of its requests ends, so ending
     // the old one lost the new one.
     if (superseded.some((other) => other.elt === navigation.elt)) {
@@ -245,14 +297,31 @@ function startNavigation(navigation, detail) {
     // on the element that sent the request, and they never reach the document
     // once that element has left the page. loadend follows success, an error
     // status, a dropped connection, a timeout and an abort.
+    detail.xhr.addEventListener("abort", () => {
+        navigation.aborted = true;
+    });
     detail.xhr.addEventListener("loadend", () => endNavigation(navigation));
 }
 
+// Whether the navigation ended in a failure nothing else tells the user about.
+function needsErrorMessage({ aborted, fromHistory, detail, xhr }) {
+    if (aborted) return false;
+    // htmx reports no failure for the page load of Back or Forward, and shows
+    // nothing of an error it answers with, so the status is all there is.
+    if (fromHistory) return xhr.status < 200 || xhr.status >= 400;
+    // Status 0 is a dropped connection or a timeout.
+    if (!detail.failed && xhr.status !== 0) return false;
+    return !detail.requestConfig.panelErrorShown && !xhr.responseText.includes(TOAST_MARKER);
+}
+
 function endNavigation(navigation) {
-    navigations.delete(navigation);
+    // The page load of Back or Forward is ended before its swap, and its
+    // request's loadend still follows.
+    if (!navigations.delete(navigation)) return;
     clearTimeout(navigation.timer);
     if (navigation.control) clearPending(navigation.control);
     clearLoading(navigation);
+    if (needsErrorMessage(navigation)) showNavigationError(navigation.detail.target);
 }
 
 // htmx:confirm is the one event that carries what started the request. The
@@ -272,6 +341,7 @@ document.addEventListener("htmx:confirm", (event) => {
         // When the user acted, which for a debounced search is when they
         // typed, not when the request goes out.
         actionAt: triggeringEvent.timeStamp,
+        fromHistory: false,
         loading: false,
         aborted: false,
     };
@@ -302,6 +372,41 @@ document.addEventListener("htmx:confirm", (event) => {
 document.addEventListener("htmx:beforeSend", (event) => {
     const navigation = event.detail.etc?.panelNavigation;
     if (navigation) startNavigation(navigation, event.detail);
+});
+
+// Back and Forward leave the page that every navigation in flight was for.
+// This listener is added before htmx's, so they are over before htmx asks for
+// the earlier page.
+window.addEventListener("popstate", () => abortNavigations([...navigations]));
+
+// With its history cache off, htmx fetches the whole page on Back or Forward,
+// outside htmx:confirm and htmx:beforeSend. That load is a navigation too.
+document.addEventListener("htmx:historyCacheMiss", (event) => {
+    const page = document.getElementById("main-content");
+    if (!page) return;
+    // htmx swaps the whole body and names no target; what the user waits for
+    // is the page.
+    event.detail.target = page;
+    const navigation = {
+        areaId: page.id,
+        control: null,
+        elt: null,
+        path: event.detail.path,
+        values: null,
+        actionAt: performance.now(),
+        fromHistory: true,
+        loading: false,
+        aborted: false,
+    };
+    startNavigation(navigation, event.detail);
+});
+
+// Ended before the swap, so nothing that runs during it takes the new page for
+// one still loading.
+document.addEventListener("htmx:historyCacheMissLoad", (event) => {
+    [...navigations]
+        .filter((navigation) => navigation.xhr === event.detail.xhr)
+        .forEach(endNavigation);
 });
 
 document.addEventListener("alpine:init", () => {
