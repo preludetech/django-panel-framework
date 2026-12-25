@@ -106,6 +106,11 @@ def _check_pending_until_the_response_lands(
 
     expect(page.locator(NAVIGATION_PENDING), f"{step}: one control is pending").to_have_count(1)
     expect(control.locator(_SPINNER), f"{step}: it shows a spinner").to_be_visible()
+    # A host's icon may carry the `inline` utility, which beats any display the
+    # package gives it, and an inline icon sits below the middle of the label.
+    icon = control.locator(f"{_SPINNER} > *")
+    icon.evaluate("(element) => { element.style.display = 'inline'; }")
+    expect(icon, f"{step}: an inline icon is still a box").to_have_css("display", "block")
     assert neighbours.evaluate_all(_BOXES) == before, f"{step}: a neighbour moved"
     expect(control, f"{step}: focus stays on the control").to_be_focused()
     for viewport in while_held:
