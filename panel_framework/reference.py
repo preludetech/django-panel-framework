@@ -362,7 +362,10 @@ class EndNoteExampleTable(_ExampleTable):
 
 class FreeInputFiltersExampleTable(_ExampleTable):
     """A table offering the three free-input filters. The rows are static, so
-    the filters change the toolbar and the URL but not the rows."""
+    the search and filters change the toolbar and the URL but not the rows."""
+
+    search_fields = ["name"]
+    search_placeholder = "Search by item name"
 
     @staticmethod
     def get_filters() -> list[TableFilter]:

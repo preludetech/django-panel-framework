@@ -326,6 +326,9 @@ class DataTable:
     #: Rows per page. None means the project's PANEL_TABLE_PAGE_SIZE.
     page_size: int | None = None
     search_fields: list[str] = []
+    #: What the empty search field says it searches. Only shown with
+    #: `search_fields`.
+    search_placeholder: str = "Search..."
     #: The action name of a `ReorderRowAction` on the table's panel. Set, staff
     #: who may run it drag rows into a new order and the table holds every row
     #: on one page. The order shown is `get_queryset`'s, so order it by the
@@ -745,6 +748,7 @@ class DataTable:
             "sorted_by": sorted_by,
             "announcement": announcement,
             "searchable": bool(cls.search_fields),
+            "search_placeholder": cls.search_placeholder,
             "rows": rows,
             "page_obj": page_obj,
             "query": query,

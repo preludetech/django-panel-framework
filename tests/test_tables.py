@@ -55,6 +55,8 @@ from tests.stub_panels import (
     StubDetailDataTable,
     StubFilteredSequenceTablePanel,
     StubLeadingColumnChildRowsTablePanel,
+    StubPlaceholderDataTable,
+    StubPlaceholderTablePanel,
     StubPlainDataTable,
     StubSequenceDataTable,
     StubSequenceRow,
@@ -846,6 +848,31 @@ def test_search_input_keeps_its_id_and_name_and_has_a_label(
     assert search_input.get("id") == "stub-q"
     assert search_input.get("name") == "stub-q"
     assert document.cssselect('label[for="stub-q"]')
+
+
+@pytest.mark.parametrize(
+    ("panel_class", "placeholder"),
+    [
+        (StubDataTablePanel, DataTable.search_placeholder),
+        (StubPlaceholderTablePanel, StubPlaceholderDataTable.search_placeholder),
+    ],
+)
+def test_the_search_field_shows_its_tables_placeholder_and_is_named_search(
+    mock_site_context: Site,
+    panel_class: type[DataTablePanel],
+    placeholder: str,
+) -> None:
+    panel = bind_table_panel(panel_class)
+
+    html = render_to_string(
+        panel.region_template_name, panel.get_context_data(), request=panel.request
+    )
+
+    document = lxml.html.fromstring(html)
+    (search_input,) = document.cssselect('input[type="search"]')
+    assert search_input.get("placeholder") == placeholder
+    (label,) = document.cssselect(f'label[for="{search_input.get("id")}"]')
+    assert label.text_content().strip() == "Search"
 
 
 def test_a_table_with_nothing_for_a_toolbar_renders_no_toolbar_form(

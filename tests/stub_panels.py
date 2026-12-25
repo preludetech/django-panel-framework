@@ -436,6 +436,18 @@ class StubDataTablePanel(DataTablePanel):
         ]
 
 
+class StubPlaceholderDataTable(StubDataTable):
+    """A searchable table that says what its search covers."""
+
+    search_placeholder = "Search stubs by name"
+
+
+class StubPlaceholderTablePanel(DataTablePanel):
+    title = "Placeholder"
+    data_table = StubPlaceholderDataTable
+    table_key = "placeholder"
+
+
 class _StubExtendForm(forms.Form):
     days = forms.IntegerField(min_value=1)
     reason = forms.CharField(widget=forms.Textarea, required=False)

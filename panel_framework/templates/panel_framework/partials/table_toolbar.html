@@ -1,7 +1,7 @@
 {% comment %}
 Desktop table toolbar: search, a pill or chip per declared filter, "Add
 filter", "Clear all" and an Export button, all in one row from md up: the
-search field gives up width first (flex-1 from a 10rem minimum to an 18rem
+search field gives up width first (flex-1 from a 10rem minimum to a 22rem
 maximum), so the row wraps only when even that minimum leaves no room. The
 sorted column shows itself in the table header, so the toolbar does not
 repeat it. Below md that row collapses to the search box, the applied-filter
@@ -158,13 +158,13 @@ reason, and is nothing below lg.
                   hx-sync="this:replace"
                   hx-target="#{{ region_id }}"
                   hx-swap="outerHTML"
-                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 md:max-w-72 md:flex-1 md:p-0 {% if toolbar or sortable_columns %}pb-0{% elif bulk_actions %}pb-3{% else %}border-b border-border pb-3 md:border-0{% endif %}">
+                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 md:max-w-88 md:flex-1 md:p-0 {% if toolbar or sortable_columns %}pb-0{% elif bulk_actions %}pb-3{% else %}border-b border-border pb-3 md:border-0{% endif %}">
                 {% for name, value in hidden_inputs %}
                     <input type="hidden" name="{{ name }}" value="{{ value }}">
                 {% endfor %}
                 <c-panel-search-field name="{{ query.key }}-q" id="{{ query.key }}-q"
                                       value="{{ query.search }}" label="Search" label_hidden="true"
-                                      placeholder="Search..." hx-preserve />
+                                      placeholder="{{ search_placeholder }}" hx-preserve />
             </form>
         {% endif %}
     </c-slot>
