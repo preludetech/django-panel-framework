@@ -87,9 +87,10 @@ function stopPollOnSessionEnd(root, { isOwn, requestedPath, onEnded }) {
 // stream region.
 const LOADING_AREAS = "#main-content, [data-tab-set], [data-table-region], [data-entry-stream]";
 
-// With less end padding than this, a control has no room for its spinner
-// inside it.
-const CONTROL_SPINNER_ROOM_PX = 10;
+// The end padding a control needs to hold its spinner inside it, and to hold
+// it at full size. The spinner's sizes are in the stylesheet.
+const CONTROL_SPINNER_ROOM_PX = 8;
+const CONTROL_SPINNER_FULL_ROOM_PX = 12;
 
 // A request that answers sooner never shows that it is being waited for.
 const SLOW_REQUEST_DELAY_MS = 300;
@@ -182,12 +183,14 @@ function pendingControl(triggeringEvent) {
 // The pending state has its own attribute rather than htmx's request class:
 // a menu count polls from inside its sidebar link, which would mark the link
 // on every poll.
-function markPending(control) {
+function spinnerPlacement(control) {
     const padding = parseFloat(getComputedStyle(control).paddingInlineEnd);
-    control.setAttribute(
-        "data-navigation-pending",
-        padding >= CONTROL_SPINNER_ROOM_PX ? "inside" : "outside",
-    );
+    if (padding >= CONTROL_SPINNER_FULL_ROOM_PX) return "inside";
+    return padding >= CONTROL_SPINNER_ROOM_PX ? "inside-small" : "outside";
+}
+
+function markPending(control) {
+    control.setAttribute("data-navigation-pending", spinnerPlacement(control));
     const spinner = navigationPiece("control-spinner");
     if (spinner) control.append(spinner);
 }

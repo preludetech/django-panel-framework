@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -95,6 +96,7 @@ def _check_pending_until_the_response_lands(
     step: str,
     *,
     while_held: tuple[dict[str, int], ...] = (),
+    menu: Locator | None = None,
 ) -> None:
     """Click `control` with its response held, then let the response land."""
     held = HeldRoutes(page, f"**{held_path}")
@@ -113,6 +115,13 @@ def _check_pending_until_the_response_lands(
     expect(icon, f"{step}: an inline icon is still a box").to_have_css("display", "block")
     assert neighbours.evaluate_all(_BOXES) == before, f"{step}: a neighbour moved"
     expect(control, f"{step}: focus stays on the control").to_be_focused()
+    if menu is not None:
+        expect(control, f"{step}: the spinner is inside").to_have_attribute(
+            "data-navigation-pending", re.compile("^inside")
+        )
+        assert menu.evaluate(
+            "(element) => element.scrollWidth <= element.clientWidth"
+        ), f"{step}: the menu scrolls sideways"
     for viewport in while_held:
         resize_viewport(page, viewport)
         expect(
@@ -175,6 +184,38 @@ def test_pending_control_flow(
         "table page link",
     )
     expect(page.get_by_role("link", name="1", exact=True).first).to_be_visible()
+
+    # A filter menu clips what overhangs a choice, and Apply's white spinner
+    # cannot be seen outside the button: both sit in 8px of end padding.
+    page.goto(_url(live_server, "framework", "stubs"))
+    page.locator("summary:visible", has_text="Kind").click()
+    choice = page.locator("a[data-filter-option]:visible").first
+    _check_pending_until_the_response_lands(
+        page,
+        choice,
+        choice.locator("xpath=..").locator("> *"),
+        f"{panel_path('framework', 'stubs')}*kind=*",
+        "filter menu choice",
+        menu=choice.locator("xpath=.."),
+    )
+
+    page.goto(live_server.url + reverse("panel_framework_test:component_reference"))
+    add_filter = page.locator("#data-table-free-input-filters-region").get_by_test_id(
+        "add-filter"
+    )
+    add_filter.locator("summary").first.click()
+    add_filter.locator("summary", has_text="Pages").click()
+    form = add_filter.locator("details", has_text="Pages").locator("form")
+    form.get_by_label("From").fill("18")
+    apply = form.get_by_role("button", name="Apply")
+    _check_pending_until_the_response_lands(
+        page,
+        apply,
+        form.get_by_role("button"),
+        f"{reverse('panel_framework_test:component_reference')}*",
+        "filter Apply",
+        menu=form,
+    )
 
     page.goto(_url(live_server, "framework", "host-link"))
     host_link = page.get_by_role("link", name="Host link")
