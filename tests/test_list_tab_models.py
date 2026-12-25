@@ -168,15 +168,8 @@ def test_a_tabs_intro_replaces_the_sections(mock_site_context: Site) -> None:
 
     page = _page(response)
     assert len(page.cssselect(".stub-tab-intro")) == 1
+    assert page.cssselect("[data-panel-box] .stub-tab-intro")
     assert not page.cssselect(".stub-intro")
-
-
-def test_a_tabs_intro_renders_inside_the_tabs_card(
-    mock_site_context: Site,
-) -> None:
-    response = _get("tabbed-mixed/__tab/entries")
-
-    assert _page(response).cssselect("[data-panel-box] .stub-tab-intro")
 
 
 def test_the_sections_intro_shows_on_a_tab_that_sets_none(

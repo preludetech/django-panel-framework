@@ -64,12 +64,19 @@ def test_a_tab_with_an_intro_template_warns_at_the_call() -> None:
     assert "introduced" in str(warning.message)
 
 
-def test_a_section_and_a_tab_without_an_intro_do_not_warn() -> None:
+def test_a_section_without_an_intro_does_not_warn() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
         class PlainConfig(ListViewConfig):
             intro_template_name = None
+
+    assert not _deprecations(caught)
+
+
+def test_a_tab_without_an_intro_does_not_warn() -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
 
         ListTab(name="plain", label="Plain", list_view=DataTable, table_key="plain")
 
