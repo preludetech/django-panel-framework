@@ -13,6 +13,7 @@ import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, expect
 
 from django.contrib.sites.models import Site
+from django.urls import reverse
 
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
@@ -22,9 +23,9 @@ from tests.playwright.helpers import (
 )
 from tests.stub_models import StubModel
 
+# transaction=True: the live server reads on its own connection, so it only sees
+# committed rows.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
-
-_LIST_PATH = "/test-panel/creating/adding-first"
 
 
 def _check_layout(page: Page) -> None:
@@ -61,7 +62,9 @@ def _open_from_empty_message(page: Page) -> Locator:
 def _expect_the_row_and_focus_on_the_header(page: Page, name: str) -> None:
     expect(page.locator("#app-modal")).to_be_hidden()
     expect(page.get_by_role("cell", name=name)).to_be_visible()
-    expect(page.locator("[data-table-region] [aria-haspopup='dialog']")).to_have_count(0)
+    expect(page.locator("[data-table-region] [aria-haspopup='dialog']")).to_have_count(
+        0
+    )
     # The region holds no trigger by now, so this is the header's.
     expect(page.get_by_role("link", name="Add item")).to_be_focused()
 
@@ -80,7 +83,10 @@ def test_focus_survives_the_first_record(
     makes the button under the message carry a return URL the header's does
     not.
     """
-    page.goto(f"{live_server.url}{_LIST_PATH}")
+    list_url = live_server.url + reverse(
+        "panel_framework_test:creating", kwargs={"path_string": "adding-first"}
+    )
+    page.goto(list_url)
     _check_layout(page)
     _sort_twice(page)
 
@@ -88,14 +94,16 @@ def test_focus_survives_the_first_record(
     modal.get_by_label("Name").fill("First")
     modal.get_by_role("button", name="Add and add another").click()
     expect(modal.get_by_text("Added First.")).to_be_visible()
-    expect(page.locator("[data-table-region] [aria-haspopup='dialog']")).to_have_count(0)
+    expect(page.locator("[data-table-region] [aria-haspopup='dialog']")).to_have_count(
+        0
+    )
     page.keyboard.press("Escape")
 
     _expect_the_row_and_focus_on_the_header(page, "First")
     _check_layout(page)
 
     StubModel.objects.all().delete()
-    page.goto(f"{live_server.url}{_LIST_PATH}")
+    page.goto(list_url)
     _sort_twice(page)
 
     modal = _open_from_empty_message(page)
