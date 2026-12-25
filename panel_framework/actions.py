@@ -331,6 +331,12 @@ class PanelAction:
         """Whether the trigger renders for this request: permitted and offered."""
         return self.has_permission(ctx) and self.is_offered(ctx)
 
+    def get_disabled_reason(self, ctx: PanelContext) -> str:
+        """Why the trigger is drawn disabled, shown beside it, or empty for a
+        working trigger. It changes only the trigger: a request to the action's
+        URL still reaches the action, whose submit does its own checks."""
+        return ""
+
     def get_success_events(self, instance: Model | None) -> dict[str, list[str]]:
         ids = []
         if instance is not None:
@@ -341,11 +347,16 @@ class PanelAction:
         return f"{ctx.base_url}/__actions/{self.action_name}"
 
     def get_trigger_context(self, ctx: PanelContext) -> dict[str, object]:
+        action_url = self.get_action_url(ctx)
         return {
             "label": self.label,
             "variant": self.variant,
-            "action_url": self.get_action_url(ctx),
+            "action_url": action_url,
             "aria_label": self.accessible_name,
+            "disabled_reason": self.get_disabled_reason(ctx),
+            # Unique per action, and free of the whitespace that would split
+            # an `aria-describedby` value.
+            "disabled_reason_id": f"disabled-reason{action_url.replace('/', '-')}",
         }
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:

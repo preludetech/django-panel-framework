@@ -1,1 +1,2 @@
-<c-modal-trigger url="{{ action_url }}" label="{{ label }}" variant="{{ variant }}" size="small" aria_label="{{ aria_label }}" id="{{ trigger_id }}" />
+{% if disabled_reason %}{% include "panel_framework/partials/disabled_trigger.html" %}{% else %}
+<c-modal-trigger url="{{ action_url }}" label="{{ label }}" variant="{{ variant }}" size="small" aria_label="{{ aria_label }}" id="{{ trigger_id }}" />{% endif %}
