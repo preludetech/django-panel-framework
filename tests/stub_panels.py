@@ -1294,6 +1294,16 @@ class StubReadOnlyAction(PanelAction):
     template_name = "panel_framework/test_read_only_fragment.html"
 
 
+class StubWaitingAction(PanelAction):
+    """A test-only action that cannot be used yet, so its trigger is disabled."""
+
+    label = "Publish Item"
+    action_name = "publish_item"
+
+    def get_disabled_reason(self, ctx: PanelContext) -> str:
+        return "Add a title first."
+
+
 class StubDetailsPanel(Panel):
     """A leaf that prints its instance's name through a template of its own."""
 

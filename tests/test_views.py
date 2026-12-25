@@ -51,6 +51,7 @@ from tests.stub_panels import (
     StubListConfig,
     StubMenulessConfig,
     StubRetitleAction,
+    StubWaitingAction,
 )
 from tests.view_helpers import call_view, fetch, make_request
 
@@ -1785,13 +1786,54 @@ def test_a_trigger_renders_an_accessible_name_and_id_only_when_given(
     action.label = "Edit"
     action.accessible_name = accessible_name
     action.trigger_template_name = f"panel_framework/partials/{trigger_template}.html"
-    ctx = cast(
-        PanelContext,
-        SimpleNamespace(request=make_request("stubs"), base_url="/stubs/1"),
-    )
+    ctx = _trigger_context()
 
     html = render_action(action, ctx)
 
     (button,) = lxml.html.fragments_fromstring(html)
     assert button.get("aria-label") == (accessible_name or None)
     assert button.get("id") is None
+
+
+def _trigger_context() -> PanelContext:
+    return cast(
+        PanelContext,
+        SimpleNamespace(request=make_request("stubs"), base_url="/stubs/1"),
+    )
+
+
+def _assert_disabled_with_its_reason(html: str) -> None:
+    root = lxml.html.fragment_fromstring(html, create_parent="div")
+    (button,) = root.xpath(".//button")
+    assert button.get("disabled") is not None
+    assert not root.xpath(".//*[@href or @hx-get or @hx-post]")
+    (reason,) = root.xpath(".//*[@id=$id]", id=button.get("aria-describedby"))
+    assert reason.text_content().strip() == "Add a title first."
+
+
+@pytest.mark.parametrize(
+    "trigger_template",
+    ["action_button", "modal_trigger", "post_trigger"],
+)
+def test_a_trigger_with_a_disabled_reason_is_disabled_and_described_by_it(
+    trigger_template: str,
+) -> None:
+    action = StubWaitingAction()
+    action.trigger_template_name = f"panel_framework/partials/{trigger_template}.html"
+
+    html = render_action(action, _trigger_context())
+
+    _assert_disabled_with_its_reason(html)
+
+
+def test_an_add_trigger_with_a_disabled_reason_is_disabled_and_described_by_it() -> (
+    None
+):
+    add_trigger = StubWaitingAction().get_trigger_context(_trigger_context())
+
+    html = render_to_string(
+        "panel_framework/partials/editable_list_add_trigger.html",
+        {"add_trigger": add_trigger},
+    )
+
+    _assert_disabled_with_its_reason(html)

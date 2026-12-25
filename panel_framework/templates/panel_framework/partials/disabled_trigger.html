@@ -1,0 +1,8 @@
+{% comment %}
+The trigger of an action that cannot be used yet, with the reason beside it. One element holds
+both, so they stay together when the header around them wraps.
+{% endcomment %}
+<div class="flex min-w-0 items-center gap-2">
+    <c-panel-button variant="{{ variant }}" size="small" class="shrink-0" disabled="true" id="{{ trigger_id }}" aria_label="{{ aria_label }}" aria_describedby="{{ disabled_reason_id }}">{{ label }}</c-panel-button>
+    <c-panel-callout-text id="{{ disabled_reason_id }}">{{ disabled_reason }}</c-panel-callout-text>
+</div>

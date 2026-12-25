@@ -2,6 +2,7 @@
 A button that posts straight to the action, with no dialog of its own. The answer is either a
 message dialog, which lands in the shared modal like any other dialog's fragment, or a redirect.
 {% endcomment %}
+{% if disabled_reason %}{% include "panel_framework/partials/disabled_trigger.html" %}{% else %}
 <c-panel-button variant="{{ variant }}"
                 size="small"
                 aria_label="{{ aria_label }}"
@@ -9,4 +10,4 @@ message dialog, which lands in the shared modal like any other dialog's fragment
                 hx-post="{{ action_url }}"
                 hx-target="#app-modal-body"
                 hx-swap="innerHTML"
-                hx-disabled-elt="this">{{ label }}</c-panel-button>
+                hx-disabled-elt="this">{{ label }}</c-panel-button>{% endif %}
