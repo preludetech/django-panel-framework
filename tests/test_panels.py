@@ -1975,6 +1975,12 @@ def test_a_row_draws_two_buttons_then_its_menu_with_destructive_items_last(
     assert menu.get("data-action-menu") == f"rowactions-table:{row_key_of(age)}"
     [trigger] = menu.xpath('.//button[@aria-haspopup="menu"]')
     assert trigger.get("aria-label") == "More actions for Age"
+    [details] = menu.xpath("./noscript/details")
+    [summary] = details.xpath("./summary")
+    assert summary.get("aria-label") == "More actions for Age"
+    [fallback] = details.xpath('.//*[@role="menu"]')
+    entries = fallback.xpath('.//*[@role="menuitem" or @role="separator"]')
+    assert _names(entries) == _menu_entries(cell)
     assert len(page.xpath("//thead/tr/th")) == 2
     [pin] = cell.xpath('.//*[@aria-label="Pin: Age"]')
     [send_to_end] = _script_on(cell, './/*[@aria-label="Send to end: Age"]')
@@ -2005,21 +2011,6 @@ def test_every_row_control_names_its_row(mock_site_context: Site) -> None:
         f"Restricted: {label}",
         f"Delete: {label}",
     ]
-
-
-def test_the_menu_without_javascript_holds_the_same_items(
-    mock_site_context: Site,
-) -> None:
-    make_stub_sortable("Age", 1)
-
-    [cell] = _row_actions_page().xpath("//tbody/tr/td[@data-row-actions]")
-
-    [details] = cell.xpath(".//*[@data-action-menu]/noscript/details")
-    [summary] = details.xpath("./summary")
-    assert summary.get("aria-label") == "More actions for Age"
-    [menu] = details.xpath('.//*[@role="menu"]')
-    entries = menu.xpath('.//*[@role="menuitem" or @role="separator"]')
-    assert _names(entries) == _menu_entries(cell)
 
 
 def test_a_post_item_submits_a_form_of_its_own_outside_the_bulk_form(
