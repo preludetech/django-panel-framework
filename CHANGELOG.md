@@ -7,6 +7,32 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.46.1] - 2026-12-26
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - panel_framework/partials/table_toolbar.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Changed
+
+- A link or button that opens the shared dialog shows the pending spinner of a navigation link, `data-navigation-pending`, from the click until its request ends. That covers create buttons, the "?" beside a heading, row actions and bulk actions.
+
+### Fixed
+
+- When a changed field refreshes a dialog, focus stays on the control the user has moved to, such as Cancel, or goes to the nearest one the refreshed dialog still has. It went to the dialog's title in a bulk action's dialog, and back to the first field in a form dialog.
+- A table with bulk actions and no rows no longer shows "Select all on this page", in its header row or above its cards.
+
+If you shadow one of these templates, copy the change across:
+
+- `cotton/data-table.html` draws both checkboxes only when there are `rows`, with an empty `<td>` in the header row in their place.
+- `partials/table_toolbar.html` sets `mobile_rule` when there are no `rows`, so the toolbar keeps its rule on a phone.
+
 ## [0.46.0] - 2026-12-26
 
 ```yaml
