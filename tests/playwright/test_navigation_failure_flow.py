@@ -51,6 +51,10 @@ def _is_page_load_of_back_or_forward(request: Request) -> bool:
     return "hx-history-restore-request" in request.headers
 
 
+def _is_click_or_back_or_forward(request: Request) -> bool:
+    return _is_htmx(request) or _is_page_load_of_back_or_forward(request)
+
+
 def _hold(page: Page, only: Callable[[Request], bool] = _is_htmx) -> HeldRoutes:
     return HeldRoutes(page, f"**{panel_path('framework', '')}**", only=only)
 
@@ -277,14 +281,19 @@ def test_back_and_forward_flow(
     stop_clock(page)
     open_base()
 
-    # Back while a sidebar item is in flight.
-    held = _hold(page)
+    # Back while a sidebar item is in flight. The URL changes before the page
+    # of the Back lands, so that page is waited for before the late response.
+    mark_page()
+    held = _hold(page, _is_click_or_back_or_forward)
     list_item.click()
     held.wait_for_count(1)
     page.go_back()
+    held.wait_for_count(2)
     expect(page).to_have_url(list_url)
     _expect_nothing_in_flight(page, "Back over a click")
     expect(page.locator(_ERROR), "Back over a click: no message").to_have_count(0)
+    held.release(1)
+    expect(old_page, "Back over a click: lands").to_have_count(0)
     mark_page()
     held.release_all_and_stop_holding()
     expect_settled(page)
@@ -330,10 +339,7 @@ def test_back_and_forward_flow(
         expect(page.locator(_ERROR), f"{step}: next navigation").to_have_count(0)
 
     # A click while the page of a Back is in flight.
-    held = _hold(
-        page,
-        lambda request: _is_htmx(request) or _is_page_load_of_back_or_forward(request),
-    )
+    held = _hold(page, _is_click_or_back_or_forward)
     page.go_back()
     held.wait_for_count(1)
     base_item.click()
