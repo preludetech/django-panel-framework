@@ -262,6 +262,9 @@ class Column:
     #: cell itself stays in the table layout, so the column keeps its width.
     header_hidden: bool = False
     cell_class: str = ""
+    #: "right" sets the header and cells against the right edge, with digits of
+    #: equal width so numbers line up. A card keeps its label and value layout.
+    align: Literal["left", "right"] = "left"
     card: Literal["primary", "secondary", "md_only"] = "secondary"
     #: What the date and related-list cells show when the row has no value
     #: (the cell's own default when blank).

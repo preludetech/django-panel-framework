@@ -197,6 +197,11 @@
         @apply md:py-2
     }
 
+    /* A right-aligned column: a column of numbers, its digits of equal width. */
+    .panel-data-table :is(th, td)[data-align="right"] {
+        @apply text-right tabular-nums
+    }
+
     /* Chip / badge: a small rounded label. The variant picks the tint; `xs`
      * is the compact size the status badge uses. */
     .panel-chip {

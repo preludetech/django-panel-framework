@@ -47,7 +47,7 @@ context and row (the row dict); forloop numbers a row detail's id.
     {% endif %}
     {% for column in columns %}
         {% if has_child_rows and column == primary_column %}
-            <td class="{% if column.cell_class %}{{ column.cell_class }} {% endif %}{% include "panel_framework/partials/row_indent.html" with depth=row.depth %}">
+            <td{% if column.align == "right" %} data-align="right"{% endif %} class="{% if column.cell_class %}{{ column.cell_class }} {% endif %}{% include "panel_framework/partials/row_indent.html" with depth=row.depth %}">
                 <div class="flex items-center gap-2">
                     {% if row.is_group %}
                         {% include "panel_framework/partials/child_rows_toggle.html" with suffix="" size_class="-my-1 size-8" %}
@@ -58,7 +58,7 @@ context and row (the row dict); forloop numbers a row detail's id.
                 </div>
             </td>
         {% else %}
-        <td {% if column.cell_class %}class="{{ column.cell_class }}"{% endif %}>
+        <td{% if column.align == "right" %} data-align="right"{% endif %}{% if column.cell_class %} class="{{ column.cell_class }}"{% endif %}>
             {% include column.template_name with object=row.object column=column group_id=row.row_id group_open=row.is_open %}
 
         </td>

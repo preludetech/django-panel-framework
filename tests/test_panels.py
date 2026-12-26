@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -79,6 +79,7 @@ from tests.stub_panels import (
     StubBaseConfig,
     StubBTablePanel,
     StubBulkAction,
+    StubChildRowsDataTable,
     StubChildRowsTablePanel,
     StubClassifyingBulkAction,
     StubDataTablePanel,
@@ -2267,6 +2268,58 @@ def test_a_submit_for_a_row_that_does_not_offer_the_action_is_refused_by_it(
 
     assert response.status_code == 422
     assert b"This row is already pinned." in response.content
+
+
+class _RightAlignedPositionTable(StubRowActionsDataTable):
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *StubRowActionsDataTable.get_columns(),
+            Column(
+                header="Position",
+                template_name="cotton/data-table-cells/text.html",
+                attr="position",
+                sortable=True,
+                align="right",
+            ),
+        ]
+
+
+class _RightAlignedPositionPanel(StubRowActionsTablePanel):
+    data_table = _RightAlignedPositionTable
+
+
+def test_a_right_aligned_column_marks_its_header_and_cells_and_no_card(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+
+    page = _row_actions_page(_RightAlignedPositionPanel)
+
+    [header] = page.xpath("//thead/tr/th[.//a[contains(@href, 'sort=position')]]")
+    [cell] = page.xpath("//tbody/tr/td[normalize-space()='1']")
+    assert page.xpath("//*[@data-align='right']") == [header, cell]
+    assert page.xpath("//*[@data-align]") == [header, cell]
+
+
+class _RightAlignedChildRowsTable(StubChildRowsDataTable):
+    @staticmethod
+    def get_columns() -> list[Column]:
+        primary, *others = StubChildRowsDataTable.get_columns()
+        return [replace(primary, align="right"), *others]
+
+
+class _RightAlignedChildRowsPanel(StubChildRowsTablePanel):
+    data_table = _RightAlignedChildRowsTable
+
+
+def test_a_right_aligned_primary_column_marks_the_cell_that_indents_a_child_row(
+    mock_site_context: Site,
+) -> None:
+    page = _row_actions_page(_RightAlignedChildRowsPanel)
+
+    [leaf] = page.xpath("//tbody/tr/td[normalize-space()='leaf-one']")
+    assert leaf.get("data-align") == "right"
 
 
 def _child_rows_with_actions(
