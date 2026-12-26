@@ -8,7 +8,7 @@ stacked or caller-styled callouts. This list is what the host's own templates, c
 configuration decide.
 
 - A panel's Add, Create, Register and Import buttons sit in the panel header, never in the footer
-  under the list.
+  under the list. An empty list's button under its message is the exception.
 - A panel that lists things to act on has those actions on the panel, and each row links to its
   own page.
 - In an action column or a card the host writes, every button is outline, a Remove or Delete
@@ -57,8 +57,8 @@ configuration decide.
 - A file a record carries is a file card with its format, name, size and a Download button, never a
   line of text.
 - A page header states each fact once and shows a state badge only for a state that differs from
-  the default. A list page starts at its heading and toolbar, with help in a dialog or the docs,
-  not an intro paragraph above the list.
+  the default. A list page starts at its heading, any one-line subtitle and the toolbar, with help
+  behind "?" or in the docs, not an intro paragraph above the list.
 - Every page of a panel-built area shows the header band, the grey canvas and bordered cards.
   Nothing sits on the canvas outside a bordered box: a notice about one card is inside that card,
   and the date a card's figures are from is the card's description line.
@@ -71,11 +71,13 @@ configuration decide.
 - A list value in a details panel has its bullets in line with the start of its label, and its
   items sit closer together than two rows.
 - An empty state the host fills is no taller than a few rows of the list it stands in for.
+- An empty list the viewer can add to in exactly one way shows that create button under its
+  message, and none when a search or filter hides the rows.
 - A row the viewer cannot act on shows its fields and an empty buttons column, with no note or link
   in its place. An action deliberately kept for show is a disabled button with a short label and no
   text beside it.
 - No cell or card footer that holds a button also holds a sentence, and no text wraps beside a
-  button. A text callout is the exception.
+  button. A text callout and an empty list's message are the exceptions.
 - The browser tab title names each thing once: no segment repeats, and a page whose record is the
   current scope names the page rather than the scope twice.
 - With JavaScript off at the phone and tablet viewports, the shell navigation is a closed "Menu"
