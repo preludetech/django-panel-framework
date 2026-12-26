@@ -1,13 +1,13 @@
 """Browser flow for a table's row actions: the row menu by keyboard, a dialog
-and a post from its items, and a refused post from a visible button. With
-JavaScript off, the same items through a `<details>`.
+and a post from its items, where focus goes afterwards, and a refused post from
+a visible button. With JavaScript off, the same items through a `<details>`.
 """
 
 from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Browser, Page, Request, expect
+from playwright.sync_api import Browser, Locator, Page, Request, expect
 
 from django.contrib.sites.models import Site
 
@@ -24,6 +24,24 @@ from tests.playwright.helpers import (
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
+def _assert_hit_area(target: Locator, size: int) -> None:
+    """Pointer presses anywhere in a `size` square about `target`'s centre land
+    on it."""
+    target.scroll_into_view_if_needed()
+    assert target.evaluate(
+        """(element, size) => {
+            const box = element.getBoundingClientRect();
+            const reach = size / 2 - 1;
+            return [[-reach, 0], [reach, 0], [0, -reach], [0, reach]].every(([x, y]) =>
+                element.contains(document.elementFromPoint(
+                    box.left + box.width / 2 + x, box.top + box.height / 2 + y,
+                )),
+            );
+        }""",
+        size,
+    )
+
+
 def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
@@ -35,7 +53,7 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     # The last row, so its menu opens past the foot of the table's scroll box.
     make_stub_sortable("Cherry", 4)
     sign_in_as_staff(page, live_server)
-    page.goto(f"{live_server.url}{panel_path('row-actions', 'rows')}")
+    page.goto(f"{live_server.url}{panel_path('row-actions', 'lock')}")
     rows = page.locator("tbody tr")
     trigger = page.get_by_role("button", name="More actions for Cherry")
     menu = page.get_by_role("menu", name="More actions for Cherry")
@@ -59,11 +77,20 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     expect(trigger).to_be_focused()
 
     trigger.click()
-    menu.get_by_role("menuitem", name="History: Cherry").click()
+    menu.get_by_role("menuitem", name="Lock: Cherry").click()
     dialog = page.locator("#app-modal")
     expect(dialog).to_be_visible()
     dialog.get_by_role("button", name="Cancel").click()
     expect(dialog).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+    trigger.click()
+    menu.get_by_role("menuitem", name="Lock: Cherry").click()
+    dialog.get_by_role("button", name="Lock", exact=True).click()
+    expect(dialog).to_be_hidden()
+    # The item leaving the page shows the table has been refreshed.
+    expect(page.locator('tbody [aria-label="Lock: Cherry"]')).to_have_count(0)
+    expect(trigger).to_be_focused()
 
     posts: list[Request] = []
     page.on(
@@ -73,7 +100,14 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     page.get_by_role("button", name="More actions for Apple").click()
     page.get_by_role("menuitem", name="Send to end: Apple").click()
     expect(rows.last).to_contain_text("Apple")
+    expect(page.get_by_role("button", name="More actions for Apple")).to_be_focused()
     assert len(posts) == 1
+
+    page.get_by_role("button", name="More actions for Banana").click()
+    page.get_by_role("menuitem", name="Delete: Banana").click()
+    dialog.get_by_role("button", name="Delete", exact=True).click()
+    expect(rows).to_have_count(3)
+    expect(page.locator("[data-table-anchor]")).to_be_focused()
 
     page.get_by_role("button", name="Pin: Damson").click()
     expect(dialog).to_be_visible()
@@ -84,6 +118,17 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
+
+    # At phone width the same menu is on the row's card.
+    resize_viewport(page, QA_VIEWPORTS[0])
+    expect(rows.first).to_be_hidden()
+    _assert_hit_area(trigger, 44)
+    trigger.click()
+    menu.get_by_role("menuitem", name="History: Cherry").click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(dialog).to_be_hidden()
+    expect(trigger).to_be_focused()
 
 
 def test_a_row_menu_works_without_javascript(
