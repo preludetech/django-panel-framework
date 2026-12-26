@@ -7,6 +7,45 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/panels/_tab_nav.html
+  - panel_framework/panels/_tab_set_base.html
+  - panel_framework/partials/breadcrumbs.html
+  - panel_framework/partials/navigation_feedback.html
+  - panel_framework/partials/panel_toggle.html
+  - panel_framework/partials/table_toolbar.html
+  - panel_framework/shell/overlays.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- Navigation feedback. It covers an htmx GET the user starts that replaces `#main-content`, a tab region, a table region or an entry stream region, and the page loads that follow a saved action or Back and Forward. A link a host writes itself gets it with no extra markup.
+- The clicked link or button shows a spinner at once. After 300 ms the old content dims under a second spinner and "Loading…" is announced. Tabs, the back link, the navigation toggle and list toolbars stay usable.
+- A navigation that fails now says so in the area it was loading. After a saved action, the message also says the change was saved.
+
+### Changed
+
+- The last click wins: a newer navigation aborts an older one whose area is the same, contains it or sits inside it. Clicking a pending link again sends nothing.
+- Back and Forward abort the navigation in flight.
+- Closing the phone navigation sheet, or any other side panel sheet, leaves the page as it is. The `popstate` this causes stops at the package's listener, so a `popstate` listener added after `shell-components.js` does not see it.
+- A tab region spaces its children as the page canvas does.
+
+### Fixed
+
+- Opening or closing a sheet while a page was loading could wipe the navigation.
+- A ctrl, cmd, shift or alt click on an htmx link into one of those areas loaded in the current tab. The browser now handles it.
+- Text typed into a table or entry stream search just before its results arrived was never searched.
+- On a panel with refresh events, the "New items" prompt kept the current page instead of loading the first.
+
+Upgrade: a host with its own Tailwind build rebuilds it. A host with its own shell that does not include `panel_framework/shell/overlays.html` includes `panel_framework/partials/navigation_feedback.html`, or it gets no spinners and no failure message. A host that shadows `shell/overlays.html` adds that include. One that shadows `panels/_tab_nav.html`, `partials/breadcrumbs.html`, `partials/panel_toggle.html` or `partials/table_toolbar.html` copies the `data-navigation-keep` attribute, or that control dims with the old content and cannot be clicked. A shadowed `cotton/panel-toolbar.html` must still render `{{ attrs }}`, which carries the attribute. One that shadows `panels/_tab_set_base.html` copies `class="space-y-6"` on the tab region.
+
 ## [0.42.1] - 2026-12-25
 
 ```yaml
