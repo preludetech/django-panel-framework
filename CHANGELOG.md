@@ -7,6 +7,25 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.44.0] - 2026-12-26
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `current_page_within` takes `keep_query=True`, which keeps the page's query, so an action that re-renders the page leaves its tables on the same page, sort and filters. The default is unchanged.
+
+### Fixed
+
+- An action confirmed in a dialog opened in its own tab sent the browser back to the dialog's address, which drew the dialog in place of the page. `current_page_within` now returns the page under the dialog.
+- After a dialog the server rendered open was closed with JavaScript on, the page behind it stayed inert until a reload.
+
 ## [0.43.0] - 2026-12-26
 
 ```yaml
