@@ -76,8 +76,9 @@ def test_editable_list_reorder_flow(
 ) -> None:
     """One flow over a reorderable list: a move by keyboard, button and drag is
     saved and focus returns to the moved entry's handle; while one move saves
-    no second one starts and a refresh of the panel does not abort it; and a
-    move that fails goes back, with the list saying so."""
+    no second one starts and a refresh of the panel neither aborts it nor
+    leaves the old order on show; and a move that fails goes back, with the
+    list saying so."""
     parent = make_stub(name="Ordered parent")
     for position, title in enumerate(("Alpha", "Bravo", "Charlie")):
         make_stub_entry(parent, title, position=position)
@@ -162,6 +163,7 @@ def test_editable_list_reorder_flow(
     with page.expect_response(_is_move) as saved:
         held.release_all_and_stop_holding()
     assert saved.value.status == 204
+    shows("Bravo", "Alpha", "Charlie")
     assert stored() == ["Bravo", "Alpha", "Charlie"]
 
     # A move that is not saved goes back, and the list says so.

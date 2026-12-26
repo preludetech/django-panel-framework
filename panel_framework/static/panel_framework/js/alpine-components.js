@@ -115,8 +115,9 @@ function requestErrorText(holder) {
     return holder.querySelector("[data-request-error-text]");
 }
 
-// Says that a move was not saved, in the holder of the region now on the page. Focus stays where it is; the message is scrolled to, as the list
-// below it can be longer than the window.
+// Says that a move was not saved, in the holder of the region now on the page.
+// Focus stays where it is; the message is scrolled to, as the list below it can
+// be longer than the window.
 function showReorderError(regionId) {
     const holder = document
         .getElementById(regionId)
@@ -2517,11 +2518,11 @@ document.addEventListener("alpine:init", () => {
     // fields htmx would add to a POST from inside it: a table with bulk
     // actions sits in one. A panel's section is a region that refreshes itself
     // with hx-sync="this:replace", so a request with the section as source
-    // would be aborted by a refresh and never lift the lock. The action's events refresh the region, which
-    // also lifts the lock that holds off a second move meanwhile; a refresh that
-    // ends without replacing the region has its lock lifted here. A move that
-    // is not saved goes back, the region is fetched again from
-    // data-reorder-refresh-url, and the region says so.
+    // would be aborted by a refresh and never lift the lock. The action's events
+    // refresh the region, which also lifts the lock that holds off a second move
+    // meanwhile; a refresh that ends without replacing the region has its lock
+    // lifted here. A move that is not saved goes back, the region is fetched
+    // again from data-reorder-refresh-url, and the region says so.
     Alpine.data("tableReorder", () => ({
         _root: null,
         _reorderRegion: null,
@@ -2599,9 +2600,24 @@ document.addEventListener("alpine:init", () => {
                 target: this._reorderRegion,
                 swap: "none",
                 values: { [reorderRowParam]: key, [reorderAnchorParam]: anchor, position },
+            }).then(
+                () => {
+                    // A refresh replaced the region while the move was out, and
+                    // drew the order from before it. The action's events went
+                    // to the element that refresh removed, so nothing else
+                    // fetches the new order. With no region by that id, the
+                    // reader has left the page.
+                    const region = document.getElementById(this._reorderRegion.id);
+                    if (region && region !== this._reorderRegion) this.fetchRegion(region);
+                },
                 // The htmx:sendError and htmx:timeout listeners report a move
                 // that gets no answer, so the rejection has nothing to add.
-            }).catch(() => {});
+                () => {},
+            );
+        },
+        fetchRegion(region) {
+            const url = this._root.dataset.reorderRefreshUrl + window.location.search;
+            return htmx.ajax("GET", url, { target: region, swap: "outerHTML" });
         },
         setSaving(saving) {
             // The engine roots are the elements that say what a handle is.
@@ -2622,8 +2638,7 @@ document.addEventListener("alpine:init", () => {
                 this.setSaving(false);
                 showReorderError(region.id);
             };
-            const url = this._root.dataset.reorderRefreshUrl + window.location.search;
-            htmx.ajax("GET", url, { target: region, swap: "outerHTML" }).then(done, done);
+            this.fetchRegion(region).then(done, done);
         },
     }));
 
