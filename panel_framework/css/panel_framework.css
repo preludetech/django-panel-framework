@@ -342,6 +342,23 @@
         }
     }
 
+    /* A card is drawn above 48rem too, on a table that switches on its own
+     * width, so its row menu's "more" trigger keeps a 44px square hit area at
+     * every width. */
+    .panel-data-table-card [data-action-menu] [aria-haspopup="menu"] {
+        position: relative;
+    }
+    .panel-data-table-card [data-action-menu] [aria-haspopup="menu"]::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        right: auto;
+        width: 2.75rem;
+        height: 2.75rem;
+        translate: -50% -50%;
+    }
+
     /* A standalone text link (a name alone in a row) keeps its look below md
      * and gets the same invisible 44px-tall hit area as a button. It stops at
      * the link's own width, so it never reaches the icon beside it. */

@@ -4,7 +4,9 @@ the request attributes of a posting menu item, so a refusal shows in the modal.
 {% endcomment %}
 <c-data-table-actions>
     {% for button in buttons %}
-        {% if button.opens_dialog %}
+        {% if button.html %}
+            {{ button.html }}
+        {% elif button.opens_dialog %}
             <c-panel-button-table-cell url="{{ button.action_url }}" label="{{ button.label }}" aria_label="{{ button.aria_label }}" />
         {% else %}
             <c-panel-button-table-cell aria_label="{{ button.aria_label }}"
