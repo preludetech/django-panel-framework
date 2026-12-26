@@ -25,7 +25,8 @@ from django.urls import reverse
 from panel_framework.actions import CHOOSE_AGAIN_MESSAGE
 from panel_framework.reference import example_context
 from panel_framework.sites import resolve_site
-from tests.helpers import make_staff_user
+from tests.helpers import make_staff_user, make_stub
+from tests.view_helpers import fetch
 
 pytestmark = pytest.mark.django_db
 
@@ -453,6 +454,24 @@ def test_reference_editable_list_cap_example_hides_the_add_trigger() -> None:
     block = _example_block(_render_examples(), "editable-list-cap")
     assert "data-editable-list-cap" in block
     assert 'data-editable-list-action="add_entry"' not in block
+
+
+def _add_trigger_looks(html: str) -> set[str]:
+    buttons = lxml.html.fromstring(f"<div>{html}</div>").xpath(
+        "//*[@data-editable-list-action='add_entry']"
+    )
+    return {button.get("class") for button in buttons}
+
+
+def test_reference_editable_list_draws_add_the_way_a_real_panel_does(
+    mock_site_context: object,
+) -> None:
+    """The examples drew Add as a secondary button while a real editable list
+    draws it primary."""
+    path = f"stubs/{make_stub().pk}/__tabs/entries"
+    real = fetch(path, htmx=True).content.decode()
+
+    assert _add_trigger_looks(_render_examples()) == _add_trigger_looks(real)
 
 
 def test_reference_editor_layout_example_shows_rail_main_and_pane() -> None:
