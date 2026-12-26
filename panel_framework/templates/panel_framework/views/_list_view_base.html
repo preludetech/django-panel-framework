@@ -11,7 +11,7 @@ swaps the whole main content, since the heading's actions belong to the tab.
 {% block page_header %}
     <c-panel-page-header title="{{ main.heading }}" subtitle="{{ main.subtitle }}" panel_toggle="true">
         <c-slot name="title_actions">{% for action in main.title_actions %}{% render_action action main.ctx variant="link" trigger_id="title-action-"|add:action.action_name %}{% endfor %}</c-slot>
-        <c-slot name="actions">{% for action in main.actions %}{% render_action action main.ctx %}{% endfor %}</c-slot>
+        <c-slot name="actions">{% render_header_actions main.actions main.ctx "page-header" %}</c-slot>
     </c-panel-page-header>
     {% if main.tabs|length > 1 %}
         {% include "panel_framework/panels/_tab_nav.html" with tabs=main.tabs title=main.heading in_band=True swap_main=True only %}

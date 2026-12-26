@@ -402,6 +402,38 @@ class RowActionsExampleTable(_ExampleTable):
     )
 
 
+class _ExampleHeaderAction(PanelAction):
+    """A header action of the example page header, with nowhere to open or post."""
+
+    def get_action_url(self, ctx: PanelContext) -> str:
+        return "#"
+
+
+class _ExampleAddAction(_ExampleHeaderAction, ModalPanelAction):
+    label = "Add learner"
+    action_name = "add_example"
+    variant = "primary"
+    renders_in_header = True
+
+
+class _ExampleExportAction(_ExampleHeaderAction, PostOnClickAction):
+    label = "Export"
+    action_name = "export_example"
+    variant = "secondary"
+
+
+class _ExampleRefreshAction(_ExampleHeaderAction, PostOnClickAction):
+    label = "Refresh figures"
+    action_name = "refresh_example"
+    show = "menu"
+
+
+class _ExampleRemoveAction(_ExampleHeaderAction, ModalPanelAction):
+    label = "Delete cohort"
+    action_name = "remove_example"
+    destructive = True
+
+
 class CompactExampleTable(_ExampleTable):
     compact = True
 
@@ -878,6 +910,13 @@ def example_context(request: HttpRequest) -> dict[str, object]:
     return {
         **EXAMPLE_CONTEXT,
         "editable_lists": editable_lists,
+        "header_actions": [
+            _ExampleAddAction(),
+            _ExampleExportAction(),
+            _ExampleRefreshAction(),
+            _ExampleRemoveAction(),
+        ],
+        "header_ctx": _reference_context(request),
         "editor_layout": _render_editor_layout(),
         "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),

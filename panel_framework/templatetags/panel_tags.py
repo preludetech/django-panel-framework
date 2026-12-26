@@ -14,6 +14,9 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.safestring import SafeString
 
+from panel_framework.action_placement import (
+    render_header_actions as _render_header_actions,
+)
 from panel_framework.action_placement import render_trigger
 from panel_framework.actions import PanelAction
 from panel_framework.callouts import callout_tone as _callout_tone
@@ -204,6 +207,15 @@ def render_action(
         context["variant"] = variant
     context["trigger_id"] = trigger_id
     return render_trigger(action, ctx, context)
+
+
+@register.simple_tag
+def render_header_actions(
+    actions: list[PanelAction], ctx: PanelContext, menu_key: str
+) -> SafeString:
+    """A page or panel header's actions, as buttons and a More menu. Empty when
+    there are none."""
+    return _render_header_actions(actions, ctx, menu_key)
 
 
 @register.filter

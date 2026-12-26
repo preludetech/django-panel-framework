@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from django.template.loader import render_to_string
@@ -15,6 +15,7 @@ __all__ = [
     "MAX_ROW_BUTTONS",
     "PlacedActions",
     "place_actions",
+    "render_header_actions",
     "render_row_actions",
     "render_trigger",
 ]
@@ -65,23 +66,29 @@ def _row_button(
     return {**context, "opens_dialog": action.opens_dialog}
 
 
-def _menu_item(
-    action: PanelAction,
+def _menus(
+    placed: PlacedActions,
     ctx: PanelContext,
-    row: object,
-    row_label: str,
-    tone: str,
+    context_for: Callable[[PanelAction], dict[str, object]],
     form_id: str,
-) -> SafeString:
-    return render_to_string(
-        action.get_menu_item_template_name(),
-        {
-            **action.get_row_trigger_context(ctx, row, row_label),
-            "tone": tone,
-            "form_id": form_id,
-        },
-        request=ctx.request,
-    )
+) -> dict[str, list[SafeString]]:
+    """The drawn items of one menu, as `c-panel-action-menu` takes them.
+    `context_for` gives an action's trigger context where the menu is."""
+
+    def items(actions: list[PanelAction], tone: str) -> list[SafeString]:
+        return [
+            render_to_string(
+                action.get_menu_item_template_name(),
+                {**context_for(action), "tone": tone, "form_id": form_id},
+                request=ctx.request,
+            )
+            for action in actions
+        ]
+
+    return {
+        "menu_items": items(placed.menu, ""),
+        "destructive_items": items(placed.destructive, "error"),
+    }
 
 
 def render_row_actions(
@@ -108,17 +115,39 @@ def render_row_actions(
         "buttons": [
             _row_button(action, ctx, row, row_label) for action in placed.buttons
         ],
-        "menu_items": [
-            _menu_item(action, ctx, row, row_label, "", form_id)
-            for action in placed.menu
-        ],
-        "destructive_items": [
-            _menu_item(action, ctx, row, row_label, "error", form_id)
-            for action in placed.destructive
-        ],
+        **_menus(
+            placed,
+            ctx,
+            lambda action: action.get_row_trigger_context(ctx, row, row_label),
+            form_id,
+        ),
         "menu_key": menu_key,
         "menu_label": f"More actions for {row_label}",
     }
     return render_to_string(
         "panel_framework/partials/row_actions.html", context, request=ctx.request
+    )
+
+
+def render_header_actions(
+    actions: Sequence[PanelAction], ctx: PanelContext, menu_key: str
+) -> SafeString:
+    """The buttons and More menu a page or panel header draws for `actions`,
+    empty when there are none, so that the header's slot stays empty. `menu_key`
+    names the menu, and the form its posting items submit."""
+    if not actions:
+        return mark_safe("")
+    placed = place_actions(actions)
+    form_id = f"{menu_key}-post-form"
+    context: dict[str, object] = {
+        "buttons": [
+            render_trigger(action, ctx, action.get_trigger_context(ctx))
+            for action in placed.buttons
+        ],
+        **_menus(placed, ctx, lambda action: action.get_trigger_context(ctx), form_id),
+        "menu_key": menu_key,
+        "form_id": form_id,
+    }
+    return render_to_string(
+        "panel_framework/partials/header_actions.html", context, request=ctx.request
     )

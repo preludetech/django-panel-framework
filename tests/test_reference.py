@@ -35,6 +35,7 @@ pytestmark = pytest.mark.django_db
 # `panel-attention-row` are public components with their own example ids.
 COMPONENT_NAMES = [
     "page-header",
+    "page-header-more",
     "stat-tile",
     "stat-row",
     "status-badge",
