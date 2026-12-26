@@ -2575,6 +2575,7 @@ class StubEntryStream(EntryStream):
     noun_singular = "stub message"
     empty_message = "No stub messages yet."
     empty_no_results = "No stub messages match."
+    searchable = True
 
     @classmethod
     def get_filters(cls) -> list[TableFilter]:
@@ -2605,6 +2606,8 @@ class StubStreamPanel(EntryStreamPanel):
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         sides = self.table_query.filters.get("side", [])
         rows = [row for row in self.rows if not sides or row.side in sides]
+        search = self.table_query.search.casefold()
+        rows = [row for row in rows if search in row.text.casefold()]
         return sorted(rows, key=lambda row: row.at, reverse=True)
 
     def get_entry_time(self, row: object) -> datetime:

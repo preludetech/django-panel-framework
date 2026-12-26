@@ -345,6 +345,11 @@ class DataTable:
     #: and the table renders no toggle column.
     row_detail_template_name: str | None = None
 
+    @classmethod
+    def is_searchable(cls) -> bool:
+        """Whether the toolbar shows the search box."""
+        return bool(cls.search_fields)
+
     @staticmethod
     def has_row_detail(row: object) -> bool:
         """Whether this row has anything to show under it. Only consulted
@@ -744,7 +749,7 @@ class DataTable:
             "header_columns": header_columns,
             "sorted_by": sorted_by,
             "announcement": announcement,
-            "searchable": bool(cls.search_fields),
+            "searchable": cls.is_searchable(),
             "rows": rows,
             "page_obj": page_obj,
             "query": query,
@@ -798,6 +803,15 @@ class EntryStream(DataTable):
     row through one template, so it has no columns. It takes its filters,
     noun, page size, empty messages and each entry's accessible name
     (`get_row_label`) from here."""
+
+    #: The toolbar shows the search box. A stream's rows are computed, so it
+    #: has no `search_fields`: the panel narrows its row sequence by
+    #: `table_query.search` itself.
+    searchable: bool = False
+
+    @classmethod
+    def is_searchable(cls) -> bool:
+        return cls.searchable
 
     @staticmethod
     def get_columns() -> list[Column]:

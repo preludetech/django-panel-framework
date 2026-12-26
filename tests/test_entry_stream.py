@@ -189,6 +189,18 @@ def test_an_empty_stream_shows_only_its_empty_message(
     assert region.get("data-oldest-entry") == ""
 
 
+@pytest.mark.parametrize(("searchable", "boxes"), [(True, ["hello"]), (False, [])])
+def test_only_a_searchable_stream_has_a_search_box_holding_the_search(
+    monkeypatch: pytest.MonkeyPatch, searchable: bool, boxes: list[str]
+) -> None:
+    monkeypatch.setattr(StubEntryStream, "searchable", searchable)
+
+    region = _region(**{"stream-q": "hello"})
+
+    inputs = region.cssselect("input[type=search][name=stream-q]")
+    assert [box.get("value") for box in inputs] == boxes
+
+
 def test_a_filtered_view_keeps_its_filter_when_it_loads_older() -> None:
     region = _region(**{"stream-side": "a"})
 
