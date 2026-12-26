@@ -17,6 +17,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Field, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
+from django.utils.formats import date_format
 
 __all__ = [
     "BooleanFilter",
@@ -340,6 +341,8 @@ class _RangeFilter[Bound: (Decimal, date)](TableFilter):
     widget = "range"
     #: The `type` of the From and To inputs.
     input_type: str = "text"
+    #: Shown under the To field when From is later or larger than To.
+    range_error: str
 
     def get_choices(self, request: HttpRequest) -> list[tuple[str, str]]:
         return []
@@ -395,8 +398,15 @@ class _RangeFilter[Bound: (Decimal, date)](TableFilter):
                 queryset = queryset.filter(**{f"{self.lookup}__{lookup}": bound})
         return queryset
 
+    def display_bound(self, raw: str) -> str:
+        """The text of a validated end as the chip writes it."""
+        return raw
+
     def chip_text(self, values: list[str], labels: list[str]) -> str:
-        ends = dict(value.split(":", 1) for value in values)
+        ends = {
+            side: self.display_bound(raw)
+            for side, raw in (value.split(":", 1) for value in values)
+        }
         if "from" in ends and "to" in ends:
             return f"{self.label}: {ends['from']} to {ends['to']}"
         if "from" in ends:
@@ -410,6 +420,7 @@ class NumberRangeFilter(_RangeFilter[Decimal]):
     with numbers."""
 
     input_type = "number"
+    range_error = "To must be greater than From."
 
     def parse_bound(self, raw: str) -> Decimal | None:
         try:
@@ -434,6 +445,7 @@ class DateRangeFilter(_RangeFilter[date]):
     string, which a date column and a JSON text value both compare."""
 
     input_type = "date"
+    range_error = "To must be after From."
 
     def parse_bound(self, raw: str) -> date | None:
         try:
@@ -446,3 +458,6 @@ class DateRangeFilter(_RangeFilter[date]):
 
     def lookup_value(self, bound: date) -> str:
         return bound.isoformat()
+
+    def display_bound(self, raw: str) -> str:
+        return date_format(date.fromisoformat(raw), "j M Y")

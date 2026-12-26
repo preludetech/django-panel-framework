@@ -135,6 +135,20 @@ def test_range_filter_chip_text(values: list[str], expected: str) -> None:
     assert _NUMBER.chip_text(values, []) == expected
 
 
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        (["from:2027-01-01", "to:2027-02-01"], "Created: 1 Jan 2027 to 1 Feb 2027"),
+        (["from:2027-01-01"], "Created: from 1 Jan 2027"),
+        (["to:2027-02-01"], "Created: up to 1 Feb 2027"),
+    ],
+)
+def test_date_range_chip_text_writes_the_dates(
+    values: list[str], expected: str
+) -> None:
+    assert _DATE.chip_text(values, []) == expected
+
+
 @pytest.mark.django_db
 def test_number_range_keeps_rows_between_both_ends() -> None:
     make_stub(name="low", sat_score=10)

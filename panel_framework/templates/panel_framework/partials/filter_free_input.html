@@ -3,7 +3,10 @@ The control of one free-input filter: a text field, or a From/To pair. The
 caller wraps it in a form. A range filter's two ends travel as two values of
 the one `<table>-<filter>` parameter, each prefixed `from:` or `to:`. The
 visible inputs carry no name; the `rangeFilter` component copies each into its
-named hidden input, so a lone end survives the round trip through the URL.
+named hidden input, so a lone end survives the round trip through the URL. It
+also refuses a reversed range on submit, showing the message under To. The
+toolbar and the phone sheet are both on the page, so the sheet's message id
+takes a suffix.
 {% endcomment %}
 {% if entry.filter.widget == "text" %}
     <label class="flex flex-col gap-1">
@@ -18,10 +21,15 @@ named hidden input, so a lone end survives the round trip through the URL.
                 From
                 <input type="{{ entry.filter.input_type }}" {% if entry.filter.input_type == "number" %}step="any"{% endif %} class="min-w-0" data-range-input="from" value="{{ entry.from_value }}">
             </label>
-            <label class="flex min-w-0 flex-col gap-1 text-sm">
-                To
-                <input type="{{ entry.filter.input_type }}" {% if entry.filter.input_type == "number" %}step="any"{% endif %} class="min-w-0" data-range-input="to" value="{{ entry.to_value }}">
-            </label>
+            <div class="flex min-w-0 flex-col gap-1">
+                <label class="flex min-w-0 flex-col gap-1 text-sm">
+                    To
+                    <input type="{{ entry.filter.input_type }}" {% if entry.filter.input_type == "number" %}step="any"{% endif %} class="min-w-0" data-range-input="to" value="{{ entry.to_value }}">
+                </label>
+                <div id="{{ query.key }}-{{ entry.filter.key }}-range-error{% if sheet %}-sheet{% endif %}" data-range-error hidden>
+                    <c-panel-callout-text tone="error" icon="false">{{ entry.filter.range_error }}</c-panel-callout-text>
+                </div>
+            </div>
         </div>
         <input type="hidden" name="{{ query.key }}-{{ entry.filter.key }}" data-range-value="from" value="{% if entry.from_value %}from:{{ entry.from_value }}{% endif %}">
         <input type="hidden" name="{{ query.key }}-{{ entry.filter.key }}" data-range-value="to" value="{% if entry.to_value %}to:{{ entry.to_value }}{% endif %}">

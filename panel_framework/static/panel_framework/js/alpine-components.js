@@ -1918,8 +1918,43 @@ document.addEventListener("alpine:init", () => {
     // A range filter's From and To inputs have no name. Each end travels as a
     // prefixed value ("from:5", "to:9") of one URL parameter, written into the
     // named hidden input beside it, left empty while its end is blank.
+    //
+    // A From later or larger than its To is refused on submit, in the capture
+    // phase so that htmx never sees the event. A blank end is NaN, which
+    // compares as false. A form can hold several ranges: each reversed one
+    // shows its message, and the first takes the focus.
     Alpine.data("rangeFilter", () => ({
+        _handlers: [],
+
+        init() {
+            const refuse = (event) => {
+                const from = this.$root.querySelector('[data-range-input="from"]');
+                const to = this.$root.querySelector('[data-range-input="to"]');
+                if (!(from.valueAsNumber > to.valueAsNumber)) return;
+                const isFirst = !event.defaultPrevented;
+                event.preventDefault();
+                event.stopPropagation();
+                const message = this.$root.querySelector("[data-range-error]");
+                message.hidden = false;
+                to.setAttribute("aria-invalid", "true");
+                to.setAttribute("aria-describedby", message.id);
+                if (isFirst) to.focus();
+            };
+            const form = this.$root.closest("form");
+            trackListener(this._handlers, form, "submit", refuse, true);
+        },
+
+        destroy() {
+            this._handlers.forEach(([target, type, handler, options]) => {
+                target.removeEventListener(type, handler, options);
+            });
+        },
+
         sync() {
+            const to = this.$root.querySelector('[data-range-input="to"]');
+            this.$root.querySelector("[data-range-error]").hidden = true;
+            to.removeAttribute("aria-invalid");
+            to.removeAttribute("aria-describedby");
             ["from", "to"].forEach((side) => {
                 const input = this.$root.querySelector(`[data-range-input="${side}"]`);
                 const hidden = this.$root.querySelector(`[data-range-value="${side}"]`);
