@@ -19,6 +19,9 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
 - `renders_in_header` places the action in the panel header, beside the heading
   (`panel_header_actions` in the panel's context). `renders_in_footer` places it in the panel footer, or
   inline (per row) when `False`.
+- Set `creates_record = True` on each action that adds a record to the table it sits with;
+  `CreateInstanceAction` has it. An empty table offers its create button from this
+  (`panel-framework:tables-and-filters`, "Layout rules").
 - `submit_buttons` names a form's buttons.
 - `row_param` names the parameter a row-scoped action reads. `get_row(ctx)` calls
   `find_row(ctx, key)` with its value, once per request. By default `find_row` looks the row up in
@@ -70,8 +73,12 @@ same partial as its `trigger_template_name`.
 hooks `get_title` and `get_confirm_context`. `refusal_response(ctx, *, title, message, status=422)`
 renders a refusal in `modal/message.html`, and `ConfirmAction.refuse` calls it.
 
-`DeleteAction` extends it. Its `get_known_blocked_reason(ctx, instance)` returns a refusal known
-without collecting the cascade.
+`DeleteAction` extends it. When a protected or restricted relation blocks the delete, the dialog
+draws `get_blocked_reason(instance, error)` as a lead line over its own list of counts, one per
+type, so an override words the lead line alone. `get_known_blocked_reason(ctx, instance)` returns a
+refusal known without collecting the cascade. `get_known_blockers(ctx, instance)` gives that
+refusal a list, one string per line, and `_blocked_response` takes the same list as `blockers`. A
+blocked delete's one footer button reads "Close".
 
 `ReasonMixin` adds a reason to the dialog: a `ReasonForm` (`forms.py`, `reason_form_class`) whose
 field `modal/confirm.html` renders in the body, validated in `handle_submit`.
@@ -147,6 +154,9 @@ closed without a change returns focus to its trigger.
   exception propagates. The row's reason is "could not be changed" unless the
   action overrides `failure_reason(exc, cleaned_data)`. The reason is a phrase that follows a count
   ("{count} {reason}.") and is shown to the person, so it must not echo raw exception text.
+- An action that words no title of its own asks "{label} {count} {noun}?" ("Tag 12 people?"),
+  counting the rows that will change, and "{label}?" with nothing to change or on an error. Give it
+  a label that reads as a verb before a count, or override `confirmation_title`.
 - `register_bulk_action` files an action class under its table and name, and `bulk_actions_for_table`
   returns them. Registration order is the selection bar's order.
 - `destructive` is true when `variant` is `"error"`. The selection bar puts a destructive action

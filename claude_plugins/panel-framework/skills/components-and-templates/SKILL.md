@@ -126,6 +126,17 @@ An anchor whose class list names neither `no-underline` nor `btn` has been forgo
 `panel_framework.testing.template_rules.anchors_without_classes` and `hand_styled_control_links`
 enforce this; the Alpine and button rules are in `panel-framework:actions-and-bulk-actions`.
 
+## Optional fields
+
+`<c-panel-form-field>` and the bulk picker add "(optional)" to the label of a field that can stay
+blank, going by `required`, so a label's own text leaves it out.
+
+- A form names in `no_optional_marker: tuple[str, ...]`, on its class or set in `__init__`, each
+  field that is `required=False` yet refused blank in some case, such as one `clean` requires.
+- An override of `cotton/panel-form-field.html` keeps `{% marked_label_tag field %}`, and one of
+  `partials/bulk_picker.html` keeps `{% marked_label field %}`. Python that words a label itself
+  calls `panel_framework.forms.marked_label(bound_field)`.
+
 ## Callouts by place
 
 The place a message sits in picks its callout:

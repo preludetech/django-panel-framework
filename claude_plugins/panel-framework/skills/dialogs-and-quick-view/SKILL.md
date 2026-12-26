@@ -189,10 +189,11 @@ document to a short one keeps the dialog still. On a phone it is the wide size's
   trigger. When the fragment lands, `appModal` calls `showModal()` if the dialog is closed, so
   native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A 204 never
   swaps, so that event is how a success is seen.
-- Closing returns focus to the recorded trigger, or to `#main-content` when a swap removed the
-  trigger. When a table region that replaces the trigger is refreshed, while the dialog is open or by
-  the save that closes it, focus goes to the same row's new trigger (matched by its `href`) before it
-  falls back to the table's anchor. The dialog also closes before htmx saves history, so Back never reopens it.
+- Closing returns focus to the recorded trigger. When a swap removed it, focus goes to the link
+  that took its place, matched by its address without the return URL (`next`): the same row's new
+  trigger, or the same action's trigger elsewhere, as when the first row removes the button under
+  an empty message. With no match it goes to the refreshed table's anchor or `#main-content`. The
+  dialog also closes before htmx saves history, so Back never reopens it.
 - Dirty-form guard. After each fragment lands, the form's values are the baseline, so a field
   edited and changed back reads clean. Every form in the fragment counts, and a region of the
   fragment that a swap replaces takes a fresh baseline with its forms. A dirty form held by Esc or `requestClose()` shows the
