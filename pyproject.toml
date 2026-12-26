@@ -74,6 +74,22 @@ markers = [
     "playwright: browser-driven tests",
 ]
 
+[tool.test_tiers]
+# A changed module selects the test files that import it, directly or through other modules. A
+# changed template, stylesheet or script takes the whole suite: no import shows who uses it.
+narrow = true
+
+[[tool.test_tiers.tooling]]
+glob = "claude_plugins/**"
+tests = ["tests/invariants", "tests/test_check_release_tag.py"]
+
+[[tool.test_tiers.tooling]]
+glob = ".claude-plugin/**"
+tests = ["tests/invariants"]
+
+[tool.test_tiers.memory]
+max_workers = 4
+
 [tool.ruff]
 line-length = 88
 indent-width = 4

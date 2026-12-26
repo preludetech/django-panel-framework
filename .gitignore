@@ -9,3 +9,11 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 consumers.local.txt
+.claude/sdd/config.local.md
+.claude/worktrees/
+.claude/ds/config.local.md
+.claude/settings.local.json
+.ds-work/
+.sdd-work/
+qa-screenshots/
+.playwright-mcp/
