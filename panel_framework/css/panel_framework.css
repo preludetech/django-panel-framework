@@ -71,7 +71,8 @@
 @layer components {
     /* A link or button whose navigation is in flight shows a spinner, out of
      * the flow so that nothing moves: inside its end padding when that has
-     * room, else just past its end edge. :where() gives way to a control that
+     * room, else in its icon's place when it holds only an icon, else just
+     * past its end edge. :where() gives way to a control that
      * is already positioned. */
     :where([data-navigation-pending]) {
         position: relative;
@@ -107,6 +108,17 @@
 
     [data-navigation-pending="outside"] > [data-navigation-control-spinner] {
         inset-inline-start: 100%;
+    }
+
+    [data-navigation-pending="icon"] > [data-navigation-control-spinner] {
+        inset-inline-start: calc(50% - var(--navigation-spinner-size) / 2);
+    }
+
+    /* Transparent rather than hidden, so an icon that names its control still
+     * does, and only once there is a spinner to stand in for it. */
+    [data-navigation-pending="icon"]:has(> [data-navigation-control-spinner])
+        > :not([data-navigation-control-spinner]) {
+        opacity: 0;
     }
 
     /* A slow navigation dims the loading area's old content, except the area

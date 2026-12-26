@@ -146,6 +146,7 @@ def _check_pending_until_the_response_lands(
     while_held: tuple[dict[str, int], ...] = (),
     menu: Locator | None = None,
     menu_over_list: bool = False,
+    in_icons_place: bool = False,
 ) -> None:
     """Click `control` with its response held, then let the response land."""
     held = HeldRoutes(page, f"**{held_path}")
@@ -164,6 +165,15 @@ def _check_pending_until_the_response_lands(
     expect(icon, f"{step}: an inline icon is still a box").to_have_css("display", "block")
     assert neighbours.evaluate_all(_BOXES) == before, f"{step}: a neighbour moved"
     expect(control, f"{step}: focus stays on the control").to_be_focused()
+    if in_icons_place:
+        expect(control, f"{step}: placement").to_have_attribute(
+            "data-navigation-pending", "icon"
+        )
+        own_icon = control.locator(":scope > :not([data-navigation-control-spinner])")
+        expect(own_icon, f"{step}: the icon gives way").to_have_css("opacity", "0")
+        # With no spinner to stand in for it, the icon stays.
+        control.locator(_SPINNER).evaluate("(element) => element.remove()")
+        expect(own_icon, f"{step}: icon with no spinner").to_have_css("opacity", "1")
     if menu is not None:
         expect(control, f"{step}: the spinner is inside").to_have_attribute(
             "data-navigation-pending", re.compile("^inside")
@@ -272,6 +282,22 @@ def test_pending_control_flow(
         "filter Apply",
         menu=form,
     )
+
+    # A filter chip's remove link holds only an icon, with the chip's chevron
+    # right after it on a wide screen.
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        page.goto(_url(live_server, "framework", "stubs") + "?stubs-kind=a")
+        remove = page.locator("[data-navigation-keep] a[aria-label][hx-get]:visible")
+        _check_pending_until_the_response_lands(
+            page,
+            remove,
+            remove.locator("xpath=..").locator("> *"),
+            f"{panel_path('framework', 'stubs')}*",
+            f"remove filter at {viewport['width']}",
+            in_icons_place=True,
+        )
+    resize_viewport(page, _DEFAULT_VIEWPORT)
 
     page.goto(_url(live_server, "framework", "host-link"))
     host_link = page.get_by_role("link", name="Host link")

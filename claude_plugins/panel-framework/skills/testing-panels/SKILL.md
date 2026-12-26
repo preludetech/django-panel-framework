@@ -172,7 +172,7 @@ tab = page.get_by_role("link", name="Details")
 area = page.locator("[data-tab-set]")
 
 tab.click()
-expect(tab).to_have_attribute("data-navigation-pending", re.compile("inside|outside"))
+expect(tab).to_have_attribute("data-navigation-pending", re.compile("inside|outside|icon"))
 expect(area).to_have_attribute("aria-busy", "true")
 assert len(held) == 1
 

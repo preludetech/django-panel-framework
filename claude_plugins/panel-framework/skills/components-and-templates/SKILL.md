@@ -170,7 +170,7 @@ while htmx applies `hx-sync` first and can drop the newer click, or abort the ol
 before the user has answered an unsaved-changes prompt.
 
 - Restyle the states through `data-navigation-pending` (the clicked link or button; its value,
-  `inside`, `inside-small` or `outside`, says where the spinner sits), `data-navigation-loading`
+  `inside`, `inside-small`, `icon` or `outside`, says where the spinner sits), `data-navigation-loading`
   (the loading area, once a request is slow) and `data-navigation-keep` (what stays usable and
   undimmed in that area).
 - An override of `partials/navigation_feedback.html` keeps each `<template>`'s

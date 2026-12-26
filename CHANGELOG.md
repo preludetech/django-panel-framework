@@ -27,7 +27,7 @@ requires_tailwind_rebuild: true
 ### Added
 
 - Navigation feedback. It covers an htmx GET the user starts that replaces `#main-content`, a tab region, a table region or an entry stream region, and the page loads that follow a saved action or Back and Forward. A link a host writes itself gets it with no extra markup.
-- The clicked link or button shows a spinner at once. After 300 ms the old content dims under a second spinner and "Loading…" is announced. Tabs, the back link, the navigation toggle and list toolbars stay usable.
+- The clicked link or button shows a spinner at once, in the place of the icon on a tight control that holds only one. After 300 ms the old content dims under a second spinner and "Loading…" is announced. Tabs, the back link, the navigation toggle and list toolbars stay usable.
 - A navigation that fails now says so in the area it was loading. After a saved action, the message also says the change was saved.
 
 ### Changed

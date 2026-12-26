@@ -187,7 +187,11 @@ function pendingControl(triggeringEvent) {
 function spinnerPlacement(control) {
     const padding = parseFloat(getComputedStyle(control).paddingInlineEnd);
     if (padding >= CONTROL_SPINNER_FULL_ROOM_PX) return "inside";
-    return padding >= CONTROL_SPINNER_ROOM_PX ? "inside-small" : "outside";
+    if (padding >= CONTROL_SPINNER_ROOM_PX) return "inside-small";
+    // Just past an icon-only control's edge is whatever sits next to it, so
+    // the spinner takes the icon's place.
+    const iconOnly = control.firstElementChild && !control.textContent.trim();
+    return iconOnly ? "icon" : "outside";
 }
 
 function markPending(control) {

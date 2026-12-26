@@ -569,8 +569,9 @@ framework's in `css/panel_framework.css`:
 
 - `data-navigation-pending` is on the clicked link or button while its request is out. Select on the
   attribute alone to match every pending control. Its value says where the spinner sits, going by
-  the control's end padding: `inside` it, `inside-small` (inside, at a smaller size, where the
-  padding is tight) or `outside`, just past the control's end edge, where there is no room.
+  the control's end padding and content: `inside` the padding, `inside-small` (inside, at a smaller
+  size, where the padding is tight) or, where there is no room, `icon` (in the place of the icon,
+  on a control that holds no text) or `outside`, just past the control's end edge.
 - `data-navigation-loading` is on the loading area once a request is slow. The framework dims the
   pieces inside the area, not the area, because opacity on the area would also dim what must stay
   usable. To change the dimming, start from the framework's selector.
