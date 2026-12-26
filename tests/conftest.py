@@ -36,18 +36,16 @@ from tests.stub_models import (
 from tests.stub_panels import RecordingCapabilityConfig
 
 # ---------------------------------------------------------------------------
-# Session-scoped table creation + permission setup
+# Session-scoped stub model registration and table creation
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture(autouse=True, scope="session")
-def _panel_test_tables(django_db_setup, django_db_blocker):
-    """Create stub tables once per test session.
+def _registered_stub_models():
+    """Keep the stub models in the app registry for the whole test session.
 
-    The unblock covers only the schema work on either side of the yield. Holding
-    it open across the yield would leave the database unblocked for every later
-    test in the run, so an unmarked test could write rows outside a transaction
-    and leak them into unrelated tests.
+    Every test gets this one, so it must not need the database: pytest-django
+    builds no test database for a run in which no test asks for it.
     """
     # Register models in the app registry so Django's Collector can find them
     app_models = apps.all_models.get("panel_framework", {})
@@ -64,6 +62,34 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
     app_models["workspace"] = Workspace
     app_models["workspacemember"] = WorkspaceMember
 
+    yield
+
+    app_models.pop("workspacemember", None)
+    app_models.pop("workspace", None)
+    app_models.pop("stubsortable", None)
+    app_models.pop("stubentryrestrictedchild", None)
+    app_models.pop("stubrestrictedchild", None)
+    app_models.pop("stubentryprotectedchild", None)
+    app_models.pop("stubentry", None)
+    app_models.pop("stubfilemodel", None)
+    app_models.pop("stubprotectedchild", None)
+    app_models.pop("stubgrandchild", None)
+    app_models.pop("stubmodel", None)
+    app_models.pop("stubchild", None)
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup, _registered_stub_models, django_db_blocker):
+    """Add the stub tables to pytest-django's test database, once per session.
+
+    Overriding pytest-django's own fixture ties the tables to the database: they
+    are made only in a run where a test asks for it.
+
+    The unblock covers only the schema work on either side of the yield. Holding
+    it open across the yield would leave the database unblocked for every later
+    test in the run, so an unmarked test could write rows outside a transaction
+    and leak them into unrelated tests.
+    """
     # With --nomigrations the test database is built from the registered models,
     # stubs included, so only the tables that are missing get created, and only
     # those are dropped at the end.
@@ -111,18 +137,6 @@ def _panel_test_tables(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock(), connection.schema_editor() as editor:
         for model in reversed(created_models):
             editor.delete_model(model)
-    app_models.pop("workspacemember", None)
-    app_models.pop("workspace", None)
-    app_models.pop("stubsortable", None)
-    app_models.pop("stubentryrestrictedchild", None)
-    app_models.pop("stubrestrictedchild", None)
-    app_models.pop("stubentryprotectedchild", None)
-    app_models.pop("stubentry", None)
-    app_models.pop("stubfilemodel", None)
-    app_models.pop("stubprotectedchild", None)
-    app_models.pop("stubgrandchild", None)
-    app_models.pop("stubmodel", None)
-    app_models.pop("stubchild", None)
 
 
 @pytest.fixture(autouse=True)

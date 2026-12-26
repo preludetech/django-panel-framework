@@ -1041,10 +1041,11 @@ edited field goes through the discard prompt.
 
 The package's own tests use stub models (`tests/stub_models.py`, built by the `make_stub*` helpers
 in `tests/helpers.py`), stub panels, tables, filters, actions and quick views
-(`tests/stub_panels.py`), and a test URLconf (`tests/root_urls.py`). The `_panel_test_tables`
-session fixture in `tests/conftest.py` registers each stub model under the `panel_framework` label
-and creates and drops its table. A new stub model is added in `stub_models.py`, in the
-registration lines and in that fixture's `stub_models` list.
+(`tests/stub_panels.py`), and a test URLconf (`tests/root_urls.py`). Two session
+fixtures in `tests/conftest.py` serve the stub models: `_registered_stub_models` registers each one
+under the `panel_framework` label, and `django_db_setup` creates and drops its table in a run where
+a test asks for the database. A new stub model is added in `stub_models.py`, in the registration
+lines of the first fixture and in the `stub_models` list of the second.
 
 `tests/stub_panels.py` is imported under two module paths, by pytest and by the URL resolver, so it
 fetches each model through `apps.get_model` at call time and builds a class that needs a model for

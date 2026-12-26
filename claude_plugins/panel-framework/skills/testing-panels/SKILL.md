@@ -1,6 +1,6 @@
 ---
 name: testing-panels
-description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the _panel_test_tables session fixture, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, Playwright flows against the reference page, holding a response with page.route to test a slow navigation, and the Playwright flow pattern for a live form. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
+description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the session fixtures that register the stub models and create their tables, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, Playwright flows against the reference page, holding a response with page.route to test a slow navigation, and the Playwright flow pattern for a live form. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -16,10 +16,13 @@ When the key is blank, report it as missing and use plain pytest and pytest-djan
 
 - Stub models are in `tests/stub_models.py`, built by the `make_stub*` helpers in
   `tests/helpers.py`. They have no factories. They are test-only, with no migrations.
-- The `_panel_test_tables` session fixture in `tests/conftest.py` is autouse. It registers each stub
-  model in the app registry under the `panel_framework` label, creates the tables the test database
-  lacks, and drops the same tables and pops the registry entries at the end. Add a new stub model in
-  three places: `stub_models.py`, the registration lines and the `stub_models` list in that fixture.
+- Two session fixtures in `tests/conftest.py` serve the stub models. `_registered_stub_models` is
+  autouse: it registers each one in the app registry under the `panel_framework` label and pops the
+  entries at the end. `django_db_setup` overrides pytest-django's fixture of that name: it creates
+  the tables the test database lacks and drops them at the end, only in a run where a test asks for
+  the database. An autouse fixture must not need the database, or a file with no database test
+  fails when run alone. Add a new stub model in three places: `stub_models.py`, the registration
+  lines and the `stub_models` list.
   The unblock covers only the schema work on either side of the `yield`: holding it open across the
   `yield` would let an unmarked test write rows outside a transaction.
 - Stub panels, tables, filters, actions and quick views are in `tests/stub_panels.py`, and
@@ -39,7 +42,7 @@ When the key is blank, report it as missing and use plain pytest and pytest-djan
 
 `tests/stub_panels.py` is loaded twice under two module paths: by pytest as a test helper and by
 Django's URL resolver through `tests/urls.py`. A module-level `import` of `stub_models` in it would
-register the stub models at an unexpected moment, before `_panel_test_tables` has run, and could
+register the stub models at an unexpected moment, before `_registered_stub_models` has run, and could
 define them twice. So `stub_panels.py` fetches each model through `apps.get_model` (or a small
 function that imports on first use) at call time, never at import time. A class that needs a model
 for its `Meta` is built inside a `functools.cache` function. Follow the same rule in any new stub

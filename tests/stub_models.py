@@ -1,7 +1,7 @@
 """Test-only models standing in for a consumer app's tables.
 
 They are test-only models and so get no factory_boy factories; the
-constructors in ``helpers.py`` play that role. The ``_panel_test_tables``
+constructors in ``helpers.py`` play that role. The ``django_db_setup``
 fixture in ``conftest.py`` creates their tables for the test session.
 
 Import them as ``tests.stub_models`` everywhere so Django registers each model

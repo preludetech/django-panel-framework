@@ -30,6 +30,20 @@ def playwright(playwright: Playwright) -> Iterator[Playwright]:
     connections.close_all()
 
 
+@pytest.fixture(scope="session")
+def live_server(
+    django_db_setup: None, live_server: pytest_django.live_server_helper.LiveServer
+) -> pytest_django.live_server_helper.LiveServer:
+    """pytest-django's ``live_server``, started once the test database exists.
+
+    The server decides as it starts how its threads reach the database. Before
+    the test database is set up the settings still name an in-memory one, so
+    every thread would share a single connection, and two requests at once can
+    crash SQLite.
+    """
+    return live_server
+
+
 @pytest.fixture
 def live_server_site(
     live_server: pytest_django.live_server_helper.LiveServer, site: Site

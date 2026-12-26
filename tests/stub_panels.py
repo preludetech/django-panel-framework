@@ -8,7 +8,7 @@ Note on lazy ``StubModel`` lookup
 ---------------------------------
 ``StubModel`` is defined in ``stub_models.py``. Django's URL resolver loads
 ``urls.py`` (and therefore this module) during URL resolution, which can be
-before the ``_panel_test_tables`` fixture has registered the stub models, and a
+before the ``_registered_stub_models`` fixture has registered the stub models, and a
 module-level import of ``stub_models`` there would register the model at an
 unexpected moment. Fetching the model through the registry at call time, under
 the ``panel_framework`` app label, avoids that.
