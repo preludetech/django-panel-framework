@@ -849,6 +849,7 @@ class DataTablePanel(Panel):
                 row["object"],
                 str(row["label"]),
                 f"{self.region_id}:{row['row_key']}",
+                f"{self.region_id}-post-form",
             )
 
     def get_group_context(self, digest: str) -> dict[str, object] | None:

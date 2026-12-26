@@ -204,5 +204,8 @@
     </div>
 
     {% if bulk_actions %}</form>{% endif %}
+    {% if has_row_actions %}
+    {% comment %}The form a row's post menu items submit. It stands outside the bulk form, as forms do not nest.{% endcomment %}
+    <form id="{{ region_id }}-post-form" method="post" hidden>{% csrf_token %}</form>{% endif %}
     {% if entry_count %}{% include "panel_framework/partials/table_footer.html" %}{% endif %}
 </div>

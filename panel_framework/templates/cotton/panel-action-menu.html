@@ -5,12 +5,33 @@ The menu of a row's or a header's actions. `items` and `destructive_items` are
 drawn menu items; the destructive ones come last, below a divider when there is
 something above it. `menu_key` names the menu, so a script can find it again
 after a refresh. The `trigger` slot replaces the default "more" icon.
+
+The dropdown opens through Alpine, so its wrapper is x-cloak, with an x-data of
+its own for Alpine to lift the cloak wherever the menu is drawn. Without
+JavaScript a <details> draws the same trigger and items. Its panel is a block in
+the flow: an absolute one would be clipped by a table's scroll box.
 {% endcomment %}
 <span class="contents" data-action-menu="{{ menu_key }}">
-    <c-panel-dropdown-menu aria_label="{{ aria_label }}" trigger_variant="{{ trigger_variant }}" trigger_size="small" panel_class="fixed w-56">
-        <c-slot name="trigger">{{ trigger }}</c-slot>
-        {% for item in items %}{{ item }}{% endfor %}
-        {% if items and destructive_items %}<c-panel-dropdown-menu-separator />{% endif %}
-        {% for item in destructive_items %}{{ item }}{% endfor %}
-    </c-panel-dropdown-menu>
+    <span class="contents" x-data x-cloak>
+        <c-panel-dropdown-menu aria_label="{{ aria_label }}" trigger_variant="{{ trigger_variant }}" trigger_size="small" panel_class="fixed w-56">
+            <c-slot name="trigger">{{ trigger }}</c-slot>
+            {% for item in items %}{{ item }}{% endfor %}
+            {% if items and destructive_items %}<c-panel-dropdown-menu-separator />{% endif %}
+            {% for item in destructive_items %}{{ item }}{% endfor %}
+        </c-panel-dropdown-menu>
+    </span>
+    <noscript>
+        <details class="group">
+            <summary aria-label="{{ aria_label }}" class="inline-flex cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden {% if trigger_variant %}panel-btn panel-btn-{{ trigger_variant }} panel-btn-sm{% else %}p-2 hover:bg-surface-2 rounded-md transition-colors{% endif %}">
+                {% if trigger %}{{ trigger }}{% else %}<c-panel-icon name="more_options" class="size-5" />{% endif %}
+            </summary>
+            <div class="dropdown-panel mt-1 w-56 rounded-md border border-border bg-surface shadow-lg">
+                <div class="space-y-1 py-1" role="menu" aria-label="{{ aria_label }}">
+                    {% for item in items %}{{ item }}{% endfor %}
+                    {% if items and destructive_items %}<c-panel-dropdown-menu-separator />{% endif %}
+                    {% for item in destructive_items %}{{ item }}{% endfor %}
+                </div>
+            </div>
+        </details>
+    </noscript>
 </span>

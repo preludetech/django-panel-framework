@@ -8,7 +8,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import lxml.html
 import pytest
@@ -19,7 +19,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.template.loader import render_to_string
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from panel_framework.actions import (
@@ -63,12 +63,13 @@ from panel_framework.views import (
     sections_by_url_name,
 )
 from tests.helpers import (
+    make_staff_user,
     make_stub,
     make_stub_child,
     make_stub_entry,
     make_stub_sortable,
 )
-from tests.stub_models import StubChild, StubModel
+from tests.stub_models import StubChild, StubModel, StubSortable
 from tests.stub_panels import (
     ROW_ACTIONS_CONFIG,
     RecordingCapabilityConfig,
@@ -93,6 +94,7 @@ from tests.stub_panels import (
     StubReorderAction,
     StubRowActionsDataTable,
     StubRowActionsTablePanel,
+    StubRowBulkTablePanel,
     StubRowEditAction,
     StubRowOfferedTablePanel,
     StubSequenceDataTable,
@@ -1928,11 +1930,22 @@ def _buttons(cell: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
 
 def _menu_entries(cell: lxml.html.HtmlElement) -> list[str]:
     """The names of the menu's items in order, "---" for its divider."""
-    entries = cell.xpath('.//*[@role="menuitem" or @role="separator"]')
+    entries = _script_on(cell, './/*[@role="menuitem" or @role="separator"]')
+    return _names(entries)
+
+
+def _names(entries: list[lxml.html.HtmlElement]) -> list[str]:
     return [
         "---" if entry.get("role") == "separator" else entry.get("aria-label")
         for entry in entries
     ]
+
+
+def _script_on(
+    element: lxml.html.HtmlElement, path: str
+) -> list[lxml.html.HtmlElement]:
+    """The elements at `path` in the copy a browser with JavaScript shows."""
+    return element.xpath(f"{path}[not(ancestor::noscript)]")
 
 
 def _row_param(url: str) -> list[str]:
@@ -1964,7 +1977,7 @@ def test_a_row_draws_two_buttons_then_its_menu_with_destructive_items_last(
     assert trigger.get("aria-label") == "More actions for Age"
     assert len(page.xpath("//thead/tr/th")) == 2
     [pin] = cell.xpath('.//*[@aria-label="Pin: Age"]')
-    [send_to_end] = cell.xpath('.//*[@aria-label="Send to end: Age"]')
+    [send_to_end] = _script_on(cell, './/*[@aria-label="Send to end: Age"]')
     assert urlsplit(pin.get("hx-post")).path.endswith("/__actions/pin_row")
     assert urlsplit(send_to_end.get("hx-post")).path.endswith(
         "/__actions/send_row_to_end"
@@ -1981,7 +1994,7 @@ def test_every_row_control_names_its_row(mock_site_context: Site) -> None:
 
     [cell] = _row_actions_page().xpath("//tbody/tr/td[@data-row-actions]")
 
-    controls = cell.xpath(".//*[@hx-get or @hx-post]")
+    controls = _script_on(cell, ".//*[@hx-get or @hx-post]")
     urls = [control.get("hx-get") or control.get("hx-post") for control in controls]
     assert [_row_param(url) for url in urls] == [[str(row.pk)]] * 6
     assert [control.get("aria-label") for control in controls] == [
@@ -1992,6 +2005,81 @@ def test_every_row_control_names_its_row(mock_site_context: Site) -> None:
         f"Restricted: {label}",
         f"Delete: {label}",
     ]
+
+
+def test_the_menu_without_javascript_holds_the_same_items(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+
+    [cell] = _row_actions_page().xpath("//tbody/tr/td[@data-row-actions]")
+
+    [details] = cell.xpath(".//*[@data-action-menu]/noscript/details")
+    [summary] = details.xpath("./summary")
+    assert summary.get("aria-label") == "More actions for Age"
+    [menu] = details.xpath('.//*[@role="menu"]')
+    entries = menu.xpath('.//*[@role="menuitem" or @role="separator"]')
+    assert _names(entries) == _menu_entries(cell)
+
+
+def test_a_post_item_submits_a_form_of_its_own_outside_the_bulk_form(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+
+    page = _row_actions_page(StubRowBulkTablePanel)
+
+    items = page.xpath("//tbody//*[@data-action-menu]//button[@formaction]")
+    assert {item.get("type") for item in items} == {"submit"}
+    [form_id] = {item.get("form") for item in items}
+    [form] = page.xpath("//form[@id=$form_id]", form_id=form_id)
+    assert form.get("method") == "post"
+    assert form.xpath("./input[@name='csrfmiddlewaretoken']")
+    assert form.xpath("ancestor::form") == []
+
+
+@pytest.fixture
+def row_post(client: Client, mock_site_context: Site) -> tuple[StubSortable, str]:
+    """A row, and the `formaction` of its "Send to end" item on a page that
+    has a query string. `client` is signed in as staff."""
+    row = make_stub_sortable("Age", 1)
+    make_stub_sortable("Name", 2)
+    client.force_login(make_staff_user())
+    url = reverse("panel_framework_test:row-actions", kwargs={"path_string": "rows"})
+    page = lxml.html.fromstring(client.get(f"{url}?rowactions-page=1").content)
+    [item, _copy] = page.xpath(
+        "//tbody//button[@aria-label='Send to end: Age'][@formaction]"
+    )
+    return row, item.get("formaction")
+
+
+def test_a_plain_post_to_a_post_item_returns_to_the_page_it_was_on(
+    client: Client, row_post: tuple[StubSortable, str]
+) -> None:
+    row, formaction = row_post
+
+    response = client.post(formaction)
+
+    url = reverse("panel_framework_test:row-actions", kwargs={"path_string": "rows"})
+    assert response.status_code == 303
+    assert response["Location"] == f"{url}?rowactions-page=1"
+    row.refresh_from_db()
+    assert row.position == 3
+
+
+def test_a_plain_post_with_an_off_site_return_url_stays_on_the_panels_page(
+    client: Client, row_post: tuple[StubSortable, str]
+) -> None:
+    row, formaction = row_post
+    parts = urlsplit(formaction)
+    query = urlencode({"row": row.pk, "next": "https://elsewhere.example/"})
+
+    response = client.post(f"{parts.path}?{query}")
+
+    assert response.status_code == 303
+    assert response["Location"] == reverse(
+        "panel_framework_test:row-actions", kwargs={"path_string": "rows"}
+    )
 
 
 def test_a_menu_of_only_destructive_items_has_no_divider(
@@ -2297,7 +2385,7 @@ def test_an_action_with_its_own_templates_is_drawn_with_the_rows_url_and_name(
 
     [cell] = page.xpath("//tbody/tr/td[@data-row-actions]")
     [button] = cell.xpath(".//*[@data-own-trigger]")
-    [item] = cell.xpath(".//*[@data-own-menu-item]")
+    [item] = _script_on(cell, ".//*[@data-own-menu-item]")
     assert [button.get("aria-label"), item.get("aria-label")] == [
         "Own: Age",
         "Tucked: Age",

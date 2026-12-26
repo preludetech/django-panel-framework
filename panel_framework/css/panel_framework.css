@@ -343,12 +343,12 @@
     }
 
     /* A card is drawn above 48rem too, on a table that switches on its own
-     * width, so its row menu's "more" trigger keeps a 44px square hit area at
-     * every width. */
-    .panel-data-table-card [data-action-menu] [aria-haspopup="menu"] {
+     * width, so its row menu's "more" trigger, a summary without JavaScript,
+     * keeps a 44px square hit area at every width. */
+    .panel-data-table-card [data-action-menu] :is([aria-haspopup="menu"], summary) {
         position: relative;
     }
-    .panel-data-table-card [data-action-menu] [aria-haspopup="menu"]::after {
+    .panel-data-table-card [data-action-menu] :is([aria-haspopup="menu"], summary)::after {
         content: "";
         position: absolute;
         top: 50%;

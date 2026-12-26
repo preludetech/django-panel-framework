@@ -2749,7 +2749,24 @@ class StubRowOfferedConfig(RecordingCapabilityConfig, BaseViewConfig):
     panel = StubRowOfferedTablePanel
 
 
-ROW_ACTIONS_CONFIG = [NavGroup("Rows", [StubRowActionsConfig, StubRowOfferedConfig])]
+class StubRowBulkTablePanel(StubRowActionsTablePanel):
+    """Row actions on a table whose rows sit inside the bulk action form."""
+
+    table_key = "rowbulk"
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+
+class StubRowBulkConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "bulk"
+    menu_label = "Row actions with bulk actions"
+    panel = StubRowBulkTablePanel
+
+
+ROW_ACTIONS_CONFIG = [
+    NavGroup("Rows", [StubRowActionsConfig, StubRowOfferedConfig, StubRowBulkConfig])
+]
 
 
 @dataclass(frozen=True)

@@ -71,10 +71,15 @@ def _menu_item(
     row: object,
     row_label: str,
     tone: str,
+    form_id: str,
 ) -> SafeString:
     return render_to_string(
         action.get_menu_item_template_name(),
-        {**action.get_row_trigger_context(ctx, row, row_label), "tone": tone},
+        {
+            **action.get_row_trigger_context(ctx, row, row_label),
+            "tone": tone,
+            "form_id": form_id,
+        },
         request=ctx.request,
     )
 
@@ -85,10 +90,12 @@ def render_row_actions(
     row: object,
     row_label: str,
     menu_key: str,
+    form_id: str,
 ) -> SafeString:
     """The buttons and menu one row draws for those of `actions` that act on it
     and are offered for it, empty when there are none. `menu_key` names the
-    row's menu wherever the row is drawn."""
+    row's menu wherever the row is drawn. `form_id`
+    is the form a menu item that posts submits."""
     offered = [
         action
         for action in actions
@@ -102,10 +109,11 @@ def render_row_actions(
             _row_button(action, ctx, row, row_label) for action in placed.buttons
         ],
         "menu_items": [
-            _menu_item(action, ctx, row, row_label, "") for action in placed.menu
+            _menu_item(action, ctx, row, row_label, "", form_id)
+            for action in placed.menu
         ],
         "destructive_items": [
-            _menu_item(action, ctx, row, row_label, "error")
+            _menu_item(action, ctx, row, row_label, "error", form_id)
             for action in placed.destructive
         ],
         "menu_key": menu_key,
