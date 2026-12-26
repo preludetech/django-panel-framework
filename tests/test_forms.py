@@ -310,15 +310,23 @@ def _drawn(form: forms.Form) -> lxml.html.HtmlElement:
 
 @pytest.mark.django_db
 def test_a_tile_field_refuses_a_row_outside_its_queryset() -> None:
+    outside = make_stub()
+
+    with pytest.raises(forms.ValidationError) as refused:
+        _StubTileField(StubModel.objects.none()).clean(str(outside.pk))
+
+    assert refused.value.code == "invalid_choice"
+
+
+@pytest.mark.django_db
+def test_a_multiple_tile_field_refuses_one_row_outside_its_queryset() -> None:
     inside, outside = make_stub(), make_stub()
-    queryset = StubModel.objects.filter(pk=inside.pk)
+    field = _StubTilesField(StubModel.objects.filter(pk=inside.pk))
 
-    with pytest.raises(forms.ValidationError) as one:
-        _StubTileField(queryset).clean(str(outside.pk))
-    with pytest.raises(forms.ValidationError) as several:
-        _StubTilesField(queryset).clean([str(inside.pk), str(outside.pk)])
+    with pytest.raises(forms.ValidationError) as refused:
+        field.clean([str(inside.pk), str(outside.pk)])
 
-    assert (one.value.code, several.value.code) == ("invalid_choice", "invalid_choice")
+    assert refused.value.code == "invalid_choice"
 
 
 @pytest.mark.django_db

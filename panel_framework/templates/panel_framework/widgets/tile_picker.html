@@ -2,9 +2,8 @@
 {% comment %}
 Choices as a grid of tiles. Each tile is a button that says whether it is picked
 and drives the native input before it, which holds the value. The inputs show
-only with scripting off, where the buttons do nothing. A picked tile has a border,
-a tint and a tick. tilePicker does the pressing; a required field is marked so
-that pressing the pick does not unpick it.
+only with scripting off, where the buttons do nothing. tilePicker does the
+pressing; a required field is marked so that pressing the pick does not unpick it.
 {% endcomment %}
 {% if widget.optgroups %}
     {% panel_icon "check" "size-4" as tick %}
