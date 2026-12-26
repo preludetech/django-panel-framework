@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import cast
+from urllib.parse import parse_qs, urlsplit
 
 import lxml.html
 import pytest
@@ -15,7 +16,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.template.loader import render_to_string
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.urls import reverse
 
 from panel_framework.actions import PanelAction, changed_response
 from panel_framework.context import PanelContext
@@ -37,7 +39,7 @@ from panel_framework.views import (
     panel_framework_view,
     sections_by_url_name,
 )
-from tests.helpers import make_site, make_staff_user, make_stub
+from tests.helpers import make_site, make_staff_user, make_stub, make_stub_sortable
 from tests.stub_models import StubModel
 from tests.stub_panels import (
     MENULESS_CONFIG,
@@ -1795,3 +1797,101 @@ def test_a_trigger_renders_an_accessible_name_and_id_only_when_given(
     (button,) = lxml.html.fragments_fromstring(html)
     assert button.get("aria-label") == (accessible_name or None)
     assert button.get("id") is None
+
+
+def _row_actions_document(
+    client: Client, path: str, **headers: str
+) -> lxml.html.HtmlElement:
+    """The page at `path` of the row actions interface, for a staff user."""
+    client.force_login(make_staff_user())
+    response = client.get(panel_url(path), **headers)
+    return lxml.html.fromstring(response.content.decode())
+
+
+def panel_url(path: str) -> str:
+    return reverse("panel_framework_test:row-actions", kwargs={"path_string": path})
+
+
+def _header_controls(header: lxml.html.HtmlElement) -> list[str]:
+    """The header's buttons and menu entries in order, as a browser with
+    JavaScript shows them."""
+    entries = header.xpath(
+        ".//*[@hx-get or @hx-post or @aria-haspopup='menu' or @role='separator']"
+        "[not(ancestor::noscript)]"
+    )
+    return [
+        "---"
+        if entry.get("role") == "separator"
+        else entry.get("aria-label") or entry.text_content().strip()
+        for entry in entries
+    ]
+
+
+_GROUPED_HEADER = [
+    "Add",
+    "Export",
+    "More actions",
+    "Pin",
+    "Renumber",
+    "---",
+    "Archive",
+]
+
+
+@pytest.mark.parametrize(
+    ("path", "header_xpath"),
+    [
+        ("headers/{pk}", "//*[@id='instance-header']"),
+        ("headers", "//*[@data-testid='page-header']"),
+        ("header-panel", "//section[@data-panel]//header"),
+    ],
+)
+def test_a_header_shows_its_always_actions_and_groups_the_rest_under_more(
+    client: Client, mock_site_context: Site, path: str, header_xpath: str
+) -> None:
+    row = make_stub_sortable("Age", 1)
+
+    page = _row_actions_document(client, path.format(pk=row.pk))
+
+    [header] = page.xpath(header_xpath)
+    assert _header_controls(header) == _GROUPED_HEADER
+
+
+def test_a_panel_footer_keeps_a_destructive_action_as_a_button(
+    client: Client, mock_site_context: Site
+) -> None:
+    page = _row_actions_document(client, "header-panel")
+
+    [footer] = page.xpath("//section[@data-panel]//footer")
+    assert _header_controls(footer) == ["Remove"]
+    assert footer.xpath(".//*[@data-action-menu]") == []
+
+
+def test_a_header_with_nothing_for_a_menu_draws_none(
+    mock_site_context: Site,
+) -> None:
+    page = lxml.html.fromstring(fetch("stubs").content.decode())
+
+    [header] = page.xpath("//*[@data-testid='page-header']")
+    assert "Create Item" in header.text_content()
+    assert header.xpath(".//*[@data-action-menu]") == []
+    assert header.xpath(".//form") == []
+
+
+def test_a_header_refreshed_on_its_own_returns_its_post_items_to_the_page(
+    client: Client, mock_site_context: Site
+) -> None:
+    row = make_stub_sortable("Age", 1)
+    url = panel_url(f"headers/{row.pk}")
+
+    header = _row_actions_document(
+        client,
+        f"headers/{row.pk}",
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="instance-header",
+        HTTP_HX_CURRENT_URL=f"http://testserver{url}?from=list",
+    )
+
+    [item, _copy] = header.xpath("//button[@formaction][normalize-space()='Pin']")
+    query = parse_qs(urlsplit(item.get("formaction")).query)
+    assert query["next"] == [f"{url}?from=list"]

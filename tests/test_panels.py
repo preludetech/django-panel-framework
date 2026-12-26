@@ -22,6 +22,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
+from panel_framework.action_placement import render_header_actions
 from panel_framework.actions import (
     DeleteAction,
     PanelAction,
@@ -2394,6 +2395,24 @@ def test_an_own_trigger_action_in_a_menu_needs_its_own_menu_item(
 
     with pytest.raises(ImproperlyConfigured, match="_OwnTriggerNoItemAction"):
         _row_actions_page(_own_trigger_panel(_OwnTriggerNoItemAction))
+
+
+def test_a_header_action_with_its_own_templates_draws_its_button_and_its_item(
+    mock_site_context: Site,
+) -> None:
+    ctx = _ctx()
+
+    html = render_header_actions(
+        [_OwnTriggerAction(), _OwnTriggerMenuAction()], ctx, "page-header"
+    )
+
+    header = lxml.html.fromstring(f"<div>{html}</div>")
+    [button] = header.xpath(".//*[@data-own-trigger]")
+    [item] = _script_on(header, ".//*[@data-own-menu-item]")
+    assert [button.get("data-url"), item.get("data-url")] == [
+        "/base/__actions/own_row",
+        "/base/__actions/tucked_row",
+    ]
 
 
 class _EveryCellTable(StubRowActionsDataTable):

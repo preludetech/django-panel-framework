@@ -1,3 +1,4 @@
+{% load panel_tags %}
 {% comment %}
 Every panel_framework component, in every documented state. Included by both
 `component_reference.html` (the real page, behind staff_member_required) and
@@ -28,6 +29,13 @@ somewhere on the page to land.
                     <c-panel-button variant="secondary">Export</c-panel-button>
                     <c-panel-button href="#page-header-with-actions" variant="primary" icon_left="add">Add learner</c-panel-button>
                 </c-slot>
+            </c-panel-page-header>
+        </div>
+
+        <div id="page-header-more-menu">
+            <p class="text-sm text-muted">What a view's actions draw: its <code>show = "always"</code> actions as buttons, the rest in a More menu, destructive ones last. These examples open and post nothing.</p>
+            <c-panel-page-header title="Cohort overview">
+                <c-slot name="actions">{% render_header_actions header_actions header_ctx "page-header-more-menu-example" %}</c-slot>
             </c-panel-page-header>
         </div>
 

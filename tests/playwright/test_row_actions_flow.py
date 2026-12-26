@@ -19,6 +19,7 @@ from tests.playwright.helpers import (
     resize_viewport,
     sign_in_as_staff,
 )
+from tests.stub_models import StubSortable
 
 # transaction=True: the live server reads the rows on another connection.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
@@ -130,6 +131,19 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     expect(dialog).to_be_hidden()
     expect(trigger).to_be_focused()
 
+    # A save from a header's menu replaces the header, menu and all.
+    resize_viewport(page, QA_VIEWPORTS[-1])
+    cherry = StubSortable.objects.get(name="Cherry")
+    page.goto(f"{live_server.url}{panel_path('row-actions', f'headers/{cherry.pk}')}")
+    header = page.locator("#instance-header")
+    more = header.get_by_role("button", name="More actions")
+    more.click()
+    header.get_by_role("menuitem", name="Renumber").click()
+    dialog.get_by_role("button", name="Renumber", exact=True).click()
+    expect(dialog).to_be_hidden()
+    expect(header).to_contain_text("Position 9")
+    expect(more).to_be_focused()
+
 
 def test_a_row_menu_works_without_javascript(
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -163,5 +177,19 @@ def test_a_row_menu_works_without_javascript(
         for viewport in QA_VIEWPORTS:
             page.set_viewport_size(viewport)
             assert_no_horizontal_overflow(page)
+
+        apple = StubSortable.objects.get(name="Apple")
+        header_url = (
+            f"{live_server.url}{panel_path('row-actions', f'headers/{apple.pk}')}"
+        )
+        page.goto(header_url)
+        header = page.locator("#instance-header")
+        header.locator('summary[aria-label="More actions"]').click()
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            assert_no_horizontal_overflow(page)
+        header.get_by_role("menuitem", name="Pin").click()
+        expect(header).to_contain_text(", pinned")
+        expect(page).to_have_url(header_url)
     finally:
         context.close()

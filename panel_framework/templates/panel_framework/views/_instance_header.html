@@ -26,7 +26,7 @@ than the instance, so the instanceTitleChanged listener leaves the tab alone.
             </c-panel-stat-row>
         </c-slot>
     {% endif %}
-    <c-slot name="actions">{% for action in main.actions %}{% render_action action main.ctx %}{% endfor %}</c-slot>
+    <c-slot name="actions">{% render_header_actions main.actions main.ctx "instance-header" %}</c-slot>
 </c-panel-page-header>
 {% if main.panel.tabs|length > 1 %}
     {% include "panel_framework/panels/_tab_nav.html" with tabs=main.panel.tabs title=main.panel.title region_id=main.panel.region_id in_band=True only %}

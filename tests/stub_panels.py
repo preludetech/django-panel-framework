@@ -2801,6 +2801,149 @@ class StubRowLockConfig(RecordingCapabilityConfig, BaseViewConfig):
     panel = StubRowLockTablePanel
 
 
+class _StubHeaderAction(PanelAction):
+    """A header action of a `StubSortable` page, or of a list or panel that has
+    no row."""
+
+    renders_in_header = True
+    success_events = ("sortableChanged",)
+
+    def __init__(self, row: Model | None = None) -> None:
+        self.row = row
+
+
+class StubHeaderAddAction(_StubHeaderAction, ConfirmAction):
+    label = "Add"
+    action_name = "header_add"
+    variant = "primary"
+
+
+class StubHeaderExportAction(_StubHeaderAction, PostOnClickAction):
+    label = "Export"
+    action_name = "header_export"
+    renders_in_footer = True
+
+
+class StubHeaderPinAction(_StubHeaderAction, PostOnClickAction):
+    """Pins the page's row, from the menu, until it is pinned."""
+
+    label = "Pin"
+    action_name = "header_pin"
+    renders_in_footer = True
+    show = "menu"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return self.row is None or not self.row.is_pinned
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        self.row.is_pinned = True
+        self.row.save(update_fields=["is_pinned"])
+        return self.row
+
+
+class StubHeaderArchiveAction(_StubHeaderAction, ConfirmAction):
+    """It says "always", which a destructive action ignores."""
+
+    label = "Archive"
+    action_name = "header_archive"
+    destructive = True
+
+
+class StubHeaderRenumberAction(_StubHeaderAction, ConfirmAction):
+    """Moves the row to position 9 from the menu, which leaves nothing more to
+    move."""
+
+    label = "Renumber"
+    action_name = "header_renumber"
+    show = "menu"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return self.row is None or self.row.position != 9
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        self.row.position = 9
+        self.row.save(update_fields=["position"])
+        return changed_response(self.get_success_events(self.row))
+
+
+class StubFooterRemoveAction(_StubHeaderAction, ConfirmAction):
+    label = "Remove"
+    action_name = "footer_remove"
+    renders_in_header = False
+    destructive = True
+
+
+def _header_actions(row: Model | None = None) -> list[PanelAction]:
+    return [
+        StubHeaderArchiveAction(row),
+        StubHeaderAddAction(row),
+        StubHeaderPinAction(row),
+        StubHeaderExportAction(row),
+        StubHeaderRenumberAction(row),
+    ]
+
+
+class StubHeaderDataTable(DataTable):
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return _sortables()
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return StubRowActionsDataTable.get_columns()
+
+
+class _StubBodyPanel(Panel):
+    title = "Details"
+
+
+class StubHeaderInstanceView(InstanceView):
+    panel = _StubBodyPanel
+    header_refresh_events = ("sortableChanged",)
+
+    def get_subtitle(self) -> str:
+        self.instance.refresh_from_db()
+        pinned = "pinned" if self.instance.is_pinned else "not pinned"
+        return f"Position {self.instance.position}, {pinned}"
+
+    def get_actions(self) -> list[PanelAction]:
+        return _header_actions(self.instance)
+
+
+class StubHeaderListConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list page and instance pages whose headers have a More menu."""
+
+    url_name = "headers"
+    menu_label = "Headers"
+    list_view = StubHeaderDataTable
+    table_key = "headers"
+    instance_view = StubHeaderInstanceView
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return _header_actions()
+
+    @classmethod
+    def get_instance_view(cls, request: HttpRequest, pk: str) -> InstanceView:
+        instance: Model = get_object_or_404(_sortable_model(), pk=pk)
+        return StubHeaderInstanceView(instance)
+
+
+class StubHeaderPanel(Panel):
+    """A panel with header actions and a destructive footer action."""
+
+    title = "Header panel"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [*_header_actions(), StubFooterRemoveAction()]
+
+
+class StubHeaderPanelConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "header-panel"
+    menu_label = "Header panel"
+    panel = StubHeaderPanel
+
+
 ROW_ACTIONS_CONFIG = [
     NavGroup(
         "Rows",
@@ -2809,6 +2952,8 @@ ROW_ACTIONS_CONFIG = [
             StubRowOfferedConfig,
             StubRowBulkConfig,
             StubRowLockConfig,
+            StubHeaderListConfig,
+            StubHeaderPanelConfig,
         ],
     )
 ]
