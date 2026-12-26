@@ -229,6 +229,15 @@ record is reached from another page's row, so going back returns the reader to t
     with its visible label. Leave it out of `get_header_actions()`, whose default returns every
     action, or it draws twice. The record then has no Settings panel for its name.
   - Every other one comes from `get_header_actions()` and sits at the right of the band.
+- A list page's header, a record page's header and a panel header draw their buttons and then a
+  "More" menu for the rest. Which action goes where is in
+  `panel-framework:actions-and-bulk-actions`, "Triggers and buttons". Title actions are never in the
+  menu. A template that writes its own header gets the same split from
+  `{% render_header_actions actions ctx menu_key %}` (`panel_tags`) in the header's actions slot,
+  with a `menu_key` unique on the page.
+- History is a tab, never a header action or a More menu item. A record's history is a tab of its
+  `TabSet`. A list's history is a `ListTab` beside the list's own, with `row_sequence` when its rows
+  are computed.
 - A page template that writes its own `<c-panel-page-header>` passes title actions in the
   `title_actions` slot, never inside `title`: the heading holds the title text alone, which a
   rename replaces.
