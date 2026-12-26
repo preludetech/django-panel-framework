@@ -20,7 +20,7 @@ import functools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, ClassVar, cast, overload
+from typing import TYPE_CHECKING, ClassVar, Literal, cast, overload
 
 from django import forms
 from django.apps import apps
@@ -41,6 +41,7 @@ from panel_framework.actions import (
     CreateInstanceAction,
     DeleteAction,
     EditableListEditAction,
+    EditableListReorderAction,
     EditAction,
     FormPanelAction,
     HelpAction,
@@ -1679,6 +1680,36 @@ class StubNoEditEditableListPanel(StubEditableListPanel):
         ]
 
 
+class StubReorderEntryAction(EditableListReorderAction):
+    """Stores the moved order in `position`. An entry whose detail is "fixed"
+    refuses to move."""
+
+    def perform(
+        self,
+        ctx: PanelContext,
+        row: Model,
+        anchor: Model,
+        position: Literal["before", "after"],
+    ) -> Model:
+        if row.detail == "fixed":
+            raise ValidationError("This entry stays where it is.")
+        entries = [e for e in self.panel.get_entries() if e.pk != row.pk]
+        index = entries.index(anchor) + (position == "after")
+        entries.insert(index, row)
+        for place, entry in enumerate(entries):
+            entry.position = place
+        _stub_entry_model().objects.bulk_update(entries, ["position"])
+        return row
+
+
+class StubReorderEditableListPanel(StubEditableListPanel):
+    title = "Ordered entries"
+    reorder_action_class = StubReorderEntryAction
+
+    def get_entries(self) -> QuerySet[Model]:
+        return super().get_entries().order_by("position", "pk")
+
+
 class StubRailPanel(Panel):
     """A rail tall enough to overflow a 1080 px viewport."""
 
@@ -2003,6 +2034,7 @@ class StubTabSet(TabSet):
         "entries_add_another": StubAddAnotherEditableListPanel,
         "entries_table": StubTableEditableListPanel,
         "entries_no_edit": StubNoEditEditableListPanel,
+        "entries_reorder": StubReorderEditableListPanel,
         "editor": StubEditorLayout,
         "editor_two": StubEditorTwoLayout,
         "editor_no_pane": StubEditorNoPaneLayout,

@@ -76,10 +76,15 @@ def make_stub_child(parent: StubModel, **kwargs: object) -> StubChild:
     return cast(StubChild, StubChild.objects.create(parent=parent, **kwargs))
 
 
-def make_stub_entry(parent: StubModel, title: str, detail: str = "") -> StubEntry:
+def make_stub_entry(
+    parent: StubModel, title: str, detail: str = "", position: int = 0
+) -> StubEntry:
     """Create a StubEntry under ``parent``."""
     return cast(
-        StubEntry, StubEntry.objects.create(parent=parent, title=title, detail=detail)
+        StubEntry,
+        StubEntry.objects.create(
+            parent=parent, title=title, detail=detail, position=position
+        ),
     )
 
 

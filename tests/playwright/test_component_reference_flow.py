@@ -527,6 +527,23 @@ def test_component_reference_flow(
     expect(up).to_be_disabled()
     assert posts == []
 
+    # The reorderable list moves by keyboard and by its buttons at phone width,
+    # and saves nothing.
+    entry_list = page.locator("#editable-list-reorder")
+    entries = entry_list.locator("li[data-sortable-item]")
+    first_title = entries.first.get_attribute("data-entry-title")
+    assert first_title is not None
+    entry_handle = entries.first.locator("[data-sortable-handle]")
+    entry_handle.focus()
+    entry_handle.press("Space")
+    entry_handle.press("ArrowDown")
+    entry_handle.press("Space")
+    expect(entries.nth(1)).to_have_attribute("data-entry-title", first_title)
+    expect(entries.nth(1).locator("[data-sortable-handle]")).to_be_focused()
+    entries.nth(1).locator('[data-direction="up"]').click()
+    expect(entries.first).to_have_attribute("data-entry-title", first_title)
+    assert posts == []
+
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)

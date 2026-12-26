@@ -162,6 +162,7 @@ def test_reference_has_each_example() -> None:
         "editable-list-cap",
         "editable-list-table",
         "editable-list-pictures",
+        "editable-list-reorder",
         "editor-widgets-live",
         "editor-widgets-segmented-wrap",
         "editor-widgets-segmented-empty",

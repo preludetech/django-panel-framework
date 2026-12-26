@@ -29,6 +29,7 @@ from panel_framework.actions import (
     EditableListAddAction,
     EditableListEditAction,
     EditableListRemoveAction,
+    EditableListReorderAction,
     EditAction,
     FormPanelAction,
     PanelAction,
@@ -1375,11 +1376,19 @@ class EditableListPanel(Panel):
     max_entries: int | None = None
     add_another: bool = False
     layout: Literal["list", "table"] = "list"
+    #: Set to let people put the entries in order; `get_entries()` returns
+    #: them in the order it stores. The "list" layout only.
+    reorder_action_class: type[EditableListReorderAction] | None = None
 
     def __init__(self, ctx: PanelContext) -> None:
         if ctx.instance is None:
             raise ImproperlyConfigured(
                 f"{type(self).__name__} lists a parent's entries and needs one."
+            )
+        if self.reorder_action_class and self.layout == "table":
+            raise ImproperlyConfigured(
+                f"{type(self).__name__} sets reorder_action_class, which the table "
+                'layout cannot draw. Use layout = "list".'
             )
         super().__init__(ctx)
         # The table runs to the card's edges, as a data table does; the list keeps the card's padding.
@@ -1418,11 +1427,14 @@ class EditableListPanel(Panel):
         return editable_list_cap_line(self.max_entries)
 
     def get_actions(self) -> list[PanelAction]:
-        return [
+        actions: list[PanelAction] = [
             EditableListAddAction(self),
             EditableListEditAction(self),
             EditableListRemoveAction(self),
         ]
+        if self.reorder_action_class:
+            actions.append(self.reorder_action_class(self))
+        return actions
 
     def get_context_data(self) -> dict[str, object]:
         """`loaded_entries` holds the model instances; the `entries` key holds
@@ -1432,6 +1444,7 @@ class EditableListPanel(Panel):
         cap_line = ""
         edit_action: PanelAction | None = None
         remove_action: PanelAction | None = None
+        reorder: dict[str, str | None] | None = None
         for action in self.available_actions:
             if isinstance(action, EditableListAddAction):
                 add_trigger = action.get_trigger_context(self.ctx)
@@ -1439,6 +1452,12 @@ class EditableListPanel(Panel):
                 edit_action = action
             elif isinstance(action, EditableListRemoveAction):
                 remove_action = action
+            elif isinstance(action, EditableListReorderAction):
+                reorder = {
+                    "url": action.get_action_url(self.ctx),
+                    "row_param": action.row_param,
+                    "anchor_param": action.anchor_param,
+                }
         if self.at_cap() and any(
             isinstance(action, EditableListAddAction)
             and action.has_permission(self.ctx)
@@ -1471,6 +1490,7 @@ class EditableListPanel(Panel):
                 "empty_message": self.empty_message,
                 "entries": entries,
                 "show_pictures": any(entry["image_url"] for entry in entries),
+                "reorder": reorder,
                 "add_trigger": add_trigger,
                 "cap_line": cap_line,
                 "entry_count": count_noun(self.entry_model, len(self.loaded_entries)),

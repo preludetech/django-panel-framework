@@ -95,6 +95,7 @@ from tests.stub_panels import (
     StubPurgeBulkAction,
     StubRecordedBulkAction,
     StubReorderAction,
+    StubReorderEditableListPanel,
     StubRowActionsDataTable,
     StubRowActionsTablePanel,
     StubRowBulkTablePanel,
@@ -772,6 +773,7 @@ def test_a_hidden_tab_has_no_link(mock_site_context: Site) -> None:
         "Bulk picker",
         "People",
         "Entries",
+        "Ordered entries",
         "Editor",
         "Editor two",
         "Editor no pane",
@@ -1598,6 +1600,37 @@ def test_either_layout_shows_the_cap_line_when_full(
     root = _layout_entries_html(parent, tab)
 
     assert _cap_lines(root) == [editable_list_cap_line(2)]
+
+
+@pytest.mark.parametrize(("allowed", "handles"), [(True, 2), (False, 0)])
+def test_only_a_user_who_may_change_the_parent_gets_a_reorderable_list(
+    mock_site_context: Site, allowed: bool, handles: int
+) -> None:
+    parent = make_stub()
+    make_stub_entry(parent, "Alpha")
+    make_stub_entry(parent, "Beta")
+    RecordingCapabilityConfig.reset(answer=allowed)
+
+    root = _layout_entries_html(parent, "entries_reorder")
+
+    assert len(root.xpath("//*[@data-sortable-handle]")) == handles
+    assert len(root.xpath("//*[@data-sortable-item]")) == handles
+
+
+def test_a_table_layout_list_cannot_be_reordered(mock_site_context: Site) -> None:
+    class _Panel(StubReorderEditableListPanel):
+        layout = "table"
+
+    with pytest.raises(ImproperlyConfigured, match="reorder_action_class"):
+        _Panel(
+            PanelContext(
+                request=RequestFactory().get("/p"),
+                instance=make_stub(),
+                base_url="/p",
+                name="entries",
+                config=RecordingCapabilityConfig,
+            )
+        )
 
 
 def test_the_table_layout_is_a_table_named_by_the_panels_title(

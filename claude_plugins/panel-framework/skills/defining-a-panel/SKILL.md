@@ -43,7 +43,11 @@ and the instance is what renders, so a definition holds no request state.
     change;
   - `noun`, which names an entry in the dialogs;
   - `max_entries`, which caps the list. The cap line replaces the Add trigger;
-  - `layout`, `"list"` (default) or `"table"`.
+  - `layout`, `"list"` (default) or `"table"`;
+  - `reorder_action_class`, an `EditableListReorderAction` subclass that lets people put the
+    entries in order (`panel-framework:actions-and-bulk-actions`, "Editable lists"). The `"list"`
+    layout only: with `"table"` the panel raises `ImproperlyConfigured`. `get_entries()` returns
+    the entries in the stored order.
 
   It implements `get_entries()` and `get_summary(entry)`, which returns an
   `EditableListSummary(title, detail, body, image_url)`.

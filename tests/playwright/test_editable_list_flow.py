@@ -10,13 +10,22 @@ import time
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import APIResponse, Locator, Page, Route, expect
+from playwright.sync_api import (
+    APIResponse,
+    Locator,
+    Page,
+    Response,
+    Route,
+    expect,
+)
 
 from django.contrib.sites.models import Site
+from django.urls import reverse
 
 from tests.helpers import make_stub, make_stub_entry
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
+    HeldRoutes,
     assert_no_horizontal_overflow,
     resize_viewport,
 )
@@ -50,6 +59,128 @@ def test_editable_list_flow(
     _check_add_refused_on_submit_focuses_close(page, live_server)
     for tab in ("entries", "entries_table"):
         _check_footer_layout(page, live_server, tab)
+
+
+_MOVES = "**/__actions/reorder_entry"
+
+
+def _is_move(response: Response) -> bool:
+    return "__actions/reorder_entry" in response.url
+
+
+def test_editable_list_reorder_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """One flow over a reorderable list: a move by keyboard, button and drag is
+    saved and focus returns to the moved entry's handle; while one move saves
+    no second one starts and a refresh of the panel does not abort it; and a
+    move that fails goes back, with the list saying so."""
+    parent = make_stub(name="Ordered parent")
+    for position, title in enumerate(("Alpha", "Bravo", "Charlie")):
+        make_stub_entry(parent, title, position=position)
+    url = reverse(
+        "panel_framework_test:framework",
+        kwargs={"path_string": f"stubs/{parent.pk}/__tabs/entries_reorder"},
+    )
+    panel = page.locator("[data-panel='entries_reorder']")
+    entries = panel.locator("li[data-editable-list-entry]")
+    lifted = page.locator("[data-sortable-dragging]")
+
+    def button(name: str) -> Locator:
+        return panel.get_by_role("button", name=name, exact=True)
+
+    def stored() -> list[str]:
+        return list(
+            StubEntry.objects.filter(parent=parent)
+            .order_by("position")
+            .values_list("title", flat=True)
+        )
+
+    def shows(*titles: str) -> None:
+        expect(entries).to_have_count(3)
+        for index, title in enumerate(titles):
+            expect(entries.nth(index)).to_have_attribute("data-entry-title", title)
+
+    page.goto(f"{live_server.url}{url}")
+    page.evaluate("window.pageLoadMarker = 'still here'")
+
+    # The ends have nowhere to go.
+    expect(button("Move Alpha up")).to_be_disabled()
+    expect(button("Move Charlie down")).to_be_disabled()
+    expect(button("Move Alpha down")).to_be_enabled()
+
+    # By keyboard.
+    handle = button("Reorder Alpha")
+    handle.focus()
+    handle.press("Space")
+    handle.press("ArrowDown")
+    with page.expect_response(lambda r: r.request.method == "GET"):
+        handle.press("Space")
+    shows("Bravo", "Alpha", "Charlie")
+    expect(handle).to_be_focused()
+    assert stored() == ["Bravo", "Alpha", "Charlie"]
+
+    # By button.
+    with page.expect_response(lambda r: r.request.method == "GET"):
+        button("Move Charlie up").click()
+    shows("Bravo", "Charlie", "Alpha")
+    expect(button("Reorder Charlie")).to_be_focused()
+    expect(button("Move Alpha down")).to_be_disabled()
+    assert stored() == ["Bravo", "Charlie", "Alpha"]
+
+    # By drag, the last entry to above the first.
+    start = button("Reorder Alpha").bounding_box()
+    target = entries.nth(0).bounding_box()
+    assert start is not None
+    assert target is not None
+    x = start["x"] + start["width"] / 2
+    page.mouse.move(x, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(x, target["y"] + target["height"] / 4, steps=8)
+    with page.expect_response(lambda r: r.request.method == "GET"):
+        page.mouse.up()
+    shows("Alpha", "Bravo", "Charlie")
+    expect(button("Reorder Alpha")).to_be_focused()
+    assert stored() == ["Alpha", "Bravo", "Charlie"]
+
+    # While a move saves, no second one starts, and a refresh of the panel
+    # leaves the save running.
+    held = HeldRoutes(page, _MOVES)
+    button("Move Alpha down").click()
+    held.wait_for_count(1)
+    button("Move Charlie up").click()
+    button("Reorder Charlie").press("Space")
+    expect(lifted).to_have_count(0)
+    shows("Bravo", "Alpha", "Charlie")
+    with page.expect_response(lambda r: r.request.method == "GET"):
+        page.evaluate("htmx.trigger(document.body, 'entryChanged')")
+    shows("Alpha", "Bravo", "Charlie")
+    assert len(held.held) == 1
+    with page.expect_response(_is_move) as saved:
+        held.release_all_and_stop_holding()
+    assert saved.value.status == 204
+    assert stored() == ["Bravo", "Alpha", "Charlie"]
+
+    # A move that is not saved goes back, and the list says so.
+    page.goto(f"{live_server.url}{url}")
+    page.evaluate("window.pageLoadMarker = 'still here'")
+    page.route(_MOVES, lambda route: route.fulfill(status=422, body=""))
+    with page.expect_response(lambda r: r.request.method == "GET"):
+        button("Move Bravo down").click()
+    shows("Bravo", "Alpha", "Charlie")
+    expect(panel.get_by_role("alert")).not_to_be_empty()
+    expect(button("Reorder Bravo")).to_be_focused()
+    expect(panel.locator("[aria-busy]")).to_have_count(0)
+    assert stored() == ["Bravo", "Alpha", "Charlie"]
+    assert page.evaluate("window.pageLoadMarker") == "still here"
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        expect(button("Move Bravo down")).to_be_visible()
+        assert_no_horizontal_overflow(page)
 
 
 def _check_add_edit_remove_without_a_page_load(

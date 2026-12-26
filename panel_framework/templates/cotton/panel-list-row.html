@@ -1,4 +1,4 @@
-<c-vars title="" detail="" body="" figure="" href="" class="" />
+<c-vars title="" detail="" body="" figure="" href="" class="" sortable_key="" sortable_label="" />
 
 {% comment %}
 Panel list row — one record in a panel-list: the title in medium weight, the
@@ -13,6 +13,9 @@ Attributes:
   href    Given: the title is a link and the whole row is its tap target,
           with a trailing "next" icon below md (default none: plain text).
   class   Extra classes for the <li>.
+  sortable_key    Given: the row is an item the panelSortable component
+                  moves, and this is the key a move reports (default none).
+  sortable_label  The name the move's announcements use, with sortable_key.
 
 The `leading` slot holds what sits before the title, such as a small picture.
 The title, detail and footer line up after it.
@@ -30,7 +33,7 @@ detail (and body), its left edge on the title's, so every row's buttons line up
 whatever their length.
 {% endcomment %}
 
-<li class="relative flex items-center gap-3 py-3 {{ class }}" {{ attrs }}>
+<li class="relative flex items-center gap-3 py-3 {{ class }}{% if sortable_key %} {% include "panel_framework/partials/sortable_dragging.html" %}{% endif %}"{% if sortable_key %} data-sortable-item="{{ sortable_key }}" data-sortable-label="{{ sortable_label }}"{% endif %} {{ attrs }}>
     {% if leading %}<div class="flex shrink-0 items-center gap-2">{{ leading }}</div>{% endif %}
     <div class="min-w-0 grow">
         {% if trigger %}<div class="flex min-w-0 items-center gap-1">{% endif %}

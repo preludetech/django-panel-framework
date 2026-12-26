@@ -630,37 +630,42 @@ it. A toolbar marked `data-navigation-keep` stays a direct child of its region, 
 spinner and the error message go below it. An override of `cotton/panel-toolbar.html` passes
 `{{ attrs }}` to its root, which is how the toolbar gets the mark.
 
-## Overriding a reorderable table
+## Overriding a reorderable table or list
 
 For when a table suits reordering and how to turn it on, see "Row reordering" in
 `docs/reference.md`. An override of `cotton/data-table.html`, `cotton/data-table-card.html`,
-`partials/table_row.html` or the `partials/sortable_*.html` pieces keeps these hooks, which the
-`panelSortable` and `tableReorder` Alpine components and their styles depend on.
+`partials/table_row.html`, `panels/_editable_list_base.html`, `cotton/panel-list-row.html`,
+`partials/reorder_messages.html` or the `partials/sortable_*.html` pieces keeps these hooks, which
+the `panelSortable` and `tableReorder` Alpine components and their styles depend on.
 
 The containers:
 
-- `x-data="tableReorder"` sits inside the `[data-table-region]` element, around both the table and
-  the card list, with `data-reorder-url`, `data-reorder-row-param`, `data-reorder-anchor-param` and
+- The region is the `[data-table-region]` element of a table, or the `[data-reorder-region]`
+  element of another list, such as an editable list's panel `<section>`. It has an id.
+- `x-data="tableReorder"` sits inside the region, around the table and the card list, or the list, with `data-reorder-url`, `data-reorder-row-param`, `data-reorder-anchor-param` and
   `data-reorder-refresh-url`.
 - The table and the card list each sit in their own `x-data="panelSortable"` element, which is
   `relative` and carries `data-item-selector`, `data-handle-selector` and `data-key-attribute`.
 - Each of those holds one `partials/sortable_host.html`: the `data-sortable-status` live region and
   the `data-sortable-marker` line, placed by `--sortable-marker-top`.
-- The request error from `partials/request_error.html` is a direct child of the region.
+- The request error from `partials/request_error.html` is the first `[data-request-error]` in the
+  region.
 
-Each row and card:
+Each row, card and list entry:
 
-- `data-sortable-item` with the row's `reorder_key`, and `data-sortable-label`, the name the
+- `data-sortable-item` with the row's `reorder_key` or the entry's pk, and `data-sortable-label`, the name the
   announcements use. These two names and `data-sortable-handle` stay as they are whatever the
   selectors above say, because the scripts also read them directly.
-- The `data-sortable-dragging:` classes, which draw the lifted item from `--sortable-offset`.
+- The `data-sortable-dragging:` classes of `partials/sortable_dragging.html`, which draw the lifted
+  item from `--sortable-offset`. `c-panel-list-row` draws them, and both `data-` attributes, when
+  given `sortable_key` and `sortable_label`.
 - A table row's detail row follows it directly, so the two move together.
 
 The controls:
 
 - The handle is a `<button>` with `data-sortable-handle`, `x-cloak`, and `aria-describedby` naming
   the `<region_id>-reorder-help` text in the region.
-- A card's arrow buttons carry `data-direction="up"` or `"down"`, `x-on:click="step"` and
+- A card's or list entry's arrow buttons (`partials/sortable_move_buttons.html`) carry `data-direction="up"` or `"down"`, `x-on:click="step"` and
   `x-cloak`. The first card's up button and the last card's down button start `disabled`.
 - The handle and arrows style `in-data-sortable-disabled:`, which shows the lock while a move
   saves.

@@ -145,6 +145,13 @@ Add focuses the cap line when the add filled the list, else the new entry's Edit
 entry's Edit trigger, else the previous one's, else the Add trigger ("Removed <title>."). A dialog
 closed without a change returns focus to its trigger.
 
+To let people order the entries, the panel's `reorder_action_class` names a subclass of
+`EditableListReorderAction`, which implements `perform(ctx, row, anchor, position)` as a
+`ReorderRowAction` does. It finds both entries in `get_entries()`, narrowed to the parent, and asks
+the `change` capability of the parent. Each entry then starts with a drag handle and up and down
+buttons; whoever may not run it sees a plain list. After a saved move, focus is on the moved
+entry's handle.
+
 ## Bulk actions
 
 `bulk_actions.py` holds the action that runs once over the selected rows.

@@ -1042,6 +1042,7 @@ def _render_editable_list(
     layout: str,
     entries: list[dict[str, object]],
     cap_line: str = "",
+    reorderable: bool = False,
 ) -> SafeString:
     """The editable list's panel template over static data, the way the panel
     draws it: no model and no query behind it."""
@@ -1059,6 +1060,12 @@ def _render_editable_list(
         "empty_message": "No emergency contacts yet.",
         "entries": entries,
         "show_pictures": any(entry["image_url"] for entry in entries),
+        # No URL: the moves are made on the page and saved nowhere.
+        "reorder": (
+            {"url": "", "row_param": "entry", "anchor_param": "anchor"}
+            if reorderable
+            else None
+        ),
         "add_trigger": (
             None
             if cap_line
@@ -1228,6 +1235,11 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         ("Pieter van Wyk", "Neighbour, 083 555 0142"),
         ("Aisha Patel", ""),
     ]
+    pictures = (
+        _example_picture("#f2b48c", "#3d5a80"),
+        _example_picture("#8ab6d6", "#334e3f"),
+        "",
+    )
     editable_lists = {
         "default": _render_editable_list(
             region_id="editable-list-default-region",
@@ -1251,14 +1263,13 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "pictures": _render_editable_list(
             region_id="editable-list-pictures-region",
             layout="list",
-            entries=_editable_list_entries(
-                contacts,
-                image_urls=(
-                    _example_picture("#f2b48c", "#3d5a80"),
-                    _example_picture("#8ab6d6", "#334e3f"),
-                    "",
-                ),
-            ),
+            entries=_editable_list_entries(contacts, image_urls=pictures),
+        ),
+        "reorder": _render_editable_list(
+            region_id="editable-list-reorder-region",
+            layout="list",
+            entries=_editable_list_entries(contacts, image_urls=pictures),
+            reorderable=True,
         ),
     }
     return {

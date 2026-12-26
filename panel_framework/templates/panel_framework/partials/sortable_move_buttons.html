@@ -1,0 +1,16 @@
+{% comment %}
+The up and down buttons of an item the panelSortable component moves. Context:
+label, the item's name as a screen reader says it, and is_first and is_last,
+which turn off the button with nowhere to go. x-cloak keeps them hidden without
+JavaScript, where they could do nothing.
+{% endcomment %}
+{% if is_first %}
+    <c-panel-button-table-cell aria_label="Move {{ label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" disabled="disabled" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-5" /></span></c-panel-button-table-cell>
+{% else %}
+    <c-panel-button-table-cell aria_label="Move {{ label }} up" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="up" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_asc" class="size-5" /></span></c-panel-button-table-cell>
+{% endif %}
+{% if is_last %}
+    <c-panel-button-table-cell aria_label="Move {{ label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" disabled="disabled" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-5" /></span></c-panel-button-table-cell>
+{% else %}
+    <c-panel-button-table-cell aria_label="Move {{ label }} down" class="min-w-11 justify-center in-data-sortable-disabled:cursor-progress in-data-sortable-disabled:opacity-50" data-direction="down" x-cloak="true" x-on:click="step"><span aria-hidden="true" class="inline-flex"><c-panel-icon name="sort_desc" class="size-5" /></span></c-panel-button-table-cell>
+{% endif %}

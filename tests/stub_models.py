@@ -116,6 +116,7 @@ class StubEntry(models.Model):
     parent = models.ForeignKey(StubModel, on_delete=models.CASCADE)
     title = models.CharField(max_length=120)
     detail = models.CharField(max_length=120, blank=True)
+    position = models.PositiveIntegerField(default=0)
 
     class Meta:
         app_label = "panel_framework"

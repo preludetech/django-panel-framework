@@ -3117,6 +3117,87 @@ def test_a_denied_edit_answers_403(mock_site_context: Site, method: str) -> None
     assert entry.title == "Alpha"
 
 
+def _post_entry_move(
+    parent: StubModel, entry: StubEntry, anchor: StubEntry
+) -> HttpResponse:
+    return fetch(
+        f"stubs/{parent.pk}/__tabs/entries_reorder/__actions/reorder_entry",
+        method="post",
+        data={"entry": str(entry.pk), "anchor": str(anchor.pk), "position": "before"},
+        htmx=True,
+    )
+
+
+@pytest.mark.django_db
+def test_a_move_is_saved_and_fires_entry_changed_leaving_the_dialog(
+    mock_site_context: Site,
+) -> None:
+    parent = make_stub()
+    first = make_stub_entry(parent, "Alpha", position=0)
+    second = make_stub_entry(parent, "Beta", position=1)
+
+    response = _post_entry_move(parent, second, first)
+
+    second.refresh_from_db()
+    assert second.position == 0
+    assert response.status_code == 204
+    assert response["HX-Trigger"] == build_hx_trigger(
+        {"entryChanged": [str(second.pk)]}, close_modal=False
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("theirs", ["entry", "anchor"])
+def test_a_move_naming_another_parents_entry_is_a_404(
+    mock_site_context: Site, theirs: str
+) -> None:
+    parent = make_stub()
+    other = make_stub_entry(make_stub(), "Theirs", position=5)
+    entries = {
+        "entry": make_stub_entry(parent, "Alpha"),
+        "anchor": make_stub_entry(parent, "Beta"),
+        theirs: other,
+    }
+
+    response = _post_entry_move(parent, entries["entry"], entries["anchor"])
+
+    other.refresh_from_db()
+    assert response.status_code == 404
+    assert other.position == 5
+
+
+@pytest.mark.django_db
+def test_a_denied_move_answers_403_and_asks_to_change_the_parent(
+    mock_site_context: Site,
+) -> None:
+    parent = make_stub()
+    first = make_stub_entry(parent, "Alpha", position=0)
+    second = make_stub_entry(parent, "Beta", position=1)
+    RecordingCapabilityConfig.reset(answer=False)
+
+    response = _post_entry_move(parent, second, first)
+
+    second.refresh_from_db()
+    assert response.status_code == 403
+    assert second.position == 1
+    assert ("panel_framework.change_stubentry", parent) in (
+        RecordingCapabilityConfig.asked
+    )
+
+
+@pytest.mark.django_db
+def test_a_move_the_host_refuses_answers_422(mock_site_context: Site) -> None:
+    parent = make_stub()
+    first = make_stub_entry(parent, "Alpha", position=0)
+    second = make_stub_entry(parent, "Beta", "fixed", position=1)
+
+    response = _post_entry_move(parent, second, first)
+
+    second.refresh_from_db()
+    assert response.status_code == 422
+    assert second.position == 1
+
+
 @pytest.mark.django_db
 def test_a_form_action_with_a_row_param_renders_the_row_as_a_hidden_input(
     mock_site_context: Site,

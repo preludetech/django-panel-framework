@@ -136,6 +136,13 @@ which returns an `EditableListSummary(title, detail, body, image_url)`.
 kept. `image_url` is a small picture before the title; when any entry has one, the others draw a
 placeholder. All three are optional.
 
+`reorder_action_class` lets people put the entries in order. It names a subclass of
+`panel_framework.actions.EditableListReorderAction` that implements
+`perform(ctx, row, anchor, position)`, and `get_entries()` returns the entries in the stored order.
+The action finds both entries in `get_entries()`, narrowed to the parent, and asks the `change`
+capability of the parent. Whoever may run it moves entries by a drag handle or by up and down
+buttons. The "list" layout only: with `layout = "table"` the panel raises `ImproperlyConfigured`.
+
 ### Polling a panel
 
 `Panel.poll_seconds` (default `None`) polls the panel's region every that many seconds while the
@@ -664,7 +671,7 @@ is loaded and drawn at once.
 - Where `is_row_reorderable` is false for some rows, refuse their moves in `perform` too. It only
   withholds the handle, not a hand-built POST.
 
-`panel_framework/CUSTOMISING.md` ("Overriding a reorderable table") lists the hooks a template
+`panel_framework/CUSTOMISING.md` ("Overriding a reorderable table or list") lists the hooks a template
 override keeps.
 
 ### Entry streams

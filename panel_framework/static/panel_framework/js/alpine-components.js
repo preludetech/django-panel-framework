@@ -115,13 +115,12 @@ function requestErrorText(holder) {
     return holder.querySelector("[data-request-error-text]");
 }
 
-// Says that a table's move was not saved, in the holder of the region now on
-// the page. Focus stays where it is; the message is scrolled to, as the list
+// Says that a move was not saved, in the holder of the region now on the page. Focus stays where it is; the message is scrolled to, as the list
 // below it can be longer than the window.
 function showReorderError(regionId) {
     const holder = document
         .getElementById(regionId)
-        ?.querySelector(":scope > [data-request-error]");
+        ?.querySelector("[data-request-error]");
     if (!holder) return;
     requestErrorText(holder).textContent = holder.dataset.requestErrorMessage;
     holder.hidden = false;
@@ -2511,10 +2510,14 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    // Saves the moves panelSortable reports inside a table region, by posting
-    // each to data-reorder-url. The region is the request's source and target:
-    // with bulk actions the table sits in a form, whose fields htmx would add
-    // to a POST from inside it. The action's events refresh the region, which
+    // Saves the moves panelSortable reports inside a region, a table's
+    // [data-table-region] or another list's [data-reorder-region], by posting
+    // each to data-reorder-url. The region is the request's target. Its source
+    // is the component's own element, or the region inside a <form>, whose
+    // fields htmx would add to a POST from inside it: a table with bulk
+    // actions sits in one. A panel's section is a region that refreshes itself
+    // with hx-sync="this:replace", so a request with the section as source
+    // would be aborted by a refresh and never lift the lock. The action's events refresh the region, which
     // also lifts the lock that holds off a second move meanwhile; a refresh that
     // ends without replacing the region has its lock lifted here. A move that
     // is not saved goes back, the region is fetched again from
@@ -2522,6 +2525,7 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("tableReorder", () => ({
         _root: null,
         _reorderRegion: null,
+        _requestSource: null,
         _reorderHandlers: [],
         // Puts back the item of the move being saved.
         _reorderRevert: null,
@@ -2531,7 +2535,12 @@ document.addEventListener("alpine:init", () => {
         _reorderRowId: null,
         init() {
             this._root = this.$el;
-            this._reorderRegion = this.$el.closest("[data-table-region]");
+            this._reorderRegion = this.$el.closest(
+                "[data-reorder-region], [data-table-region]",
+            );
+            this._requestSource = this._root.closest("form")
+                ? this._reorderRegion
+                : this._root;
             const on = (target, type, handler) =>
                 trackListener(this._reorderHandlers, target, type, handler);
             on(this._root, "sortableMove", (event) => this.saveMove(event.detail));
@@ -2575,18 +2584,18 @@ document.addEventListener("alpine:init", () => {
         },
         isMove(event) {
             const config = event.detail.requestConfig;
-            return config?.elt === this._reorderRegion && config.verb === "post";
+            return config?.elt === this._requestSource && config.verb === "post";
         },
         saveMove({ key, anchor, position, revert }) {
             this._reorderRowId = key;
             const { reorderUrl, reorderRowParam, reorderAnchorParam } = this._root.dataset;
-            const holder = this._reorderRegion.querySelector(":scope > [data-request-error]");
+            const holder = this._reorderRegion.querySelector("[data-request-error]");
             if (holder) holder.hidden = true;
             this._reorderRevert = revert;
             this._reorderSaved = false;
             this.setSaving(true);
             htmx.ajax("POST", reorderUrl, {
-                source: this._reorderRegion,
+                source: this._requestSource,
                 target: this._reorderRegion,
                 swap: "none",
                 values: { [reorderRowParam]: key, [reorderAnchorParam]: anchor, position },

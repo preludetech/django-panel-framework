@@ -1,5 +1,7 @@
 {% extends "panel_framework/panels/panel.html" %}
 
+{% block panel_attrs %}{% if reorder %}data-reorder-region{% endif %}{% endblock panel_attrs %}
+
 {% block panel_body %}
     {% if entries and layout == "table" %}
         <div class="panel-data-table">
@@ -24,14 +26,32 @@
             <div class="px-4 py-3 sm:px-6">{% include "panel_framework/partials/entry_count.html" %}</div>
         </div>
     {% elif entries %}
+        {% if reorder %}
+            {% comment %}The message is scrolled to, which must stop short of a fixed header.{% endcomment %}
+            <div class="[&>[data-panel-callout-form]]:mb-3 [&>[data-panel-callout-form]]:scroll-mt-[var(--sidebar-top,0px)]">{% include "panel_framework/partials/reorder_messages.html" %}</div>
+            {% if reorder.url %}<div x-data="tableReorder" data-reorder-url="{{ reorder.url }}" data-reorder-row-param="{{ reorder.row_param }}" data-reorder-anchor-param="{{ reorder.anchor_param }}" data-reorder-refresh-url="{{ base_url }}">{% endif %}
+            <div class="relative" x-data="panelSortable" data-item-selector="[data-sortable-item]" data-handle-selector="[data-sortable-handle]" data-key-attribute="data-sortable-item">{% include "panel_framework/partials/sortable_host.html" %}
+        {% endif %}
         <c-panel-list>
             {% for entry in entries %}
-                <c-panel-list-row title="{{ entry.title }}" detail="{{ entry.detail }}" body="{{ entry.body }}" data-editable-list-entry data-entry-pk="{{ entry.pk }}" data-entry-title="{{ entry.title }}">
-                    {% if show_pictures %}<c-slot name="leading">{% include "panel_framework/partials/tile_picture.html" with image_url=entry.image_url size_class="size-10 shrink-0" only %}</c-slot>{% endif %}
+                <c-panel-list-row title="{{ entry.title }}" detail="{{ entry.detail }}" body="{{ entry.body }}" sortable_key="{% if reorder %}{{ entry.pk }}{% endif %}" sortable_label="{{ entry.accessible_name }}" data-editable-list-entry data-entry-pk="{{ entry.pk }}" data-entry-title="{{ entry.title }}">
+                    {% if reorder or show_pictures %}<c-slot name="leading">
+                        {% if reorder %}
+                            {% include "panel_framework/partials/sortable_handle.html" with label=entry.accessible_name size_class="size-11" %}
+                            <c-data-table-actions layout="stack" class="max-md:[&_.panel-btn]:min-h-11">
+                                {% include "panel_framework/partials/sortable_move_buttons.html" with label=entry.accessible_name is_first=forloop.first is_last=forloop.last %}
+                            </c-data-table-actions>
+                        {% endif %}
+                        {% if show_pictures %}{% include "panel_framework/partials/tile_picture.html" with image_url=entry.image_url size_class="size-10 shrink-0" only %}{% endif %}
+                    </c-slot>{% endif %}
                     <c-slot name="footer">{% include "panel_framework/partials/editable_list_entry_footer.html" %}</c-slot>
                 </c-panel-list-row>
             {% endfor %}
         </c-panel-list>
+        {% if reorder %}
+            </div>
+            {% if reorder.url %}</div>{% endif %}
+        {% endif %}
     {% else %}
         <c-panel-empty-state message="{{ empty_message }}" />
     {% endif %}

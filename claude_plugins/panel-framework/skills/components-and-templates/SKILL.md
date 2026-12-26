@@ -341,11 +341,13 @@ mounts each:
   second or add a drag library. It saves nothing: a drop that moves an item dispatches a bubbling
   `sortableMove` event, and whoever listens saves the move and calls `event.detail.revert()` if the
   save fails. The comment above it has the `data-*` attributes and the event's detail. Mounted by
-  `cotton/data-table.html`.
-- `tableReorder`: the table's listener for `sortableMove`. It posts the move to the table's
-  `ReorderRowAction` and handles that request's failures itself. Mounted by
-  `cotton/data-table.html`; `panel_framework/CUSTOMISING.md`, "Overriding a reorderable table",
-  has the hooks an override keeps.
+  `cotton/data-table.html` and `panel_framework/panels/_editable_list_base.html`.
+- `tableReorder`: the listener for `sortableMove` in a table or an editable list. It posts the move
+  to the `ReorderRowAction` and handles that request's failures itself. It works in any
+  `[data-table-region]` or `[data-reorder-region]` element that holds a `[data-request-error]` and
+  carries an id. Mounted by `cotton/data-table.html` and
+  `panel_framework/panels/_editable_list_base.html`; `panel_framework/CUSTOMISING.md`,
+  "Overriding a reorderable table or list", has the hooks an override keeps.
 
 A new component is registered in one of those two files, and a template that names an
 unregistered `x-data` stays inert.

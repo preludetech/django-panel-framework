@@ -53,6 +53,7 @@ __all__ = [
     "EditableListAddAction",
     "EditableListEditAction",
     "EditableListRemoveAction",
+    "EditableListReorderAction",
     "FormPanelAction",
     "HelpAction",
     "ModalPanelAction",
@@ -1604,6 +1605,13 @@ class EditableListEditAction(_EditableListEntryAction, FormPanelAction):
         setattr(model_form.instance, self.panel.parent_field, ctx.instance)
         entry = model_form.save()
         return changed_response(self.get_success_events(entry))
+
+
+class EditableListReorderAction(_EditableListEntryAction, ReorderRowAction):
+    """Moves one entry of an editable list before or after another."""
+
+    action_name = "reorder_entry"
+    capability_verb = "change"
 
 
 class EditableListRemoveAction(_EditableListEntryAction, ConfirmAction):

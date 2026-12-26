@@ -1,0 +1,6 @@
+{% comment %}
+What a reorderable list holds above its items: where a move that was not saved
+is reported, and the keyboard help each drag handle names. Context: region_id.
+{% endcomment %}
+{% include "panel_framework/partials/request_error.html" with message="The new order was not saved. Try again." %}
+<span id="{{ region_id }}-reorder-help" class="sr-only">Press Space to pick up, the arrow keys to move, Space to drop and Escape to cancel.</span>
