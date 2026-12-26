@@ -197,8 +197,9 @@ On a table row and in a page or panel header, an action says where it shows:
   actions cell keeps to two as well. `DataTable.row_actions` is in
   `panel-framework:tables-and-filters`, and the More menu in `panel-framework:defining-a-panel`.
 - A header holds at most one `primary` action, and a panel at most one `primary` button outside a
-  dialog. The framework draws what is declared and does not enforce this. `variant` defaults to `secondary`; `CreateInstanceAction` and `EditableListAddAction` default to
-  `primary`, so a second create action in one header sets `variant = "secondary"`.
+  dialog. The framework draws what is declared and does not enforce this. `variant` defaults to
+  `secondary`; `CreateInstanceAction` and `EditableListAddAction` default to `primary`, so a second
+  create action in one header sets `variant = "secondary"`.
 - `destructive = True` marks an action that removes, disconnects or revokes something. On a row or
   in a header it is in the menu, even alone and whatever `show` says: last, in error text. In a
   panel footer it stays a button. It is declared, never read from `variant` or `confirm_variant`.
