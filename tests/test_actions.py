@@ -407,6 +407,25 @@ def test_current_page_within_falls_back_to_the_root(current: str) -> None:
     assert current_page_within(request, "/cohorts/1") == "/cohorts/1"
 
 
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [
+        (
+            "http://testserver/cohorts/1/courses?page=2&q=a%20b",
+            "/cohorts/1/courses?page=2&q=a%20b",
+        ),
+        ("//public.example/cohorts/1/courses?page=2", "/cohorts/1/courses?page=2"),
+        ("http://testserver/cohorts/1/courses", "/cohorts/1/courses"),
+        # A query belongs to its own page, so it never follows the fallback.
+        ("http://testserver/other?page=2", "/cohorts/1"),
+    ],
+)
+def test_current_page_within_can_keep_the_query(current: str, expected: str) -> None:
+    request = RequestFactory().post("/x", HTTP_HX_CURRENT_URL=current)
+
+    assert current_page_within(request, "/cohorts/1", keep_query=True) == expected
+
+
 def test_changed_response_closes_the_modal_and_fires_the_events() -> None:
     response = changed_response({"thingChanged": ["1", "2"]})
 

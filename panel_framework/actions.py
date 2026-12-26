@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Literal, Protocol, cast
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from django import forms
 from django.contrib import messages
@@ -114,20 +114,27 @@ def navigation_response(path: str) -> HttpResponse:
     return response
 
 
-def current_page_within(request: HttpRequest, root: str) -> str:
+def current_page_within(
+    request: HttpRequest, root: str, *, keep_query: bool = False
+) -> str:
     """The path of the page the request was made from, when it lies
     under `root`; otherwise `root`. A browser with JavaScript off sends no
     header, so the page is the request's `next`. The header is
     client-supplied, so only its path is used and only within the page the
     action belongs to. Its host is not checked: a proxy that rewrites Host
     would fail that check for every request, and the path alone names nothing
-    off-site."""
-    if "HX-Current-URL" not in request.headers:
-        return urlsplit(validated_return_url(request, root)).path
-    path = urlsplit(request.headers["HX-Current-URL"]).path
-    if path == root or path.startswith(root.rstrip("/") + "/"):
-        return path
-    return root
+    off-site.
+
+    `keep_query` adds the page's query, so its tables keep their page, sort
+    and filters. Leave it off when the action removes what the query names."""
+    current = request.headers.get("HX-Current-URL")
+    parts = urlsplit(
+        validated_return_url(request, root) if current is None else current
+    )
+    path = parts.path
+    if not (path == root or path.startswith(root.rstrip("/") + "/")):
+        return root
+    return urlunsplit(("", "", path, parts.query if keep_query else "", ""))
 
 
 def changed_response(

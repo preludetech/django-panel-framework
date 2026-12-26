@@ -448,6 +448,14 @@ def test_the_current_page_within_a_root_reads_a_valid_next_without_a_header() ->
     assert current_page_within(request, PAGE_URL) == PAGE_URL + "/7"
 
 
+def test_the_current_page_within_a_root_can_keep_the_query_of_next() -> None:
+    request = RequestFactory().post("/", {"next": PAGE_URL + "/7?x=1"})
+
+    page = current_page_within(request, PAGE_URL, keep_query=True)
+
+    assert page == PAGE_URL + "/7?x=1"
+
+
 def test_the_current_page_within_a_root_ignores_an_off_root_next() -> None:
     request = RequestFactory().post("/", {"next": "/elsewhere/7"})
 

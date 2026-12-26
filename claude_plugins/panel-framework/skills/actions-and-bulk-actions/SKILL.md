@@ -300,6 +300,11 @@ rule that no two buttons in a row share a bare verb.
   URL; a response that shows a dialog again (a 422 re-render, a refusal, "add another") answers
   the page with the dialog open over it, at the response's status. A trigger's `next` is read
   through `validated_return_url`, never trusted.
+- An action whose change shows outside its panel (a status in the page header) re-renders the page
+  the person is on: `success_response` returns
+  `navigation_response(current_page_within(ctx.request, <record URL>, keep_query=True))`.
+  `keep_query=True` keeps each table's page, sort and filters. Without it only the path is kept,
+  which suits an action that removes what the query names.
 - A `refresh_on_change` field gets a `<noscript>` submit named `panel_framework.actions.REFRESH_SUBMIT_NAME`;
   `FormPanelAction.handle_submit` and `ReasonMixin.handle_submit`
   answer a POST carrying it with the dialog re-rendered, bound, no errors, status 200. A form that
