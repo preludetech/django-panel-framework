@@ -14,6 +14,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.safestring import SafeString
 
+from panel_framework.action_placement import render_trigger
 from panel_framework.actions import PanelAction
 from panel_framework.callouts import callout_tone as _callout_tone
 from panel_framework.context import PanelContext
@@ -202,7 +203,7 @@ def render_action(
     if variant:
         context["variant"] = variant
     context["trigger_id"] = trigger_id
-    return render_to_string(action.trigger_template_name, context, request=ctx.request)
+    return render_trigger(action, ctx, context)
 
 
 @register.filter

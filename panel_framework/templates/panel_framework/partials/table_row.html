@@ -63,7 +63,8 @@ context and row (the row dict); forloop numbers a row detail's id.
 
         </td>
         {% endif %}
-    {% endfor %}
+    {% endfor %}{% if has_row_actions %}
+    <td data-row-actions>{{ row.actions_html }}</td>{% endif %}
     {% endif %}
 </tr>
 {% if row.has_row_detail %}

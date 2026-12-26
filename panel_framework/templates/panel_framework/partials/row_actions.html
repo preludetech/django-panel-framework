@@ -1,0 +1,20 @@
+{% comment %}
+One row's buttons, then its menu when it has an item. A posting button carries
+the request attributes of a posting menu item, so a refusal shows in the modal.
+{% endcomment %}
+<c-data-table-actions>
+    {% for button in buttons %}
+        {% if button.opens_dialog %}
+            <c-panel-button-table-cell url="{{ button.action_url }}" label="{{ button.label }}" aria_label="{{ button.aria_label }}" />
+        {% else %}
+            <c-panel-button-table-cell aria_label="{{ button.aria_label }}"
+                                       hx-post="{{ button.action_url }}"
+                                       hx-target="#app-modal-body"
+                                       hx-swap="innerHTML"
+                                       hx-disabled-elt="this">{{ button.label }}</c-panel-button-table-cell>
+        {% endif %}
+    {% endfor %}
+    {% if menu_items or destructive_items %}
+        <c-panel-action-menu menu_key="{{ menu_key }}" aria_label="{{ menu_label }}" trigger_variant="ghost" :items="menu_items" :destructive_items="destructive_items" />
+    {% endif %}
+</c-data-table-actions>

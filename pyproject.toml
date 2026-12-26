@@ -52,7 +52,7 @@ order = [
     ],
     ["config", "context", "forms", "scoping", "templatetags.return_url_tags"],
     ["actions", "context_processors", "shell_notices", "sites", "tables"],
-    ["models", "testing"],
+    ["action_placement", "models", "testing"],
     ["bulk_action_base", "run_records"],
     "bulk_runs",
     ["housekeeping", "tasks"],

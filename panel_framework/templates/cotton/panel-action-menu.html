@@ -1,0 +1,16 @@
+<c-vars menu_key="" aria_label="" trigger_variant="" items="" destructive_items="" trigger="" />
+
+{% comment %}
+The menu of a row's or a header's actions. `items` and `destructive_items` are
+drawn menu items; the destructive ones come last, below a divider when there is
+something above it. `menu_key` names the menu, so a script can find it again
+after a refresh. The `trigger` slot replaces the default "more" icon.
+{% endcomment %}
+<span class="contents" data-action-menu="{{ menu_key }}">
+    <c-panel-dropdown-menu aria_label="{{ aria_label }}" trigger_variant="{{ trigger_variant }}" trigger_size="small" panel_class="fixed w-56">
+        <c-slot name="trigger">{{ trigger }}</c-slot>
+        {% for item in items %}{{ item }}{% endfor %}
+        {% if items and destructive_items %}<c-panel-dropdown-menu-separator />{% endif %}
+        {% for item in destructive_items %}{{ item }}{% endfor %}
+    </c-panel-dropdown-menu>
+</span>

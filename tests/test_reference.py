@@ -17,13 +17,14 @@ import lxml.html
 import pytest
 
 from django.contrib.auth import get_user_model
-from django.contrib.sites.models import Site
+from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from panel_framework.actions import CHOOSE_AGAIN_MESSAGE
 from panel_framework.reference import example_context
+from panel_framework.sites import resolve_site
 from tests.helpers import make_staff_user
 
 pytestmark = pytest.mark.django_db
@@ -64,27 +65,28 @@ COMPONENT_NAMES = [
     "editable-list",
     "editor-layout",
     "data-table",
+    "data-table-row-actions",
     "entry-stream",
 ]
 
 
-def _render_examples() -> str:
+def _render_examples(request: HttpRequest | None = None) -> str:
     return render_to_string(
         "panel_framework/reference/_examples.html",
-        example_context(RequestFactory().get("/test-panel/components/")),
+        example_context(request or RequestFactory().get("/test-panel/components/")),
     )
 
 
 def test_examples_partial_renders_with_no_queries(
-    django_assert_num_queries, mock_site_context: Site
+    django_assert_num_queries, mock_site_context: object
 ) -> None:
-    # A rendered trigger runs the project's context processors, and the test
-    # project's one looks the site up. Every page pays that whatever it shows,
-    # so it is done before the count.
-    Site.objects.get_current(RequestFactory().get("/"))
+    request = RequestFactory().get("/test-panel/components/")
+    # The host's context processor looks the site up once per request. That is
+    # the host's query, not one of the page's.
+    resolve_site(request)
 
     with django_assert_num_queries(0):
-        _render_examples()
+        _render_examples(request)
 
 
 class _SidePanelDialogs(HTMLParser):

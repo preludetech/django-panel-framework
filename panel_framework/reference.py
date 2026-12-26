@@ -26,10 +26,13 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.safestring import SafeString
 
+from panel_framework.action_placement import render_row_actions
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
     FormPanelAction,
+    ModalPanelAction,
     PanelAction,
+    PostOnClickAction,
     ReorderRowAction,
     count_phrase,
     field_error_count,
@@ -356,6 +359,46 @@ class ReorderExampleTable(_ExampleTable):
     reorder_action = "reorder_example"
 
 
+class _ExampleRowAction(PanelAction):
+    """A row action of the example table, with nowhere to open or post."""
+
+    row_param = "item"
+
+    def get_row_action_url(self, ctx: PanelContext, row: object) -> str:
+        return "#"
+
+
+class _ExampleEditAction(_ExampleRowAction, ModalPanelAction):
+    label = "Edit"
+    action_name = "edit_example"
+
+
+class _ExampleDuplicateAction(_ExampleRowAction, PostOnClickAction):
+    label = "Duplicate"
+    action_name = "duplicate_example"
+
+
+class _ExampleArchiveAction(_ExampleRowAction, PostOnClickAction):
+    label = "Archive"
+    action_name = "archive_example"
+    show = "menu"
+
+
+class _ExampleDeleteAction(_ExampleRowAction, ModalPanelAction):
+    label = "Delete"
+    action_name = "delete_example"
+    destructive = True
+
+
+class RowActionsExampleTable(_ExampleTable):
+    row_actions = (
+        "edit_example",
+        "duplicate_example",
+        "archive_example",
+        "delete_example",
+    )
+
+
 class CompactExampleTable(_ExampleTable):
     compact = True
 
@@ -391,10 +434,12 @@ def _render_table(
     key: str,
     region_id: str,
     reorder_action: ReorderRowAction | None = None,
+    row_actions: Sequence[PanelAction] = (),
 ) -> SafeString:
     """The table's region as a host gets it: the framework's own context and
     template, over `rows`. A `reorder_action` draws the handles and arrows of
-    a reorderable table with nowhere to post, so no move is saved."""
+    a reorderable table with nowhere to post, so no move is saved. `row_actions`
+    are the actions the table's `row_actions` names, in that order."""
     query = table.parse_query(request, key)
     context = table.get_context(
         request,
@@ -424,9 +469,20 @@ def _render_table(
             reorder_action,
             "",
         )
+    if row_actions:
+        ctx = _reference_context(request)
+        for row in cast(list[dict[str, object]], context["rows"]):
+            row["actions_html"] = render_row_actions(
+                ctx,
+                row_actions,
+                row["object"],
+                str(row["label"]),
+                f"{region_id}:{row['row_key']}",
+            )
     return render_to_string(
         "panel_framework/panels/data_table_region.html",
         {**context, "request": request},
+        request=request,
     )
 
 
@@ -533,7 +589,7 @@ class _ReferenceConfig(SectionConfigBase):
     """The section the example action's context names; the page is no section."""
 
 
-def _after_fields_context(request: HttpRequest) -> PanelContext:
+def _reference_context(request: HttpRequest) -> PanelContext:
     return PanelContext(
         request=request,
         instance=None,
@@ -579,7 +635,7 @@ def _render_after_fields_dialog(request: HttpRequest) -> SafeString:
     drawn by the action itself and live: changing Topic asks this page for the
     region again."""
     action = _AfterFieldsExampleAction()
-    ctx = _after_fields_context(request)
+    ctx = _reference_context(request)
     return render_to_string(
         action.get_fragment_template_name(),
         {**action.get_context_data(ctx), "csrf_token": get_token(request)},
@@ -760,6 +816,19 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             "data-table-reorder-region",
             _ExampleReorderAction(),
         ),
+        "row_actions": _render_table(
+            request,
+            RowActionsExampleTable,
+            EXAMPLE_ITEMS,
+            "rowactions",
+            "data-table-row-actions-region",
+            row_actions=(
+                _ExampleEditAction(),
+                _ExampleDuplicateAction(),
+                _ExampleArchiveAction(),
+                _ExampleDeleteAction(),
+            ),
+        ),
         "compact": _render_table(
             request,
             CompactExampleTable,
@@ -842,7 +911,7 @@ def component_reference(
 ) -> HttpResponse:
     if _is_after_fields_request(request):
         action = _AfterFieldsExampleAction()
-        ctx = _after_fields_context(request)
+        ctx = _reference_context(request)
         if request.method == "POST":
             return action.handle_submit(ctx)
         return action.render_fragment(ctx)

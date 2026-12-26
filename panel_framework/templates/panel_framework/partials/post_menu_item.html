@@ -1,0 +1,12 @@
+{% comment %}
+A menu item that posts straight to the action, with no dialog of its own. The answer is either a
+message dialog, which lands in the shared modal like any other dialog's fragment, or a redirect.
+{% endcomment %}
+<c-panel-button dropdown="true"
+                type="button"
+                tone="{{ tone }}"
+                aria_label="{{ aria_label }}"
+                hx-post="{{ action_url }}"
+                hx-target="#app-modal-body"
+                hx-swap="innerHTML"
+                hx-disabled-elt="this">{{ label }}</c-panel-button>
