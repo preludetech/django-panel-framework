@@ -191,7 +191,7 @@ def test_the_empty_state_spans_the_selection_column_too(
 ) -> None:
     document = _render(_BulkDetailTablePanel)
 
-    columns = len(document.cssselect("thead th"))
+    columns = len(document.cssselect("thead tr > *"))
     (cell,) = document.cssselect("tbody td[colspan]")
     assert cell.get("colspan") == str(columns)
 
@@ -419,6 +419,15 @@ def test_a_table_without_bulk_actions_has_no_select_all_row(
     document = _render(StubDetailTablePanel)
 
     assert document.cssselect("[data-card-select-all]") == []
+
+
+def test_a_bulk_table_with_no_rows_offers_no_select_all(
+    mock_site_context: Site,
+) -> None:
+    document = _render(_bulk_panel([StubBulkAction()]))
+
+    assert document.cssselect("[data-card-select-all]") == []
+    assert document.cssselect("table [data-select-all]") == []
 
 
 def test_a_menu_of_destructive_actions_alone_has_no_rule(

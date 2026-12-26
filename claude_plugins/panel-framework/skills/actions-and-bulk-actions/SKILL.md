@@ -331,7 +331,8 @@ rule that no two buttons in a row share a bare verb.
   not and clears its errors, so the hook reads every typed value. The default `"dialog"` re-renders
   the whole dialog body. A field edited while that refresh was out keeps its new value when the
   answer lands, if the refreshed form still has it, and the focus and caret stay on the field the
-  user was in (`keepRefreshInput` in `alpine-components.js`). A host needs no code for this.
+  user was in (`keepRefreshInput` in `alpine-components.js`). Focus on a button stays on it, and goes
+  to the nearest control when the refreshed form has lost the one it was on. A host needs no code for this.
 - `get_refresh_fields(ctx, form) -> Mapping[str, RefreshScope]` (`RefreshScope` is in
   `panel_framework.actions`) chooses the refresh fields and each one's scope per request, from the
   form that request builds. Override it when a field exists on only some forms, or when one dialog

@@ -144,6 +144,7 @@ def test_bulk_picker_keeps_what_is_typed_through_its_refresh(
         assert StubExtendBulkAction.reasons == []
 
         _change_days_while_a_refresh_is_held(page, url)
+        _tab_out_of_the_fields_while_a_refresh_is_held(page, url)
 
     assert htmx_errors == []
 
@@ -212,4 +213,41 @@ def _change_days_while_a_refresh_is_held(page: Page, url: str) -> None:
     page.wait_for_load_state("networkidle")
     expect(dialog.get_by_role("heading", name="Extend by 1 days?")).to_be_visible()
     dialog.get_by_role("button", name="Cancel").click()
+    expect(dialog).to_be_hidden()
+
+
+def _tab_out_of_the_fields_while_a_refresh_is_held(page: Page, url: str) -> None:
+    """The dialog's buttons have no id or name of their own. Focus stays on the
+    one Tab reached, or goes to the nearest control the answer still has."""
+    dialog = _open_extend(page, url)
+    reason = dialog.get_by_label("Reason")
+    cancel = dialog.get_by_role("button", name="Cancel")
+    dialog.get_by_label("Days").fill("2")
+
+    held = HeldRoutes(page, ACTION_URL, fetch=True, only=_is_refresh)
+    reason.fill("Late")
+    reason.press("Tab")
+    expect(cancel).to_be_focused()
+    held.wait_for_count(1)
+    held.release_all_and_stop_holding()
+    expect(dialog.get_by_role("heading", name="Extend by 2 days?")).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    expect(cancel).to_be_focused()
+
+    held = HeldRoutes(page, ACTION_URL, fetch=True, only=_is_refresh)
+    dialog.get_by_label("Days").fill("1")
+    dialog.get_by_label("Days").press("Tab")
+    held.wait_for_count(1)
+    cancel.evaluate(
+        """cancel => {
+            const gone = document.createElement("button");
+            gone.textContent = "Not in the answer";
+            cancel.after(gone);
+            gone.focus();
+        }"""
+    )
+    held.release_all_and_stop_holding()
+    expect(dialog.get_by_role("heading", name="Extend by 1 days?")).to_be_visible()
+    expect(cancel).to_be_focused()
+    cancel.press("Enter")
     expect(dialog).to_be_hidden()

@@ -313,7 +313,7 @@ function keepRefreshInput(container, kept) {
     const focus = kept.focus;
     if (!focus) return null;
     // The new form may carry the field as a hidden input, which takes no
-    // focus: the field is gone, and the dialog places focus itself.
+    // focus: the field is gone, and the dialog focuses the nearest control.
     const controls = named(focus.name).filter((el) => el.type !== "hidden");
     const target =
         controls.find((el) => (el.type === "checkbox" || el.type === "radio") && el.value === focus.value) ||
@@ -798,6 +798,54 @@ function applyPickerEdits(form, edits) {
     });
 }
 
+// The shown controls in `root` by a key that still names each one after `root` is
+// rendered again: its id, else its name, else its label, since a dialog's own
+// buttons have neither id nor name. Repeats of a key are numbered. The buttons
+// in a <noscript> are elements too in a fragment htmx has parsed, never shown.
+function controlsByKey(root) {
+    const controls = new Map();
+    const repeats = new Map();
+    root.querySelectorAll(
+        "a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]",
+    ).forEach((el) => {
+        if (el.getClientRects().length === 0) return;
+        const isChoice = ["checkbox", "radio", "submit"].includes(el.type);
+        const own = el.name
+            ? [el.name, isChoice ? el.value : ""]
+            : [el.getAttribute("aria-label") || el.textContent.trim()];
+        const key = JSON.stringify(el.id ? [el.id] : [el.tagName, el.type || "", ...own]);
+        const count = repeats.get(key) || 0;
+        repeats.set(key, count + 1);
+        controls.set(`${count} ${key}`, el);
+    });
+    return controls;
+}
+
+// The keys of the controls in `root`, the focused one first and then the
+// nearest to it, for focusNearest once `root` is rendered again. Of two as
+// near, the one before comes first. Null when focus is not in `root`.
+function focusPlace(root) {
+    const controls = [...controlsByKey(root)];
+    const at = controls.findIndex(([, el]) => el === document.activeElement);
+    if (at === -1) return null;
+    return controls
+        .map(([key], index) => ({ key, distance: Math.abs(index - at) }))
+        .sort((a, b) => a.distance - b.distance)
+        .map(({ key }) => key);
+}
+
+// Focuses the first control of `place` that `root` still has and that can take
+// focus. Returns whether there was one.
+function focusNearest(root, place) {
+    const controls = controlsByKey(root);
+    return place.some((key) => {
+        const control = controls.get(key);
+        if (!control) return false;
+        control.focus();
+        return control === document.activeElement;
+    });
+}
+
 document.addEventListener("alpine:init", () => {
     // The one shared modal <dialog> (partials/modal_host.html) every panel
     // action's fragment loads into. It sits inside sidePanel's x-data scope
@@ -831,7 +879,16 @@ document.addEventListener("alpine:init", () => {
             const elt = event.detail.requestConfig?.elt;
             return elt instanceof HTMLFormElement && elt.hasAttribute("data-bulk-picker");
         },
+        // A request that only renders the dialog again for a changed field.
+        _isRefresh(event) {
+            return (
+                this._isPickerRefresh(event) ||
+                Boolean(event.detail.requestConfig?.elt?.matches?.("[data-refresh-field]"))
+            );
+        },
         _pickerEdits: null,
+        // Where focus is as a refresh is about to replace the body.
+        _focusPlace: null,
         // The bulk confirm under way, if any: a picker refresh that answers
         // while it is must not put a confirm back over the run.
         _confirmXhr: null,
@@ -890,6 +947,9 @@ document.addEventListener("alpine:init", () => {
             // replaces it, with the caret of the field they are in.
             trackListener(this._handlers, document, "htmx:beforeSwap", (event) => {
                 if (event.detail.target !== this._body) return;
+                this._focusPlace = this._isRefresh(event) ? focusPlace(this._body) : null;
+                // The page's focus keeper would put focus on the dialog's title.
+                if (this._focusPlace) event.detail.requestConfig.focusWasInTarget = false;
                 this._pickerEdits = null;
                 if (!this._isPickerRefresh(event)) return;
                 // Leaving a field for Cancel or Confirm fires one last refresh.
@@ -1164,8 +1224,10 @@ document.addEventListener("alpine:init", () => {
             }
             if (this._isPickerRefresh(event)) {
                 // A refresh only updates the preview, whatever its status: the
-                // fields keep what was typed since it left, and focus stays in
-                // the field the user is in, where htmx has put it back.
+                // fields keep what was typed since it left, and focus stays on
+                // the control the user is on. htmx has put it back only on one
+                // with an id.
+                if (!this._body.contains(document.activeElement)) this._restoreFocusPlace();
                 this._restorePickerEdits();
                 this._retireAutofocus();
                 return;
@@ -1188,14 +1250,19 @@ document.addEventListener("alpine:init", () => {
                 });
                 return;
             }
-            // A refresh leaves the focus on the field the user was in.
+            // A refresh leaves the focus on the control the user was on.
             if (keptFocus) {
                 keptFocus.focus();
-            } else {
+            } else if (!this._restoreFocusPlace()) {
                 const field = this._body.querySelector("[autofocus]");
                 if (field) field.focus();
             }
             this._retireAutofocus();
+        },
+        _restoreFocusPlace() {
+            const place = this._focusPlace;
+            this._focusPlace = null;
+            return place !== null && focusNearest(this._body, place);
         },
         // The dialog applies a fragment's initial focus itself, once, as it
         // lands. htmx would focus the fragment's [autofocus] element again

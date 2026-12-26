@@ -462,6 +462,31 @@ document.addEventListener("htmx:beforeSend", (event) => {
     if (navigation) startNavigation(navigation, event.detail);
 });
 
+// A link or button outside the shared dialog that asks for its content shows
+// the same pending state as a navigation, until the request ends. The dialog
+// opens with the answer, so until then nothing else says it is on its way.
+const dialogControls = new Set();
+
+function endDialogControl(control) {
+    if (dialogControls.delete(control)) clearPending(control);
+}
+
+document.addEventListener("htmx:beforeSend", (event) => {
+    const { target, requestConfig, xhr } = event.detail;
+    const trigger = requestConfig.triggeringEvent;
+    if (target.id !== "app-modal-body" || !trigger?.isTrusted) return;
+    const control = pendingControl(trigger);
+    if (!control || target.contains(control) || dialogControls.has(control)) return;
+    dialogControls.add(control);
+    markPending(control);
+    xhr.addEventListener("loadend", () => endDialogControl(control));
+});
+
+// Back would otherwise show the page with the spinner still turning.
+document.addEventListener("htmx:beforeHistorySave", () => {
+    dialogControls.forEach(endDialogControl);
+});
+
 // A navigation's own swap is left alone: handlers of its htmx:afterSettle still
 // compare detail.target with the source to place focus.
 document.addEventListener("htmx:afterSwap", (event) => {

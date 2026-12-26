@@ -9,6 +9,8 @@ The stub views have no authentication, so the flow needs no login.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, ViewportSize, expect
@@ -19,6 +21,7 @@ from django.urls import reverse
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
+    HeldRoutes,
     assert_no_horizontal_overflow,
     resize_viewport,
 )
@@ -60,6 +63,35 @@ def _open_and_close_help_by_keyboard(page: Page) -> None:
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
     expect(trigger).to_be_focused()
+
+
+def _check_a_slow_dialog_shows_it_is_coming(page: Page) -> None:
+    """The "?" and the create button each carry the pending state until their
+    dialog opens, or until the request for it fails."""
+    pending = page.locator("[data-navigation-pending]")
+    spinner = page.locator("[data-navigation-control-spinner]")
+    for trigger in (
+        page.locator("#title-action-help"),
+        page.get_by_role("link", name="Add item").first,
+    ):
+        held = HeldRoutes(page, "**/__actions/**")
+        trigger.click()
+        held.wait_for_count(1)
+        expect(trigger).to_have_attribute("data-navigation-pending", re.compile("."))
+        expect(spinner).to_have_count(1)
+        held.drop(0)
+        expect(pending).to_have_count(0)
+        expect(spinner).to_have_count(0)
+
+        trigger.click()
+        held.wait_for_count(2)
+        expect(trigger).to_have_attribute("data-navigation-pending", re.compile("."))
+        held.release_all_and_stop_holding()
+        expect(page.locator("#app-modal")).to_be_visible()
+        expect(pending).to_have_count(0)
+        expect(spinner).to_have_count(0)
+        page.keyboard.press("Escape")
+        expect(page.locator("#app-modal")).to_be_hidden()
 
 
 def _check_layout(page: Page) -> None:
@@ -125,6 +157,7 @@ def test_focus_survives_the_first_record(
     page.goto(list_url)
     _check_layout(page)
     _open_and_close_help_by_keyboard(page)
+    _check_a_slow_dialog_shows_it_is_coming(page)
     _sort_twice(page)
 
     modal = _open_from_empty_message(page)

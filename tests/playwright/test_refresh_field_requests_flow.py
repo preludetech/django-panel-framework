@@ -122,6 +122,16 @@ def test_a_dialog_refresh_loses_nothing_the_user_does_meanwhile(
     modal = _open_count_dialog(page, live_server, stub)
     _check_typing_during_a_refresh_survives_it(page, modal)
 
+    # Shift+Tab from the first field reaches Close, which has no id or name, so
+    # focus went back to the first field.
+    modal = _open_count_dialog(page, live_server, stub)
+    name = modal.get_by_label("Name")
+    name.fill("grace")
+    page.evaluate("window.oldName = document.getElementById('id_name')")
+    name.press("Shift+Tab")
+    page.wait_for_function("document.getElementById('id_name') !== window.oldName")
+    expect(modal.get_by_role("button", name="Close", exact=True)).to_be_focused()
+
     # Restoring focus after the refresh called setSelectionRange on the select,
     # which has none, so a TypeError escaped and the rest of the swap handling
     # did not run.

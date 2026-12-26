@@ -173,7 +173,8 @@ keeps.
 
 A link or form of yours with `hx-get` whose `hx-target` is a loading area (`#main-content`, or a
 tab, table or entry stream region) shows the framework's pending and loading states with no extra
-markup. Target the area itself, not an element inside it.
+markup. Target the area itself, not an element inside it. A link or button that opens the shared
+dialog (`hx-target="#app-modal-body"`) shows the same pending state until its request ends.
 
 Give a navigation link no `hx-indicator`, because those states already show the wait. Give it no
 `hx-sync` either, because the framework already drops repeat clicks and lets the last click win,

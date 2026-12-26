@@ -232,6 +232,7 @@ An entry stream has its own paging and boxes (see "Entry streams").
   body or table, `size="compact"` for a line inside a panel that holds other content. No template
   writes its own muted "No … yet" paragraph. The component owns its padding, and the row or card
   that holds it adds none.
+- A table with no rows draws no "Select all on this page", on cards or in its header row.
 - On cards, "Select all on this page" is the header of the card list. It sits above a full-width
   rule that separates it from the first card, as column headers sit above a table's rows.
 - A table that scrolls sideways in its own region pins its row-header column (`sticky left-0`)

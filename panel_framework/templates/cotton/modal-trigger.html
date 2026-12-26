@@ -7,7 +7,8 @@ link, so it opens without JavaScript: following it renders the page with the
 dialog open over it, and `next` carries the page the person came from so the
 dialog's Cancel and close lead back there. With htmx running, the same url is
 fetched into the modal instead, and nothing opens until the fragment arrives:
-the disabled link is the only loading state, and no URL is pushed. `aria_label`
+until then the link carries the pending spinner a navigation link does
+(`data-navigation-pending`), and no URL is pushed. `aria_label`
 names the trigger when the visible label alone does not identify it, such as a
 per-row Remove; it starts with the visible label so the name still matches what
 is on screen. `size` and `class` reach the button unchanged, so a trigger inside

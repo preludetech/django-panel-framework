@@ -80,7 +80,7 @@
     {% endcomment %}
     <div{% if cards_when_narrow %} class="@container"{% endif %}{% if has_child_rows and not row_detail_template_name %} x-data="childRows"{% if child_rows_collapsed %} data-child-rows-collapsed{% endif %}{% if child_rows_on_open %} data-child-rows-on-open data-children-url="{{ base_url }}?{{ query.key }}-children="{% endif %}{% endif %}{% if reorder.url %} x-data="tableReorder" data-reorder-url="{{ reorder.url }}" data-reorder-row-param="{{ reorder.row_param }}" data-reorder-anchor-param="{{ reorder.anchor_param }}" data-reorder-refresh-url="{{ base_url }}"{% endif %} data-table-layout>{% if child_rows_on_open %}
         {% include "panel_framework/partials/child_rows_status.html" %}{% endif %}
-    {% if bulk_actions %}
+    {% if bulk_actions and rows %}
         {% comment %}
         The header checkbox lives in the desktop <table>, which is hidden
         while the cards show, so cards need their own "select all" control.
@@ -119,7 +119,7 @@
                 <thead class="border-b border-border bg-transparent">
                     <tr>{% if reorder %}
                         <th scope="col" class="w-0 pr-0"><span class="sr-only">Reorder</span></th>{% endif %}
-                        {% if bulk_actions %}
+                        {% if bulk_actions and rows %}
                             <th scope="col">
                                 <input type="checkbox"
                                        aria-label="Select all on this page"
@@ -127,6 +127,9 @@
                                        x-on:change="toggleAll"
                        x-bind:disabled="running">
                             </th>
+                        {% elif bulk_actions %}
+                            {# Nothing to select, so the column has no header. #}
+                            <td></td>
                         {% endif %}
                         {% if row_detail_template_name %}<th scope="col" class="w-0 pr-0"><span class="sr-only">Details</span></th>{% endif %}
                         {% for header in header_columns %}

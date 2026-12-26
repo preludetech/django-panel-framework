@@ -582,7 +582,8 @@ For what each shows, see [Empty states](../docs/reference.md#empty-states),
 A link or form of yours with `hx-get`, whose `hx-target` is a loading area, shows the same pending
 and loading states as the framework's own, with no extra markup. The loading areas are
 `LOADING_AREAS` in `static/panel_framework/js/shell-components.js`. The target must be the area
-itself, not an element inside it.
+itself, not an element inside it. A link or button outside the shared dialog whose request targets
+`#app-modal-body` shows the same pending state until that request ends.
 
 Restyle the states through these attributes, with rules outside any `@layer` so that they beat the
 framework's in `css/panel_framework.css`:
