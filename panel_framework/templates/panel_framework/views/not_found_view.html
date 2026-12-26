@@ -1,0 +1,17 @@
+{% extends "panel_framework/views/_main_base.html" %}
+
+{% comment %}
+Back or Forward to a page that no longer exists: the page header and one card,
+inside the shell. The copy never says whether the page was removed or the
+access was, so it confirms nothing.
+{% endcomment %}
+
+{% block page_header %}
+    <c-panel-page-header title="Page not found" panel_toggle="true" />
+{% endblock page_header %}
+
+{% block main %}
+    <c-panel-card>
+        <c-panel-empty-state message="It may have been removed, or you may no longer have access to it." data-testid="page-not-found" />
+    </c-panel-card>
+{% endblock main %}

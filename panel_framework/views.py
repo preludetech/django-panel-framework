@@ -735,10 +735,7 @@ def _moved_response(
         )
 
     # htmx ignores HX-Redirect while restoring history, where it asks for a page.
-    if (
-        request.headers.get("HX-Request") == "true"
-        and request.headers.get("HX-History-Restore-Request") != "true"
-    ):
+    if request.headers.get("HX-Request") == "true" and not _is_history_restore(request):
         # A fragment of the old page has nowhere to go on the new one, so the
         # whole instance page loads.
         response = HttpResponse(status=204)
@@ -1693,13 +1690,17 @@ def _merge_current_url_state(
     request.META["QUERY_STRING"] = query_string
 
 
+def _is_history_restore(request: HttpRequest) -> bool:
+    """Whether htmx asks for a page again because the reader went Back or Forward."""
+    return request.headers.get("HX-History-Restore-Request") == "true"
+
+
 def _is_plain_request(request: HttpRequest) -> bool:
     """Whether the browser followed a link or posted a form for a whole page
     rather than asking htmx for a fragment. A history restore is htmx asking
     for a page, so it counts."""
     return request.method in ("GET", "POST") and (
-        request.headers.get("HX-Request") != "true"
-        or request.headers.get("HX-History-Restore-Request") == "true"
+        request.headers.get("HX-Request") != "true" or _is_history_restore(request)
     )
 
 
@@ -1888,7 +1889,7 @@ def _respond(
             return _children_response(request, table_panel)
 
     is_htmx = request.headers.get("HX-Request") == "true"
-    is_restore = request.headers.get("HX-History-Restore-Request") == "true"
+    is_restore = _is_history_restore(request)
     hx_target = request.headers.get("HX-Target", "")
 
     if not is_htmx or is_restore:
@@ -2467,10 +2468,17 @@ def _panel_view(
         except _InstanceMovedError as moved:
             return _vary_on_htmx(_moved_response(request, url_name, parts, moved.pk))
         except Http404:
-            # htmx drops a bare 404, so a fragment the page offered would
-            # silently do nothing once its object left the user's scope, or
-            # when it 404s while rendering or submitting.
-            if _is_htmx_fragment_request(request, parts):
+            if _is_history_restore(request):
+                # htmx swaps only a success into the page on Back and Forward.
+                # An error would leave the last page up at this address, so
+                # the shell says so with a 200.
+                resolved = None
+                main_template_name = "panel_framework/views/not_found_view.html"
+                heading = "Page not found"
+            elif _is_htmx_fragment_request(request, parts):
+                # htmx drops a bare 404, so a fragment the page offered would
+                # silently do nothing once its object left the user's scope, or
+                # when it 404s while rendering or submitting.
                 return _vary_on_htmx(
                     render(
                         request,
@@ -2478,7 +2486,8 @@ def _panel_view(
                         status=404,
                     )
                 )
-            raise
+            else:
+                raise
         if result is not None:
             if not isinstance(result, _BulkConfirmation):
                 if not _shows_over_page(request, result):
@@ -2515,7 +2524,7 @@ def _panel_view(
                     ),
                 }
                 page_status = result.status
-        else:
+        elif resolved is not None:
             main_template_name, main, heading = _main_for(request, resolved)
 
     breadcrumbs = build_breadcrumbs(

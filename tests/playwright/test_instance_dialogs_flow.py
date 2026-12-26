@@ -208,6 +208,34 @@ def _check_delete_dialog_removes_the_row(
     assert not StubModel.objects.filter(pk=stub.pk).exists()
 
 
+def _check_history_after_a_delete(page: Page, base: str, stub: StubModel) -> None:
+    """Back to the deleted record's address says it was not found and keeps the
+    navigation, and the entries on both sides of it still restore."""
+    not_found = page.get_by_test_id("page-not-found")
+    list_table = page.locator("#stubs-table")
+
+    page.go_back()
+    expect(page).to_have_url(f"{base}/{stub.pk}/__tabs/details")
+    expect(not_found).to_be_visible()
+    expect(list_table).to_have_count(0)
+    expect(page.locator("#sidebar-nav")).to_be_visible()
+
+    page.go_forward()
+    expect(page).to_have_url(base)
+    expect(list_table).to_be_visible()
+    expect(not_found).to_have_count(0)
+
+    page.go_back()
+    expect(not_found).to_be_visible()
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert_canvas_holds_only_boxes(page)
+    assert_no_horizontal_overflow(page)
+    page.locator("#main-content button[aria-label*='avigation']").click()
+    expect(page.locator("#sidebar-nav")).to_be_visible()
+    page.locator("#sidebar-nav a").first.click()
+    expect(not_found).to_have_count(0)
+
+
 def _check_retire_dialog_layout(
     page: Page, base: str, stub: StubModel, viewport: ViewportSize
 ) -> None:
@@ -459,7 +487,8 @@ def test_instance_dialogs_flow(
     title does not widen the page; at 1920x1080 and 375x812 that the Retire
     Item dialog has a full-width header and footer, scrolls only its body and
     spaces its content equally with a fade only when needed; and that deleting
-    removes the row and returns to the list.
+    removes the row and returns to the list, and that Back from there shows a
+    "not found" page with history and the navigation still working.
     """
     base = f"{live_server.url}{_BASE_PATH}"
     stub = make_stub(name="Original Name")
@@ -475,3 +504,4 @@ def test_instance_dialogs_flow(
     for viewport in _LAYOUT_VIEWPORTS:
         _check_retire_dialog_layout(page, base, layout_stub, viewport)
     _check_delete_dialog_removes_the_row(page, base, stub)
+    _check_history_after_a_delete(page, base, stub)
