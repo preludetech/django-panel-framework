@@ -389,6 +389,37 @@
         @apply max-md:px-2 max-md:py-1.5 max-md:text-sm
     }
 
+    /* Two actions beside Cancel take less padding, so that the three share one
+     * line of the dialog. */
+    [data-modal-footer]:has(.panel-btn ~ .panel-btn) .panel-btn {
+        @apply md:px-4
+    }
+
+    /* An action menu's panel with JavaScript off. It is out of the flow, so
+     * opening it moves nothing. Fixed and anchored to its trigger, it escapes a
+     * table's scroll box, follows the trigger as the page scrolls, keeps 8px
+     * from the window's edges and opens upwards when there is no room below. A
+     * browser without anchor positioning draws it right under the trigger. */
+    .action-menu-panel {
+        @apply absolute mt-2
+    }
+    @supports (anchor-scope: --action-menu) {
+        .action-menu {
+            anchor-scope: --action-menu;
+        }
+        .action-menu > summary {
+            anchor-name: --action-menu;
+        }
+        .action-menu-panel {
+            position: fixed;
+            position-anchor: --action-menu;
+            position-try-fallbacks: flip-block;
+            margin: 0;
+            top: calc(anchor(bottom) + 0.5rem);
+            left: clamp(0.5rem, calc(anchor(right) - 14rem), calc(100% - 14.5rem));
+        }
+    }
+
     /* Modal scrim: the ::backdrop pseudo of a native <dialog>, whose own box stays
      * bg-transparent. Carries only the scrim look; positioning / transitions stay
      * on each element. */

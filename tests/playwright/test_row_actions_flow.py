@@ -43,6 +43,43 @@ def _assert_hit_area(target: Locator, size: int) -> None:
     )
 
 
+def _assert_opening_moves_nothing(page: Page, summary: Locator) -> None:
+    """Opening the `<details>` menu of `summary` at each viewport leaves its
+    button where it was, level with the buttons beside it, and shows every item
+    on screen, not cut off."""
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        # Hovering scrolls the button into view and waits until it has settled.
+        summary.hover()
+        closed = summary.bounding_box()
+        summary.click()
+        assert summary.bounding_box() == closed, f"the button moved at {viewport}"
+        assert summary.evaluate(
+            """summary => {
+                const middle = (el) => {
+                    const box = el.getBoundingClientRect();
+                    return box.top + box.height / 2;
+                };
+                const buttons = summary.closest("[data-action-menu]").parentElement
+                    .querySelectorAll(":scope > a, :scope > button");
+                return buttons.length > 0 && [...buttons].every(
+                    (button) => Math.abs(middle(button) - middle(summary)) < 1.5,
+                );
+            }"""
+        ), f"the button is out of line with its neighbours at {viewport}"
+        items = summary.locator("xpath=..").get_by_role("menuitem")
+        for item in items.all():
+            assert item.evaluate(
+                """item => {
+                    const box = item.getBoundingClientRect();
+                    return [[box.left + 2, box.top + 2], [box.right - 2, box.bottom - 2]]
+                        .every(([x, y]) => item.contains(document.elementFromPoint(x, y)));
+                }"""
+            ), f"a menu item is cut off at {viewport}"
+        assert_no_horizontal_overflow(page)
+        summary.click()
+
+
 def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     live_server: pytest_django.live_server_helper.LiveServer,
     live_server_site: Site,
@@ -186,10 +223,12 @@ def test_a_row_menu_works_without_javascript(
         expect(rows.last).to_contain_text("Apple")
         expect(page).to_have_url(page_url)
 
-        summary.click()
-        for viewport in QA_VIEWPORTS:
-            page.set_viewport_size(viewport)
-            assert_no_horizontal_overflow(page)
+        _assert_opening_moves_nothing(
+            page,
+            page.locator('summary[aria-label="More actions for Apple"]').locator(
+                "visible=true"
+            ),
+        )
 
         apple = StubSortable.objects.get(name="Apple")
         header_url = (
@@ -197,10 +236,9 @@ def test_a_row_menu_works_without_javascript(
         )
         page.goto(header_url)
         header = page.locator("#instance-header")
-        header.locator('summary[aria-label="More actions"]').click()
-        for viewport in QA_VIEWPORTS:
-            page.set_viewport_size(viewport)
-            assert_no_horizontal_overflow(page)
+        more = header.locator('summary[aria-label="More actions"]')
+        _assert_opening_moves_nothing(page, more)
+        more.click()
         header.get_by_role("menuitem", name="Pin").click()
         expect(header).to_contain_text(", pinned")
         expect(page).to_have_url(header_url)

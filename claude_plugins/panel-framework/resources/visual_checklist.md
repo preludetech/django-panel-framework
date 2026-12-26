@@ -85,3 +85,7 @@ configuration decide.
   full navigation list drawn above it.
 - With JavaScript off at the phone viewport, a table's filter sheet is closed under the toolbar
   until Filter is pressed; the rows follow the toolbar directly.
+- A menu opens over the page, with JavaScript off too: its button stays where it was, in line with
+  the buttons beside it, and nothing around it moves.
+- A dialog's Cancel is at the bottom left, level with the primary button, at every viewport, even
+  where the other buttons wrap.
