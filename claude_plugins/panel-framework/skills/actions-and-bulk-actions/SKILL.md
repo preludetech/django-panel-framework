@@ -342,6 +342,10 @@ A form field that picks one row from a large queryset is `panel_framework.forms.
 search=callable)`; `search(queryset, term)` narrows the field's own queryset. On a `FormPanelAction`
 the text box asks the action's own URL with `<field>__search=<term>` and the action answers the
 options (`partials/search_choice_options.html`); a row-scoped action resolves its row first.
+`search_with=("<field>", ...)` sends those fields' current values with each search. The form that
+answers is then bound to the query and never validated: `__init__` reads `self["<field>"].value()`
+to narrow `field.search`, only for the fields named. A submit does not apply that narrowing, so
+validation checks a rule the pick must obey.
 Name the field in `refresh_on_change` to re-render the dialog when an option is picked. Typing clears
 the pick at once; the dialog re-renders when the text box is left with nothing picked again.
 `max_results` (20), `min_term_length` (2, counted after the term is stripped of surrounding spaces)

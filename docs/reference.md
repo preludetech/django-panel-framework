@@ -878,6 +878,14 @@ after that answers no options; `no_results_message` words the empty answer.
 On a `FormPanelAction` the text box asks the action's own URL for options with `<field>__search=<term>`.
 A GET without that parameter, or naming a field that is not a `SearchChoiceField`, renders the dialog.
 A row-scoped action resolves its row first, so a search for a missing or out-of-scope row is a 404.
+
+To narrow a search by other fields of the form, name them in `search_with=("<field>", ...)`: their
+current values travel with each search. The form that answers is then bound to the query and never
+validated, so its `__init__` reads `self["<field>"].value()` and narrows `field.search` with it. The
+query carries none of the other fields, so name every field that `__init__` reads for the search.
+Narrowing `search` does not narrow what a submit accepts: a rule the submitted pick must obey is also
+checked in validation.
+
 A `SearchChoiceField` can be named in `refresh_on_change`: picking an option fires `change` on the
 hidden input, which carries the refresh, and the text box keeps searching. The refresh leaves the
 typed term off its query. Typing clears the pick at once, and `change` fires when the user leaves the
