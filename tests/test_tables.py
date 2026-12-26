@@ -64,6 +64,7 @@ from tests.stub_panels import (
     StubSequenceRow,
     StubSequenceTablePanel,
     StubSortableDataTable,
+    StubTileDataTable,
 )
 from tests.view_helpers import bind_table_panel, call_view, fetch, make_request
 
@@ -2740,3 +2741,69 @@ def test_a_link_to_a_target_entry_widens_a_defaulted_filter() -> None:
     changes = query.target_changes("7", _DefaultedFilterTable.get_filters())
 
     assert changes["stub-kind"] == ["a", "b"]
+
+
+class _RowsFirstTileTable(StubTileDataTable):
+    layouts = ("table", "tiles")
+
+
+@pytest.mark.parametrize(
+    ("table", "asked", "layout"),
+    [
+        (StubTileDataTable, "table", "table"),
+        (StubTileDataTable, "tiles", ""),
+        (_RowsFirstTileTable, "tiles", "tiles"),
+        (StubTileDataTable, "grid", ""),
+        (StubDataTable, "tiles", ""),
+    ],
+    ids=["second", "first", "second-of-table-first", "unknown", "unlisted"],
+)
+def test_parse_query_keeps_only_a_listed_layout_past_the_first(
+    table: type[DataTable], asked: str, layout: str
+) -> None:
+    request = RequestFactory().get("/p", {"stub-layout": asked})
+
+    assert table.parse_query(request, "stub").layout == layout
+
+
+def test_the_links_and_forms_of_a_table_keep_its_layout(
+    mock_site_context: Site,
+) -> None:
+    """The switch changes the layout and nothing else; every other link and the
+    search form carry the layout along."""
+    stub = make_stub(name="row-0")
+    make_stub(name="row-1")
+    make_stub(name="row-2")
+    make_stub(name="row-3")
+    state = {
+        "tiles-q": "row",
+        "tiles-sort": "-name",
+        "tiles-page": "2",
+        "tiles-layout": "table",
+    }
+
+    html = fetch(
+        f"stubs/{stub.pk}/__tabs/tiles", data=state, htmx=True, hx_target="tiles-table"
+    ).content.decode()
+
+    document = lxml.html.fromstring(html)
+    switch = document.cssselect("[data-layout-switch]")[0]
+    tiles_link, table_link = switch.cssselect("a")
+    assert [link.get("aria-current") for link in (tiles_link, table_link)] == [
+        "false",
+        "true",
+    ]
+    assert QueryDict(tiles_link.get("href").split("?")[1]).dict() == {
+        "tiles-q": "row",
+        "tiles-sort": "-name",
+        "tiles-page": "2",
+    }
+    sort_links = document.cssselect("th a")
+    page_one_links = document.cssselect("a[href*='tiles-page=1']")
+    assert sort_links
+    assert page_one_links
+    assert all(
+        "tiles-layout=table" in link.get("href") for link in sort_links + page_one_links
+    )
+    (hidden,) = document.cssselect("#tiles-search input[name='tiles-layout']")
+    assert hidden.get("value") == "table"

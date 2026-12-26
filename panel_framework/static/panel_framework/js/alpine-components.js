@@ -4517,6 +4517,7 @@ document.addEventListener("instanceTitleChanged", (event) => {
 // A swap started from outside the region, such as a list refresh after a
 // create, removed nothing the reader was on, so focus stays where it is
 // (for example in a still-open create modal).
+// A layout switch keeps focus on the switch, on the layout now showing.
 // A search swap is left alone: the search input survives the swap
 // (hx-preserve) and keeps focus, so a reader who pauses can keep typing.
 document.addEventListener("htmx:afterSettle", (event) => {
@@ -4526,6 +4527,13 @@ document.addEventListener("htmx:afterSettle", (event) => {
     if (!source || !target.contains(source)) return;
     if (source.matches("form[id$='-search']")) return;
     const region = document.getElementById(target.id);
+    if (source.closest("[data-layout-switch]")) {
+        // The toolbar holds the switch twice, one for each width; only the one
+        // on show can take focus.
+        const links = region?.querySelectorAll('[data-layout-switch] [aria-current="true"]');
+        Array.from(links || []).find((link) => link.getClientRects().length > 0)?.focus();
+        return;
+    }
     const anchor = region && region.querySelector("[data-table-anchor]");
     if (anchor) anchor.focus();
 });

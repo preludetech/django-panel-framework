@@ -26,11 +26,13 @@ from panel_framework.panels import (
     Panel,
 )
 from panel_framework.tables import (
+    TABLE_LAYOUTS,
     DataTable,
     EntryStream,
     filter_key_hint,
     filter_key_message,
     is_valid_filter_key,
+    primary_column_of,
 )
 from panel_framework.templatetags.component_tags import panel_icon
 
@@ -44,6 +46,7 @@ EDITABLE_LIST_PANEL_ERROR_ID = "panel_framework.E009"
 EDITOR_LAYOUT_ERROR_ID = "panel_framework.E011"
 POLL_SECONDS_ERROR_ID = "panel_framework.E012"
 REORDER_TABLE_ERROR_ID = "panel_framework.E013"
+TILE_LAYOUT_ERROR_ID = "panel_framework.E014"
 EMPTY_MESSAGE_WARNING_ID = "panel_framework.W005"
 
 # Backends that run a task inline or never: Django's own and the django_tasks
@@ -280,6 +283,7 @@ def check_panels(
         errors.extend(default_sort_errors(config_class))
     for table_class in _tables_to_check():
         errors.extend(reorder_errors(table_class))
+        errors.extend(tile_layout_errors(table_class))
         errors.extend(empty_message_warnings(table_class))
     return errors
 
@@ -554,6 +558,44 @@ def reorder_errors(table: type[DataTable]) -> list[CheckMessage]:
             hint="A reorderable table shows its rows in their stored order, in "
             "one flat list. Remove that declaration or reorder_action.",
             id=REORDER_TABLE_ERROR_ID,
+            obj=table,
+        )
+        for offence in offences
+    ]
+
+
+def tile_layout_errors(table: type[DataTable]) -> list[CheckMessage]:
+    """Report a `layouts` that names no layout or an unknown one, and, on a
+    table that lists "tiles", what a tile cannot be built from or cannot
+    show."""
+    known = [name for name, _label in TABLE_LAYOUTS]
+    offences: list[str] = []
+    if not table.layouts:
+        offences.append("has an empty layouts")
+    offences.extend(
+        f"lists an unknown layout '{name}'"
+        for name in table.layouts
+        if name not in known
+    )
+    if "tiles" in table.layouts:
+        if table.get_tile is DataTable.get_tile:
+            offences.append("lists tiles without a get_tile")
+        primary_column = primary_column_of(table.get_columns())
+        if primary_column is None or not primary_column.is_link:
+            offences.append("lists tiles but its primary column is not a link")
+        if table.reorder_action:
+            offences.append("lists tiles and sets reorder_action")
+        if table.has_child_rows:
+            offences.append("lists tiles and sets has_child_rows")
+        if table.get_row_template_name is not DataTable.get_row_template_name:
+            offences.append("lists tiles and overrides get_row_template_name")
+    return [
+        Error(
+            f"{table.__name__} {offence}.",
+            hint=f"layouts holds {' and/or '.join(map(repr, known))}. A tile is "
+            "one record's get_tile picture under its primary column's link, so "
+            "it has no handle, child rows or note rows.",
+            id=TILE_LAYOUT_ERROR_ID,
             obj=table,
         )
         for offence in offences

@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Sequence
 from dataclasses import dataclass
+from operator import attrgetter
 from typing import cast
 from urllib.parse import quote
 
@@ -780,6 +781,63 @@ def _render_free_input_filters_table(request: HttpRequest) -> SafeString:
     )
 
 
+_TILE_LAYOUT_REGION_ID = "data-table-tile-layout-region"
+
+
+class TileLayoutExampleTable(_ExampleTable):
+    """A table drawn as tiles or rows, over the example pictures. An item's
+    `status` holds its picture's size."""
+
+    layouts = ("tiles", "table")
+    page_size = 3
+    default_sort = "name"
+    noun = "images"
+    noun_singular = "image"
+    empty_message = "No images yet."
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                # The examples have no pages of their own, so the link goes
+                # back to this example.
+                template_name="panel_framework/reference/_tile_name_link.html",
+                url_path_template="#data-table-tile-layout",
+                sortable=True,
+                sort_field="name",
+                card="primary",
+            ),
+            Column(
+                header="Size",
+                template_name="cotton/data-table-cells/text.html",
+                attr="status",
+                sortable=True,
+            ),
+        ]
+
+    @staticmethod
+    def get_tile(row: object) -> Tile:
+        return _example_tile(cast(ExampleItem, row).pk)
+
+
+def _render_tile_layout_table(request: HttpRequest) -> SafeString:
+    """The tile layout example, sorted here: its rows are a list, so no
+    queryset sorts them."""
+    query = TileLayoutExampleTable.parse_query(request, "images")
+    rows = [
+        ExampleItem(pk=key, name=name, status=tile.meta)
+        for key, (name, tile) in _TILES.items()
+    ]
+    rows.sort(
+        key=attrgetter(query.effective_sort.removeprefix("-")),
+        reverse=query.effective_sort.startswith("-"),
+    )
+    return _render_table(
+        request, TileLayoutExampleTable, rows, "images", _TILE_LAYOUT_REGION_ID
+    )
+
+
 def _render_reason_dialog(
     request: HttpRequest, form: ReasonForm, prefix: str
 ) -> SafeString:
@@ -1136,6 +1194,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             "data-table-end-note-region",
         ),
         "free_input_filters": _render_free_input_filters_table(request),
+        "tile_layout": _render_tile_layout_table(request),
     }
     contacts = [
         ("Nomsa Dlamini", "Mother, 082 555 0101"),
@@ -1228,6 +1287,8 @@ def component_reference(
         if request.method == "POST":
             return action.handle_submit(ctx)
         return action.render_fragment(ctx)
+    if request.headers.get("HX-Target") == _TILE_LAYOUT_REGION_ID:
+        return HttpResponse(_render_tile_layout_table(request))
     if request.headers.get("HX-Request"):
         # A filter in the free-input example swaps its own region, so the
         # answer is that region and not the whole page.

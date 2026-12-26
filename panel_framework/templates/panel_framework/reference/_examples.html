@@ -1123,6 +1123,11 @@ somewhere on the page to land.
             {{ data_tables.free_input_filters }}
         </div>
 
+        <div id="data-table-tile-layout">
+            <p class="text-sm text-muted">Use <code>layouts</code> when people know the rows by their pictures: <code>"tiles"</code> draws each row as its <code>get_tile</code> picture under its primary column, and listing <code>"table"</code> too adds a switch between the two.</p>
+            {{ data_tables.tile_layout }}
+        </div>
+
         <div id="data-table-polling">
             <p class="text-sm text-muted">Use <code>poll_seconds</code> when new rows arrive while someone has the page open. An unfiltered first page is swapped in place, with open row details kept open; any other page gets a button instead.</p>
             <c-panel-definition-list>

@@ -1,0 +1,121 @@
+"""Browser flow for a table drawn as tiles, on the stub tile table tab. The stub
+views have no authentication, so the flow needs no login.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+import pytest_django.live_server_helper
+from playwright.sync_api import Locator, Page, Route, expect
+
+from django.contrib.sites.models import Site
+
+from tests.helpers import make_stub
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+    resize_viewport,
+)
+from tests.stub_panels import StubTileDataTable
+
+# transaction=True: the live server reads the rows on another connection.
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+
+def _press_picture(tile: Locator) -> None:
+    """Press where the picture is. The name's link lies over it, so the press
+    goes to whatever is on top there, as a person's would."""
+    tile.locator("[data-tile-name]").locator("..").locator("> span").first.click(
+        force=True
+    )
+
+
+def test_tile_layout_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """A tile opens its record and its quick view, and the search, sort and page
+    reached in tile layout are still there in table layout, with focus on the
+    switch."""
+    size = StubTileDataTable.page_size
+    records = [make_stub(f"Harbour {number}") for number in range(size * 2)]
+    make_stub("Ridge")
+    last, first = records[-1], records[0]
+    tab_url = f"{live_server.url}/test-panel/framework/stubs/{first.pk}/__tabs/tiles"
+    page.goto(tab_url)
+    region = page.locator("#tiles-table")
+    tiles = region.locator("[data-table-tiles] > li")
+    names = region.locator("[data-tile-name] a:not([data-quick-view-trigger])")
+    expect(tiles).to_have_count(size)
+
+    _press_picture(tiles.first)
+    expect(page).to_have_url(re.compile(rf"/stubs/{first.pk}$"))
+    page.go_back()
+    expect(page).to_have_url(tab_url)
+
+    region.get_by_role("link", name=f"Quick view: {first.name}").click()
+    expect(page.locator("#quick-view")).to_be_visible()
+    expect(page).to_have_url(tab_url)
+    page.keyboard.press("Escape")
+    expect(page.locator("#quick-view")).to_be_hidden()
+
+    region.get_by_role("searchbox", name="Search").fill("Harbour")
+    expect(page).to_have_url(re.compile(r"tiles-q=Harbour"))
+    expect(region.get_by_role("link", name="Ridge", exact=True)).to_have_count(0)
+
+    region.get_by_role("button", name="Sort", exact=True).click()
+    page.get_by_role("menuitem", name="Name").click()
+    expect(names.first).to_have_text(last.name)
+
+    region.get_by_role("link", name="2", exact=True).click()
+    expect(names.last).to_have_text(first.name)
+
+    switch = region.get_by_role("group", name="Layout")
+    switch.get_by_role("link", name="Table").focus()
+    page.keyboard.press("Enter")
+    expect(region.locator("tbody tr")).to_have_count(size)
+    expect(tiles).to_have_count(0)
+    expect(switch.get_by_role("link", name="Table")).to_be_focused()
+    expect(switch.get_by_role("link", name="Table")).to_have_attribute(
+        "aria-current", "true"
+    )
+    expect(region.locator("tbody tr").last).to_contain_text(first.name)
+    for parameter in (
+        "tiles-q=Harbour",
+        "tiles-sort=-name",
+        "tiles-page=2",
+        "tiles-layout=table",
+    ):
+        expect(page).to_have_url(re.compile(re.escape(parameter)))
+
+    switch.get_by_role("link", name="Tiles").click()
+    expect(tiles).to_have_count(size)
+    expect(switch.get_by_role("link", name="Tiles")).to_be_focused()
+
+    for viewport in QA_VIEWPORTS:
+        resize_viewport(page, viewport)
+        expect(tiles).to_have_count(size)
+        assert_no_horizontal_overflow(page)
+
+    # The last size is the narrowest, with two columns. A tile whose record is
+    # still loading keeps the spinner of its link inside itself.
+    held: list[Route] = []
+    page.route(re.compile(r"/stubs/\d+$"), lambda route: held.append(route))
+    end_tile = tiles.nth(1)
+    _press_picture(end_tile)
+    spinner = end_tile.locator("[data-navigation-control-spinner]")
+    expect(spinner).to_be_visible()
+    tile_box, spinner_box = end_tile.bounding_box(), spinner.bounding_box()
+    assert tile_box is not None
+    assert spinner_box is not None
+    assert spinner_box["x"] + spinner_box["width"] <= tile_box["x"] + tile_box["width"]
+    assert (
+        spinner_box["y"] + spinner_box["height"] <= tile_box["y"] + tile_box["height"]
+    )
+    assert_no_horizontal_overflow(page)
+    held[0].continue_()
+    expect(page).to_have_url(re.compile(r"/stubs/\d+$"))

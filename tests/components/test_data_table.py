@@ -21,6 +21,7 @@ from panel_framework.context import PanelContext
 from panel_framework.panels import DataTablePanel
 from panel_framework.row_keys import RowKey
 from panel_framework.tables import Column, ExportColumn
+from panel_framework.views import SectionConfigBase
 from tests.helpers import make_stub, make_stub_sortable
 from tests.stub_models import StubModel, StubSortable
 from tests.stub_panels import (
@@ -48,6 +49,8 @@ from tests.stub_panels import (
     StubSequenceTablePanel,
     StubSortableDataTable,
     StubSortableTablePanel,
+    StubTileDataTable,
+    StubTileTablePanel,
 )
 from tests.view_helpers import bind_table_panel
 
@@ -1136,3 +1139,105 @@ def test_a_row_template_row_of_a_reorderable_table_leads_with_a_handle(
     [row] = region.cssselect("tbody tr[data-sortable-item]")
     assert len(row.cssselect("td:first-child [data-sortable-handle]")) == 1
     assert [cell.get("colspan", "1") for cell in row.findall("td")] == ["1", "1"]
+
+
+class _SwitchOnlyTable(StubTileDataTable):
+    """A table whose toolbar has nothing but the layout switch."""
+
+    search_fields: list[str] = []
+    default_sort = ""
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                template_name="cotton/data-table-cells/link.html",
+                text_attr="name",
+                url_path_template="stubs/{pk}",
+                url_name="panel_framework_test:framework",
+            )
+        ]
+
+    @staticmethod
+    def get_filters() -> list:
+        return []
+
+
+class _SwitchOnlyTablePanel(DataTablePanel):
+    title = "Switch only"
+    data_table = _SwitchOnlyTable
+    table_key = "switchonly"
+
+
+class _NarrowTileTable(StubTileDataTable):
+    cards_when_narrow = True
+
+
+class _NarrowTileTablePanel(DataTablePanel):
+    title = "Narrow tiles"
+    data_table = _NarrowTileTable
+    table_key = "narrowtiles"
+
+
+def test_tile_layout_draws_tiles_in_place_of_the_table_and_cards(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"row-{number}") for number in range(2)]
+
+    document = _render(StubTileTablePanel)
+
+    assert document.cssselect("[data-table-layout] table") == []
+    tiles = document.cssselect("[data-table-layout] li")
+    assert [
+        tile.cssselect("[data-tile-name] a:not([data-quick-view-trigger])")[0]
+        .get("href")
+        .rsplit("/", 1)[1]
+        for tile in tiles
+    ] == [str(stub.pk) for stub in stubs]
+
+
+@pytest.mark.parametrize(
+    ("panel_class", "switches"),
+    [(StubDataTablePanel, 0), (StubTileTablePanel, 2), (_SwitchOnlyTablePanel, 2)],
+    ids=["one-layout", "two-layouts", "nothing-else-in-the-toolbar"],
+)
+def test_two_layouts_put_the_switch_in_both_toolbar_rows(
+    mock_site_context: Site, panel_class: type[DataTablePanel], switches: int
+) -> None:
+    make_stub(name="row-a")
+
+    document = _render(panel_class)
+
+    assert len(document.cssselect("[data-layout-switch]")) == switches
+
+
+def test_a_tile_table_with_narrow_cards_has_one_sort_menu_in_each_toolbar_row(
+    mock_site_context: Site,
+) -> None:
+    make_stub(name="row-a")
+
+    document = _render(_NarrowTileTablePanel)
+
+    assert len(document.cssselect("button[aria-label='Sort']")) == 2
+
+
+def test_an_empty_tile_table_offers_the_way_back_from_a_search(
+    mock_site_context: Site,
+) -> None:
+    panel = StubTileTablePanel(
+        PanelContext(
+            request=RequestFactory().get("/p", {"tiles-q": "nothing"}),
+            instance=None,
+            base_url="/p",
+            name="",
+            config=SectionConfigBase,
+            page_url="/p",
+        )
+    )
+
+    html = render_to_string(
+        panel.region_template_name, panel.get_context_data(), request=panel.request
+    )
+
+    assert lxml.html.fromstring(html).cssselect("[data-testid='table-reset']")

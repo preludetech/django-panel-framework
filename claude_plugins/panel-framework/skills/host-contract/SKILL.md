@@ -1,6 +1,6 @@
 ---
 name: host-contract
-description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E013, W001 to W005) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
+description: "What a Django project must provide for django-panel-framework to work: the icon component, the page shell and its scripts, the site resolver, a durable task backend, the housekeeping sweeps it schedules, the public API, and every system check the framework registers (E001 to E014, W001 to W005) with what fires it. Use when installing or upgrading the framework, wiring a project to it, when `manage.py check` reports a panel_framework error or warning, or when a bulk action does not run."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -167,13 +167,14 @@ outside it as internal.
 | `panel_framework.E004` | error | a `DataTablePanel`, or a `ListViewConfig` that declares `list_view`, has no `table_key` |
 | `panel_framework.E005` | error | a `table_key` is not lowercase letters, digits and underscores |
 | `panel_framework.E006` | error | two descendant tables of one container share a `table_key` |
-| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export`, `children`, `all` |
+| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export`, `children`, `all`, `layout` |
 | `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
 | `panel_framework.E011` | error | an `EditorLayout` has a `children` key other than `rail`, `main` or `pane`, or has no `main` child |
 | `panel_framework.E012` | error | a panel's `poll_seconds` is not `None` or a positive integer |
 | `panel_framework.E013` | error | a table with `reorder_action` has a sortable column, a `default_sort` or `has_child_rows` |
+| `panel_framework.E014` | error | a table's `layouts` is empty or names a layout other than `table` and `tiles`; or it lists `tiles` and does not override `get_tile`, has a primary column that is not a link, sets `reorder_action` or `has_child_rows`, or overrides `get_row_template_name` |
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
@@ -182,6 +183,6 @@ outside it as internal.
 
 The panel checks (E001 to E009, E011 and E012) walk every `Panel` and `ListViewConfig` subclass reachable from the
 root URLconf, which they import first, since the framework keeps no registry. E013 checks each table those name, and every `DataTable`
-subclass that has no subclass of its own. `panel_framework.W005` covers the tables E013 does.
+subclass that has no subclass of its own. E014 and `panel_framework.W005` cover the tables E013 does.
 `panel_framework.W002`
 counts sites, so it runs only under `migrate` or `manage.py check --database default`.

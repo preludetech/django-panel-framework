@@ -34,6 +34,7 @@ from panel_framework.checks import (
     panel_errors,
     reorder_errors,
     table_key_errors,
+    tile_layout_errors,
 )
 from panel_framework.filters import BooleanFilter, TableFilter
 from panel_framework.panels import (
@@ -51,6 +52,7 @@ from panel_framework.reference import (
     FreeInputFiltersExampleTable,
     ReorderExampleTable,
     RowDetailExampleTable,
+    TileLayoutExampleTable,
 )
 from panel_framework.tables import Column, DataTable, EntryStream
 from panel_framework.views import ListTab, ListViewConfig
@@ -61,6 +63,7 @@ from tests.stub_panels import (
     StubReorderConfig,
     StubSortableDataTable,
     StubSortableTablePanel,
+    StubTileDataTable,
 )
 
 
@@ -293,7 +296,7 @@ def test_same_key_in_separate_trees_is_allowed() -> None:
     assert errors == []
 
 
-@pytest.mark.parametrize("key", ["page", "children", "all"])
+@pytest.mark.parametrize("key", ["page", "children", "all", "layout"])
 def test_reserved_filter_key_raises_e007(key: str) -> None:
     # Arrange
     class ReservedFilterDataTable(StubDataTable):
@@ -1092,6 +1095,7 @@ def test_a_table_that_says_what_is_empty_raises_no_w005(
         CompactExampleTable,
         EndNoteExampleTable,
         FreeInputFiltersExampleTable,
+        TileLayoutExampleTable,
     ],
 )
 def test_the_frameworks_own_tables_raise_no_w005(table: type[DataTable]) -> None:
@@ -1113,3 +1117,79 @@ def test_check_panels_reports_a_blank_empty_message() -> None:
     }
 
     assert _UnwordedTable in warned
+
+
+def _unlinked_columns() -> list[Column]:
+    return [
+        Column(
+            header="Name",
+            template_name="cotton/data-table-cells/text.html",
+            attr="name",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("attributes", "offence"),
+    [
+        ({"layouts": ()}, "empty layouts"),
+        ({"layouts": ("table", "grid")}, "'grid'"),
+        ({"get_tile": DataTable.get_tile}, "get_tile"),
+        ({"get_columns": staticmethod(_unlinked_columns)}, "primary column"),
+        ({"get_columns": staticmethod(list)}, "primary column"),
+        ({"reorder_action": "reorder"}, "reorder_action"),
+        ({"has_child_rows": True}, "has_child_rows"),
+        (
+            {"get_row_template_name": staticmethod(lambda row: None)},
+            "get_row_template_name",
+        ),
+    ],
+    ids=[
+        "no-layouts",
+        "unknown-layout",
+        "no-get-tile",
+        "unlinked-primary",
+        "no-columns",
+        "reorder-action",
+        "child-rows",
+        "row-template",
+    ],
+)
+def test_a_table_that_cannot_be_drawn_as_declared_raises_e014(
+    attributes: dict[str, object], offence: str
+) -> None:
+    table = type("_Table", (StubTileDataTable,), attributes)
+
+    [error] = tile_layout_errors(table)
+
+    assert error.id == "panel_framework.E014"
+    assert error.obj is table
+    assert offence in error.msg
+
+
+@pytest.mark.parametrize(
+    "table",
+    [StubTileDataTable, TileLayoutExampleTable, StubSortableDataTable],
+    ids=["tiles", "example", "table-only-reorderable"],
+)
+def test_a_table_that_can_be_drawn_as_declared_raises_no_e014(
+    table: type[DataTable],
+) -> None:
+    assert tile_layout_errors(table) == []
+
+
+def test_check_panels_reports_a_table_that_cannot_be_drawn_as_tiles() -> None:
+    class _TilelessTable(StubDataTable):
+        layouts = ("tiles",)
+
+    class _TilelessPanel(DataTablePanel):
+        data_table = _TilelessTable
+        table_key = "tileless"
+
+    reported = {
+        error.obj
+        for error in check_panels(app_configs=None)
+        if error.id == "panel_framework.E014"
+    }
+
+    assert _TilelessTable in reported

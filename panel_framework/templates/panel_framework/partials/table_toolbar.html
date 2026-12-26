@@ -10,7 +10,9 @@ repeat it. Below md that row collapses to the search box, the applied-filter
 chips, a "Filter" button that opens the sheet in table_sheet.html and a
 "Sort" menu with one entry per sortable column, each the same link the
 column header carries. A table that clears its search also has "Clear all"
-after the chips there. Every control is a real link or form, so both layouts
+after the chips there. A table with two layouts has its layout switch in both
+rows, and in tile layout, which has no column headers, the Sort menu shows in
+the desktop row too. Every control is a real link or form, so both layouts
 work with JavaScript off.
 {% endcomment %}
 {% partialdef clear-all %}
@@ -156,7 +158,7 @@ matches the bar, so the table's top does not move when one replaces the other.
 A bulk table with no controls keeps that row height from lg for the same
 reason, and is nothing below lg.
 {% endcomment %}
-<c-panel-toolbar layout="{% if searchable or toolbar or exports %}row{% elif bulk_actions %}reserve{% else %}none{% endif %}"
+<c-panel-toolbar layout="{% if searchable or toolbar or exports or layout_links %}row{% elif bulk_actions %}reserve{% else %}none{% endif %}"
                  bound_class="{% if bulk_actions %}toolbarClass{% endif %}"
                  sheet_key="{% if toolbar %}{{ query.key }}-sheet{% endif %}"
                  mobile_rule="{% if not bulk_actions or not rows %}true{% endif %}"
@@ -171,7 +173,7 @@ reason, and is nothing below lg.
                   hx-sync="this:replace"
                   hx-target="#{{ region_id }}"
                   hx-swap="outerHTML"
-                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 xl:min-w-[min(22rem,100%)] md:max-w-88 md:flex-1 md:p-0 {% if toolbar or sortable_columns %}pb-0{% elif bulk_actions %}pb-3{% else %}border-b border-border pb-3 md:border-0{% endif %}">
+                  class="w-full px-4 pt-3 sm:px-6 md:w-auto md:min-w-40 xl:min-w-[min(22rem,100%)] md:max-w-88 md:flex-1 md:p-0 {% if toolbar or sortable_columns or layout_links %}pb-0{% elif bulk_actions %}pb-3{% else %}border-b border-border pb-3 md:border-0{% endif %}">
                 {% for name, value in hidden_inputs %}
                     <input type="hidden" name="{{ name }}" value="{{ value }}">
                 {% endfor %}
@@ -237,17 +239,22 @@ reason, and is nothing below lg.
         and up, where its column headers (and their sort links) are hidden, so
         the Sort menu shows on the same width the cards do.
         {% endcomment %}
-        {% if cards_when_narrow and sortable_columns %}
+        {% if table_layout == "tiles" %}
+            {% if sortable_columns %}{% partial sort-menu %}{% endif %}
+        {% elif cards_when_narrow and sortable_columns %}
             <div class="@min-[58rem]:hidden">{% with icon_only=True %}{% partial sort-menu %}{% endwith %}</div>
+        {% endif %}
+        {% if layout_links %}
+            {% include "panel_framework/partials/table_layout_switch.html" with switch_class="ml-auto" %}
         {% endif %}
         {% if exports %}
             {% querystring request.GET export_changes as export_qs %}
-            <c-panel-button variant="secondary" size="small" icon_left="download" class="ml-auto shrink-0 whitespace-nowrap" href="{{ base_url }}{{ export_qs }}">Export CSV</c-panel-button>
+            <c-panel-button variant="secondary" size="small" icon_left="download" class="{% if not layout_links %}ml-auto {% endif %}shrink-0 whitespace-nowrap" href="{{ base_url }}{{ export_qs }}">Export CSV</c-panel-button>
         {% endif %}
     </c-slot>
 
     <c-slot name="mobile">
-        {% if toolbar or sortable_columns or exports or clears_search and can_clear %}
+        {% if toolbar or sortable_columns or exports or layout_links or clears_search and can_clear %}
             {% for entry in toolbar %}
                 {% if entry.values %}
                     {% if entry.filter.default %}
@@ -285,6 +292,10 @@ reason, and is nothing below lg.
                 {% partial sort-menu %}
             {% endif %}
             </div>
+
+            {% if layout_links %}
+                {% include "panel_framework/partials/table_layout_switch.html" %}
+            {% endif %}
 
             {% if exports %}
                 {% querystring request.GET export_changes as export_qs %}

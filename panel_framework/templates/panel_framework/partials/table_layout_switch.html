@@ -1,0 +1,19 @@
+{% comment %}
+The switch between a table's layouts: joined links, the current one marked
+with aria-current. Each is a real link, so it works with JavaScript off.
+Context: the table region's, and switch_class, extra classes for the group.
+{% endcomment %}
+<div class="panel-segments shrink-0 {{ switch_class }}" role="group" aria-label="Layout" data-layout-switch>
+    {% for link in layout_links %}
+        {% querystring request.GET link.changes as layout_qs %}
+        <a href="{{ page_url }}{{ layout_qs }}"
+           hx-get="{{ base_url }}{{ layout_qs }}"
+           hx-target="#{{ region_id }}"
+           hx-swap="outerHTML"
+           aria-current="{% if link.current %}true{% else %}false{% endif %}"
+           class="panel-segment no-underline">
+            <span class="panel-segment-tick" aria-hidden="true"><c-panel-icon name="check" class="size-4" /></span>
+            {{ link.label }}
+        </a>
+    {% endfor %}
+</div>

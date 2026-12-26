@@ -178,6 +178,7 @@ def test_reference_has_each_example() -> None:
         "tile-picker-refused",
         "tile-picker-empty",
         "tile-picker-narrow",
+        "data-table-tile-layout",
     ]
 
     assert [name for name in example_ids if f'id="{name}"' not in html] == []
@@ -584,3 +585,24 @@ def test_the_editor_widgets_example_redraws_its_form_for_an_unknown_value(
     root = lxml.html.fromstring(response.content.decode())
     assert root.get("id") == "editor-widgets-form"
     assert root.cssselect("#id_editor-widgets-alignment_error")
+
+
+@pytest.mark.parametrize(
+    ("query", "tables"),
+    [("", 0), ("?images-layout=table", 1)],
+    ids=["tiles", "table"],
+)
+def test_the_tile_layout_example_answers_with_its_own_region(
+    client: Client, mock_site_context: object, query: str, tables: int
+) -> None:
+    client.force_login(make_staff_user())
+
+    response = client.get(
+        reverse("panel_framework_test:component_reference") + query,
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="data-table-tile-layout-region",
+    )
+
+    root = lxml.html.fromstring(response.content.decode())
+    assert root.get("id") == "data-table-tile-layout-region"
+    assert len(root.cssselect("table")) == tables

@@ -18,5 +18,6 @@ and data-no-full-page tells the drawer to drop its "Open full page" link.
    hx-sync="#quick-view-body:replace"
    aria-controls="quick-view"
    aria-expanded="false"
+   data-quick-view-trigger
    {% if not href %}data-no-full-page{% endif %}
    {{ attrs }}>{{ slot }}</a>

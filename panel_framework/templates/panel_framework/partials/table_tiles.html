@@ -1,0 +1,18 @@
+{% load data_table_tags %}
+{% comment %}
+A table drawn as tiles: each row's picture and meta line, named by its primary
+column. The name's link is stretched over the tile (css/panel_framework.css).
+`isolate` keeps what a tile raises above that link under the sticky selection
+bar. No other column is drawn.
+{% endcomment %}
+{% if rows %}
+    <ul class="panel-tile-grid list-none ml-0 space-y-0 px-4 py-4 sm:px-6" aria-label="{{ noun|default:"Data"|capfirst }}" data-table-tiles>
+        {% for row in rows %}
+            <li class="relative isolate min-w-0">
+                {% include "panel_framework/partials/tile.html" with tile=row.tile column=primary_column object=row.object %}
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <div class="text-center text-muted {% if not empty_state_template_name %}px-4 py-8{% endif %}">{% if empty_state_template_name %}{% include empty_state_template_name %}{% else %}{{ empty_message|or_nothing_yet:noun }}{% endif %}</div>
+{% endif %}

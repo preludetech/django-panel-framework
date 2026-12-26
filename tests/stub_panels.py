@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar, cast, overload
 
@@ -110,7 +110,7 @@ from panel_framework.widgets import (
 )
 
 if TYPE_CHECKING:
-    from tests.stub_models import Workspace
+    from tests.stub_models import StubModel, Workspace
 
 
 class RecordingCapabilityConfig(SectionConfigBase):
@@ -452,6 +452,30 @@ class StubDataTablePanel(DataTablePanel):
             StubClassifyingBulkAction(),
             StubForbiddenBulkAction(),
         ]
+
+
+class StubTileDataTable(StubDataTable):
+    """The stub table as tiles first, with the switch to rows. A small page,
+    so a journey reaches a second one with few rows."""
+
+    layouts = ("tiles", "table")
+    page_size = 3
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        # An htmx link, so that a press shows the navigation spinner.
+        name, *others = StubDataTable.get_columns()
+        return [replace(name, htmx_nav=True), *others]
+
+    @staticmethod
+    def get_tile(row: object) -> Tile:
+        return Tile("", cast("StubModel", row).get_kind_display())
+
+
+class StubTileTablePanel(DataTablePanel):
+    title = "Tile table"
+    data_table = StubTileDataTable
+    table_key = "tiles"
 
 
 class StubPlaceholderDataTable(StubDataTable):
@@ -1982,6 +2006,7 @@ class StubTabSet(TabSet):
         "editor_main_only": StubEditorMainOnlyLayout,
         "widgets": StubWidgetsPanel,
         "group_first": StubGroupFormPanel,
+        "tiles": StubTileTablePanel,
     }
 
 

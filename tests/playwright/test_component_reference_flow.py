@@ -321,6 +321,25 @@ def _check_tile_picker(page: Page) -> None:
     assert_no_horizontal_overflow(page)
 
 
+def _check_tile_layout(page: Page) -> None:
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    example = page.locator("#data-table-tile-layout")
+    tiles = example.locator("[data-table-tiles] > li")
+    switch = example.get_by_role("group", name="Layout")
+
+    switch.get_by_role("link", name="Table").focus()
+    page.keyboard.press("Enter")
+    expect(tiles).to_have_count(0)
+    expect(example.locator("tbody tr")).to_have_count(3)
+    expect(switch.get_by_role("link", name="Table")).to_be_focused()
+
+    page.set_viewport_size(QA_VIEWPORTS[-1])
+    switch.get_by_role("link", name="Tiles").click()
+    expect(tiles).to_have_count(3)
+    expect(switch.get_by_role("link", name="Tiles")).to_be_focused()
+    assert_no_horizontal_overflow(page)
+
+
 def test_component_reference_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -355,6 +374,7 @@ def test_component_reference_flow(
     _check_avatar_fallback_icon_scales_with_its_circle(page)
     _check_editor_widgets(page)
     _check_tile_picker(page)
+    _check_tile_layout(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an

@@ -19,6 +19,7 @@ from panel_framework.filters import TableFilter
 from panel_framework.row_keys import row_key_of
 from panel_framework.status_badge import StatusBadge
 from panel_framework.templatetags.data_table_tags import getattr_str
+from panel_framework.tiles import Tile
 
 __all__ = [
     "BadgeColumn",
@@ -36,7 +37,19 @@ __all__ = [
 FILTER_SEARCH_THRESHOLD = 8
 
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
-_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export", "children", "all", "entry"}
+_RESERVED_FILTER_KEYS = {
+    "q",
+    "sort",
+    "page",
+    "export",
+    "children",
+    "all",
+    "entry",
+    "layout",
+}
+
+#: The layouts a table may list, in the order the switch shows them.
+TABLE_LAYOUTS = (("tiles", "Tiles"), ("table", "Table"))
 
 
 def is_valid_filter_key(key: str) -> bool:
@@ -83,6 +96,8 @@ class TableQuery:
     #: Each filter's choices for this request, keyed by filter key, so the
     #: toolbar does not ask a filter whose choices come from a query again.
     choices: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    #: A listed layout other than the table's first; empty for the first.
+    layout: str = ""
 
     def param(self, name: str) -> str:
         """This table's own name for a bare parameter name, e.g. "page"."""
@@ -108,6 +123,8 @@ class TableQuery:
             params[self.param("sort")] = [self.sort]
         if self.page:
             params[self.param("page")] = [self.page]
+        if self.layout:
+            params[self.param("layout")] = [self.layout]
         for filter_key, values in self.filters.items():
             if values:
                 params[self.param(filter_key)] = values
@@ -129,6 +146,12 @@ class TableQuery:
         return self._without_target(
             {self.param("sort"): next_sort, self.param("page"): None}
         )
+
+    def layout_changes(self, name: str, first: str) -> dict[str, object]:
+        """The `{% querystring %}` changes that draw the table in layout
+        `name`. The `first` layout is what no parameter shows, so linking to it
+        removes the parameter. The page stays: both layouts page alike."""
+        return {self.param("layout"): None if name == first else name}
 
     def filter_changes(self, filter_key: str, values: list[str]) -> dict[str, object]:
         """The `{% querystring %}` changes that set `filter_key` to `values`,
@@ -353,6 +376,15 @@ class ExportColumn:
         return "" if raw is None else escape_csv_formula(str(raw))
 
 
+def primary_column_of(columns: Sequence[Column]) -> Column | None:
+    """The column that names a row: the one marked `card="primary"`, else the
+    first."""
+    return next(
+        (column for column in columns if column.card == "primary"),
+        columns[0] if columns else None,
+    )
+
+
 class DataTable:
     """Abstract class used for rendering data tables"""
 
@@ -408,6 +440,17 @@ class DataTable:
     #: row, for rows whose cells wrap to different heights. Off, cells sit
     #: in the middle.
     align_top: bool = False
+
+    #: How the table can be drawn: "table" (rows, or cards on a narrow screen)
+    #: and "tiles" (a grid of pictures). A fresh visit shows the first one
+    #: listed, and listing both adds a switch.
+    layouts: tuple[Literal["table", "tiles"], ...] = ("table",)
+
+    @staticmethod
+    def get_tile(row: object) -> Tile:
+        """The picture and meta line of one row's tile. Required when
+        `layouts` lists "tiles"; the tile's name is the primary column."""
+        raise NotImplementedError
 
     #: Rows may have child rows: full table rows nested under a group row,
     #: which carries a chevron that hides and shows them. Not for a table
@@ -578,6 +621,7 @@ class DataTable:
         # the search into a server error.
         search = request.GET.get(f"{key}-q", "").replace("\x00", "").strip()
         sort = request.GET.get(f"{key}-sort", "")
+        layout = request.GET.get(f"{key}-layout", "")
         sortable_fields = {
             column.sort_field
             for column in cls.get_request_columns(request)
@@ -610,6 +654,7 @@ class DataTable:
             filters=selected,
             default_sort=cls.default_sort,
             choices=choices,
+            layout=layout if layout in cls.layouts[1:] else "",
         )
 
     @classmethod
@@ -759,10 +804,7 @@ class DataTable:
         ]
         filter_keys = [table_filter.key for table_filter in filters]
 
-        primary_column = next(
-            (column for column in columns if column.card == "primary"),
-            columns[0] if columns else None,
-        )
+        primary_column = primary_column_of(columns)
         card_columns = [
             column
             for column in columns
@@ -816,8 +858,24 @@ class DataTable:
             )
         else:
             rows = [_row_dict(cls, row) for row in page_obj]
+        table_layout = query.layout or cls.layouts[0]
+        if table_layout == "tiles":
+            for row in rows:
+                row["tile"] = cls.get_tile(row["object"])
+        layout_links = [
+            {
+                "label": label,
+                "changes": query.layout_changes(name, cls.layouts[0]),
+                "current": name == table_layout,
+            }
+            for name, label in TABLE_LAYOUTS
+            if name in cls.layouts
+        ]
         return {
             "columns": columns,
+            # Not `layout`, which `c-panel-toolbar` has of its own.
+            "table_layout": table_layout,
+            "layout_links": layout_links if len(layout_links) > 1 else [],
             "header_columns": header_columns,
             "sorted_by": sorted_by,
             "announcement": announcement,
