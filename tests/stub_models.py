@@ -208,6 +208,8 @@ class StubBanner(models.Model):
         blank=True,
         default=GridPosition.TOP_LEFT,
     )
+    background_colour = models.CharField(max_length=20, blank=True)
+    text_colour = models.CharField(max_length=20, default="ink")
     alignment = models.CharField(
         max_length=20,
         choices=[("left", "Left"), ("centre", "Centre"), ("right", "Right")],

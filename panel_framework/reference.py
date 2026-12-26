@@ -45,7 +45,7 @@ from panel_framework.filters import (
     TableFilter,
     TextFilter,
 )
-from panel_framework.forms import ReasonForm
+from panel_framework.forms import ReasonForm, SwatchField
 from panel_framework.panels import (
     BulkActionEntry,
     EditableListSummary,
@@ -69,6 +69,7 @@ from panel_framework.widgets import (
     SearchChoiceInput,
     SegmentedControl,
     SliderInput,
+    Swatch,
 )
 
 __all__ = [
@@ -138,6 +139,15 @@ def file_field_inline_form() -> forms.Form:
     return _RequiredFileForm(auto_id="file-field-inline-%s")
 
 
+_SWATCHES = (
+    Swatch("ink", "Ink", "#1f2937"),
+    Swatch("plum", "Plum", "#7e3f8f"),
+    Swatch("coral", "Coral", "#f26b5b"),
+    Swatch("sand", "Sand", "#ead7b0"),
+    Swatch("white", "White", "#ffffff"),
+)
+
+
 class _EditorWidgetsForm(forms.Form):
     """The live form of the editor field widgets, which has no record behind it."""
 
@@ -156,6 +166,9 @@ class _EditorWidgetsForm(forms.Form):
         step_size=4,
         initial=56,
         widget=SliderInput(unit="px"),
+    )
+    background_colour = SwatchField(
+        _SWATCHES, allow_custom=True, required=False, initial="plum"
     )
     text_position = forms.ChoiceField(
         choices=GridPosition.choices,
@@ -204,6 +217,13 @@ class _EditorWidgetsStatesForm(forms.Form):
     short_label = forms.CharField(
         label="Button text", initial="Book now!", widget=CountedTextInput(limit=8)
     )
+    white_picked = SwatchField(
+        _SWATCHES, label="Background colour", allow_custom=True, initial="white"
+    )
+    custom_picked = SwatchField(
+        _SWATCHES, label="Background colour", allow_custom=True, initial="#2e7391"
+    )
+    no_custom = SwatchField(_SWATCHES, label="Background colour", initial="sand")
 
 
 class _EditorWidgetsRefusedForm(forms.Form):
@@ -213,6 +233,7 @@ class _EditorWidgetsRefusedForm(forms.Form):
         choices=GridPosition.choices, widget=PositionPicker
     )
     title = forms.CharField(widget=CountedTextInput(limit=60))
+    background_colour = SwatchField(_SWATCHES, allow_custom=True)
 
     def clean_title(self) -> str:
         raise forms.ValidationError("Another banner already uses this title.")
@@ -221,7 +242,8 @@ class _EditorWidgetsRefusedForm(forms.Form):
 def _editor_widgets_refused_form() -> _EditorWidgetsRefusedForm:
     prefix = "editor-widgets-refused"
     title = "Open day on Saturday 14 March: meet the team, look around and stay on"
-    form = _EditorWidgetsRefusedForm(data={f"{prefix}-title": title}, prefix=prefix)
+    data = {f"{prefix}-title": title, f"{prefix}-background_colour": "teal"}
+    form = _EditorWidgetsRefusedForm(data=data, prefix=prefix)
     form.is_valid()
     return form
 

@@ -1,6 +1,7 @@
 """Tests for the framework's widgets: what the file widget prints for the current
 file and keeps apart from the file input, which choices a segmented control and a
-position picker draw, and what a cleared position picker stores."""
+position picker draw, what a cleared position picker stores, and which colour a
+swatch picker shows and submits."""
 
 from __future__ import annotations
 
@@ -18,6 +19,8 @@ from panel_framework.widgets import (
     PositionPicker,
     SegmentedControl,
     SliderInput,
+    Swatch,
+    SwatchPicker,
 )
 from tests.stub_models import StubBanner
 from tests.stub_panels import _stub_widgets_form_class
@@ -384,6 +387,7 @@ def test_text_over_its_limit_is_saved_unchanged() -> None:
             "title": title,
             "body": body,
             "position": "top_left",
+            "text_colour": "ink",
             "alignment": "left",
             "text_size": "56",
         },
@@ -392,3 +396,54 @@ def test_text_over_its_limit_is_saved_unchanged() -> None:
 
     assert form.is_valid(), form.errors
     assert (form.instance.title, form.instance.body) == (title, body)
+
+
+@pytest.mark.parametrize(
+    ("key", "colour"),
+    [
+        ("", "#1f2937"),
+        ("#ink", "#1f2937"),
+        ("ink", "#1f293"),
+        ("ink", "#1f2937;color:red"),
+    ],
+)
+def test_a_swatch_refuses_a_bad_key_or_colour(key: str, colour: str) -> None:
+    with pytest.raises(ValueError, match="A swatch"):
+        Swatch(key, "Ink", colour)
+
+
+SWATCHES = (Swatch("ink", "Ink", "#1f2937"),)
+
+
+@pytest.mark.parametrize(
+    ("picked", "submitted"), [("ink", "ink"), ("#custom", "#a1b2c3")]
+)
+def test_a_swatch_picker_reads_the_colour_input_only_when_custom_is_picked(
+    picked: str, submitted: str
+) -> None:
+    widget = SwatchPicker(SWATCHES, allow_custom=True)
+    data = {"colour": picked, "colour__custom": "#a1b2c3"}
+
+    assert widget.value_from_datadict(data, {}, "colour") == submitted
+
+
+@pytest.mark.parametrize(
+    ("value", "allow_custom", "checked", "colour_inputs"),
+    [
+        ("#a1b2c3", True, ["#custom"], ["#a1b2c3"]),
+        ('#"><b>', True, ["#custom"], ["#000000"]),
+        ("teal", True, [], ["#000000"]),
+        ("#a1b2c3", False, [], []),
+    ],
+)
+def test_a_swatch_picker_shows_a_stored_hex_as_custom(
+    value: str, allow_custom: bool, checked: list[str], colour_inputs: list[str]
+) -> None:
+    widget = SwatchPicker(SWATCHES, allow_custom=allow_custom)
+
+    root = lxml.html.fromstring(widget.render("colour", value, {"id": "id_colour"}))
+
+    assert [radio.get("value") for radio in root.xpath("//input[@checked]")] == checked
+    assert [
+        field.get("value") for field in root.xpath("//input[@type='color']")
+    ] == colour_inputs

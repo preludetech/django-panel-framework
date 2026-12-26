@@ -11,9 +11,16 @@ from django import forms
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 
-from panel_framework.forms import REASON_LENGTH, ReasonForm, marked_label
+from panel_framework.forms import (
+    REASON_LENGTH,
+    ReasonForm,
+    SwatchField,
+    marked_label,
+)
+from panel_framework.widgets import Swatch
 
 CHOICES = [("moved", "Moved away"), ("other", "Other")]
+SWATCHES = (Swatch("ink", "Ink", "#1f2937"), Swatch("plum", "Plum", "#7e3f8f"))
 
 
 def _choice_field(form: ReasonForm) -> forms.ChoiceField:
@@ -204,3 +211,63 @@ def test_the_bulk_picker_marks_an_optional_field_in_its_label() -> None:
 
     assert labels["id_nickname"] == "Nickname (optional)"
     assert labels["id_name"] == "Name"
+
+
+@pytest.mark.parametrize(
+    ("value", "allow_custom", "cleaned"),
+    [("plum", False, "plum"), ("#A1B2C3", True, "#a1b2c3")],
+)
+def test_a_swatch_field_takes_a_key_or_an_allowed_hex(
+    value: str, allow_custom: bool, cleaned: str
+) -> None:
+    field = SwatchField(SWATCHES, allow_custom=allow_custom)
+
+    assert field.clean(value) == cleaned
+
+
+@pytest.mark.parametrize(
+    ("value", "allow_custom"),
+    [("teal", True), ("#a1b2c", True), ("#a1b2c3", False)],
+)
+def test_a_swatch_field_refuses_any_other_value(value: str, allow_custom: bool) -> None:
+    field = SwatchField(SWATCHES, allow_custom=allow_custom)
+
+    with pytest.raises(forms.ValidationError) as refused:
+        field.clean(value)
+
+    assert refused.value.code == "invalid_choice"
+
+
+def test_an_optional_swatch_field_cleans_nothing_picked_to_empty() -> None:
+    assert SwatchField(SWATCHES, required=False).clean(None) == ""
+
+
+def test_a_required_swatch_field_reports_nothing_picked() -> None:
+    with pytest.raises(forms.ValidationError) as refused:
+        SwatchField(SWATCHES).clean(None)
+
+    assert [error.code for error in refused.value.error_list] == ["required"]
+
+
+class _SwatchForm(forms.Form):
+    colour = SwatchField(SWATCHES)
+
+
+def test_swatches_set_on_one_form_leave_another_alone() -> None:
+    narrowed, other = _SwatchForm(), _SwatchForm()
+
+    cast(SwatchField, narrowed.fields["colour"]).swatches = SWATCHES[:1]
+
+    assert [radio.data["value"] for radio in narrowed["colour"]] == ["ink"]
+    assert [radio.data["value"] for radio in other["colour"]] == ["ink", "plum"]
+
+
+@pytest.mark.parametrize("required", [True, False])
+def test_a_swatch_picker_follows_the_required_a_form_sets(required: bool) -> None:
+    form = _SwatchForm()
+    form.fields["colour"].required = required
+
+    root = lxml.html.fromstring(str(form["colour"]))
+
+    assert (root.get("data-required") is not None) is required
+    assert root.xpath("//input[@required]") == []

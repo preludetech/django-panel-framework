@@ -256,6 +256,21 @@ def _check_editor_widgets(page: Page) -> None:
     assert by_mouse.value.status == 204
     expect(alignment.get_by_role("radio", name="Right")).to_be_checked()
 
+    background = example.get_by_role("group", name="Background colour")
+    background.get_by_role("radio", name="Plum").focus()
+    with page.expect_response("**?example=editor-widgets") as by_swatch_key:
+        page.keyboard.press("ArrowRight")
+    assert by_swatch_key.value.status == 204
+    expect(background.get_by_role("radio", name="Coral")).to_be_checked()
+    with page.expect_response("**?example=editor-widgets") as by_swatch:
+        background.locator("label").filter(has_text="Sand").click()
+    assert by_swatch.value.status == 204
+    expect(background.get_by_role("radio", name="Sand")).to_be_checked()
+    with page.expect_response("**?example=editor-widgets") as by_colour:
+        background.get_by_label("Custom colour").fill("#3a5f0b")
+    assert by_colour.value.status == 204
+    expect(background.get_by_role("radio", name="Custom", exact=True)).to_be_checked()
+
     position = example.get_by_role("group", name="Text position")
     position.get_by_role("radio", name="Bottom left").focus()
     with page.expect_response("**?example=editor-widgets") as by_arrow:

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 
 from django import forms
 from django.db import models
@@ -19,6 +21,8 @@ __all__ = [
     "SearchChoiceInput",
     "SegmentedControl",
     "SliderInput",
+    "Swatch",
+    "SwatchPicker",
 ]
 
 #: Appended to a search field's name to name its text box and the query
@@ -107,7 +111,18 @@ class GridPosition(models.TextChoices):
     BOTTOM_RIGHT = "bottom_right", "Bottom right"
 
 
-class PositionPicker(_DrawnRadioSelect):
+class _ClearableRadioSelect(_DrawnRadioSelect):
+    """A drawn radio group whose pick can be cleared by pressing it again."""
+
+    def value_omitted_from_data(
+        self, data: Mapping[str, object], files: Mapping[str, object], name: str
+    ) -> bool:
+        # A cleared picker posts nothing, and Django would then keep a model
+        # field's default over the empty value.
+        return False
+
+
+class PositionPicker(_ClearableRadioSelect):
     """A `GridPosition` choice drawn as a 3x3 grid. The arrow keys move across
     the grid, and pressing the picked cell of an optional field clears it. No
     empty choice is drawn."""
@@ -117,12 +132,103 @@ class PositionPicker(_DrawnRadioSelect):
     def draws(self, option: dict[str, object]) -> bool:
         return option["value"] != ""
 
-    def value_omitted_from_data(
+
+#: A colour written as "#rrggbb".
+HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
+
+# No swatch key may start with "#", and this is no hex, so it names Custom alone.
+_CUSTOM_VALUE = "#custom"
+_CUSTOM_SUFFIX = "__custom"
+
+
+@dataclass(frozen=True)
+class Swatch:
+    """One named colour choice. The key is what is stored, so it may not read as
+    a hex; the colour goes into a `style` attribute, so it may be nothing but
+    "#rrggbb"."""
+
+    key: str
+    name: str
+    colour: str
+
+    def __post_init__(self) -> None:
+        if not self.key or self.key.startswith("#"):
+            raise ValueError(f"A swatch key cannot be {self.key!r}.")
+        if not HEX_COLOUR.fullmatch(self.colour):
+            raise ValueError(f"A swatch colour is #rrggbb, not {self.colour!r}.")
+
+
+class SwatchPicker(_ClearableRadioSelect):
+    """Named colours drawn as discs, with `allow_custom` also a Custom choice
+    that takes the colour of a colour input. The value is a swatch key or a
+    hex. Pressing the pick of an optional field again clears it. The colour
+    input posts under its own name and counts only while Custom is picked."""
+
+    template_name = "panel_framework/widgets/swatch_picker.html"
+
+    def __init__(
+        self,
+        swatches: Iterable[Swatch] = (),
+        allow_custom: bool = False,
+        attrs: dict[str, object] | None = None,
+    ) -> None:
+        super().__init__(attrs)
+        self.swatches = tuple(swatches)
+        self.allow_custom = allow_custom
+
+    def draws(self, option: dict[str, object]) -> bool:
+        return True
+
+    def optgroups(
+        self, name: str, value: list[str], attrs: dict[str, object] | None = None
+    ) -> list[tuple[str | None, list[dict[str, object]], int | None]]:
+        choices = [(swatch.key, swatch.name) for swatch in self.swatches]
+        if self.allow_custom:
+            choices.append((_CUSTOM_VALUE, "Custom"))
+        self.choices = choices
+        return super().optgroups(name, value, attrs)
+
+    def create_option(
+        self,
+        name: str,
+        value: str,
+        label: str,
+        selected: bool,
+        index: int,
+        subindex: int | None = None,
+        attrs: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        option = super().create_option(
+            name, value, label, selected, index, subindex, attrs
+        )
+        # None for Custom, whose colour is the colour input's.
+        option["colour"] = next(
+            (swatch.colour for swatch in self.swatches if swatch.key == value), None
+        )
+        return option
+
+    def format_value(self, value: object) -> list[str]:
+        if self.allow_custom and isinstance(value, str) and value.startswith("#"):
+            value = _CUSTOM_VALUE
+        return super().format_value(value)
+
+    def value_from_datadict(
         self, data: Mapping[str, object], files: Mapping[str, object], name: str
-    ) -> bool:
-        # A cleared picker posts nothing, and Django would then keep a model
-        # field's default over the empty value.
-        return False
+    ) -> object:
+        value = data.get(name)
+        if value == _CUSTOM_VALUE:
+            return data.get(f"{name}{_CUSTOM_SUFFIX}") or _CUSTOM_VALUE
+        return value
+
+    def get_context(
+        self, name: str, value: object, attrs: dict[str, object] | None
+    ) -> dict[str, object]:
+        context = super().get_context(name, value, attrs)
+        is_hex = isinstance(value, str) and HEX_COLOUR.fullmatch(value)
+        context["widget"]["allow_custom"] = self.allow_custom
+        context["widget"]["custom_name"] = f"{name}{_CUSTOM_SUFFIX}"
+        context["widget"]["custom_colour"] = value if is_hex else "#000000"
+        return context
 
 
 class SliderInput(forms.NumberInput):

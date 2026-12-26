@@ -43,7 +43,8 @@ def test_editor_widgets_flow(
     segmented control, the position picker and the slider, whose text follows
     a drag before anything is saved, an optional position is cleared by
     pressing it again, a required one is not. The count under a text box
-    matches the server's, and is announced."""
+    matches the server's, and is announced. A swatch and a custom colour save,
+    and each is cleared by pressing it again on an optional field only."""
     banner = make_stub_banner()
     _open_tab(page, live_server, make_stub().pk, "widgets")
     group = page.get_by_role("group", name="Position:", exact=True)
@@ -169,6 +170,59 @@ def test_editor_widgets_flow(
     expect(page.locator("[data-live-status]")).to_have_text("Saved")
     page.reload()
     expect(body_count).to_have_text("10 of 200 characters")
+
+    background = page.get_by_role("group", name="Background colour")
+    plum = background.get_by_role("radio", name="Plum")
+    custom = background.get_by_role("radio", name="Custom", exact=True)
+    custom_cell = background.locator(
+        "label", has=page.get_by_role("radio", name="Custom", exact=True)
+    )
+    colour = background.get_by_label("Custom colour")
+    saves.clear()
+
+    background.get_by_role("radio", name="Ink").focus()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("Space")
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("ArrowRight")
+    expect(plum).to_be_checked()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("Space")
+    expect(plum).not_to_be_checked()
+    expect(plum).to_be_focused()
+
+    with page.expect_response("**/__actions/edit"):
+        colour.fill("#1a2b3c")
+    expect(custom).to_be_checked()
+    with page.expect_response("**/__actions/edit"):
+        custom_cell.click()
+    expect(custom).not_to_be_checked()
+    with page.expect_response("**/__actions/edit"):
+        colour.fill("#2e7d8f")
+    expect(custom).to_be_checked()
+    custom.focus()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("Space")
+    expect(custom).not_to_be_checked()
+    with page.expect_response("**/__actions/edit"):
+        colour.fill("#3a5f0b")
+
+    required = page.get_by_role("group", name="Text colour")
+    ink = required.get_by_role("radio", name="Ink")
+    ink.focus()
+    page.keyboard.press("Space")
+    required.locator("label").filter(has_text="Ink").click()
+    expect(ink).to_be_checked()
+
+    expect(page.locator("[data-live-status]")).to_have_text("Saved")
+    # One save for each pick, clear and colour; none from the required picker.
+    assert len(saves) == 8
+    banner.refresh_from_db()
+    assert (banner.background_colour, banner.text_colour) == ("#3a5f0b", "ink")
+
+    page.reload()
+    expect(custom).to_be_checked()
+    expect(colour).to_have_value("#3a5f0b")
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)

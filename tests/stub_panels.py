@@ -65,7 +65,7 @@ from panel_framework.filters import (
     TableFilter,
     ToggleFilter,
 )
-from panel_framework.forms import SearchChoiceField
+from panel_framework.forms import SearchChoiceField, SwatchField
 from panel_framework.models import BulkActionRun
 from panel_framework.panels import (
     DataTablePanel,
@@ -100,6 +100,7 @@ from panel_framework.widgets import (
     PositionPicker,
     SegmentedControl,
     SliderInput,
+    Swatch,
 )
 
 if TYPE_CHECKING:
@@ -1745,7 +1746,15 @@ class StubPreviewPanel(Panel):
 def _stub_widgets_form_class() -> type[forms.ModelForm]:
     """Built on first use, so importing this module does not import the stub models."""
 
+    swatches = (
+        Swatch("ink", "Ink", "#1f2937"),
+        Swatch("plum", "Plum", "#7e3f8f"),
+        Swatch("white", "White", "#ffffff"),
+    )
+
     class _StubWidgetsForm(forms.ModelForm):
+        background_colour = SwatchField(swatches, allow_custom=True, required=False)
+        text_colour = SwatchField(swatches)
         text_size = forms.IntegerField(
             min_value=24, max_value=96, step_size=4, widget=SliderInput(unit="px")
         )
@@ -1756,6 +1765,8 @@ def _stub_widgets_form_class() -> type[forms.ModelForm]:
                 "label",
                 "position",
                 "badge_position",
+                "background_colour",
+                "text_colour",
                 "alignment",
                 "text_size",
                 "title",

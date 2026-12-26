@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django import forms
@@ -11,7 +11,12 @@ from django.db.models import Model, QuerySet
 from django.forms import BoundField
 from django.utils.html import format_html
 
-from panel_framework.widgets import SearchChoiceInput
+from panel_framework.widgets import (
+    HEX_COLOUR,
+    SearchChoiceInput,
+    Swatch,
+    SwatchPicker,
+)
 
 __all__ = [
     "REASON_LENGTH",
@@ -19,6 +24,7 @@ __all__ = [
     "SearchCallable",
     "SearchChoiceField",
     "SearchResults",
+    "SwatchField",
     "marked_label",
 ]
 
@@ -180,3 +186,50 @@ class SearchChoiceField(forms.ModelChoiceField):
         except (ObjectDoesNotExist, ValueError, TypeError, ValidationError):
             return ""
         return self.label_from_instance(row)
+
+
+class SwatchField(forms.CharField):
+    """Picks one of `swatches`, cleaning to its key, or with `allow_custom` any
+    colour, cleaning to a lowercase "#rrggbb". A form may set `swatches` on its
+    own instance of the field, since a palette can differ between scopes."""
+
+    widget = SwatchPicker
+    default_error_messages = {"invalid_choice": "Choose one of the colours."}
+
+    def __init__(
+        self,
+        swatches: Iterable[Swatch],
+        *,
+        allow_custom: bool = False,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(**kwargs)
+        self.swatches = swatches
+        self.allow_custom = allow_custom
+        self.widget.allow_custom = allow_custom
+
+    @property
+    def swatches(self) -> tuple[Swatch, ...]:
+        return self._swatches
+
+    @swatches.setter
+    def swatches(self, swatches: Iterable[Swatch]) -> None:
+        self._swatches = self.widget.swatches = tuple(swatches)
+
+    def clean(self, value: object) -> str:
+        value = super().clean(value)
+        if value in self.empty_values:
+            return value
+        if any(swatch.key == value for swatch in self.swatches):
+            return value
+        if self.allow_custom and HEX_COLOUR.fullmatch(value):
+            return value.lower()
+        raise ValidationError(
+            self.error_messages["invalid_choice"], code="invalid_choice"
+        )
+
+    def get_bound_field(self, form: forms.BaseForm, field_name: str) -> BoundField:
+        # The picker lets a pick be cleared only when the field is optional,
+        # which a form may have changed since the field was built.
+        self.widget.is_required = self.required
+        return super().get_bound_field(form, field_name)

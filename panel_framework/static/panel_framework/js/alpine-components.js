@@ -4062,6 +4062,33 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Colour swatches (widgets/swatch_picker.html). Choosing a colour in the
+    // colour input picks Custom. That listener is on the input itself, so
+    // Custom is picked before the input's `change` bubbles to a live form.
+    Alpine.data("swatchPicker", () => ({
+        _stopClearing: null,
+        // A dialog's field refresh puts the chosen colour back before this
+        // component starts, and fires no event.
+        init() {
+            this.paintCustom();
+            if (!this.$el.hasAttribute("data-required")) {
+                this._stopClearing = clearOnRepeatPress(this.$el);
+            }
+        },
+        destroy() {
+            this._stopClearing?.();
+        },
+        pickCustom() {
+            this.$root.querySelector('input[type="radio"][value="#custom"]').checked = true;
+            this.paintCustom();
+        },
+        paintCustom() {
+            const input = this.$root.querySelector('input[type="color"]');
+            if (!input) return;
+            this.$root.querySelector("[data-custom-disc]").style.backgroundColor = input.value;
+        },
+    }));
+
     // A slider's value in words (widgets/slider_input.html), following the
     // thumb. It sends no event: the browser fires `change` when the thumb is
     // released, which is when a live form saves.

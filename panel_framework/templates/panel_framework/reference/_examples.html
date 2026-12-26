@@ -896,6 +896,42 @@ somewhere on the page to land.
             </c-panel-card>
         </div>
 
+        <div id="editor-widgets-swatches-white">
+            <p class="text-sm text-muted">A white swatch picked: its ring and tick still show.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.white_picked" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="editor-widgets-swatches-custom">
+            <p class="text-sm text-muted">A stored colour that is no swatch shows as Custom.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.custom_picked" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="editor-widgets-swatches-no-custom">
+            <p class="text-sm text-muted">Swatches alone, without a custom colour.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.no_custom" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="editor-widgets-swatches-refused">
+            <p class="text-sm text-muted">A colour that is not on offer is refused.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_refused.background_colour" />
+                </form>
+            </c-panel-card>
+        </div>
+
         <div id="editor-widgets-position-empty">
             <p class="text-sm text-muted">A position picker with nothing picked. This one is optional, so pressing the picked cell again clears it.</p>
             <c-panel-card>

@@ -1,0 +1,30 @@
+{% load component_tags %}
+{% comment %}
+Named colours as discs, each a label around its own radio, which only screen
+readers see. The picked one has a ring and a ticked badge, so colour alone never
+says which it is, and the badge has its own background to show on any colour.
+The colour input has its own label and name, and is never marked invalid: the
+radios hold the field's error. swatchPicker picks Custom when a colour is chosen
+there; a required field is marked so that pressing the pick does not clear it.
+{% endcomment %}
+{% panel_icon "check" "size-3" as tick %}
+<div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %} class="flex flex-wrap items-start gap-1" x-data="swatchPicker"{% if widget.required %} data-required{% endif %}>
+    {% for group, options, index in widget.optgroups %}
+        {% for option in options %}
+            <label class="group m-0 flex w-14 cursor-pointer flex-col items-center gap-1 rounded-md p-1 text-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"{% if option.attrs.id %} for="{{ option.attrs.id }}"{% endif %}>
+                <input type="radio" class="sr-only" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
+                <span class="relative block size-9 rounded-full group-has-checked:ring-2 group-has-checked:ring-primary group-has-checked:ring-offset-2 group-has-checked:ring-offset-surface max-md:size-11" aria-hidden="true">
+                    <span class="block size-full rounded-full border border-border forced-color-adjust-none" style="background-color: {{ option.colour|default:widget.custom_colour }}"{% if not option.colour %} data-custom-disc{% endif %}></span>
+                    <span class="absolute -right-1 -bottom-1 hidden size-4.5 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary group-has-checked:flex">{{ tick }}</span>
+                </span>
+                <span class="max-w-full text-xs font-normal break-words text-muted group-has-checked:font-bold group-has-checked:text-on-surface">{{ option.label }}</span>
+            </label>
+        {% endfor %}
+    {% endfor %}
+    {% if widget.allow_custom %}
+        <label class="m-0 flex w-14 cursor-pointer flex-col items-center gap-1 p-1 text-center"{% if widget.attrs.id %} for="{{ widget.attrs.id }}_custom"{% endif %}>
+            <input type="color" class="h-9 w-12 cursor-pointer p-1 focus:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_custom"{% endif %} name="{{ widget.custom_name }}" value="{{ widget.custom_colour }}" x-on:input="pickCustom" x-on:change="pickCustom"{% if widget.attrs.disabled %} disabled{% endif %}>
+            <span class="text-xs font-normal text-muted">Custom colour</span>
+        </label>
+    {% endif %}
+</div>
