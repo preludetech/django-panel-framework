@@ -52,12 +52,18 @@ set it to `<to>`. Then tell the developer to run `/plugin marketplace update pan
 and `/reload-plugins`, and to check that the loaded plugin version equals `<to>`. Without that
 key, skip this step and say nothing about it.
 
-## 5. Test
+## 5. Check the conventions
+
+Run `<Manage command> check_panel_conventions`. Needs `Manage command`. What it lists goes into the
+report for the developer. A finding does not fail the upgrade, and the command exits 0 either way.
+Never fix one here.
+
+## 6. Test
 
 Run `<Test command>`. Needs `Test command`.
 
-## 6. Report
+## 7. Report
 
 Report the entries read, the steps run with their results, the items for the developer (template
-overrides to review, settings prose, `Upgrade:` lines, deprecations, missing keys) and the test
-result.
+overrides to review, settings prose, `Upgrade:` lines, deprecations, convention findings, missing
+keys) and the test result.
