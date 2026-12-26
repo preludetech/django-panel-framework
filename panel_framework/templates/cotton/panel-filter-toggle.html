@@ -3,7 +3,8 @@
 {% comment %}
 Filter toggle — one filter's popover in a toolbar: a <details> whose summary
 is a chip and whose body is the filter's choices. It opens and closes with
-no JavaScript.
+no JavaScript. With it, the filterPopover component keeps the body inside the
+window; a nested filter opening inside it places it again.
 
 Attributes:
   label    The summary chip's text (required unless the summary slot is
@@ -28,7 +29,7 @@ default slot is the popover body.
         {{ slot }}
     </details>
 {% elif variant == "add" %}
-    <details class="group/add relative shrink-0" data-testid="add-filter">
+    <details class="group/add relative shrink-0" data-testid="add-filter" x-data="filterPopover" x-on:toggle.capture="place" x-on:resize.window="place">
         <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">
             <c-panel-chip variant="secondary" class="cursor-pointer">
                 {{ label }}
@@ -38,7 +39,7 @@ default slot is the popover body.
         {{ slot }}
     </details>
 {% else %}
-    <details class="group relative shrink-0">
+    <details class="group relative shrink-0" x-data="filterPopover" x-on:toggle.capture="place" x-on:resize.window="place">
         <summary class="list-none marker:hidden [&::-webkit-details-marker]:hidden">
             {% if summary.strip %}
                 {{ summary }}

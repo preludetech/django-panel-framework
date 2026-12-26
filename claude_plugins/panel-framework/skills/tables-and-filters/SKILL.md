@@ -307,6 +307,8 @@ Filtering and sorting both return to page 1.
   a search field above its options, in the popover and in the filter sheet. Typing narrows the
   options by label, case ignored, and hides a group with no option left. The `filterSearch` Alpine
   component runs it. A popover's option list scrolls inside the popover.
+- A filter popover stays inside the window: the `filterPopover` Alpine component on
+  `<c-panel-filter-toggle>` shifts it left when it would cross the right edge.
 - Controls that belong together sit together: Filter next to Sort, the search field next to its
   filters, each sized to its content.
 - From `md` up the toolbar is one row: search, filters, "Add filter", "Clear all" and Export. The

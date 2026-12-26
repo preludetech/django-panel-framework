@@ -3914,6 +3914,21 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // A toolbar filter's popover (cotton/panel-filter-toggle.html). It sits under
+    // its trigger, and is shifted back where that would take it past an edge of
+    // the window. The shift is a translate, so it never changes the popover's
+    // width or wrapping.
+    Alpine.data("filterPopover", () => ({
+        place() {
+            const popover = this.$root.querySelector(":scope > :not(summary)");
+            popover.style.translate = "";
+            if (!this.$root.open) return;
+            const box = popover.getBoundingClientRect();
+            const shift = leftInWindow(box.left, box.width, 8) - box.left;
+            popover.style.translate = `${shift}px`;
+        },
+    }));
+
     // Dropdown menu component (cotton/panel-dropdown-menu.html)
     Alpine.data("panelDropdownMenu", () => ({
         open: false,
@@ -4028,9 +4043,7 @@ document.addEventListener("alpine:init", () => {
                     const spaceBelow = window.innerHeight - rect.bottom - 2 * gap;
                     const spaceAbove = rect.top - 2 * gap;
 
-                    let x = rect.right - menuWidth;
-                    if (x + menuWidth > window.innerWidth) x = window.innerWidth - menuWidth - gap;
-                    if (x < gap) x = gap;
+                    const x = leftInWindow(rect.right - menuWidth, menuWidth, gap);
 
                     // Below when it fits, above when only that fits; when neither
                     // does, the roomier side gets a capped, scrolling panel so no
@@ -4075,6 +4088,15 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 });
+
+// Where the left edge of a popup `width` wide goes, in viewport pixels: at
+// `left` when it fits there, otherwise `gap` in from the edge it would cross.
+// The document's width leaves out a scrollbar, which would cover the popup.
+function leftInWindow(left, width, gap) {
+    const windowWidth = document.documentElement.clientWidth;
+    const fitted = left + width > windowWidth ? windowWidth - width - gap : left;
+    return Math.max(fitted, gap);
+}
 
 // Scroll a tab strip sideways just far enough to show its active tab whole.
 // The strip's own scroll offset is set, so the page itself never moves.
