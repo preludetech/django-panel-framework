@@ -1297,6 +1297,22 @@ def _expect_back_at_the_followed_entry(page: Page, results: str, step: str) -> N
     expect(_search_box(page), step).to_have_value("sentence")
 
 
+def _expect_the_followed_link_in_sight(page: Page, step: str) -> None:
+    """The link has the focus, with all of it inside the box and the window."""
+    link = _target_link(page, _FOLLOWED)
+    expect(link, step).to_be_focused()
+    expect(link, step).to_be_in_viewport(ratio=1)
+    above, below = link.evaluate(
+        """link => {
+            const box = link.closest("[data-entry-stream-box]").getBoundingClientRect();
+            const bounds = link.getBoundingClientRect();
+            return [bounds.top - box.top, box.bottom - bounds.bottom];
+        }"""
+    )
+    assert above >= 4, f"{step}: the link is {above}px below the box's top"
+    assert below >= 4, f"{step}: the link is {below}px above the box's foot"
+
+
 def test_back_from_a_target_entry_returns_to_the_link_that_was_followed(
     page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1331,6 +1347,18 @@ def test_back_from_a_target_entry_returns_to_the_link_that_was_followed(
     _expect_at_end(page, "asked again")
     page.goto(results)
     _expect_at_end(page, "opened afresh")
+
+    # An entry taller than the box has its link far below its top.
+    _edit(monkeypatch, make_stream_rows(20, _MEDIUM), _FOLLOWED, _MEDIUM * 30)
+    resize_viewport(page, _PHONE)
+    page.goto(results)
+    entry = _entry(page, _FOLLOWED)
+    assert _height(entry) > _height(_box(page)), "the entry fits in the box"
+    _target_link(page, _FOLLOWED).click()
+    expect(entry).to_be_focused()
+    page.go_back()
+    expect(page, "back to a tall entry").to_have_url(results)
+    _expect_the_followed_link_in_sight(page, "back to a tall entry")
 
     # A browser that refuses to store still follows the link.
     page.evaluate(

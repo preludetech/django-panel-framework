@@ -3091,13 +3091,20 @@ document.addEventListener("alpine:init", () => {
         // The entry in the middle of the box, or its top at the box's top when
         // it is taller, clear of the edges either way, and focused. The box
         // itself stops the scroll at its first and last entry. The focus goes to
-        // `focused`, the entry itself or something in it.
+        // `focused`, the entry itself or something in it. In an entry too tall
+        // for the box, the box scrolls on as far as it takes to show all of
+        // that something.
         showTarget(entry, focused = entry) {
             if (this.isEmbedded()) return;
             const box = entry.closest("[data-entry-stream-box]");
             const bounds = entry.getBoundingClientRect();
             const offset = Math.max((box.clientHeight - bounds.height) / 2, 8);
             box.scrollTop += bounds.top - box.getBoundingClientRect().top - offset;
+            if (focused !== entry) {
+                const hidden = focused.getBoundingClientRect().bottom + 8
+                    - box.getBoundingClientRect().bottom;
+                if (hidden > 0) box.scrollTop += Math.ceil(hidden);
+            }
             const below = box.getBoundingClientRect().bottom - window.innerHeight;
             if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
             focused.focus({ preventScroll: true });
