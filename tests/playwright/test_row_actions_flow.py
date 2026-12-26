@@ -104,11 +104,24 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     expect(page.get_by_role("button", name="More actions for Apple")).to_be_focused()
     assert len(posts) == 1
 
+    # Deleting a row of a scrolled page used to jump to the top: focus moves to
+    # the table's anchor, which is above the window, and the page followed it.
+    page.set_viewport_size({"width": 1920, "height": 300})
+    # Spare height below the table, so losing a row cannot shorten the page
+    # past where it is scrolled.
+    page.evaluate("document.body.style.paddingBottom = '600px'")
+    anchor = page.locator("[data-table-anchor]")
+    anchor.evaluate(
+        "element => window.scrollBy(0, element.getBoundingClientRect().bottom + 20)"
+    )
+    expect(anchor).not_to_be_in_viewport()
+    scrolled_to = page.evaluate("window.scrollY")
     page.get_by_role("button", name="More actions for Banana").click()
     page.get_by_role("menuitem", name="Delete: Banana").click()
     dialog.get_by_role("button", name="Delete", exact=True).click()
     expect(rows).to_have_count(3)
-    expect(page.locator("[data-table-anchor]")).to_be_focused()
+    expect(anchor).to_be_focused()
+    assert page.evaluate("window.scrollY") == scrolled_to
 
     page.get_by_role("button", name="Pin: Damson").click()
     expect(dialog).to_be_visible()

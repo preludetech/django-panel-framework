@@ -4392,8 +4392,9 @@ document.addEventListener("htmx:afterSettle", (event) => {
 // overwritten by whichever swap ran next. The check runs in afterSwap, in the
 // same task as the swap, before any other response can move focus again. The
 // new region's table anchor, else its first heading (or its panel card's), else the page content
-// takes focus, so it is never lost. A host page with no #main-content leaves
-// focus where the browser put it. A swap of #main-content itself is a page
+// takes focus, so it is never lost, without scrolling to it: after a row is
+// deleted the anchor can be above the window. A host page with no #main-content
+// leaves focus where the browser put it. A swap of #main-content itself is a page
 // navigation, and focus goes to #main-content as on any other navigation.
 document.addEventListener("htmx:beforeSwap", (event) => {
     const { target, requestConfig } = event.detail;
@@ -4473,7 +4474,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
         if (fallback) fallback.setAttribute("tabindex", "-1");
     }
     const focusTo = fallback || document.getElementById("main-content");
-    if (focusTo) focusTo.focus();
+    if (focusTo) focusTo.focus({ preventScroll: true });
 });
 
 // A focused search input survives its table region's swap (hx-preserve), but
