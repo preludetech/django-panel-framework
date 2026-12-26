@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import datetime
 import json
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal, cast
 from urllib.parse import parse_qs, urlsplit
 
@@ -20,7 +22,12 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import reverse
 
-from panel_framework.actions import DeleteAction, PanelAction, ReorderRowAction
+from panel_framework.actions import (
+    DeleteAction,
+    PanelAction,
+    PostOnClickAction,
+    ReorderRowAction,
+)
 from panel_framework.bulk_actions import (
     BulkAction,
 )
@@ -42,7 +49,7 @@ from panel_framework.panels import (
     region_id_for,
 )
 from panel_framework.row_keys import row_key_of
-from panel_framework.tables import Column, DataTable, ExportColumn
+from panel_framework.tables import Column, DataTable, ExportColumn, group_digest
 from panel_framework.views import (
     BaseViewConfig,
     HeaderStat,
@@ -63,6 +70,7 @@ from tests.helpers import (
 )
 from tests.stub_models import StubChild, StubModel
 from tests.stub_panels import (
+    ROW_ACTIONS_CONFIG,
     RecordingCapabilityConfig,
     StubArchiveBulkAction,
     StubATablePanel,
@@ -78,17 +86,20 @@ from tests.stub_panels import (
     StubExportBulkAction,
     StubForbiddenBulkAction,
     StubHiddenPanel,
+    StubOnOpenTablePanel,
     StubPairStack,
     StubPurgeBulkAction,
     StubRecordedBulkAction,
+    StubReorderAction,
     StubRowActionsDataTable,
     StubRowActionsTablePanel,
     StubRowEditAction,
+    StubRowOfferedTablePanel,
     StubSequenceDataTable,
     StubSequenceTablePanel,
     StubTabSet,
 )
-from tests.view_helpers import call_view, fetch, make_request
+from tests.view_helpers import bind_table_panel, call_view, fetch, make_request
 
 pytestmark = pytest.mark.django_db
 
@@ -2063,3 +2074,299 @@ def test_row_actions_cost_no_query_per_row(
 ) -> None:
     with django_assert_max_num_queries(6):
         _row_actions_page()
+
+
+@dataclass(frozen=True)
+class _ComputedRow:
+    pk: int
+    name: str
+
+
+class _OpenRowAction(PostOnClickAction):
+    """Acts on a row of any kind, and names it by its pk or its name."""
+
+    label = "Open"
+    action_name = "open_row"
+    row_param = "item"
+
+    def get_row_value(self, row: object) -> str:
+        return str(getattr(row, "pk", None) or getattr(row, "name", ""))
+
+
+class _StubOnlyAction(PostOnClickAction):
+    """Acts on `StubModel` rows only, and says yes to whatever row it is asked about."""
+
+    label = "Touch"
+    action_name = "touch_row"
+    row_param = "item"
+    row_model = StubModel
+
+    def is_offered_for_row(self, ctx: PanelContext, row: object) -> bool:
+        return True
+
+
+def _actions_cells(page: lxml.html.HtmlElement) -> list[list[str]]:
+    """The names of each table row's controls, row by row."""
+    return [
+        [control.get("aria-label") for control in cell.xpath(".//*[@aria-label]")]
+        for cell in page.xpath("//tbody/tr/td[@data-row-actions]")
+    ]
+
+
+def test_an_action_bound_to_a_model_is_on_that_models_rows_only(
+    mock_site_context: Site,
+) -> None:
+    stub = make_stub()
+    rows = [stub, make_stub_entry(stub, "Entry"), _ComputedRow(pk=1, name="c")]
+
+    class Table(DataTable):
+        noun = "records"
+        noun_singular = "record"
+        row_actions = ("touch_row", "open_row")
+
+        @staticmethod
+        def get_columns() -> list[Column]:
+            return [
+                Column(
+                    header="Key",
+                    template_name="cotton/data-table-cells/text.html",
+                    attr="pk",
+                )
+            ]
+
+        @staticmethod
+        def get_row_label(row: object) -> str:
+            return type(row).__name__
+
+    class MixedPanel(DataTablePanel):
+        data_table = Table
+        table_key = "mixedactions"
+
+        def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+            return rows
+
+        def get_actions(self) -> list[PanelAction]:
+            return [_StubOnlyAction(), _OpenRowAction()]
+
+    page = _row_actions_page(MixedPanel)
+
+    assert _actions_cells(page) == [
+        ["Touch: StubModel", "Open: StubModel"],
+        ["Open: StubEntry"],
+        ["Open: _ComputedRow"],
+    ]
+
+
+def test_an_action_is_left_off_a_row_it_is_not_offered_for(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1, is_pinned=True)
+    make_stub_sortable("Name", 2)
+
+    page = _row_actions_page(StubRowOfferedTablePanel)
+
+    assert _actions_cells(page) == [[], ["Pin: Name"]]
+    cards = page.xpath("//ul/li")
+    assert [len(card.xpath(".//*[@data-item-footer]")) for card in cards] == [0, 1]
+
+
+def test_a_submit_for_a_row_that_does_not_offer_the_action_is_refused_by_it(
+    mock_site_context: Site,
+) -> None:
+    pinned = make_stub_sortable("Age", 1, is_pinned=True)
+    request = make_request(
+        f"offered/__actions/pin_row?row={pinned.pk}", method="post", htmx=True
+    )
+
+    response = call_view(
+        request,
+        "offered/__actions/pin_row",
+        config=ROW_ACTIONS_CONFIG,
+        url_name="panel_framework_test:row-actions",
+    )
+
+    assert response.status_code == 422
+    assert b"This row is already pinned." in response.content
+
+
+def _child_rows_with_actions(
+    panel_class: type[DataTablePanel],
+) -> type[DataTablePanel]:
+    """`panel_class` with an action on each of its rows."""
+
+    class Table(panel_class.data_table):
+        row_actions = ("open_row",)
+
+    class ActingPanel(panel_class):
+        data_table = Table
+
+        def get_actions(self) -> list[PanelAction]:
+            return [_OpenRowAction()]
+
+    return ActingPanel
+
+
+def test_child_rows_of_a_sequence_table_draw_actions_and_a_note_does_not(
+    mock_site_context: Site,
+) -> None:
+    page = _row_actions_page(_child_rows_with_actions(StubChildRowsTablePanel))
+
+    expected = [
+        ["Open: group"],
+        ["Open: inner-group"],
+        ["Open: leaf-one"],
+        ["Open: leaf-two"],
+        ["Open: middle-leaf"],
+        ["Open: top-leaf"],
+    ]
+    assert _actions_cells(page) == expected
+    cards = page.xpath("//ul/li")
+    assert [
+        [
+            control.get("aria-label")
+            for control in card.xpath(".//*[@data-item-footer]//button")
+        ]
+        for card in cards
+    ] == [*expected[:5], [], expected[5]]
+
+
+@pytest.mark.parametrize(
+    ("group", "names"),
+    [("alpha", [["Open: alpha-one"], ["Open: alpha-two"]]), ("empty", [])],
+)
+def test_rows_fetched_with_a_group_draw_actions_and_a_note_does_not(
+    mock_site_context: Site, group: str, names: list[list[str]]
+) -> None:
+    panel = bind_table_panel(_child_rows_with_actions(StubOnOpenTablePanel))
+
+    context = panel.get_group_context(group_digest(group))
+
+    html = render_to_string(
+        "panel_framework/child_rows_response.html", context, request=panel.request
+    )
+    [table, cards] = lxml.html.fragments_fromstring(html)
+    assert [
+        [control.get("aria-label") for control in row.xpath(".//button[@hx-post]")]
+        for row in table.xpath(".//td[@data-row-actions]")
+    ] == names
+    assert [
+        [control.get("aria-label") for control in footer.xpath(".//button")]
+        for footer in cards.xpath(".//*[@data-item-footer]")
+    ] == names
+
+
+class _OwnTriggerAction(_OpenRowAction):
+    label = "Own"
+    action_name = "own_row"
+    trigger_template_name = "panel_framework/test_own_trigger.html"
+
+
+class _OwnTriggerMenuAction(_OwnTriggerAction):
+    label = "Tucked"
+    action_name = "tucked_row"
+    show = "menu"
+    menu_item_template_name = "panel_framework/test_own_menu_item.html"
+
+
+class _OwnTriggerNoItemAction(_OwnTriggerAction):
+    action_name = "bare_row"
+    show = "menu"
+
+
+def _own_trigger_panel(*actions: type[PanelAction]) -> type[DataTablePanel]:
+    class Table(StubRowActionsDataTable):
+        row_actions = tuple(action.action_name for action in actions)
+
+    class OwnPanel(StubRowActionsTablePanel):
+        data_table = Table
+
+        def get_actions(self) -> list[PanelAction]:
+            return [action() for action in actions]
+
+    return OwnPanel
+
+
+def test_an_action_with_its_own_templates_is_drawn_with_the_rows_url_and_name(
+    mock_site_context: Site,
+) -> None:
+    row = make_stub_sortable("Age", 1)
+
+    page = _row_actions_page(
+        _own_trigger_panel(_OwnTriggerAction, _OwnTriggerMenuAction)
+    )
+
+    [cell] = page.xpath("//tbody/tr/td[@data-row-actions]")
+    [button] = cell.xpath(".//*[@data-own-trigger]")
+    [item] = cell.xpath(".//*[@data-own-menu-item]")
+    assert [button.get("aria-label"), item.get("aria-label")] == [
+        "Own: Age",
+        "Tucked: Age",
+    ]
+    urls = [button.get("data-url"), item.get("data-url")]
+    assert [parse_qs(urlsplit(url).query)["item"] for url in urls] == [
+        [str(row.pk)]
+    ] * 2
+
+
+def test_an_own_trigger_action_in_a_menu_needs_its_own_menu_item(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+
+    with pytest.raises(ImproperlyConfigured, match="_OwnTriggerNoItemAction"):
+        _row_actions_page(_own_trigger_panel(_OwnTriggerNoItemAction))
+
+
+class _EveryCellTable(StubRowActionsDataTable):
+    """Row actions beside bulk selection, a row detail, a row template and
+    reordering, so every kind of extra cell is in the table at once."""
+
+    row_actions = ("edit_row",)
+    reorder_action = "reorder_sortable"
+    row_detail_template_name = "panel_framework/test_row_detail.html"
+
+    @staticmethod
+    def has_row_detail(row: object) -> bool:
+        return True
+
+    @staticmethod
+    def get_row_template_name(row: object) -> str | None:
+        if cast(Model, row).is_pinned:
+            return "panel_framework/test_row_template.html"
+        return None
+
+
+class _EveryCellPanel(StubRowActionsTablePanel):
+    data_table = _EveryCellTable
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubRowEditAction(), StubReorderAction()]
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+
+def _width(row: lxml.html.HtmlElement) -> int:
+    return sum(int(cell.get("colspan", "1")) for cell in row.xpath("./td|./th"))
+
+
+def test_the_detail_and_template_rows_span_every_column(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+    make_stub_sortable("Note", 2, is_pinned=True)
+
+    page = _row_actions_page(_EveryCellPanel)
+
+    [header] = page.xpath("//thead/tr")
+    assert _width(header) == 5
+    [record, detail, note] = page.xpath("//tbody/tr")
+    assert [_width(record), _width(detail), _width(note)] == [5, 5, 5]
+    assert note.xpath(".//*[@data-row-actions]") == []
+
+
+def test_the_empty_state_spans_every_column(mock_site_context: Site) -> None:
+    page = _row_actions_page(_EveryCellPanel)
+
+    [row] = page.xpath("//tbody/tr")
+    assert _width(row) == 5

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString, mark_safe
 
-from panel_framework.actions import PanelAction
+from panel_framework.actions import FRAMEWORK_TRIGGER_TEMPLATES, PanelAction
 from panel_framework.context import PanelContext
 
 __all__ = [
@@ -54,6 +54,17 @@ def render_trigger(
     return render_to_string(action.trigger_template_name, context, request=ctx.request)
 
 
+def _row_button(
+    action: PanelAction, ctx: PanelContext, row: object, row_label: str
+) -> dict[str, object]:
+    """What `row_actions.html` needs for one button: the drawn `html` of an
+    action with its own trigger template, else the trigger's context."""
+    context = action.get_row_trigger_context(ctx, row, row_label)
+    if action.trigger_template_name not in FRAMEWORK_TRIGGER_TEMPLATES:
+        return {"html": render_trigger(action, ctx, context)}
+    return {**context, "opens_dialog": action.opens_dialog}
+
+
 def _menu_item(
     action: PanelAction,
     ctx: PanelContext,
@@ -75,18 +86,20 @@ def render_row_actions(
     row_label: str,
     menu_key: str,
 ) -> SafeString:
-    """The buttons and menu one row draws for `actions`, empty when there are
-    none. `menu_key` names the row's menu wherever the row is drawn."""
-    if not actions:
+    """The buttons and menu one row draws for those of `actions` that act on it
+    and are offered for it, empty when there are none. `menu_key` names the
+    row's menu wherever the row is drawn."""
+    offered = [
+        action
+        for action in actions
+        if action.acts_on(row) and action.is_offered_for_row(ctx, row)
+    ]
+    if not offered:
         return mark_safe("")
-    placed = place_actions(actions, max_buttons=MAX_ROW_BUTTONS)
+    placed = place_actions(offered, max_buttons=MAX_ROW_BUTTONS)
     context: dict[str, object] = {
         "buttons": [
-            {
-                **action.get_row_trigger_context(ctx, row, row_label),
-                "opens_dialog": action.opens_dialog,
-            }
-            for action in placed.buttons
+            _row_button(action, ctx, row, row_label) for action in placed.buttons
         ],
         "menu_items": [
             _menu_item(action, ctx, row, row_label, "") for action in placed.menu

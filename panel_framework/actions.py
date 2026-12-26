@@ -43,6 +43,7 @@ __all__ = [
     "ADD_ANOTHER_BUTTON",
     "AFTER_FIELDS_ID",
     "CHOOSE_AGAIN_MESSAGE",
+    "FRAMEWORK_TRIGGER_TEMPLATES",
     "INLINE_FORM_TEMPLATE",
     "REFRESH_SUBMIT_NAME",
     "ConfirmAction",
@@ -97,6 +98,16 @@ REFRESH_SUBMIT_NAME = "__refresh"
 #: The id of the region a `FormPanelAction` renders after its fields when it has an
 #: `after_fields_template`. A `refresh_scope` of `"after_fields"` swaps this element alone.
 AFTER_FIELDS_ID = "app-modal-after-fields"
+
+_BUTTON_TRIGGER_TEMPLATE = "panel_framework/partials/action_button.html"
+_POST_TRIGGER_TEMPLATE = "panel_framework/partials/post_trigger.html"
+_MODAL_TRIGGER_TEMPLATE = "panel_framework/partials/modal_trigger.html"
+
+#: The trigger templates the framework draws itself. An action with any other
+#: one names its own menu item template too.
+FRAMEWORK_TRIGGER_TEMPLATES = frozenset(
+    {_BUTTON_TRIGGER_TEMPLATE, _POST_TRIGGER_TEMPLATE, _MODAL_TRIGGER_TEMPLATE}
+)
 
 
 def _model_capability(model: type[Model] | Model, verb: str) -> str:
@@ -210,10 +221,13 @@ class PanelAction:
     accessible_name: str = ""
     #: Rendered by {% render_action %} from get_trigger_context(ctx): cheap,
     #: never form- or cascade-related.
-    trigger_template_name: str = "panel_framework/partials/action_button.html"
+    trigger_template_name: str = _BUTTON_TRIGGER_TEMPLATE
     #: The action's fragment, rendered only by _handle_action on GET, from
     #: get_context_data(ctx). An action that only takes a POST leaves it None.
     template_name: str | None = None
+    #: The template that draws the action in a menu. None: the framework's, which
+    #: an action with its own `trigger_template_name` cannot use.
+    menu_item_template_name: str | None = None
     #: The capability this action asks about, or None to allow it whenever
     #: the config lets the action render at all.
     capability: str | None = None
@@ -338,6 +352,21 @@ class PanelAction:
         """Whether the trigger renders for this request: permitted and offered."""
         return self.has_permission(ctx) and self.is_offered(ctx)
 
+    def is_offered_for_row(self, ctx: PanelContext, row: object) -> bool:
+        """Whether `row` draws the action. An action that is permitted but not
+        offered still resolves, so a stale submit reaches handle_submit and
+        is refused with a reason instead of a 404. It is called once per
+        action per row, so an override reads the loaded row and runs no
+        query."""
+        return True
+
+    def acts_on(self, row: object) -> bool:
+        """Whether `row` is of `row_model`. True for every row when there is
+        none."""
+        if self.row_model is None:
+            return True
+        return isinstance(row, Model) and RowKey.of(row).names(self.row_model)
+
     def get_success_events(self, instance: Model | None) -> dict[str, list[str]]:
         ids = []
         if instance is not None:
@@ -374,6 +403,13 @@ class PanelAction:
 
     def get_menu_item_template_name(self) -> str:
         """The template that draws the action in a menu."""
+        if self.menu_item_template_name:
+            return self.menu_item_template_name
+        if self.trigger_template_name not in FRAMEWORK_TRIGGER_TEMPLATES:
+            raise ImproperlyConfigured(
+                f"{type(self).__name__} has its own trigger_template_name, so it "
+                "must set menu_item_template_name to be drawn in a menu."
+            )
         if self.opens_dialog:
             return "panel_framework/partials/modal_menu_item.html"
         return "panel_framework/partials/post_menu_item.html"
@@ -481,7 +517,7 @@ class PostOnClickAction(PanelAction):
 
     renders_in_footer = False
     template_name = None
-    trigger_template_name = "panel_framework/partials/post_trigger.html"
+    trigger_template_name = _POST_TRIGGER_TEMPLATE
 
     def perform(self, ctx: PanelContext) -> Model | None:
         """Do the action's work and return the row it changed, if any."""
@@ -545,7 +581,7 @@ class ModalPanelAction(PanelAction):
     """An action whose button opens its fragment in the app modal."""
 
     opens_dialog = True
-    trigger_template_name = "panel_framework/partials/modal_trigger.html"
+    trigger_template_name = _MODAL_TRIGGER_TEMPLATE
 
 
 class HelpAction(ModalPanelAction):

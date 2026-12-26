@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import lxml.html
+import pytest
+
+from django.utils.safestring import mark_safe
 
 from panel_framework.tables import Column
 from tests.cotton_helpers import render_cotton
@@ -31,6 +34,9 @@ class _Row:
     row_template_name: str | None = None
     is_group: bool = False
     is_open: bool = True
+    actions_html: str = ""
+    reorderable: bool = False
+    reorder_key: str = "7"
 
 
 def _row(has_row_detail: bool = False) -> _Row:
@@ -279,3 +285,63 @@ def test_a_row_template_replaces_the_card_body() -> None:
     assert template.get("data-row-id") == "region-row-3"
     assert card.cssselect("[data-card-primary-line]") == []
     assert card.get("id") == "region-row-3-card"
+
+
+def _footer_controls(row: _Row, **context: object) -> list[list[str]]:
+    """The names of the buttons in each footer of `row`'s card."""
+    card = _card(
+        "<c-data-table-card :row='row' :primary_column='primary' "
+        ":action_columns='action_columns' :card_template_name='card_template' "
+        ":reorder='reorder' />",
+        row=row,
+        primary=_name_column(),
+        action_columns=[
+            Column(header="", template_name="panel_framework/test_sortable_button.html")
+        ],
+        **context,
+    )
+    return [
+        [
+            button.get("aria-label") or button.text_content().strip()
+            for button in footer.cssselect("button")
+        ]
+        for footer in card.cssselect("[data-item-footer]")
+    ]
+
+
+def _row_with_actions(*, reorderable: bool = False) -> _Row:
+    row = _row()
+    row.actions_html = mark_safe('<button type="button">Act</button>')
+    row.reorderable = reorderable
+    return row
+
+
+@pytest.mark.parametrize(
+    ("card_template", "controls"),
+    [
+        ("", ["Edit Alpha", "Act"]),
+        ("panel_framework/test_stub_card.html", ["Act"]),
+    ],
+)
+def test_the_footer_holds_the_action_columns_then_the_row_actions(
+    card_template: str, controls: list[str]
+) -> None:
+    footers = _footer_controls(_row_with_actions(), card_template=card_template)
+
+    assert footers == [controls]
+
+
+def test_a_reorderable_cards_move_controls_follow_its_actions() -> None:
+    footers = _footer_controls(
+        _row_with_actions(reorderable=True), reorder={"url": "/reorder"}
+    )
+
+    assert footers == [["Edit Alpha", "Act", "Move Alpha up", "Move Alpha down"]]
+
+
+def test_a_card_with_nothing_for_its_footer_has_none() -> None:
+    footers = _footer_controls(
+        _row(), card_template="panel_framework/test_stub_card.html"
+    )
+
+    assert footers == []

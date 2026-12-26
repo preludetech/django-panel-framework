@@ -2722,7 +2722,34 @@ class StubRowActionsConfig(RecordingCapabilityConfig, BaseViewConfig):
     panel = StubRowActionsTablePanel
 
 
-ROW_ACTIONS_CONFIG = [NavGroup("Rows", [StubRowActionsConfig])]
+class StubRowUnpinnedPinAction(StubRowPinAction):
+    """Offers to pin a row that is not pinned yet."""
+
+    def is_offered_for_row(self, ctx: PanelContext, row: object) -> bool:
+        return not row.is_pinned
+
+
+class StubRowOfferedDataTable(StubRowActionsDataTable):
+    row_actions = ("pin_row",)
+
+
+class StubRowOfferedTablePanel(DataTablePanel):
+    title = "Offered row actions"
+    table_key = "offered"
+    refresh_events = ("sortableChanged",)
+    data_table = StubRowOfferedDataTable
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubRowUnpinnedPinAction()]
+
+
+class StubRowOfferedConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "offered"
+    menu_label = "Offered row actions"
+    panel = StubRowOfferedTablePanel
+
+
+ROW_ACTIONS_CONFIG = [NavGroup("Rows", [StubRowActionsConfig, StubRowOfferedConfig])]
 
 
 @dataclass(frozen=True)

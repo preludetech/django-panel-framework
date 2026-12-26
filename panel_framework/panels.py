@@ -863,7 +863,9 @@ class DataTablePanel(Panel):
         )
         if rows is None:
             return None
-        return {**self.get_context_data(), "rows": rows}
+        context = self.get_context_data()
+        self._set_row_actions_html(rows)
+        return {**context, "rows": rows}
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()

@@ -383,6 +383,9 @@ class _ExampleArchiveAction(_ExampleRowAction, PostOnClickAction):
     action_name = "archive_example"
     show = "menu"
 
+    def is_offered_for_row(self, ctx: PanelContext, row: object) -> bool:
+        return cast(ExampleItem, row).status != "Archived"
+
 
 class _ExampleDeleteAction(_ExampleRowAction, ModalPanelAction):
     label = "Delete"
