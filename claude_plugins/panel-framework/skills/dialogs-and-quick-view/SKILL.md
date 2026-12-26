@@ -80,10 +80,12 @@ rule that no two buttons in a row share a bare verb.
   (`panel-framework:components-and-templates`, "Callouts by place"): in a dialog body
   `<c-panel-callout-form>`, in a sheet or the quick view `<c-panel-callout>`. No template or script
   draws one as coloured text or a hand-built box, or writes its own `role="alert"`.
-- A script fills in one message, the failed request, in `partials/request_error.html`: the one
-  `[data-request-error]` holder, whose text the script sets without building markup. A field's own
-  error is `partials/field_error.html`, a text callout under the field. `hand_drawn_alerts` and
-  `request_error_holders` enforce both.
+- A script writes the text of one message, the failed request's, in `partials/request_error.html`:
+  the one `[data-request-error]` holder, whose text the script sets without building markup. A
+  field's own error is `partials/field_error.html`, a text callout under the field.
+  `hand_drawn_alerts` and `request_error_holders` enforce both.
+- A failed navigation also shows a callout. The script clones it, text already written, from
+  `partials/navigation_feedback.html`.
 - A dialog shows one form callout at a time, first in its body, above any picker or fields. The
   most severe wins, in this order: request error, refusal, a delete's blocked reason, error
   summary, disabled reason, a bulk confirm's `notice`, success (`status_message`). Errors under
