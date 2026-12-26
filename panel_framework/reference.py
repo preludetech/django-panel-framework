@@ -481,6 +481,7 @@ def _render_table(
                 row["object"],
                 str(row["label"]),
                 f"{region_id}:{row['row_key']}",
+                f"{region_id}-post-form",
             )
     return render_to_string(
         "panel_framework/panels/data_table_region.html",
