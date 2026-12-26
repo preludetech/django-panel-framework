@@ -31,7 +31,7 @@ from panel_framework.context import PanelContext
 from panel_framework.editable_list import EditableList
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
-from panel_framework.return_url import validated_return_url
+from panel_framework.return_url import is_fragment_path, validated_return_url
 from panel_framework.row_keys import RowKey
 from panel_framework.widgets import (
     SEARCH_SUFFIX,
@@ -119,7 +119,8 @@ def current_page_within(
 ) -> str:
     """The path of the page the request was made from, when it lies
     under `root`; otherwise `root`. A browser with JavaScript off sends no
-    header, so the page is the request's `next`. The header is
+    header, so the page is the request's `next`; so is the page under a dialog
+    opened at its own address, such as in a new tab. The header is
     client-supplied, so only its path is used and only within the page the
     action belongs to. Its host is not checked: a proxy that rewrites Host
     would fail that check for every request, and the path alone names nothing
@@ -128,9 +129,9 @@ def current_page_within(
     `keep_query` adds the page's query, so its tables keep their page, sort
     and filters. Leave it off when the action removes what the query names."""
     current = request.headers.get("HX-Current-URL")
-    parts = urlsplit(
-        validated_return_url(request, root) if current is None else current
-    )
+    if current is None or is_fragment_path(urlsplit(current).path):
+        current = validated_return_url(request, root)
+    parts = urlsplit(current)
     path = parts.path
     if not (path == root or path.startswith(root.rstrip("/") + "/")):
         return root

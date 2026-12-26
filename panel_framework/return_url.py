@@ -17,6 +17,7 @@ __all__ = [
     "FRAGMENT_SEGMENTS",
     "RETURN_URL_PARAM",
     "current_return_url",
+    "is_fragment_path",
     "validated_return_url",
 ]
 
@@ -24,6 +25,11 @@ RETURN_URL_PARAM = "next"
 
 #: Path segments that name a piece of a page, never a page of their own.
 FRAGMENT_SEGMENTS = frozenset({"__actions", "__runs", "__quick-view"})
+
+
+def is_fragment_path(path: str) -> bool:
+    """Whether `path` names a piece of a page, so there is no page to return to."""
+    return not FRAGMENT_SEGMENTS.isdisjoint(unquote(path).split("/"))
 
 
 def validated_return_url(request: HttpRequest, page_url: str) -> str:
@@ -41,8 +47,7 @@ def validated_return_url(request: HttpRequest, page_url: str) -> str:
     # that starts under the page could still land outside it.
     if "." in segments or ".." in segments:
         return page_url
-    # A fragment URL renders no page to return to.
-    if not FRAGMENT_SEGMENTS.isdisjoint(segments):
+    if is_fragment_path(parts.path):
         return page_url
     root = page_url.rstrip("/")
     if not (parts.path.rstrip("/") == root or parts.path.startswith(root + "/")):

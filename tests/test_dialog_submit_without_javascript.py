@@ -472,6 +472,21 @@ def test_the_current_page_within_a_root_still_prefers_the_htmx_header() -> None:
     assert current_page_within(request, PAGE_URL) == PAGE_URL + "/8"
 
 
+@pytest.mark.parametrize(
+    ("next_value", "expected"),
+    [(PAGE_URL + "/7?x=1", PAGE_URL + "/7?x=1"), ("", PAGE_URL)],
+)
+def test_a_dialog_opened_at_its_own_address_leads_back_to_the_page_under_it(
+    next_value: str, expected: str
+) -> None:
+    current = f"http://testserver{PAGE_URL}/7/__actions/archive?next=x"
+    request = RequestFactory().post(
+        "/", {"next": next_value}, headers={"HX-Current-URL": current}
+    )
+
+    assert current_page_within(request, PAGE_URL, keep_query=True) == expected
+
+
 def test_the_form_dialog_without_a_return_url_adds_only_its_post_attributes() -> None:
     request = RequestFactory().get("/")
     context = {
