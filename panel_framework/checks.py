@@ -6,8 +6,6 @@ import re
 from collections.abc import Sequence
 from importlib import import_module
 
-from django_cotton.compiler_regex import CottonCompiler
-
 from django import forms
 from django.apps import AppConfig
 from django.conf import settings
@@ -15,7 +13,7 @@ from django.contrib.sites.models import Site
 from django.core.checks import CheckMessage, Error, Warning
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
-from django.template import Context, Template, TemplateDoesNotExist, TemplateSyntaxError
+from django.template import TemplateDoesNotExist, TemplateSyntaxError
 from django.utils.module_loading import import_string
 
 from panel_framework.config import PanelFrameworkConfig, config
@@ -37,6 +35,7 @@ from panel_framework.tables import (
 
 # Deferred: views.py imports panels.py and tables.py, not this module, so
 # importing it here carries no cycle.
+from panel_framework.templatetags.component_tags import panel_icon
 from panel_framework.views import ListViewConfig, ListViewPanel
 
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
@@ -141,14 +140,6 @@ def check_task_backend(
     ]
 
 
-def _render_icon(name: str) -> str:
-    """c-panel-icon for `name`, rendered: the framework's own or the host's
-    override. A string template is never compiled by cotton's loader, so the
-    tag is compiled here."""
-    source = CottonCompiler().process(f'<c-panel-icon name="{name}" />')
-    return Template(source).render(Context())
-
-
 def check_icon_names(
     *,
     app_configs: Sequence[AppConfig] | None,
@@ -160,7 +151,7 @@ def check_icon_names(
     for name in sorted(REQUIRED_ICON_NAMES):
         hint = f"Make c-panel-icon draw '{name}'. See CUSTOMISING.md#icons."
         try:
-            rendered = _render_icon(name)
+            rendered = panel_icon(name)
         except (
             TemplateDoesNotExist,
             TemplateSyntaxError,

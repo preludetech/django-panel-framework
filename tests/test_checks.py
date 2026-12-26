@@ -849,7 +849,7 @@ def test_an_icon_component_that_raises_a_backend_error_raises_e010(
     def _raise(name: str) -> str:
         raise error
 
-    monkeypatch.setattr("panel_framework.checks._render_icon", _raise)
+    monkeypatch.setattr("panel_framework.checks.panel_icon", _raise)
 
     messages = _run_icon_check()
 

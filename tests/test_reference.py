@@ -17,7 +17,7 @@ import lxml.html
 import pytest
 
 from django.contrib.auth import get_user_model
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
@@ -69,6 +69,7 @@ COMPONENT_NAMES = [
     "data-table",
     "data-table-row-actions",
     "entry-stream",
+    "editor-widgets",
 ]
 
 
@@ -160,6 +161,9 @@ def test_reference_has_each_example() -> None:
         "editable-list-empty",
         "editable-list-cap",
         "editable-list-table",
+        "editor-widgets-live",
+        "editor-widgets-segmented-wrap",
+        "editor-widgets-segmented-empty",
     ]
 
     assert [name for name in example_ids if f'id="{name}"' not in html] == []
@@ -532,3 +536,31 @@ def test_the_empty_table_example_shows_its_create_button() -> None:
     root = lxml.html.fromstring(_render_examples())
 
     assert len(root.xpath("//*[@id='empty-state-table']//button")) == 1
+
+
+def _post_editor_widgets(client: Client, alignment: str) -> HttpResponse:
+    client.force_login(make_staff_user())
+    return client.post(
+        "/test-panel/components/?example=editor-widgets",
+        {"editor-widgets-alignment": alignment},
+        HTTP_HX_REQUEST="true",
+    )
+
+
+def test_the_editor_widgets_example_saves_a_valid_value(
+    client: Client, mock_site_context: object
+) -> None:
+    response = _post_editor_widgets(client, "centre")
+
+    assert response.status_code == 204
+
+
+def test_the_editor_widgets_example_redraws_its_form_for_an_unknown_value(
+    client: Client, mock_site_context: object
+) -> None:
+    response = _post_editor_widgets(client, "diagonal")
+
+    assert response.status_code == 422
+    root = lxml.html.fromstring(response.content.decode())
+    assert root.get("id") == "editor-widgets-form"
+    assert root.cssselect("#id_editor-widgets-alignment_error")

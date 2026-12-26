@@ -38,8 +38,9 @@ def test_editor_widgets_flow(
     live_server_site: Site,
     mock_site_context: None,
 ) -> None:
-    """A live form with a group: its error takes focus when nothing in the form
-    has it, and a pick saves and clears the error."""
+    """A live form with groups: a group's error takes focus when nothing in the
+    form has it, a pick saves and clears the error, and an arrow key on the
+    segmented control saves."""
     banner = make_stub_banner()
     _open_tab(page, live_server, make_stub().pk, "widgets")
     group = page.get_by_role("group", name="Position")
@@ -66,6 +67,16 @@ def test_editor_widgets_flow(
     expect(group.locator("[aria-invalid]")).to_have_count(0)
     banner.refresh_from_db()
     assert (banner.label, banner.position) == ("Summer sale", "bottom")
+
+    alignment = page.get_by_role("group", name="Alignment")
+    alignment.get_by_role("radio", name="Left").focus()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("ArrowRight")
+
+    expect(alignment.get_by_role("radio", name="Centre")).to_be_checked()
+    expect(page.locator("[data-live-status]")).to_have_text("Saved")
+    banner.refresh_from_db()
+    assert banner.alignment == "centre"
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)

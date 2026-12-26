@@ -835,6 +835,41 @@ somewhere on the page to land.
     </section>
 
     <section class="space-y-6">
+        <h2>Editor field widgets</h2>
+
+        <div id="editor-widgets-live">
+            <p class="text-sm text-muted">Use these widgets when people set values in an editor. A live form saves each change; this example has no record behind it, so nothing is saved.</p>
+            <section data-panel="editor-widgets" x-data="liveForm">
+                <c-panel-card title="Banner settings">
+                    {% include "panel_framework/partials/inline_record_form.html" with form=editor_widgets_form form_id="editor-widgets-form" action_url=editor_widgets_url live=True %}
+                    <c-slot name="actions">
+                        {% include "panel_framework/partials/live_form_status.html" %}
+                        <noscript>{% include "panel_framework/partials/inline_record_form_submit.html" with form_id="editor-widgets-form" %}</noscript>
+                    </c-slot>
+                </c-panel-card>
+            </section>
+        </div>
+
+        <div id="editor-widgets-segmented-wrap">
+            <p class="text-sm text-muted">A segmented control with more options than one row holds: they wrap.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.text_weight" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="editor-widgets-segmented-empty">
+            <p class="text-sm text-muted">An empty choice the form words itself is drawn as a segment.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.text_shadow" />
+                </form>
+            </c-panel-card>
+        </div>
+    </section>
+
+    <section class="space-y-6">
         <h2>Search choice field</h2>
 
         <div id="search-choice">

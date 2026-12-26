@@ -1,5 +1,6 @@
-"""Tests for the framework's file widget: what it prints for the current file
-and how it keeps the Remove checkbox apart from the file input."""
+"""Tests for the framework's widgets: what the file widget prints for the current
+file and keeps apart from the file input, and which choices a segmented control
+draws."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from lxml.html import HtmlElement
 
 from django import forms
 
-from panel_framework.widgets import PanelClearableFileInput
+from panel_framework.widgets import PanelClearableFileInput, SegmentedControl
 
 
 class _StoredFile:
@@ -166,3 +167,30 @@ def test_two_forms_with_the_same_file_field_get_different_checkbox_ids() -> None
         ids.append(checkbox.get("id"))
 
     assert ids == ["id_inline-attachment_clear", "id_dialog-attachment_clear"]
+
+
+def _segments(choices: list[tuple[str, str]]) -> HtmlElement:
+    class _Form(forms.Form):
+        shadow = forms.ChoiceField(choices=choices, widget=SegmentedControl)
+
+    return lxml.html.fromstring(f"<div>{_Form()['shadow']}</div>")
+
+
+@pytest.mark.parametrize(
+    ("empty_label", "drawn"),
+    [("---------", ["soft"]), ("No shadow", ["", "soft"])],
+)
+def test_a_segmented_control_drops_only_djangos_own_empty_choice(
+    empty_label: str, drawn: list[str]
+) -> None:
+    root = _segments([("", empty_label), ("soft", "Soft")])
+
+    radios = root.xpath("//input[@type='radio']")
+    assert [radio.get("value") for radio in radios] == drawn
+
+
+def test_a_required_segmented_control_draws_no_required_input() -> None:
+    """htmx would not post a live form holding an unpicked required radio."""
+    root = _segments([("soft", "Soft"), ("strong", "Strong")])
+
+    assert root.xpath("//input[@required]") == []

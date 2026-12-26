@@ -471,3 +471,48 @@
     .panel-tab-strip[data-overflow-start] { --panel-tab-fade-start: var(--panel-tab-fade); }
     .panel-tab-strip[data-overflow-end] { --panel-tab-fade-end: var(--panel-tab-fade); }
 }
+
+@layer components {
+    /* One choice as a row of joined segments, each a label around a radio or a
+     * link marked with aria-current. Every segment is pulled 1px up and back so
+     * that neighbours share a border, whether side by side or wrapped. */
+    .panel-segments {
+        @apply flex flex-wrap ps-px pt-px
+    }
+
+    .panel-segment {
+        @apply relative -ms-px -mt-px mb-0 inline-flex min-h-9 max-md:min-h-11
+               items-center justify-center gap-1.5 border border-border bg-surface
+               px-3 py-1.5 text-sm font-medium text-on-surface cursor-pointer
+    }
+
+    .panel-segment:first-child {
+        @apply rounded-s-md
+    }
+
+    .panel-segment:last-child {
+        @apply rounded-e-md
+    }
+
+    /* The picked segment is told apart by its tick and bold words as well as
+     * its tint, and is raised so its whole border shows. */
+    .panel-segment:is(:has(input:checked), [aria-current="true"]) {
+        @apply z-1 border-primary bg-primary/10 font-bold text-primary
+    }
+
+    .panel-segment-tick {
+        @apply hidden
+    }
+
+    .panel-segment:is(:has(input:checked), [aria-current="true"]) .panel-segment-tick {
+        @apply inline-flex
+    }
+
+    .panel-segment:is(:has(input:focus-visible), :focus-visible) {
+        @apply z-2 outline-2 outline-offset-2 outline-focus-ring
+    }
+
+    .panel-segment:has(input:disabled) {
+        @apply cursor-not-allowed opacity-50
+    }
+}

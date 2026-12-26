@@ -94,6 +94,7 @@ from panel_framework.views import (
     SectionConfigBase,
     StatusBadge,
 )
+from panel_framework.widgets import SegmentedControl
 
 if TYPE_CHECKING:
     from tests.stub_models import Workspace
@@ -1748,7 +1749,8 @@ def _stub_widgets_form_class() -> type[forms.ModelForm]:
 
         class Meta:
             model = apps.get_model("panel_framework", "StubBanner")
-            fields = ["label", "position"]
+            fields = ["label", "position", "alignment"]
+            widgets = {"alignment": SegmentedControl}
 
     return _StubWidgetsForm
 
@@ -1770,7 +1772,7 @@ class StubWidgetsEditAction(EditAction):
 
 
 class StubWidgetsPanel(FormPanel):
-    """A live form holding a text field and a group, over the first banner."""
+    """A live form holding a text field and groups, over the first banner."""
 
     title = "Widgets"
     live = True

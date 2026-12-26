@@ -1,0 +1,18 @@
+{% load component_tags %}
+{% comment %}
+One choice drawn as a joined row that wraps. Each segment is a label around its
+own radio, which only screen readers see, so the arrow keys and a save without
+JavaScript work as for any radio group. The tick is shown by .panel-segment.
+{% endcomment %}
+{% panel_icon "check" "size-4 shrink-0" as tick %}
+<div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %} class="panel-segments">
+    {% for group, options, index in widget.optgroups %}
+        {% for option in options %}
+            <label class="panel-segment"{% if option.attrs.id %} for="{{ option.attrs.id }}"{% endif %}>
+                <input type="radio" class="sr-only" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
+                <span class="panel-segment-tick">{{ tick }}</span>
+                <span>{{ option.label }}</span>
+            </label>
+        {% endfor %}
+    {% endfor %}
+</div>

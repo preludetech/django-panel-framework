@@ -5,8 +5,14 @@ from __future__ import annotations
 import os
 
 from django import forms
+from django.db.models.fields import BLANK_CHOICE_DASH
 
-__all__ = ["SEARCH_SUFFIX", "PanelClearableFileInput", "SearchChoiceInput"]
+__all__ = [
+    "SEARCH_SUFFIX",
+    "PanelClearableFileInput",
+    "SearchChoiceInput",
+    "SegmentedControl",
+]
 
 #: Appended to a search field's name to name its text box and the query
 #: parameter that carries the term.
@@ -46,6 +52,32 @@ class PanelClearableFileInput(forms.ClearableFileInput):
         if input_id:
             context["widget"]["checkbox_id"] = f"{input_id}_clear"
         return context
+
+
+class SegmentedControl(forms.RadioSelect):
+    """A choice drawn as one joined row. Django's own "---------" choice is not
+    drawn; an empty choice worded any other way is."""
+
+    template_name = "panel_framework/widgets/segmented_control.html"
+
+    def use_required_attribute(self, initial: object) -> bool:
+        # htmx would not post a form holding an unpicked required radio, so a
+        # live form would stop saving; the server's error is the one report.
+        return False
+
+    def optgroups(
+        self, name: str, value: list[str], attrs: dict[str, object] | None = None
+    ) -> list[tuple[str | None, list[dict[str, object]], int | None]]:
+        dash = BLANK_CHOICE_DASH[0][1]
+        groups = []
+        for group, options, index in super().optgroups(name, value, attrs):
+            drawn = [
+                option
+                for option in options
+                if not (option["value"] == "" and option["label"] == dash)
+            ]
+            groups.append((group, drawn, index))
+        return groups
 
 
 class SearchChoiceInput(forms.Widget):

@@ -203,6 +203,11 @@ class StubBanner(models.Model):
         max_length=20,
         choices=[("top", "Top"), ("bottom", "Bottom")],
     )
+    alignment = models.CharField(
+        max_length=20,
+        choices=[("left", "Left"), ("centre", "Centre"), ("right", "Right")],
+        default="left",
+    )
 
     class Meta:
         app_label = "panel_framework"

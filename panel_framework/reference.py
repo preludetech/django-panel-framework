@@ -19,7 +19,7 @@ from typing import cast
 from django import forms
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.paginator import Page
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, QueryDict
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -60,7 +60,11 @@ from panel_framework.panels import (
 )
 from panel_framework.tables import Column, DataTable, TableQuery
 from panel_framework.views import SectionConfigBase
-from panel_framework.widgets import PanelClearableFileInput, SearchChoiceInput
+from panel_framework.widgets import (
+    PanelClearableFileInput,
+    SearchChoiceInput,
+    SegmentedControl,
+)
 
 __all__ = [
     "component_reference",
@@ -127,6 +131,69 @@ _FILE_FIELD_ERROR_FORM = file_field_error_form()
 
 def file_field_inline_form() -> forms.Form:
     return _RequiredFileForm(auto_id="file-field-inline-%s")
+
+
+class _EditorWidgetsForm(forms.Form):
+    """The live form of the editor field widgets, which has no record behind it."""
+
+    alignment = forms.ChoiceField(
+        choices=[("left", "Left"), ("centre", "Centre"), ("right", "Right")],
+        initial="left",
+        widget=SegmentedControl,
+    )
+
+
+class _EditorWidgetsStatesForm(forms.Form):
+    """States of the editor field widgets that the live form does not show."""
+
+    text_weight = forms.ChoiceField(
+        choices=[
+            ("200", "Extra light"),
+            ("300", "Light"),
+            ("400", "Regular"),
+            ("500", "Medium"),
+            ("600", "Semibold"),
+            ("700", "Bold"),
+            ("900", "Black"),
+        ],
+        initial="400",
+        widget=SegmentedControl,
+    )
+    text_shadow = forms.ChoiceField(
+        choices=[("", "No shadow"), ("soft", "Soft"), ("strong", "Strong")],
+        required=False,
+        widget=SegmentedControl,
+    )
+
+
+_EDITOR_WIDGETS_EXAMPLE = "editor-widgets"
+
+
+def _editor_widgets_form(data: QueryDict | None = None) -> _EditorWidgetsForm:
+    return _EditorWidgetsForm(data=data, prefix=_EDITOR_WIDGETS_EXAMPLE)
+
+
+def _editor_widgets_url(request: HttpRequest) -> str:
+    return f"{request.path}?example={_EDITOR_WIDGETS_EXAMPLE}"
+
+
+def _save_editor_widgets(request: HttpRequest) -> HttpResponse:
+    """Answer the live form as a save would, storing nothing: 204, or 422 with
+    the form and its errors."""
+    form = _editor_widgets_form(request.POST)
+    if form.is_valid():
+        return HttpResponse(status=204)
+    return render(
+        request,
+        "panel_framework/partials/inline_record_form.html",
+        {
+            "form": form,
+            "form_id": f"{_EDITOR_WIDGETS_EXAMPLE}-form",
+            "action_url": _editor_widgets_url(request),
+            "live": True,
+        },
+        status=422,
+    )
 
 
 # Two rows for `#attention-list-default`, so the divider between rows is
@@ -944,6 +1011,11 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         ],
         "header_ctx": _reference_context(request),
         "editor_layout": _render_editor_layout(),
+        "editor_widgets_form": _editor_widgets_form(),
+        "editor_widgets_url": _editor_widgets_url(request),
+        "editor_widgets_states": _EditorWidgetsStatesForm(
+            prefix="editor-widgets-states"
+        ),
         "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,
@@ -978,6 +1050,12 @@ def component_reference(
     request: HttpRequest,
     template_name: str = "panel_framework/reference/component_reference.html",
 ) -> HttpResponse:
+    # Ahead of the after-fields example, which claims every other htmx POST.
+    if (
+        request.method == "POST"
+        and request.GET.get("example") == _EDITOR_WIDGETS_EXAMPLE
+    ):
+        return _save_editor_widgets(request)
     if _is_after_fields_request(request):
         action = _AfterFieldsExampleAction()
         ctx = _reference_context(request)

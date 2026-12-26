@@ -221,6 +221,30 @@ def _token_colour(page: Page, token: str) -> tuple[int, ...]:
     return tuple(int(part) for part in match.groups())
 
 
+def _check_editor_widgets(page: Page) -> None:
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    example = page.locator("#editor-widgets-live")
+    alignment = example.get_by_role("group", name="Alignment")
+    status = example.locator("[data-live-status]")
+
+    alignment.get_by_role("radio", name="Left").focus()
+    with page.expect_response("**?example=editor-widgets") as by_keyboard:
+        page.keyboard.press("ArrowRight")
+    assert by_keyboard.value.status == 204
+    expect(alignment.get_by_role("radio", name="Centre")).to_be_checked()
+    expect(status).to_have_text("Saved")
+
+    segment = alignment.locator("label").filter(has_text="Right")
+    box = segment.bounding_box()
+    assert box is not None
+    assert box["height"] >= 44
+    with page.expect_response("**?example=editor-widgets") as by_mouse:
+        segment.click()
+    assert by_mouse.value.status == 204
+    expect(alignment.get_by_role("radio", name="Right")).to_be_checked()
+    assert_no_horizontal_overflow(page)
+
+
 def test_component_reference_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -253,6 +277,7 @@ def test_component_reference_flow(
     _check_delete_list_keeps_its_own_indent(page)
     _check_text_callouts(page)
     _check_avatar_fallback_icon_scales_with_its_circle(page)
+    _check_editor_widgets(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an
