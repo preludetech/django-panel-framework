@@ -94,8 +94,8 @@ def render_row_actions(
 ) -> SafeString:
     """The buttons and menu one row draws for those of `actions` that act on it
     and are offered for it, empty when there are none. `menu_key` names the
-    row's menu wherever the row is drawn. `form_id`
-    is the form a menu item that posts submits."""
+    row's menu wherever the row is drawn. `form_id` is the form a menu item that
+    posts submits."""
     offered = [
         action
         for action in actions
