@@ -671,7 +671,7 @@ def _render_empty_table(request: HttpRequest) -> SafeString:
     one."""
     panel = {
         "create_action": _ExampleCreateAction(),
-        "ctx": _after_fields_context(request),
+        "ctx": _reference_context(request),
     }
     return render_to_string(
         "panel_framework/partials/table_empty.html",
