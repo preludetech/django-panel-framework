@@ -301,6 +301,14 @@ somewhere on the page to land.
             </c-panel-card>
         </div>
 
+        <div id="card-with-waiting-header-action">
+            <p class="text-sm text-muted">Use when the card's own action cannot be used yet. On a phone the button and its reason take their own line under the heading.</p>
+            <c-panel-card title="Learners">
+                <c-slot name="header_action">{% include "panel_framework/partials/disabled_trigger.html" with label="Add learner" variant="primary" trigger_id="reference-add-learner" disabled_reason_id="reference-add-learner-reason" disabled_reason="Restore this cohort to add learners to it." %}</c-slot>
+                <p>9 learners shown.</p>
+            </c-panel-card>
+        </div>
+
         <div id="card-with-actions">
             <p class="text-sm text-muted">Use when the card body needs a confirming action.</p>
             <c-panel-card title="Confirm removal">
