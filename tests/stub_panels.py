@@ -1253,6 +1253,15 @@ class StubRefusedDeleteAction(StubDeleteAction):
         return self._blocked_response(ctx, instance, "It still has 1 learner.")
 
 
+class StubUndeclaredDestructiveAction(ConfirmAction):
+    """Confirms in the error tone without saying whether it removes anything,
+    which `check_panel_conventions` reports. No panel offers it."""
+
+    action_name = "stub_undeclared_destructive"
+    label = "Purge"
+    confirm_variant = "error"
+
+
 class StubConfirmReasonAction(ReasonMixin, ConfirmAction):
     """A test-only confirm dialog with a reason field, reachable by URL."""
 
