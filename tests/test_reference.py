@@ -541,7 +541,7 @@ def test_the_empty_table_example_shows_its_create_button() -> None:
 def _post_editor_widgets(client: Client, alignment: str) -> HttpResponse:
     client.force_login(make_staff_user())
     return client.post(
-        "/test-panel/components/?example=editor-widgets",
+        reverse("panel_framework_test:component_reference") + "?example=editor-widgets",
         {"editor-widgets-alignment": alignment},
         HTTP_HX_REQUEST="true",
     )

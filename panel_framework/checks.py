@@ -32,10 +32,10 @@ from panel_framework.tables import (
     filter_key_message,
     is_valid_filter_key,
 )
+from panel_framework.templatetags.component_tags import panel_icon
 
 # Deferred: views.py imports panels.py and tables.py, not this module, so
 # importing it here carries no cycle.
-from panel_framework.templatetags.component_tags import panel_icon
 from panel_framework.views import ListViewConfig, ListViewPanel
 
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")

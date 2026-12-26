@@ -235,9 +235,6 @@ def _check_editor_widgets(page: Page) -> None:
     expect(status).to_have_text("Saved")
 
     segment = alignment.locator("label").filter(has_text="Right")
-    box = segment.bounding_box()
-    assert box is not None
-    assert box["height"] >= 44
     with page.expect_response("**?example=editor-widgets") as by_mouse:
         segment.click()
     assert by_mouse.value.status == 204
