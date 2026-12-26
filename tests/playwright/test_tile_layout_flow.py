@@ -11,6 +11,7 @@ import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, Route, expect
 
 from django.contrib.sites.models import Site
+from django.urls import reverse
 
 from tests.helpers import make_stub
 from tests.playwright.helpers import (
@@ -45,7 +46,11 @@ def test_tile_layout_flow(
     records = [make_stub(f"Harbour {number}") for number in range(size * 2)]
     make_stub("Ridge")
     last, first = records[-1], records[0]
-    tab_url = f"{live_server.url}/test-panel/framework/stubs/{first.pk}/__tabs/tiles"
+    tab_path = reverse(
+        "panel_framework_test:framework",
+        kwargs={"path_string": f"stubs/{first.pk}/__tabs/tiles"},
+    )
+    tab_url = f"{live_server.url}{tab_path}"
     page.goto(tab_url)
     region = page.locator("#tiles-table")
     tiles = region.locator("[data-table-tiles] > li")
