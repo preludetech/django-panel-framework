@@ -4,7 +4,7 @@ text-field border and padding every input gets, and the input's height is its
 target size. The output is not announced: the slider's aria-valuetext already
 says the same words.
 {% endcomment %}
-<div class="flex items-center gap-3 [&>input]:h-6 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:p-0 [&>input]:shadow-none [&>input]:accent-primary [&>input]:focus:ring-0 [&>input]:focus-visible:outline-2 [&>input]:focus-visible:outline-offset-2 [&>input]:focus-visible:outline-focus-ring [&>input]:disabled:cursor-not-allowed [&>input]:disabled:bg-transparent [&>input]:disabled:opacity-50 max-md:[&>input]:h-11" x-data="sliderValue" x-on:input="showValue" data-unit="{{ widget.unit }}">
+<div class="flex items-center gap-3 [&>input]:h-6 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:p-0 [&>input]:shadow-none [&>input]:accent-primary [&>input]:focus:ring-0 [&>input]:focus-visible:outline-2 [&>input]:focus-visible:outline-solid [&>input]:focus-visible:outline-offset-2 [&>input]:focus-visible:outline-focus-ring [&>input]:disabled:cursor-not-allowed [&>input]:disabled:bg-transparent [&>input]:disabled:opacity-50 max-md:[&>input]:h-11" x-data="sliderValue" x-on:input="showValue" data-unit="{{ widget.unit }}">
     {% include "django/forms/widgets/input.html" %}
     <output class="min-w-16 text-right text-sm tabular-nums text-on-surface"{% if widget.attrs.id %} for="{{ widget.attrs.id }}"{% endif %} aria-live="off">{{ widget.value_text }}</output>
 </div>
