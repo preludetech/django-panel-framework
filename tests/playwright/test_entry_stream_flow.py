@@ -1280,3 +1280,86 @@ def test_a_link_to_a_target_entry_in_flight_gives_way_to_a_later_click(
 
     expect(page).to_have_url(f"{stream_url}?{address}")
     expect(page.locator("#toast-region-assertive > *")).to_have_count(0)
+
+
+# Entry 12 is several entries above the end of the three pages of results, so a
+# box at its end does not show it.
+_FOLLOWED = 12
+
+
+def _expect_back_at_the_followed_entry(page: Page, results: str, step: str) -> None:
+    expect(page, step).to_have_url(results)
+    expect(_target_link(page, _FOLLOWED), step).to_be_focused()
+    entry = _entry(page, _FOLLOWED)
+    expect(entry, step).to_be_in_viewport(ratio=1)
+    _expect_clear_of_the_edges(page, entry, step)
+    expect(page.locator("[data-entry-target]"), step).to_have_count(0)
+    expect(_search_box(page), step).to_have_value("sentence")
+
+
+def test_back_from_a_target_entry_returns_to_the_link_that_was_followed(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    results = f"{stream_url}?stream-q=sentence&stream-page=3"
+    target = f"{stream_url}?stream-entry={_FOLLOWED}"
+    page.goto(results)
+    _target_link(page, _FOLLOWED).click()
+    expect(_entry(page, _FOLLOWED)).to_be_focused()
+
+    page.go_back()
+    _expect_back_at_the_followed_entry(page, results, "back")
+
+    page.go_forward()
+    expect(page, "forward").to_have_url(target)
+    expect(_entry(page, _FOLLOWED), "forward").to_be_focused()
+    expect(_entry(page, _FOLLOWED), "forward").to_have_attribute("data-entry-target", "")
+
+    page.reload()
+    expect(_entry(page, _FOLLOWED), "reloaded").to_be_focused()
+    page.go_back()
+    _expect_back_at_the_followed_entry(page, results, "back after a reload")
+
+    # The same address asked for again, in this document and then afresh, is
+    # not Back.
+    page.evaluate(
+        "url => htmx.ajax('GET', url, {target: '#main-content', swap: 'innerHTML'})",
+        results,
+    )
+    expect(_target_link(page, _FOLLOWED), "asked again").not_to_be_focused()
+    _expect_at_end(page, "asked again")
+    page.goto(results)
+    _expect_at_end(page, "opened afresh")
+
+    # A browser that refuses to store still follows the link.
+    page.evaluate(
+        "() => { Storage.prototype.setItem = () => { throw new DOMException(); }; }"
+    )
+    _target_link(page, _FOLLOWED).click()
+    expect(page, "with no storage").to_have_url(target)
+    expect(_entry(page, _FOLLOWED), "with no storage").to_be_focused()
+
+
+def test_back_drops_a_link_to_a_target_entry_in_flight(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    page.goto(f"{stream_url}?stream-q=sentence")
+    _choose_side_a(page)
+    expect(page).to_have_url(re.compile("stream-side=a"))
+    targets = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_target)
+    _target_link(page, 18).click()
+    targets.wait_for_count(1)
+
+    with page.expect_event(
+        "requestfailed", lambda request: request.url.endswith("stream-entry=18")
+    ):
+        page.go_back()
+    targets.release(0)
+
+    expect(page).to_have_url(f"{stream_url}?stream-q=sentence")
+    expect(_entry(page, 19)).to_be_attached()
+    expect(page.locator("[data-entry-target]")).to_have_count(0)
+    expect(page.locator("#toast-region-assertive > *")).to_have_count(0)

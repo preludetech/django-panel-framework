@@ -394,6 +394,14 @@ function endNavigation(navigation) {
     }
 }
 
+// Drops the requests of the links to a target entry under `area`, but for the
+// one `kept` sent.
+function abortTargetLinks(area, kept = null) {
+    area.querySelectorAll("[data-entry-target-link].htmx-request").forEach((link) => {
+        if (link !== kept) htmx.trigger(link, "htmx:abort");
+    });
+}
+
 // htmx:confirm is the one event that carries what started the request. The
 // `etc` object it hands over is the one htmx:beforeSend gets.
 document.addEventListener("htmx:confirm", (event) => {
@@ -471,11 +479,7 @@ document.addEventListener("htmx:beforeSend", (event) => {
     // push its address over a view asked for since.
     if (toTarget) abortNavigations(navigationsOver(target));
     if (toTarget || navigation || elt.hasAttribute("data-entry-stream-older")) {
-        target
-            ?.querySelectorAll("[data-entry-target-link].htmx-request")
-            .forEach((link) => {
-                if (link !== elt) htmx.trigger(link, "htmx:abort");
-            });
+        if (target) abortTargetLinks(target, elt);
     }
     if (navigation) startNavigation(navigation, event.detail);
 });
@@ -526,8 +530,9 @@ document.addEventListener(
     true,
 );
 
-// Back and Forward leave the page that every navigation in flight was for.
-// This listener is added before htmx's, so they are over before htmx asks for
+// Back and Forward leave the page that every navigation in flight was for, and
+// every link to a target entry, whose late answer would push its address over
+// the page arrived at. This listener is added before htmx's, so they are over before htmx asks for
 // the earlier page. Going back over a sheet's history entry, by Back or by
 // closing the sheet, leaves no page.
 window.addEventListener("popstate", (event) => {
@@ -546,6 +551,7 @@ window.addEventListener("popstate", (event) => {
     if (!event.state?.htmx) return;
     lastNavigationAt = performance.now();
     abortNavigations([...navigations]);
+    abortTargetLinks(document);
 });
 
 // An entry htmx pushes or takes over is a page's, so closing a sheet that is

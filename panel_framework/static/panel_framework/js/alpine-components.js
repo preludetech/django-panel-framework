@@ -2913,6 +2913,21 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Whether Back or Forward is starting the page. htmx fires this event in the
+    // same task as its swap, before Alpine starts the new components, and the
+    // timeout runs once it has.
+    let restoringHistory = false;
+    document.addEventListener("htmx:historyRestore", () => {
+        restoringHistory = true;
+        setTimeout(() => { restoringHistory = false; });
+    });
+
+    // Where this tab keeps the entry whose link to a target entry was followed,
+    // for each address one was followed from.
+    function leftEntryKey() {
+        return `panel-entry-stream-left:${window.location.pathname}${window.location.search}`;
+    }
+
     // An entry stream (panels/_entry_stream_base.html). The element wraps the
     // region and outlives its swaps, so it keeps which entries are open, puts
     // the reader back after a swap and says when something new arrived.
@@ -2951,9 +2966,10 @@ document.addEventListener("alpine:init", () => {
             trackListener(this._handlers, window, "resize", () => this.onResize());
             // The toolbar above the box has its own components to start before
             // the box's top is where it will stay.
+            const restoring = restoringHistory;
             this.$nextTick(() => {
                 this.fit();
-                this.showStart();
+                this.showStart({ restoring });
             });
             this.showEndAfterReload();
         },
@@ -3005,16 +3021,43 @@ document.addEventListener("alpine:init", () => {
             const below = box.getBoundingClientRect().bottom - window.innerHeight;
             if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
         },
-        // A stream opens at the entry its address names, else at its end.
-        showStart() {
+        // Back or Forward to an address a link to a target entry was followed
+        // from shows the entry that held the link. Otherwise a stream opens at
+        // the entry its address names, else at its end.
+        showStart({ restoring = false } = {}) {
+            const left = restoring ? this.leftEntry() : null;
             const target = this.$root.querySelector("[data-entry-target]");
-            if (target) this.showTarget(target);
+            if (left) {
+                this.showTarget(left, left.querySelector("[data-entry-target-link]"));
+            } else if (target) this.showTarget(target);
             else this.showEnd();
+        },
+        // Called before the answer to the link is swapped in, while the address
+        // is still the one it was followed from.
+        rememberLeftEntry(link) {
+            try {
+                sessionStorage.setItem(leftEntryKey(), link.closest("[data-entry]").id);
+            } catch {
+                // Storage can be full or refused. The link still works, and
+                // Back opens the stream as a page load does.
+            }
+        },
+        // The entry remembered for this address, when it is on the page.
+        leftEntry() {
+            let id;
+            try {
+                id = sessionStorage.getItem(leftEntryKey());
+            } catch {
+                return null;
+            }
+            const entries = Array.from(this.$root.querySelectorAll("[data-entry]"));
+            return entries.find((entry) => entry.id === id) || null;
         },
         // The entry in the middle of the box, or its top at the box's top when
         // it is taller, clear of the edges either way, and focused. The box
-        // itself stops the scroll at its first and last entry.
-        showTarget(entry) {
+        // itself stops the scroll at its first and last entry. The focus goes to
+        // `focused`, the entry itself or something in it.
+        showTarget(entry, focused = entry) {
             if (this.isEmbedded()) return;
             const box = entry.closest("[data-entry-stream-box]");
             const bounds = entry.getBoundingClientRect();
@@ -3022,7 +3065,7 @@ document.addEventListener("alpine:init", () => {
             box.scrollTop += bounds.top - box.getBoundingClientRect().top - offset;
             const below = box.getBoundingClientRect().bottom - window.innerHeight;
             if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
-            entry.focus({ preventScroll: true });
+            focused.focus({ preventScroll: true });
         },
         // A reload puts the old scroll position back while the page finishes
         // loading, over what showStart() did. Do it again after that,
@@ -3131,6 +3174,8 @@ document.addEventListener("alpine:init", () => {
             if (!region.hasAttribute("data-entry-stream")) return;
             this._before = null;
             if (!event.detail.shouldSwap) return;
+            const source = event.detail.requestConfig.elt;
+            if (source.hasAttribute("data-entry-target-link")) this.rememberLeftEntry(source);
             const kind = this.swapKind(event.detail.requestConfig);
             // htmx drops the answer to a request whose element was replaced, so
             // a poll or refresh that lands while "Load older" or a filter is on
