@@ -585,6 +585,11 @@ For what each shows, see [Empty states](../docs/reference.md#empty-states),
   `panel.create_action` is set, with no `trigger_id`: a table draws this state twice.
 - `cotton/panel-form-field.html` and `partials/bulk_picker.html` draw the "(optional)" marker with
   `{% marked_label_tag field %}` and `{% marked_label field %}`, from `panel_tags`.
+- `cotton/panel-form-field.html` draws a field whose `use_fieldset` is true as a `<fieldset>` with
+  `data-field-group="{{ field.auto_id }}"`, `aria-describedby="{{ field.aria_describedby }}"` when
+  that is not empty, and its marked legend from `{% marked_legend_tag field %}`, also in
+  `panel_tags`. The framework's scripts find a group's error, and where focus goes in it, through
+  `data-field-group`.
 - `modal/delete_confirmation.html` draws `blockers` under `blocked_reason`, and `modal/confirm.html`
   labels its footer's cancel "Close" when `blocked_reason` is set.
 

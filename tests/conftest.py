@@ -20,6 +20,7 @@ from django.db import connection
 from tests.helpers import use_temp_file_storage
 from tests.standalone_fixtures import mock_site_context, site
 from tests.stub_models import (
+    StubBanner,
     StubChild,
     StubEntry,
     StubEntryProtectedChild,
@@ -50,6 +51,7 @@ def _registered_stub_models():
     # Register models in the app registry so Django's Collector can find them
     app_models = apps.all_models.get("panel_framework", {})
     app_models["stubmodel"] = StubModel
+    app_models["stubbanner"] = StubBanner
     app_models["stubchild"] = StubChild
     app_models["stubgrandchild"] = StubGrandchild
     app_models["stubprotectedchild"] = StubProtectedChild
@@ -74,6 +76,7 @@ def _registered_stub_models():
     app_models.pop("stubfilemodel", None)
     app_models.pop("stubprotectedchild", None)
     app_models.pop("stubgrandchild", None)
+    app_models.pop("stubbanner", None)
     app_models.pop("stubmodel", None)
     app_models.pop("stubchild", None)
 
@@ -95,6 +98,7 @@ def django_db_setup(django_db_setup, _registered_stub_models, django_db_blocker)
     # those are dropped at the end.
     stub_models = [
         StubModel,
+        StubBanner,
         StubChild,
         StubGrandchild,
         StubProtectedChild,

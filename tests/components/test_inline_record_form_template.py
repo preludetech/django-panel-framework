@@ -19,6 +19,10 @@ class _HelpTextForm(forms.Form):
     note = forms.CharField(required=False)
 
 
+class _GroupFirstForm(forms.Form):
+    colour = forms.ChoiceField(choices=[("r", "Red")], widget=forms.RadioSelect)
+
+
 class _RefusingForm(forms.Form):
     name = forms.CharField()
 
@@ -153,6 +157,13 @@ def test_a_form_that_is_not_live_refocuses_after_its_request() -> None:
     root = lxml.html.fromstring(_render(_TextFieldsForm()))
 
     assert root.get("x-data") == "refocusAfterRequest"
+
+
+def test_a_form_refocuses_a_first_field_that_is_a_group_by_the_groups_id() -> None:
+    root = lxml.html.fromstring(_render(_GroupFirstForm()))
+
+    (group,) = root.cssselect("[data-field-group]")
+    assert root.get("data-refocus-id") == group.get("data-field-group") == "id_colour"
 
 
 def test_a_form_that_is_not_live_carries_no_live_save_wiring() -> None:

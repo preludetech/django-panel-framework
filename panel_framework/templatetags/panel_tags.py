@@ -78,6 +78,12 @@ def marked_label_tag(field: BoundField) -> SafeString:
     return field.label_tag(contents=_marked_label(field))
 
 
+@register.simple_tag
+def marked_legend_tag(field: BoundField) -> SafeString:
+    """`marked_label_tag` for a group of controls: the field's `<legend>`."""
+    return field.legend_tag(contents=_marked_label(field))
+
+
 @register.filter
 def refresh_label(labels: object, field_name: str) -> str:
     """What the no-JavaScript refresh button of a field says, "" for a field

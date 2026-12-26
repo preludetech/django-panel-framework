@@ -133,7 +133,10 @@ blank, going by `required`, so a label's own text leaves it out.
 
 - A form names in `no_optional_marker: tuple[str, ...]`, on its class or set in `__init__`, each
   field that is `required=False` yet refused blank in some case, such as one `clean` requires.
-- An override of `cotton/panel-form-field.html` keeps `{% marked_label_tag field %}`, and one of
+- A field whose widget sets `use_fieldset` (radios, a checkbox group) is a `<fieldset>` with a
+  `<legend>`, `data-field-group` and `aria-describedby`.
+- An override of `cotton/panel-form-field.html` keeps `{% marked_label_tag field %}`, and for a
+  group `{% marked_legend_tag field %}` and those attributes, and one of
   `partials/bulk_picker.html` keeps `{% marked_label field %}`. Python that words a label itself
   calls `panel_framework.forms.marked_label(bound_field)`.
 

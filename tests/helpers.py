@@ -19,6 +19,7 @@ from django.core.files.storage import FileSystemStorage
 from django.utils.text import slugify
 
 from tests.stub_models import (
+    StubBanner,
     StubChild,
     StubEntry,
     StubEntryProtectedChild,
@@ -63,6 +64,11 @@ def make_stub(name: str | None = None, **kwargs: object) -> StubModel:
     if name is None:
         name = f"stub-{next(_counter)}"
     return cast(StubModel, StubModel.objects.create(name=name, **kwargs))
+
+
+def make_stub_banner(label: str = "Banner", **kwargs: object) -> StubBanner:
+    """Create a StubBanner."""
+    return cast(StubBanner, StubBanner.objects.create(label=label, **kwargs))
 
 
 def make_stub_child(parent: StubModel, **kwargs: object) -> StubChild:

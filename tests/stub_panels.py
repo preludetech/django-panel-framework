@@ -1734,6 +1734,110 @@ class StubPreviewPanel(Panel):
         return context
 
 
+@functools.cache
+def _stub_widgets_form_class() -> type[forms.ModelForm]:
+    """Built on first use, so importing this module does not import the stub models."""
+
+    class _StubWidgetsForm(forms.ModelForm):
+        # Declared, so no blank choice is offered and the group starts empty.
+        position = forms.ChoiceField(
+            choices=[("top", "Top"), ("bottom", "Bottom")], widget=forms.RadioSelect
+        )
+        # htmx would not post a form holding an unpicked required radio.
+        use_required_attribute = False
+
+        class Meta:
+            model = apps.get_model("panel_framework", "StubBanner")
+            fields = ["label", "position"]
+
+    return _StubWidgetsForm
+
+
+class StubWidgetsEditAction(EditAction):
+    """Saves a banner inline, from the page of a stub."""
+
+    template_name = INLINE_FORM_TEMPLATE
+    renders_in_footer = False
+    autofocus_first_field = False
+    inline_form_id = "stub-widgets-form"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        # The page's instance is a stub, not the banner this form edits.
+        return {**super().get_form_kwargs(ctx), "instance": self._instance}
+
+
+class StubWidgetsPanel(FormPanel):
+    """A live form holding a text field and a group, over the first banner."""
+
+    title = "Widgets"
+    live = True
+
+    def get_actions(self) -> list[PanelAction]:
+        banners = apps.get_model("panel_framework", "StubBanner").objects
+        return [
+            StubWidgetsEditAction(
+                form_class=_stub_widgets_form_class(),
+                form_title="Edit banner",
+                instance=banners.order_by("pk").first() or banners.model(),
+            )
+        ]
+
+
+class _StubGroupFirstForm(forms.Form):
+    """A form whose first field is a group."""
+
+    choice = forms.ChoiceField(
+        choices=[("a", "Kind A"), ("b", "Kind B")], widget=forms.RadioSelect
+    )
+    note = forms.CharField(required=False)
+    use_required_attribute = False
+
+
+class StubGroupAction(FormPanelAction):
+    """A dialog form whose first field is a group."""
+
+    label = "Choose"
+    action_name = "choose"
+    template_name = "panel_framework/test_group_dialog.html"
+    form_class = _StubGroupFirstForm
+    form_title = "Choose a kind"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return changed_response({})
+
+
+class StubInlineGroupAction(StubGroupAction):
+    """The same form posted inline from a panel, not saving as it is edited."""
+
+    action_name = "choose_inline"
+    template_name = INLINE_FORM_TEMPLATE
+    renders_in_footer = False
+    autofocus_first_field = False
+    inline_form_id = "stub-group-form"
+
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        # The dialog form shares the page, so their ids must differ.
+        return {**super().get_form_kwargs(ctx), "auto_id": "inline_%s"}
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return HttpResponse(status=204)
+
+
+class StubGroupFormPanel(FormPanel):
+    """The group-first form, inline and in a dialog."""
+
+    title = "Group first"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubGroupAction(), StubInlineGroupAction()]
+
+
 class StubForbiddenPanePanel(StubPanePanel):
     def has_permission(self, request: HttpRequest) -> bool:
         return False
@@ -1824,6 +1928,8 @@ class StubTabSet(TabSet):
         "editor_no_pane": StubEditorNoPaneLayout,
         "editor_no_main": StubEditorNoMainLayout,
         "editor_main_only": StubEditorMainOnlyLayout,
+        "widgets": StubWidgetsPanel,
+        "group_first": StubGroupFormPanel,
     }
 
 

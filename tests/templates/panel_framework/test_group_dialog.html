@@ -1,0 +1,18 @@
+{% comment %}
+This is only used in the tests: a form dialog with no error summary, as a
+dialog template of a host's own may be, so that a 422 sends focus to the field
+in error.
+{% endcomment %}
+<c-modal-header>{{ form_title }}</c-modal-header>
+
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
+      hx-target="#app-modal-body"
+      hx-swap="innerHTML">
+    {% csrf_token %}
+    <c-modal-body>{% include "panel_framework/partials/form.html" %}</c-modal-body>
+    <c-modal-footer>
+        <c-panel-button type="submit" variant="primary">Save</c-panel-button>
+    </c-modal-footer>
+</form>

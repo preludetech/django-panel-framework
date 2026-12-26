@@ -193,3 +193,19 @@ class WorkspaceMember(models.Model):
 
     def __str__(self) -> str:
         return f"WorkspaceMember({self.pk})"
+
+
+class StubBanner(models.Model):
+    """What the stub form of editor widgets edits."""
+
+    label = models.CharField(max_length=120)
+    position = models.CharField(
+        max_length=20,
+        choices=[("top", "Top"), ("bottom", "Bottom")],
+    )
+
+    class Meta:
+        app_label = "panel_framework"
+
+    def __str__(self) -> str:
+        return self.label

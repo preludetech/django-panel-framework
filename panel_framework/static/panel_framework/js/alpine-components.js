@@ -10,6 +10,26 @@
 // file is going up, so a failed upload never leaves "Uploading…" behind.
 const UPLOADING_LABEL = "Uploading…";
 
+// Where focus goes in a group: its picked control, else the first one on show.
+function groupFocusTarget(group) {
+    const controls = Array.from(group.querySelectorAll("input, select, textarea, button")).filter(
+        (control) => !control.disabled && control.getClientRects().length > 0,
+    );
+    return controls.find((control) =>
+        control.checked || control.getAttribute("aria-pressed") === "true",
+    ) || controls[0] || null;
+}
+
+// Focuses the first field in error under `root`, through its group when it is
+// in one, and returns what took focus, or null.
+function focusFirstInvalid(root) {
+    const field = root.querySelector('[aria-invalid="true"]');
+    const group = field?.closest("[data-field-group]");
+    const target = group ? groupFocusTarget(group) : field;
+    target?.focus();
+    return target;
+}
+
 // A form's request-error holder. A bulk confirm's holder sits in the dialog
 // body, outside the footer's button row, so a footer form with none finds it
 // through the dialog. Another form's holder is never borrowed: a bulk
@@ -1258,11 +1278,12 @@ document.addEventListener("alpine:init", () => {
                 const fallback = this._body.querySelector("[autofocus]");
                 this._retireAutofocus();
                 const focusError = () => {
-                    const target =
-                        this._body.querySelector("[data-error-summary]") ||
-                        this._body.querySelector('[aria-invalid="true"]') ||
-                        fallback;
-                    if (target) target.focus();
+                    const summary = this._body.querySelector("[data-error-summary]");
+                    if (summary) {
+                        summary.focus();
+                    } else if (!focusFirstInvalid(this._body)) {
+                        fallback?.focus();
+                    }
                 };
                 this._body.addEventListener("htmx:afterSettle", focusError, {
                     once: true,
@@ -2687,13 +2708,19 @@ document.addEventListener("alpine:init", () => {
     // A form whose submit button is disabled for its request loses keyboard
     // focus to <body>, and the event the request fires may replace the
     // panel the form sits in. After the request, focus moves to the element
-    // whose id data-refocus-id names, found in the document as it is then.
+    // whose id data-refocus-id names, found in the document as it is then. A
+    // group of controls is named by its data-field-group, and is looked up
+    // first: the element with that id is the widget's own wrapper, which
+    // cannot take focus.
     // The CSP build of Alpine runs no inline expression, so the handler is a
     // method: x-on:htmx:after-request="refocus".
     Alpine.data("refocusAfterRequest", () => ({
         refocus() {
             const id = this.$el.dataset.refocusId;
-            setTimeout(() => document.getElementById(id)?.focus());
+            setTimeout(() => {
+                const group = document.querySelector(`[data-field-group="${CSS.escape(id)}"]`);
+                (group ? groupFocusTarget(group) : document.getElementById(id))?.focus();
+            });
         },
     }));
 
@@ -2880,16 +2907,20 @@ document.addEventListener("alpine:init", () => {
         // field, so none is still in error.
         clearFieldErrors() {
             this.form()?.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
-                const error = document.getElementById(`${field.id}_error`);
-                error?.remove();
+                // A group's error is named after the group, and described on
+                // its fieldset rather than on each control.
+                const group = field.closest("[data-field-group]");
+                const errorId = `${group ? group.dataset.fieldGroup : field.id}_error`;
+                const holder = group || field;
+                document.getElementById(errorId)?.remove();
                 field.removeAttribute("aria-invalid");
-                const described = (field.getAttribute("aria-describedby") || "")
+                const described = (holder.getAttribute("aria-describedby") || "")
                     .split(" ")
-                    .filter((id) => id && id !== error?.id);
+                    .filter((id) => id && id !== errorId);
                 if (described.length) {
-                    field.setAttribute("aria-describedby", described.join(" "));
+                    holder.setAttribute("aria-describedby", described.join(" "));
                 } else {
-                    field.removeAttribute("aria-describedby");
+                    holder.removeAttribute("aria-describedby");
                 }
             });
         },
@@ -2901,7 +2932,7 @@ document.addEventListener("alpine:init", () => {
             this.show("invalid");
             const form = this.form();
             if (form && !form.contains(document.activeElement)) {
-                form.querySelector('[aria-invalid="true"]')?.focus();
+                focusFirstInvalid(form);
             }
         },
         pending() {

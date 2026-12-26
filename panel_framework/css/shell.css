@@ -26,7 +26,8 @@
         @apply border-b border-border last:border-b-0;
     }
 
-    label {
+    label,
+    [data-field-group] > legend {
         @apply block text-sm font-medium text-muted mb-1;
     }
 

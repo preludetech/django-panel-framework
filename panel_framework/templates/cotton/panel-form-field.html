@@ -5,7 +5,10 @@
 One form field: its label, control, help text and error. A checkbox sits on
 one row before its label ("[ ] Verified"); every other control has its label
 above it, which says
-"(optional)" when the field can stay blank. A hidden field renders its input alone, in a wrapper that takes
+"(optional)" when the field can stay blank. A field whose widget is a group of
+controls is a <fieldset> named by its <legend>. The fieldset carries the
+description and, in data-field-group, the id its help and error ids are built
+on; it has no id, since Django's widget gives that one to its own wrapper. A hidden field renders its input alone, in a wrapper that takes
 no space unless the field has an error to show.
 
 Attributes:
@@ -22,6 +25,11 @@ the field, such as a notice that loads under it.
             {{ field }}
             <label for="{{ field.id_for_label }}" class="mb-0">{{ field.label }}</label>
         </div>
+    {% elif field.use_fieldset %}
+        <fieldset class="m-0 min-w-0 border-0 p-0" data-field-group="{{ field.auto_id }}"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+            {% marked_legend_tag field %}
+            {{ field }}
+        </fieldset>
     {% else %}
         {% marked_label_tag field %}
         {{ field }}

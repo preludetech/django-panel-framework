@@ -8,7 +8,8 @@ JavaScript off and survives the form being swapped. The form points
 hx-indicator and hx-disabled-elt at that button by id, so the button shows
 its loading label and is disabled while the request runs. The form targets
 itself, so a 422 swaps the errors in place; a save answers 204 (or 200 with
-the re-rendered form) and focus returns to the first field by id. A field
+the re-rendered form) and focus returns to the first field, by id, or to the
+picked control of a first field that is a group. A field
 error is one line under its own field: the message alone, role=alert, with
 the id Django names in the input's aria-describedby. The fields are the one
 standard layout of a panel form: stacked one under another in a column capped
@@ -47,7 +48,7 @@ that gets no answer in 10 seconds counts as failed.
       hx-disabled-elt="#{{ form_id }}-submit"
       hx-indicator="#{{ form_id }}-submit"{% endif %}{% if form.is_multipart %} hx-encoding="multipart/form-data" enctype="multipart/form-data"{% endif %}{% if not live %}
       x-data="refocusAfterRequest"
-      data-refocus-id="{{ form.visible_fields.0.id_for_label }}"
+      data-refocus-id="{% with first=form.visible_fields.0 %}{% if first.use_fieldset %}{{ first.auto_id }}{% else %}{{ first.id_for_label }}{% endif %}{% endwith %}"
       x-on:htmx:after-request="refocus"{% endif %}
       class="flex flex-col gap-3 space-y-0">
     {% csrf_token %}
