@@ -20,9 +20,9 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   `sort_field` defaults to `text_attr` or `attr`. A sort naming a field no sortable column owns is
   dropped, not passed to `order_by`.
 - `search_fields`: the fields the search box looks in.
-- `noun` and `noun_singular`: the words the caption, footer, selection bar and bulk dialogs use.
-  Empty means the model's verbose names, which is wrong when a table shows a model under another
-  name.
+- `noun` and `noun_singular`: the words the caption, footer, selection bar, bulk dialogs and
+  default empty messages use. Empty means the model's verbose names, which is wrong when a table
+  shows a model under another name.
 - `default_sort`: the `sort_field` the queryset's own ordering already applies, so that column's
   header reads as sorted and its first click flips the direction.
 - `get_request_columns(request)` and `get_request_filters(request)`: classmethods that return
@@ -220,8 +220,11 @@ An entry stream has its own paging and boxes (see "Entry streams").
   that holds more records than it shows is paged with it, never stopped at "Showing N of M".
 - An empty table shows `<c-panel-empty-state>` inside the data table's empty row, which carries
   `hover:bg-transparent` so the empty state takes no row hover.
-  The "nothing yet" state shows only `empty_message`: the page header holds the add action, so the
-  empty state repeats no button.
+  The "nothing yet" state shows `empty_message`, and under it the table's create action when
+  exactly one action has `creates_record`, counting those of the list page, tab or panel that the
+  viewer may use, row actions aside. The framework draws that button, so a table gets it by
+  setting `creates_record` on the action. "No results" states draw no create button, and an
+  `empty_state_template_name` replaces the whole state, button included.
   When a search or filter leaves no rows, the reset link reads "Clear filters" on a table that
   declares filters and "Clear search" on one that has only `search_fields`. The table's context
   carries `has_filters` for this, so a custom empty-state template reads it, never the request.

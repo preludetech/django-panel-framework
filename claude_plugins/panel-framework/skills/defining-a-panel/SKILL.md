@@ -139,8 +139,8 @@ mounted through `panel_framework_view`.
   section), `label`, `list_view`, `table_key`, `actions` (a callable from the request to that
   tab's action instances), `refresh_events`, `model` (on a section whose `models` lists several, the
   one model the tab's table covers: its rows come from the tab's own `list_view` queryset, not
-  the section's mixed rows) and `intro_template_name` (a template shown on that
-  tab, in its empty state too, in place of the section's intro; None keeps the section's). The first tab is served at the section's own URL,
+  the section's mixed rows) and `subtitle` (replaces the section's on that tab;
+  `None` keeps the section's, `""` shows none). The first tab is served at the section's own URL,
   the others at `<section>/__tab/<name>`; an unknown name is a 404. Give each tab its own
   `table_key`, so search, filter, sort and page state are never shared. A header action shows
   only on the tab whose `actions` returns it. The tab row sits at the foot of the page header
@@ -232,8 +232,11 @@ record is reached from another page's row, so going back returns the reader to t
 - A page template that writes its own `<c-panel-page-header>` passes title actions in the
   `title_actions` slot, never inside `title`: the heading holds the title text alone, which a
   rename replaces.
-- A list page opens with its heading and its toolbar, so the list starts at the top. Help lives
-  in a dialog the page opens, or in the docs.
+- A list page opens with its heading and its toolbar, so the list starts at the top.
+  `ListViewConfig.get_subtitle(request)` puts one or two short sentences of plain text under the
+  heading. Longer help is a `HelpAction(title, body_template_name)` (`panel_framework.actions`)
+  among the list page's or tab's actions: a "?" beside the heading opens your body template in a
+  dialog.
 - The browser tab title reads "<heading> — <scope> — <site>" and names each thing once. A record
   page whose record is the current scope names the page in its first segment, through
   `get_document_heading()`, instead of repeating the scope's name.
@@ -271,8 +274,10 @@ offered.
   right of the heading, wrapping under it on a narrow card. The action sets
   `renders_in_header = True` and `_panel_base.html` renders it there; no template overrides
   `panel_header_action` to place one by hand. The footer holds a form's submit and status lines
-  such as an editable list's cap line, never an add button. An empty state says the list is
-  empty and repeats no add button: the header already holds it.
+  such as an editable list's cap line, never an add button. A table or entry stream with
+  nothing yet also offers its one create action under the empty message
+  (`panel-framework:tables-and-filters`, "Layout rules"). An `EditableListPanel`'s empty state
+  says the list is empty, and its Add trigger is the only one.
 - Each panel does one job. A tab that does several jobs is a `PanelStack` of panels, one per job
   (a project's Settings tab: Name, Members, Status), never one card with sub-headings.
 - A panel's title is the only heading for its job. Nothing inside the panel repeats or nests a
