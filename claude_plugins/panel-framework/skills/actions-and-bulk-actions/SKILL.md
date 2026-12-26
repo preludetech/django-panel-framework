@@ -159,8 +159,8 @@ closed without a change returns focus to its trigger.
   a label that reads as a verb before a count, or override `confirmation_title`.
 - `register_bulk_action` files an action class under its table and name, and `bulk_actions_for_table`
   returns them. Registration order is the selection bar's order.
-- `destructive` is true when `variant` is `"error"`. The selection bar puts a destructive action
-  last.
+- Unlike a `PanelAction`, a bulk action derives `destructive` from its `variant`: it is true for
+  `"error"`. The selection bar puts a destructive action last.
 - A table with child rows, or backed by a sequence, has no bulk actions; the framework raises on
   render.
 
@@ -190,14 +190,30 @@ is in `panel-framework:host-contract`.
 
 ## Triggers and buttons
 
+On a table row and in a page or panel header, an action says where it shows:
+
+- A row shows at most two buttons. `show = "menu"` puts an action in the row menu or the header's
+  More menu instead, and a row's third `show = "always"` action goes there too. A hand-written
+  actions cell keeps to two as well. `DataTable.row_actions` is in
+  `panel-framework:tables-and-filters`, and the More menu in `panel-framework:defining-a-panel`.
+- A header holds at most one `primary` action, and a panel at most one `primary` button outside a
+  dialog. The framework draws what is declared and does not enforce this. `variant` defaults to `secondary`; `CreateInstanceAction` and `EditableListAddAction` default to
+  `primary`, so a second create action in one header sets `variant = "secondary"`.
+- `destructive = True` marks an action that removes, disconnects or revokes something. On a row or
+  in a header it is in the menu, even alone and whatever `show` says: last, in error text. In a
+  panel footer it stays a button. It is declared, never read from `variant` or `confirm_variant`.
+  `DeleteAction` and `EditableListRemoveAction` set it; an action of your own declares it.
+- An action with its own `trigger_template_name` that can reach a menu sets
+  `menu_item_template_name` too.
+
 A button's size and variant follow from where it sits:
 
 | Place | Size | Variant |
 | --- | --- | --- |
 | Dialog footer (`<c-modal-footer>`) | default from `md` up, small below | Cancel `secondary`; the one confirm `primary`, or `error` when it deletes |
-| Panel header, panel footer, page header | small | `primary` for the panel's one main create action; `secondary` for the rest |
+| Panel header, panel footer, page header | small | `primary` for the panel's one main create action; `secondary` for the rest; `error` for a `DeleteAction` in a panel footer |
 | Beside a page title | small | `link`, whatever the action's `variant` |
-| Table row, card | small | `secondary`, a destructive action's trigger included; never `primary` or `error`: the red goes on its dialog's confirm |
+| Table row, card | small | `secondary`, whatever the action's `variant`. A destructive action has no button on a table row: it is a menu item. An editable list entry's Remove is a `secondary` button |
 | Toolbar (Filter, Sort, Export), pager | small | `secondary` |
 | Selection bar | small | `ghost`, text only |
 | Text action in content ("Edit", "Change", "Clear all") | small | `link` |
@@ -208,7 +224,7 @@ and never a `size` of its own: `<c-panel-button-table-cell>` in a table row or c
 `<c-panel-button-dialog>` in a dialog footer. Each renders a `<c-modal-trigger>` when it is given
 `url`, else a `<c-panel-button>`. Every trigger the framework renders is `size="small"`
 (`{% render_action %}`, `<c-modal-trigger>`). The dialog footer's pair is full size from `md` up and
-small below it. A panel holds at most one `primary` button outside a dialog.
+small below it.
 
 - A button looks the same at every width. Below `md` the shared stylesheet gives every panel button
   an invisible 44px-tall hit area and leaves its look alone, so a small button stays about 32px
@@ -257,12 +273,14 @@ rule that no two buttons in a row share a bare verb.
 
 ## Adding and editing records
 
-- Adding a record by hand is a form for one record with "Add" and "Add and add another", so a person
-  adds one, reads the outcome and adds the next. `panel_framework.actions.ADD_ANOTHER_BUTTON` is the
-  one "Add and add another" button. In `form_valid`, `wants_add_another(ctx)` detects it and
+- Adding a record by hand is a form for one record with "Add". Where a person adds several in a
+  row, opt in to "Add and add another", so they add one, read the outcome and add the next:
+  `add_another = True` on a `CreateInstanceAction` or an `EditableListPanel`.
+- Another form action offers it by listing `panel_framework.actions.ADD_ANOTHER_BUTTON` ahead of
+  "Add" in `submit_buttons`. In `form_valid`, `wants_add_another(ctx)` detects the press and
   `add_another_response(ctx, events, "Added <name>.")` returns the dialog again with an empty form
-  and that status message, keeping it open while the panels behind it refresh. Put the button ahead
-  of "Add" in `submit_buttons` (`CreateInstanceAction` does).
+  and that status message, keeping it open while the panels behind it refresh. A
+  `CreateInstanceAction` that overrides `form_valid` does the same.
 - A textarea that asks for one record per line is an import wearing a form's clothes. A list goes
   to an import page with a preview.
 - A record's own name is edited in a dialog (an `EditAction`) opened from beside the page title:
