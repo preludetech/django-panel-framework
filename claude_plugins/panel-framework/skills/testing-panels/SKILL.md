@@ -1,6 +1,6 @@
 ---
 name: testing-panels
-description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the _panel_test_tables session fixture, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, Playwright flows against the reference page, and the Playwright flow pattern for a live form. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
+description: "How to test django-panel-framework code with pytest and pytest-django: stub models and stub panels, the test URLconf, the _panel_test_tables session fixture, the double-import hazard, the panel_framework.testing rule functions (template_rules, action_rules) a host runs over its own templates and actions, the bulk-run scoping guard, Playwright flows against the reference page, holding a response with page.route to test a slow navigation, and the Playwright flow pattern for a live form. Use when writing or changing a test for a panel, action, table, filter or dialog, when adding a host invariant test, and when a stub model or stub panel misbehaves."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -114,9 +114,9 @@ and has no record a save can reach. Copy its shape.
   every character is in the field, focus is still on it, the caret is at the end, and the status
   line reads "Saving..." while held. Release the save, then assert "Saved", the preview shows the
   sentence and the stored value equals it.
-- Hold requests with a `HeldRoutes` helper (`page.route`, answering on demand) so a test controls
-  the order answers arrive in. A burst of edits released newest first must still end on the last
-  edit in the store and the preview.
+- Hold requests with `page.route` and answer them on demand ("Testing a slow navigation"), so a test
+  controls the order answers arrive in. A burst of edits released newest first must still end on the
+  last edit in the store and the preview.
 - Cover each rule the form has: a `change` and Enter save at once; no save during an IME
   composition and one 500 ms after it ends; "Saved" never shows while an edit is pending; an
   invalid value shows its field error, keeps focus and reads "Not saved. Fix the highlighted
@@ -156,3 +156,48 @@ committed.
   under `DEBUG` behind staff-only access, and it shows every component in every state. A new
   component gets an example there, and a flow that needs a component in a state opens it from that
   page instead of building a stub panel.
+
+## Testing a slow navigation
+
+A link or button that navigates shows a pending state while its response is out, and the area it
+replaces shows a loading state once the response is slow. A test makes the response slow by holding
+it with Playwright's `page.route`. The package's `HeldRoutes` (`tests/playwright/helpers.py`) is a
+test helper that the installed package does not ship, so a host writes these lines itself:
+
+```python
+page.goto(record_url)
+held: list[Route] = []
+page.route(f"**{tab_path}", lambda route: held.append(route))
+tab = page.get_by_role("link", name="Details")
+area = page.locator("[data-tab-set]")
+
+tab.click()
+expect(tab).to_have_attribute("data-navigation-pending", re.compile("inside|outside"))
+expect(area).to_have_attribute("aria-busy", "true")
+assert len(held) == 1
+
+held[0].continue_()
+page.unroute(f"**{tab_path}")
+expect(area).not_to_have_attribute("aria-busy", "true")
+expect(page.locator("[data-navigation-pending]")).to_have_count(0)
+expect(tab).to_have_attribute("aria-current", "page")
+```
+
+- `area` is the element the link's `hx-target` names. The loading areas are listed near
+  the top of the navigation code in `panel_framework/static/panel_framework/js/shell-components.js`.
+- Pass `page.route` a lambda or a function. `held.append` itself raises `AttributeError`.
+- The pattern matches the request's URL, which for a tab is the tab's own path, not the page's.
+  A table page, sort or filter link adds a query string, which `**{path}` does not match: use
+  `**{path}*page=2*`.
+- Register the route after `page.goto`. A pattern that also matches the page holds the page load,
+  and `goto` times out.
+- Click with `click()`. `dispatch_event("click")` sends the request but shows neither state,
+  because the browser does not mark the event as the user's.
+- The loading state starts 300 ms after the request is sent. `expect` waits for it, but a check
+  that the area is not busy, made right after the click, passes however slow the response is. To
+  prove a fast response never dims, call `page.clock.install()` and stop the clock before the click,
+  as `test_slow_navigation_flow` in `tests/playwright/test_navigation_feedback_flow.py` does.
+- A click on dimmed content times out while the response is held. Tabs, the back link and a list's
+  toolbar stay clickable.
+- A test that ends with the request still held passes, and the server never gets the request.
+  Release it and assert what lands.
