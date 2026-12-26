@@ -74,10 +74,11 @@ configuration decide.
 - An empty list the viewer can add to in exactly one way shows that create button under its
   message, and none when a search or filter hides the rows.
 - A row the viewer cannot act on shows its fields and an empty buttons column, with no note or link
-  in its place. An action deliberately kept for show is a disabled button with a short label and no
-  text beside it.
+  in its place. An action deliberately kept on a row or its card for show is a disabled button
+  with a short label and no text beside it.
 - No cell or card footer that holds a button also holds a sentence, and no text wraps beside a
-  button. A text callout and an empty list's message are the exceptions.
+  button. A text callout, an empty list's message, and the reason beside a disabled header or
+  footer button, are the exceptions.
 - The browser tab title names each thing once: no segment repeats, and a page whose record is the
   current scope names the page rather than the scope twice.
 - With JavaScript off at the phone and tablet viewports, the shell navigation is a closed "Menu"

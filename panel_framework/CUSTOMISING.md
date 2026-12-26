@@ -101,6 +101,10 @@ A template of yours that replaces one of these keeps what a page title's actions
   button. The `id` returns focus to the trigger after a swap, and the `aria_label` is the action's
   `accessible_name`. The context a trigger partial gets is in `docs/reference.md`, "Actions".
 
+An override of one of those trigger partials, or of `partials/editable_list_add_trigger.html`,
+draws `disabled_reason` itself, for example by keeping the include of
+`partials/disabled_trigger.html`. Without it the trigger works as if there were no reason.
+
 Context the shell reads, all optional:
 
 - `site_name`, from a context processor of yours. The document title ends with it.

@@ -116,6 +116,11 @@ but not offered still resolves, so a stale submit is refused with a reason, not 
 `is_available(ctx)` is both. A trigger that is not available does not render, and the server
 refuses a hand-built request for it all the same.
 
+Hide with `is_offered` an action that does not apply. Use `get_disabled_reason(ctx)` when it
+applies but cannot be used until something the person can change does, and the reason says what.
+It changes only the trigger, so the submit makes the same check and refuses. Rows, menus and a
+`trigger_template_name` of your own do not get the reason from the framework.
+
 A record that changed under the person, so the action no longer applies (someone else already made
 the change), is refused in the dialog: the row lookup still finds the record, and `handle_submit`
 calls `refuse` with a title naming what already happened and a message saying nothing was changed.
@@ -237,16 +242,16 @@ small below it. A panel holds at most one `primary` button outside a dialog.
   items, each button's accessible name names its item ("Deactivate Staff member").
 - A row the viewer cannot act on states its fields and leaves its buttons column empty: no note
   saying why, no link to the page where it can be changed. Where a withheld action stays on
-  the row, it is a disabled button whose own short label says why ("Needs permission"); no text
-  sits beside it.
-- A cell or card footer that holds buttons holds buttons only. A sentence beside a button wraps in
-  the narrow cell and makes the row tall; the reason goes in the button's label or nowhere. The
-  exception is a `<c-panel-callout-text>` in a panel card's footer (the `actions` slot), which
-  takes its own line above the button when the two do not fit
+  the row or its card, it is a disabled button whose own short label says why ("Needs
+  permission"); no text sits beside it.
+- A table cell, or the footer of a row's card, that holds buttons holds buttons only. A sentence
+  beside a button wraps in the narrow cell and makes the row tall; the reason goes in the button's
+  label or nowhere. A panel card's footer (the `actions` slot) may hold a
+  `<c-panel-callout-text>`, which takes its own line above the button when the two do not fit
   (`panel-framework:components-and-templates`, "Callouts by place").
 - A disabled button does nothing: it renders `disabled` with no `hx-*` or `x-on` attributes, so a
-  click opens no dialog and sends no request. The server still refuses a hand-built request for the
-  action with the denied dialog.
+  click opens no dialog and sends no request. The server still refuses a hand-built request for a
+  withheld action with the denied dialog.
 - A row's own record is opened in the quick view. Detail a row does not need to be scanned (who
   made an entry, and when) lives there, not in the row.
 - Two buttons in one row each name their object, so no two share a bare verb.
