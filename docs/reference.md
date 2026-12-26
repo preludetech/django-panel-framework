@@ -221,7 +221,8 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   a replaced instance" below.
 - `ObjectViewConfig`: one record's page. Its `InstanceView` subclass names the root `panel`.
 - `InstanceView`: `get_actions()` returns the actions that belong to the instance as a whole.
-  `get_header_actions()` picks which of them the page header draws at the right, all by default.
+  `get_header_actions()` picks which of them the page header draws at the right, all by default,
+  as buttons and a "More" menu (see "Where an action renders").
   `get_title_actions()` picks those drawn directly after the title as text (`link`) buttons,
   whatever their `variant`, for an action that changes what the title says; none by default. An
   action it returns stays in `get_actions()`, which owns its URL, and `get_header_actions()` leaves
@@ -457,6 +458,11 @@ action with `renders_in_footer = False` renders per row instead. Footer buttons 
 row wrap onto a second. The page header's two places are chosen by the `InstanceView` (see
 "Views").
 
+A table draws the actions its `row_actions` names on each row. A row, a page header and a panel
+header each show some actions as buttons and the rest in a menu, set by an action's `show` and
+`destructive`. A footer shows every action as a button. The rules are in the
+`actions-and-bulk-actions` skill, "Triggers and buttons".
+
 ```python
 class RegisterForCourseAction(FormPanelAction):
     label = "Register for a course"
@@ -536,9 +542,12 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `empty_message`, `empty_no_results`, `empty_state_template_name` | the [empty states](#empty-states) |
 | `get_end_note(request, query, page_obj)` | classmethod: a line shown below the footer on the last page, and under the empty-state message when there are no rows. Empty by default, which shows nothing |
 | `page_size` | rows per page, else `PANEL_TABLE_PAGE_SIZE` |
+| `row_actions` | the action names of the table's panel that each row draws, in display order; see the `tables-and-filters` skill, "Row actions" |
 | `compact` | shorter rows from `md` up |
 | `align_top` | every cell, the row-detail toggle's included, sits at the top of its row, for rows whose cells wrap to different heights |
 | `card_template_name`, `cards_when_narrow` | the card body used below `md`, and whether the cards show whenever the table's own container is too narrow |
+
+A column of numbers sets `align = "right"`. A card keeps its label and value layout.
 
 A link column whose `text_attr` is a date or date-time shows it through `<c-panel-date>` or
 `<c-panel-datetime>`.
@@ -755,6 +764,11 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 | `renders_in_header` | draw the trigger in the panel header |
 | `renders_in_footer` | draw it in the panel footer, or per row when `False` |
 | `creates_record` | the action adds a record to the table it sits with, so that table's [empty state](#empty-states) may offer it. `False` by default, `True` on `CreateInstanceAction` |
+| `variant` | the button's style, `secondary` by default; `CreateInstanceAction` and `EditableListAddAction` set `primary`, and `DeleteAction` sets `error` |
+| `show` | `"always"` (default) for a button on a row or in a header, `"menu"` for the menu |
+| `destructive` | it removes, disconnects or revokes something, so on a row or in a header it is in the menu; never read from `variant` |
+| `menu_item_template_name` | the template that draws it in a menu, when the framework's does not fit |
+| `is_offered_for_row(ctx, row)` | whether a row in `row_actions` draws it, `True` by default; it only hides the control |
 | `submit_buttons` | a form's buttons |
 | `row_param` | the parameter a row-scoped action reads |
 | `get_row(ctx)` | the row `row_param` names, from `find_row`, once per request |
@@ -766,12 +780,19 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 An action whose label does not say what it acts on, such as "Edit" beside a title, sets
 `accessible_name`, which becomes the trigger's `aria-label`. Start it with the visible label
 ("Edit course name" for "Edit"), so the name still matches what is on screen. It applies to the
-triggers `{% render_action %}` draws; a button a template writes passes its own `aria_label`.
+triggers the framework draws, and a row's trigger adds the row's label to it; a button a template
+writes passes its own `aria_label`.
 
 A `trigger_template_name` of your own draws its button with the `variant`, `aria_label` and
 `trigger_id` of its context: `{% render_action %}` sets the last two, the `id` htmx returns focus to
 after a swap, and replaces `variant` for a title action. A `get_trigger_context` override builds on
-`super()`'s.
+`super()`'s. On a row, `get_row_trigger_context` adds the row's `action_url` and `aria_label`.
+
+An action with its own `trigger_template_name` that can reach a menu sets
+`menu_item_template_name` too, or drawing the menu raises `ImproperlyConfigured`. A menu item
+template gets the trigger's context plus `tone` (`"error"` for a destructive action) and
+`form_id`, the hidden form that a posting item submits. Start from
+`panel_framework/partials/modal_menu_item.html` or `post_menu_item.html`.
 
 A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every
 fragment.
@@ -847,10 +868,12 @@ hand-built request for it all the same.
 
 ### Adding records
 
-`panel_framework.actions.ADD_ANOTHER_BUTTON` is the "Add and add another" button. In `form_valid`,
-`wants_add_another(ctx)` detects it and `add_another_response(ctx, events, "Added <name>.")`
-returns the dialog again with an empty form and that status message. Put the button ahead of "Add"
-in `submit_buttons`, as `CreateInstanceAction` does.
+A dialog offers "Add and add another" only when asked to. `CreateInstanceAction` and
+`EditableListPanel` take `add_another = True`. Another `FormPanelAction` puts
+`panel_framework.actions.ADD_ANOTHER_BUTTON` ahead of "Add" in `submit_buttons`. In `form_valid`,
+`wants_add_another(ctx)` is true when the dialog has the button and it was pressed, and
+`add_another_response(ctx, events, "Added <name>.")` returns the dialog again with an empty form
+and that status message.
 
 ### Optional fields
 
@@ -1127,6 +1150,14 @@ an allowed set) is an argument.
 `tests/invariants/test_templates.py` calls the same functions on the framework's templates and is
 the pattern to copy.
 
+### The conventions command
+
+`manage.py check_panel_conventions` lists where a project's actions cells, headers and actions
+break the rules in the `actions-and-bulk-actions` skill, "Triggers and buttons". It changes
+nothing and exits 0 whatever it finds, so it cannot gate CI. It reads the project's own classes
+that the URLconf's imports define, and its own templates, never a request. A finding about actions
+that depend on a condition can therefore be wrong.
+
 ### The bulk-run scoping guard
 
 `tests/invariants/test_bulk_run_scoping.py` parses each production `.py` file with `ast` and
@@ -1152,6 +1183,8 @@ every component in every state. A new component gets an example there.
 
 The framework's templates are in `panel_framework/templates/`. `cotton/` holds the components:
 `data-table`, `data-table-card`, `data-table-actions` and `data-table-cells/` draw tables;
+`panel-action-menu`, with `partials/row_actions.html` and `partials/header_actions.html`, draws the
+buttons and menu of a row or a header;
 `modal-header`, `modal-body`, `modal-footer`, `modal-trigger` and `quick-view-trigger` draw dialogs;
 the `panel-*` set draws everything else. `panel_framework/templates/panel_framework/` holds
 `partials/`, `modal/`, `shell/`, `views/` and `panels/`. A component tag is a template file:

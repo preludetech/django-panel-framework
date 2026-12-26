@@ -100,6 +100,9 @@ A template of yours that replaces one of these keeps what a page title's actions
   (`action_button.html`, `modal_trigger.html`, `post_trigger.html`) pass `id` and `aria_label` to the
   button. The `id` returns focus to the trigger after a swap, and the `aria_label` is the action's
   `accessible_name`. The context a trigger partial gets is in `docs/reference.md`, "Actions".
+- `views/_instance_header.html`, `views/_list_view_base.html` and `panels/_panel_base.html` draw
+  their actions with `{% render_header_actions actions ctx menu_key %}` (`panel_tags`), which
+  splits them into buttons and a "More" menu. `menu_key` is unique on the page.
 
 Context the shell reads, all optional:
 
@@ -447,6 +450,10 @@ framework's JavaScript and stylesheet select on them.
 
 Notes that do not fit a row:
 
+- `cotton/panel-action-menu.html` is the menu of a row's or a header's actions, built on
+  `panel-dropdown-menu`. An override keeps `data-action-menu="{{ menu_key }}"` around a button with
+  `aria-haspopup="menu"`, which is how focus returns to the menu after a dialog or a refresh, and
+  the `<noscript>` copy of the menu.
 - `panel-button`: a wrapper that draws its own button classes instead of `panel-btn` copies four
   framework rules onto them, or the framework's buttons lose them: the small size inside
   `.panel-data-table td` and `.panel-data-table-card`, the small size inside `[data-modal-footer]`
@@ -649,6 +656,23 @@ The controls:
   saves.
 
 An override of `panels/_data_table_region_base.html` passes `reorder` on to `c-data-table`.
+
+## Overriding a table with row actions
+
+For what row actions are, see the `tables-and-filters` skill, "Row actions". An override keeps
+these:
+
+- `cotton/data-table.html` declares `has_row_actions`, and with it draws the last column's header
+  and the hidden form `{{ region_id }}-post-form`, outside the bulk form. A menu item that posts
+  submits that form, which carries the CSRF token.
+- `panels/_data_table_region_base.html` passes `has_row_actions` on to `c-data-table`.
+- `partials/table_row.html` draws `row.actions_html` in that last column.
+- `cotton/data-table-card.html` draws `row.actions_html` in the item footer.
+
+The buttons and menu themselves are `partials/row_actions.html`. The menu items are
+`partials/modal_menu_item.html` and `partials/post_menu_item.html`. An override of the posting item
+keeps its `type="submit"`, `form`, `formaction` and `hx-*` attributes, so it posts with and without
+JavaScript.
 
 ## Overriding an entry stream
 
