@@ -3626,13 +3626,17 @@ document.addEventListener("alpine:init", () => {
                 return;
             }
         },
-        // The focused control, named by its entry and by what stays the same
-        // about it across a swap. Null when focus is outside the region.
+        // The focused control, named by its entry, its id and what stays the
+        // same about it across a swap. Null when focus is outside the region.
         readFocus(region) {
             const active = document.activeElement;
             if (!active || !region.contains(active)) return null;
             const entry = active.closest("[data-entry]");
-            return { entryId: entry ? entry.id : "", signature: this.signature(active) };
+            return {
+                entryId: entry ? entry.id : "",
+                id: active.id,
+                signature: this.signature(active),
+            };
         },
         signature(element) {
             const text = element.getAttribute("aria-label") || element.textContent;
@@ -3652,7 +3656,9 @@ document.addEventListener("alpine:init", () => {
                       ),
                   ]
                 : [];
+            // The id comes first: it stays when a control is renamed.
             const target =
+                (focus.id && controls.find((control) => control.id === focus.id)) ||
                 controls.find((control) => this.signature(control) === focus.signature) ||
                 region.querySelector("[data-entry-stream-box]");
             target?.focus({ preventScroll: true });
@@ -4309,6 +4315,7 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("panelDropdownMenu", () => ({
         open: false,
         scrollYAtOpen: 0,
+        boxesAtOpen: [],
         toggle(event) {
             if (this.open) {
                 this.close();
@@ -4336,11 +4343,27 @@ document.addEventListener("alpine:init", () => {
         },
         // A scroll event is delivered a frame after the scroll itself, so a
         // trigger the browser scrolled into view for the click would close
-        // the menu it had just opened. Only a scroll that moves the page
-        // away from where it was at open closes the menu.
-        closeOnScroll() {
-            if (window.scrollY === this.scrollYAtOpen) return;
-            this.close();
+        // the menu it had just opened. Only a scroll that moves the page, or
+        // a box around the button, away from where it was at open closes the
+        // menu. The menu's own panel is not around the button.
+        closeOnScroll(event) {
+            const moved =
+                event.target instanceof Element
+                    ? this.boxesAtOpen.some(
+                          ({ box, top, left }) =>
+                              box === event.target &&
+                              (box.scrollTop !== top || box.scrollLeft !== left),
+                      )
+                    : window.scrollY !== this.scrollYAtOpen;
+            if (moved) this.close();
+        },
+        rememberScroll() {
+            this.scrollYAtOpen = window.scrollY;
+            this.boxesAtOpen = [];
+            let box = this.$refs.menuButton.parentElement;
+            for (; box; box = box.parentElement) {
+                this.boxesAtOpen.push({ box, top: box.scrollTop, left: box.scrollLeft });
+            }
         },
         // Menu items keep their natural tab stop, so Tab still walks the menu
         // in DOM order; the arrow keys are an addition to that, not a
@@ -4454,7 +4477,7 @@ document.addEventListener("alpine:init", () => {
             // The panel is still display:none when the watcher fires, so it has no
             // height to flip against until the next tick.
             this.$watch("open", (isOpen) => {
-                if (isOpen) this.scrollYAtOpen = window.scrollY;
+                if (isOpen) this.rememberScroll();
                 this.$nextTick(() => this.positionMenu());
             });
             // Options that hx-get into a target outside this dropdown (e.g.

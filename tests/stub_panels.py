@@ -3279,6 +3279,11 @@ class StubStreamRow:
     details: str = ""
     #: Whether a narrowed stream offers the link to this entry.
     linked: bool = True
+    #: The label of the entry's button, whose id stays when the label changes;
+    #: "" when it has none.
+    action: str = ""
+    #: Whether the entry has a menu.
+    menu: bool = False
 
 
 def make_stream_rows(

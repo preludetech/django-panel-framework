@@ -813,6 +813,7 @@ def test_a_refresh_goes_to_the_end_only_for_a_new_entry(
     def rows(count: int) -> list[StubStreamRow]:
         made = make_stream_rows(count, _LONG_TEXT)
         made[6] = replace(made[6], text=_SHORT, more=_FULL)
+        made[7] = replace(made[7], action="Pin")
         return made
 
     _set_rows(monkeypatch, rows(8))
@@ -845,6 +846,50 @@ def test_a_refresh_goes_to_the_end_only_for_a_new_entry(
     expect(_entries(page)).to_have_count(5)
     _expect_at_end(page, "a new entry, at the end")
     _expect_expanded(expanded, True, "after four refreshes")
+
+    # A button that a refresh renames is found again by its id.
+    button = page.locator("#stream-action-7")
+    button.focus()
+    _set_rows(
+        monkeypatch,
+        [replace(row, action="Unpin") if row.pk == 7 else row for row in rows(10)],
+    )
+    _refresh(page)
+    expect(button).to_have_text("Unpin")
+    expect(button, "the renamed button lost the focus").to_be_focused()
+
+
+def test_an_entrys_menu_closes_when_a_box_around_it_scrolls(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = make_stream_rows(8, _LONG_TEXT)
+    rows[6] = replace(rows[6], menu=True)
+    _set_rows(monkeypatch, rows)
+    page.goto(stream_url)
+    trigger = page.get_by_role("button", name="Entry menu")
+    menu = page.get_by_role("menu", name="Entry menu")
+
+    # The click first scrolls the box to bring the button into view.
+    _scroll_box(page, 0)
+    trigger.click()
+    expect(menu, "the scroll to the button closed the menu").to_be_visible()
+
+    # Neither the menu's own scroll nor a box that has not moved closes it.
+    menu.evaluate("menu => menu.parentElement.dispatchEvent(new Event('scroll'))")
+    _box(page).evaluate("box => box.dispatchEvent(new Event('scroll'))")
+    page.evaluate(
+        "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
+    )
+    expect(menu).to_be_visible()
+
+    _box(page).evaluate("box => { box.scrollTop -= 20; }")
+    expect(menu, "a scroll of the box").to_be_hidden()
+
+    page.evaluate("document.body.style.paddingBottom = '200vh'")
+    trigger.click()
+    expect(menu).to_be_visible()
+    page.evaluate("window.scrollBy(0, 50)")
+    expect(menu, "a scroll of the page").to_be_hidden()
 
 
 @pytest.mark.usefixtures("polled")
