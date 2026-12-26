@@ -2849,8 +2849,14 @@ document.addEventListener("alpine:init", () => {
         },
         // A keyboard-focused tab can sit under the edge fade with only a
         // sliver showing, which the browser counts as visible and so does
-        // not scroll to.
+        // not scroll to. A pointer press focuses the tab too, and scrolling
+        // then would move it from under the pointer and lose the click.
         showFocusedTab(event) {
+            if (!event.target.matches(":focus-visible")) return;
+            showTab(this.$el, event.target.closest("a"));
+        },
+        // A tapped tab's spinner is at its end, so it must clear the fade.
+        showClickedTab(event) {
             showTab(this.$el, event.target.closest("a"));
         },
         // One pixel of slack: scroll positions are fractional on zoomed or
@@ -3933,15 +3939,21 @@ function showActiveTab(strip) {
     showTab(strip, strip.querySelector('a[aria-current="page"]'));
 }
 
-// Scroll a tab strip sideways just far enough to show one tab whole.
+// Scroll a tab strip sideways just far enough to show one tab whole and clear
+// of the edge fades. At the row's ends, where nothing fades, the browser stops
+// the scroll. A tab too wide to fit between the fades shows its start.
 function showTab(strip, tab) {
     if (!tab) return;
+    // The fade's width, which the stylesheet gives as the strip's scroll padding.
+    const fade = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
     const stripBox = strip.getBoundingClientRect();
     const tabBox = tab.getBoundingClientRect();
-    if (tabBox.left < stripBox.left) {
-        strip.scrollLeft -= stripBox.left - tabBox.left;
-    } else if (tabBox.right > stripBox.right) {
-        strip.scrollLeft += tabBox.right - stripBox.right;
+    const pastStart = tabBox.left - (stripBox.left + fade);
+    const pastEnd = tabBox.right - (stripBox.right - fade);
+    if (pastStart < 0) {
+        strip.scrollLeft += pastStart;
+    } else if (pastEnd > 0) {
+        strip.scrollLeft += Math.min(pastEnd, pastStart);
     }
 }
 

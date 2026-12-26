@@ -398,6 +398,9 @@
     .panel-tab-strip {
         --panel-tab-fade-start: 0px;
         --panel-tab-fade-end: 0px;
+        --panel-tab-fade: 2rem;
+        /* tabStrip reads this to stop a tab it scrolls to short of the fade. */
+        scroll-padding-inline: var(--panel-tab-fade);
         mask-image: linear-gradient(
             to right,
             transparent 0,
@@ -406,6 +409,6 @@
             transparent 100%
         );
     }
-    .panel-tab-strip[data-overflow-start] { --panel-tab-fade-start: 2rem; }
-    .panel-tab-strip[data-overflow-end] { --panel-tab-fade-end: 2rem; }
+    .panel-tab-strip[data-overflow-start] { --panel-tab-fade-start: var(--panel-tab-fade); }
+    .panel-tab-strip[data-overflow-end] { --panel-tab-fade-end: var(--panel-tab-fade); }
 }

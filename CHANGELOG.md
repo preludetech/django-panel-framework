@@ -40,11 +40,12 @@ requires_tailwind_rebuild: true
 ### Fixed
 
 - Opening or closing a sheet while a page was loading could wipe the navigation.
+- A tapped or keyboard-focused tab could stop under the tab row's edge fade, which hid its spinner and the end of its label. The row now scrolls it clear of the fade, and for a pointer it scrolls on the click, not on the press.
 - A ctrl, cmd, shift or alt click on an htmx link into one of those areas loaded in the current tab. The browser now handles it.
 - Text typed into a table or entry stream search just before its results arrived was never searched.
 - On a panel with refresh events, the "New items" prompt kept the current page instead of loading the first.
 
-Upgrade: a host with its own Tailwind build rebuilds it. A host with its own shell that does not include `panel_framework/shell/overlays.html` includes `panel_framework/partials/navigation_feedback.html`, or it gets no spinners and no failure message. A host that shadows `shell/overlays.html` adds that include. One that shadows `panels/_tab_nav.html`, `partials/breadcrumbs.html`, `partials/panel_toggle.html` or `partials/table_toolbar.html` copies the `data-navigation-keep` attribute, or that control dims with the old content and cannot be clicked. A shadowed `cotton/panel-toolbar.html` must still render `{{ attrs }}`, which carries the attribute. One that shadows `panels/_tab_set_base.html` copies `class="space-y-6"` on the tab region.
+Upgrade: a host with its own Tailwind build rebuilds it. A host with its own shell that does not include `panel_framework/shell/overlays.html` includes `panel_framework/partials/navigation_feedback.html`, or it gets no spinners and no failure message. A host that shadows `shell/overlays.html` adds that include. One that shadows `panels/_tab_nav.html`, `partials/breadcrumbs.html`, `partials/panel_toggle.html` or `partials/table_toolbar.html` copies the `data-navigation-keep` attribute, or that control dims with the old content and cannot be clicked. A shadowed `cotton/panel-toolbar.html` must still render `{{ attrs }}`, which carries the attribute. A shadowed `panels/_tab_nav.html` also copies `x-on:click="showClickedTab"`, or a tapped tab is not scrolled clear of the fade. One that shadows `panels/_tab_set_base.html` copies `class="space-y-6"` on the tab region.
 
 ## [0.42.1] - 2026-12-25
 

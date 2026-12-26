@@ -317,8 +317,8 @@ mounts each:
   Mounted by `cotton/panel-file-preview.html`.
 - `lazyRegion`: keeps the region `aria-busy` until its own request swaps in, and shows a callout
   when that request fails. Mounted by `cotton/panel-lazy-region.html`.
-- `tabStrip`: scrolls the tab strip so the active tab is in view on a narrow screen. Mounted by
-  `panel_framework/panels/_tab_nav.html`.
+- `tabStrip`: scrolls the tab strip on a narrow screen so the active, clicked or keyboard-focused
+  tab is in view, clear of the edge fades. Mounted by `panel_framework/panels/_tab_nav.html`.
 - `panelSortable`: the one drag engine, for any list whose items move by a handle; never write a
   second or add a drag library. It saves nothing: a drop that moves an item dispatches a bubbling
   `sortableMove` event, and whoever listens saves the move and calls `event.detail.revert()` if the

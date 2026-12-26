@@ -1169,7 +1169,7 @@ that names an unregistered `x-data` stays inert.
 | `panelTimeSince` | rewords the time since a moment every half minute while the page stays open, counting on from the seconds the server rendered in `data-seconds` | `cotton/panel-time-since.html` |
 | `panelCopyValue` | copies the value of a read-only input with the clipboard API, selects the input when the clipboard is unavailable, and announces "Copied" in a polite live region | `cotton/panel-copy-value.html` |
 | `refocusAfterRequest` | focuses the element `data-refocus-id` names after an htmx request | `panel_framework/partials/inline_record_form.html` |
-| `tabStrip` | scrolls the tab strip so the active tab is in view | `panel_framework/panels/_tab_nav.html` |
+| `tabStrip` | scrolls the tab strip so the active, clicked or keyboard-focused tab is in view, clear of the edge fades | `panel_framework/panels/_tab_nav.html` |
 | `filePreview` | gives a PDF frame its address when the browser has a PDF viewer; shows the cannot-show callout for an image that fails to load or a browser without a viewer | `cotton/panel-file-preview.html` |
 | `entryStream` | fits an entry stream's box to the window, keeps the reader's place and what they opened through swaps, offers and announces new entries, and shows the toast for a failed "Load older" | `panel_framework/panels/_entry_stream_base.html` |
 | `lazyRegion` | tracks its region's `aria-busy` and shows the callout when the region's own request fails | `cotton/panel-lazy-region.html` |
