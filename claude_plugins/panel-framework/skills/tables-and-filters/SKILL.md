@@ -71,6 +71,9 @@ A table's rows per page are its `page_size`, else the project setting `PANEL_TAB
 rows whose cells wrap to different heights. Never set `align-top` on each column's `cell_class`
 instead: the framework's own cells would not follow.
 
+`Column.has_value` drops a row's empty value from its card, never its cell from the table. A table's
+own `card_template_name` ignores it.
+
 `card_template_name` replaces the default card body below `md`, and `cards_when_narrow` shows the
 cards wherever the table's own container is too narrow for its columns, including beside an open
 quick view.

@@ -561,6 +561,9 @@ A column with `template_name="cotton/data-table-cells/time_since.html"` shows th
 counting in the browser while the page stays open, so a table that is not re-rendered, such as a
 polled one whose marker has not changed, still reads true. A row with no value shows `empty_text`.
 
+When `Column.has_value` answers `False` for a row, the row's card leaves out that labelled value
+and the table keeps the cell. A table's own `card_template_name` ignores `has_value`.
+
 A column sorts only when `sortable = True`. Its `sort_field` defaults to `text_attr` or `attr`,
 and a sort naming a field no sortable column owns is dropped.
 
