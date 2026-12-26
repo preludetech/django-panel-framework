@@ -44,6 +44,7 @@ from panel_framework.field_display import (
     label_for_field,
     lookup_field,
 )
+from panel_framework.filters import TableFilter
 from panel_framework.row_keys import row_key_of
 from panel_framework.tables import DataTable, EntryStream, TableQuery, group_child_rows
 
@@ -624,11 +625,22 @@ class DataTablePanel(Panel):
         `self.table_query.filters` and returns only the rows it keeps."""
         return None
 
+    def get_table_filters(self) -> list[TableFilter]:
+        """This panel's filters, in toolbar order. A panel whose filters depend
+        on its `instance` overrides this. It is called once in a request."""
+        return self.data_table.get_request_filters(self.request)
+
+    @cached_property
+    def _table_filters(self) -> list[TableFilter]:
+        return self.get_table_filters()
+
     @cached_property
     def table_query(self) -> TableQuery:
         """This table's own state from the request: page, search, sort and
         each filter's validated values."""
-        return self.data_table.parse_query(self.request, self.table_key)
+        return self.data_table.parse_query(
+            self.request, self.table_key, self._table_filters
+        )
 
     @cached_property
     def open_groups(self) -> frozenset[str] | None:
@@ -757,9 +769,13 @@ class DataTablePanel(Panel):
         query = (
             self.table_query
             if request is self.request
-            else self.data_table.parse_query(request, self.table_key)
+            else self.data_table.parse_query(
+                request, self.table_key, self._table_filters
+            )
         )
-        return query, self.data_table.filter_queryset(request, rows, query)
+        return query, self.data_table.filter_queryset(
+            request, rows, query, self._table_filters
+        )
 
     def table_refresh_events(self) -> tuple[str, ...]:
         """The domain events that refresh this panel's table."""
@@ -815,6 +831,7 @@ class DataTablePanel(Panel):
                 region_id=self.region_id,
                 page_obj=self._page_obj,
                 open_groups=self.open_groups,
+                filters=self._table_filters,
             )
         )
         # Checked before the permission filter, so a misconfigured table

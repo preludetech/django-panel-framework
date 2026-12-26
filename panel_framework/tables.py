@@ -463,11 +463,14 @@ class DataTable:
         return cls.get_filters()
 
     @classmethod
-    def _request_filters(cls, request: HttpRequest) -> list[TableFilter]:
-        """`get_request_filters`, with each filter held to the rules the startup
-        check holds the static filters to: a filter chosen per request is never
-        seen by that check."""
-        filters = cls.get_request_filters(request)
+    def _request_filters(
+        cls, request: HttpRequest, filters: list[TableFilter] | None = None
+    ) -> list[TableFilter]:
+        """`filters`, or `get_request_filters` when None, with each filter held
+        to the rules the startup check holds the static filters to: a filter
+        chosen per request is never seen by that check."""
+        if filters is None:
+            filters = cls.get_request_filters(request)
         for table_filter in filters:
             if not is_valid_filter_key(table_filter.key):
                 raise ImproperlyConfigured(
@@ -513,14 +516,20 @@ class DataTable:
         return [str(entry["chip_text"]) for entry in entries if entry["values"]]
 
     @classmethod
-    def parse_query(cls, request: HttpRequest, key: str) -> TableQuery:
+    def parse_query(
+        cls,
+        request: HttpRequest,
+        key: str,
+        filters: list[TableFilter] | None = None,
+    ) -> TableQuery:
         """This table's own state from the request, keyed by `key`.
 
         A sort naming a field none of this table's columns sort by is
         dropped rather than passed through to `order_by`, which would raise
         `FieldError` on a guessed or stale query parameter. A filter value
         that fails its own `validate` is dropped the same way. The search
-        term loses its surrounding spaces and any NUL character.
+        term loses its surrounding spaces and any NUL character. `filters`
+        replaces the table's own filters for this request.
         """
         page = request.GET.get(f"{key}-page", "1")
         # PostgreSQL rejects a NUL in a string, so one sent by hand would turn
@@ -535,9 +544,9 @@ class DataTable:
         sort_field = sort[1:] if sort.startswith("-") else sort
         if sort_field not in sortable_fields:
             sort = ""
-        filters: dict[str, list[str]] = {}
+        selected: dict[str, list[str]] = {}
         choices: dict[str, list[tuple[str, str]]] = {}
-        for table_filter in cls._request_filters(request):
+        for table_filter in cls._request_filters(request, filters):
             values = [
                 value
                 for value in request.GET.getlist(f"{key}-{table_filter.key}")
@@ -550,25 +559,30 @@ class DataTable:
                 list(table_filter.default), request, choices[table_filter.key]
             )
             if validated:
-                filters[table_filter.key] = validated
+                selected[table_filter.key] = validated
         return TableQuery(
             key=key,
             search=search,
             sort=sort,
             page=page,
-            filters=filters,
+            filters=selected,
             default_sort=cls.default_sort,
             choices=choices,
         )
 
     @classmethod
     def filter_queryset(
-        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+        cls,
+        request: HttpRequest,
+        queryset: QuerySet,
+        query: TableQuery,
+        filters: list[TableFilter] | None = None,
     ) -> QuerySet:
         """Search, then apply each declared filter, then sort `queryset` from
         `query`. Narrowing only — pagination is `get_rows`'s job, so this
         stays reusable wherever a table's full, unpaginated result set is
-        needed (an export, a bulk action).
+        needed (an export, a bulk action). `filters` is the list `query` was
+        parsed with, None meaning the table's own.
         """
         if query.search and cls.search_fields:
             search_filter = Q()
@@ -576,7 +590,7 @@ class DataTable:
                 search_filter |= Q(**{f"{search_field}__icontains": query.search})
             queryset = queryset.filter(search_filter)
 
-        for table_filter in cls._request_filters(request):
+        for table_filter in cls._request_filters(request, filters):
             values = query.filters.get(table_filter.key)
             if values:
                 queryset = table_filter.apply(request, queryset, values)
@@ -644,13 +658,16 @@ class DataTable:
         region_id: str,
         page_obj: Page | None = None,
         open_groups: frozenset[str] | None = frozenset(),
+        filters: list[TableFilter] | None = None,
     ) -> dict[str, object]:
         """Everything the table's region template needs to render one page.
 
         `page_obj` is the page already fetched from `queryset` for `query`,
         for a caller that needs the same page elsewhere; it is fetched when
         not given. `open_groups` holds the digests of the groups a
-        `child_rows_on_open` table renders the rows of; None opens them all."""
+        `child_rows_on_open` table renders the rows of; None opens them all.
+        `filters` is the list `query` was parsed with, None meaning the table's
+        own."""
         columns = cls.get_request_columns(request)
         if page_obj is None:
             page_obj = cls.get_rows(request, queryset, query)
@@ -688,7 +705,7 @@ class DataTable:
             if sorted_by:
                 announcement += f", sorted by {sorted_by}"
 
-        filters = cls._request_filters(request)
+        filters = cls._request_filters(request, filters)
         # A choice filter with no choices for this request has nothing to
         # offer, so it is left off the toolbar, "Add filter" and the phone
         # sheet alike. A free-input filter offers a field, not choices.
@@ -779,8 +796,7 @@ class DataTable:
             "has_filters": bool(filters),
             "any_filter_set": any_filter_set,
             "clears_search": cls.clears_search,
-            "can_clear": any_filter_set
-            or (cls.clears_search and bool(query.search)),
+            "can_clear": any_filter_set or (cls.clears_search and bool(query.search)),
             "exports": bool(cls.get_export_columns()),
             "export_changes": {query.param("export"): "csv"},
             "clear_search_changes": query.clear_search_changes(),
