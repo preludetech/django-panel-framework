@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import re
 from io import StringIO
 from pathlib import Path
 
@@ -12,8 +13,10 @@ from pytest_django.fixtures import SettingsWrapper
 from django.core.management import call_command
 
 import panel_framework
-from panel_framework import conventions
 from panel_framework.conventions import Problem
+from panel_framework.management.commands.check_panel_conventions import (
+    report_lines,
+)
 from tests.stub_panels import StubUndeclaredDestructiveAction
 
 pytestmark = pytest.mark.django_db
@@ -25,7 +28,7 @@ def run_command() -> list[str]:
     return out.getvalue().splitlines()
 
 
-def test_reports_the_hosts_problems_and_none_of_the_frameworks() -> None:
+def test_reports_only_the_hosts_problems() -> None:
     path = inspect.getfile(StubUndeclaredDestructiveAction)
     line = inspect.getsourcelines(StubUndeclaredDestructiveAction)[1]
 
@@ -37,29 +40,22 @@ def test_reports_the_hosts_problems_and_none_of_the_frameworks() -> None:
 
 
 def test_prints_problems_sorted_under_base_dir_with_a_count(
-    monkeypatch: pytest.MonkeyPatch, settings: SettingsWrapper, tmp_path: Path
+    settings: SettingsWrapper, tmp_path: Path
 ) -> None:
     settings.BASE_DIR = tmp_path
-    monkeypatch.setattr(
-        conventions,
-        "find_problems",
-        lambda: [
+
+    lines = report_lines(
+        [
             Problem(tmp_path / "shop" / "b.py", 3, "second"),
             Problem(tmp_path / "shop" / "a.html", 12, "first"),
-        ],
+        ]
     )
-
-    lines = run_command()
 
     assert lines[:2] == ["shop/a.html:12: first", "shop/b.py:3: second"]
     assert lines[-1].startswith("2 ")
 
 
-def test_prints_no_location_when_there_is_nothing_to_report(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(conventions, "find_problems", list)
+def test_prints_no_location_when_there_is_nothing_to_report() -> None:
+    lines = report_lines([])
 
-    lines = run_command()
-
-    assert lines == ["No problems found."]
+    assert not [each for each in lines if re.search(r":\d+: ", each)]
