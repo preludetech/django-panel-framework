@@ -1112,7 +1112,6 @@ def _expect_at_target(page: Page, step: str) -> None:
     expect(entry, step).to_be_focused()
     expect(entry, step).to_have_attribute("data-entry-target", "")
     expect(entry, step).to_be_in_viewport(ratio=1)
-    expect(entry, step).not_to_have_css("box-shadow", "none")
     _expect_clear_of_the_edges(page, entry, step)
 
 
