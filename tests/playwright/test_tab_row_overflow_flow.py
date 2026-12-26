@@ -151,7 +151,8 @@ def test_tab_row_fades_its_clipped_edges_and_shows_a_tab_focused_by_keyboard(
     held = HeldRoutes(page, f"**{href}")
     strip_box = strip.bounding_box()
     tab_box = middle.bounding_box()
-    assert strip_box is not None and tab_box is not None
+    assert strip_box is not None
+    assert tab_box is not None
     page.mouse.click(
         strip_box["x"] + strip_box["width"] - 4, tab_box["y"] + tab_box["height"] / 2
     )

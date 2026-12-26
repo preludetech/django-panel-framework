@@ -156,13 +156,17 @@ def _check_pending_until_the_response_lands(
     control.click()
     held.wait_for_count(1)
 
-    expect(page.locator(NAVIGATION_PENDING), f"{step}: one control is pending").to_have_count(1)
+    expect(
+        page.locator(NAVIGATION_PENDING), f"{step}: one control is pending"
+    ).to_have_count(1)
     expect(control.locator(_SPINNER), f"{step}: it shows a spinner").to_be_visible()
     # A host's icon may carry the `inline` utility, which beats any display the
     # package gives it, and an inline icon sits below the middle of the label.
     icon = control.locator(f"{_SPINNER} > *")
     icon.evaluate("(element) => { element.style.display = 'inline'; }")
-    expect(icon, f"{step}: an inline icon is still a box").to_have_css("display", "block")
+    expect(icon, f"{step}: an inline icon is still a box").to_have_css(
+        "display", "block"
+    )
     assert neighbours.evaluate_all(_BOXES) == before, f"{step}: a neighbour moved"
     expect(control, f"{step}: focus stays on the control").to_be_focused()
     if in_icons_place:
@@ -182,7 +186,9 @@ def _check_pending_until_the_response_lands(
             "(element) => element.scrollWidth <= element.clientWidth"
         ), f"{step}: the menu scrolls sideways"
     if menu is not None and menu_over_list:
-        expect(page.locator(NAVIGATION_AREA_ICON), f"{step}: area spinner").to_be_visible()
+        expect(
+            page.locator(NAVIGATION_AREA_ICON), f"{step}: area spinner"
+        ).to_be_visible()
         assert menu.evaluate(_SPINNER_STACKING) == {
             "menuOverSpinner": True,
             "spinnerOverList": True,
@@ -199,7 +205,9 @@ def _check_pending_until_the_response_lands(
     ):
         held.release_all_and_stop_holding()
 
-    expect(page.locator(NAVIGATION_PENDING), f"{step}: nothing stays pending").to_have_count(0)
+    expect(
+        page.locator(NAVIGATION_PENDING), f"{step}: nothing stays pending"
+    ).to_have_count(0)
     expect(page.locator(_SPINNER), f"{step}: no spinner stays").to_have_count(0)
 
 
@@ -386,7 +394,9 @@ def _check_slow_navigation(
         spinner = page.locator(NAVIGATION_AREA_ICON)
         expect(spinner, f"{at}: area spinner").to_be_visible()
         assert spinner.evaluate(_SEEN_OPACITY) == 1, f"{at}: the area spinner is faded"
-        assert old.evaluate(_SEEN_OPACITY) == 0.5, f"{at}: old content is not dimmed once"
+        assert old.evaluate(_SEEN_OPACITY) == 0.5, (
+            f"{at}: old content is not dimmed once"
+        )
         clearance = spinner.evaluate(_SPINNER_CLEARANCE)
         assert clearance >= 4, f"{at}: the area spinner is cramped, {clearance}rem"
         below = spinner.evaluate(_SPINNER_ROOM_BELOW)
@@ -408,7 +418,9 @@ def _check_slow_navigation(
     control().focus()
     held.release_all_and_stop_holding()
 
-    expect(page.locator(NAVIGATION_LOADING), f"{step}: nothing stays dimmed").to_have_count(0)
+    expect(
+        page.locator(NAVIGATION_LOADING), f"{step}: nothing stays dimmed"
+    ).to_have_count(0)
     expect(page.locator("[aria-busy='true']"), f"{step}: busy").to_have_count(0)
     expect(page.locator(_AREA_SPINNER), f"{step}: area spinner").to_have_count(0)
     expect_settled(page)
@@ -510,8 +522,12 @@ def test_entry_stream_filter_shows_the_loading_area(
 def _expect_nothing_marked(page: Page, held: HeldRoutes, request_name: str) -> None:
     held.wait_for_count(1)
     page.clock.run_for(_SLOW_DELAY_MS * 2)
-    expect(page.locator(NAVIGATION_LOADING), f"{request_name} dimmed an area").to_have_count(0)
-    expect(page.locator(NAVIGATION_PENDING), f"{request_name} marked a control").to_have_count(0)
+    expect(
+        page.locator(NAVIGATION_LOADING), f"{request_name} dimmed an area"
+    ).to_have_count(0)
+    expect(
+        page.locator(NAVIGATION_PENDING), f"{request_name} marked a control"
+    ).to_have_count(0)
     expect(page.locator(_SPINNER), f"{request_name} showed a spinner").to_have_count(0)
     held.release_all_and_stop_holding()
 

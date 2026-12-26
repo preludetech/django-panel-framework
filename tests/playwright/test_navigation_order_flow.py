@@ -37,9 +37,7 @@ def _is_htmx(request: Request) -> bool:
 
 def _hold_navigations(page: Page) -> HeldRoutes:
     """Hold every htmx request to the stub interface, in the order sent."""
-    return HeldRoutes(
-        page, f"**{panel_path('framework', '')}**", only=_is_htmx
-    )
+    return HeldRoutes(page, f"**{panel_path('framework', '')}**", only=_is_htmx)
 
 
 def _record_requests(page: Page) -> list[str]:
@@ -230,28 +228,22 @@ def test_last_click_wins_flow(
     # Two tables side by side load independently.
     tables = page.locator("[data-table-region]")
     held = _hold_navigations(page)
-    page.locator("#a-table").get_by_role(
-        "link", name="2", exact=True
-    ).first.click()
-    page.locator("#b-table").get_by_role(
-        "link", name="2", exact=True
-    ).first.click()
+    page.locator("#a-table").get_by_role("link", name="2", exact=True).first.click()
+    page.locator("#b-table").get_by_role("link", name="2", exact=True).first.click()
     held.wait_for_count(2)
     expect(page.locator(NAVIGATION_PENDING), "two tables: both").to_have_count(2)
     held.release_all_and_stop_holding()
     _expect_nothing_in_flight(page, "two tables")
     expect(tables).to_have_count(2)
     for table in ("a", "b"):
-        expect(
-            page.locator(f"#{table}-table"), f"two tables: {table}"
-        ).to_contain_text(stubs[-1].name)
+        expect(page.locator(f"#{table}-table"), f"two tables: {table}").to_contain_text(
+            stubs[-1].name
+        )
 
     # A table's page link, then a tab around the table.
     _check_second_wins(
         page,
-        page.locator("#a-table")
-        .get_by_role("link", name="1", exact=True)
-        .first,
+        page.locator("#a-table").get_by_role("link", name="1", exact=True).first,
         tabs.get_by_role("link", name="Details"),
         "table page link then tab",
         busy_area="#a-table",
@@ -389,9 +381,7 @@ def test_cancelling_the_unsaved_changes_prompt_leaves_a_navigation_to_land(
             dialog.dismiss()
 
     page.on("dialog", answer)
-    held = HeldRoutes(
-        page, f"**{panel_path('framework', 'stub-base')}", only=_is_htmx
-    )
+    held = HeldRoutes(page, f"**{panel_path('framework', 'stub-base')}", only=_is_htmx)
     item = page.get_by_role("navigation", name="Sections").get_by_role(
         "link", name="Stub base"
     )
