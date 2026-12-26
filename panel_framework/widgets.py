@@ -16,6 +16,7 @@ __all__ = [
     "PositionPicker",
     "SearchChoiceInput",
     "SegmentedControl",
+    "SliderInput",
 ]
 
 #: Appended to a search field's name to name its text box and the query
@@ -120,6 +121,32 @@ class PositionPicker(_DrawnRadioSelect):
         # A cleared picker posts nothing, and Django would then keep a model
         # field's default over the empty value.
         return False
+
+
+class SliderInput(forms.NumberInput):
+    """A number drawn as a slider, with its value and `unit` in words beside it.
+    `min`, `max` and `step` come from the field. A slider cannot be empty, so
+    give the field an initial value within its range."""
+
+    input_type = "range"
+    template_name = "panel_framework/widgets/slider_input.html"
+
+    def __init__(self, unit: str = "", attrs: dict[str, object] | None = None) -> None:
+        super().__init__(attrs)
+        self.unit = unit
+
+    def get_context(
+        self, name: str, value: object, attrs: dict[str, object] | None
+    ) -> dict[str, object]:
+        context = super().get_context(name, value, attrs)
+        shown = context["widget"]["value"]
+        value_text = ""
+        if shown is not None:
+            value_text = f"{shown} {self.unit}" if self.unit else str(shown)
+            context["widget"]["attrs"]["aria-valuetext"] = value_text
+        context["widget"]["unit"] = self.unit
+        context["widget"]["value_text"] = value_text
+        return context
 
 
 class SearchChoiceInput(forms.Widget):

@@ -166,6 +166,7 @@ def test_reference_has_each_example() -> None:
         "editor-widgets-segmented-empty",
         "editor-widgets-position-empty",
         "editor-widgets-position-refused",
+        "editor-widgets-slider-no-unit",
     ]
 
     assert [name for name in example_ids if f'id="{name}"' not in html] == []
@@ -545,6 +546,7 @@ def _post_editor_widgets(client: Client, alignment: str) -> HttpResponse:
     return client.post(
         reverse("panel_framework_test:component_reference") + "?example=editor-widgets",
         {
+            "editor-widgets-text_size": "56",
             "editor-widgets-text_position": "bottom_left",
             "editor-widgets-alignment": alignment,
         },

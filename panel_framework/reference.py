@@ -66,6 +66,7 @@ from panel_framework.widgets import (
     PositionPicker,
     SearchChoiceInput,
     SegmentedControl,
+    SliderInput,
 )
 
 __all__ = [
@@ -138,6 +139,13 @@ def file_field_inline_form() -> forms.Form:
 class _EditorWidgetsForm(forms.Form):
     """The live form of the editor field widgets, which has no record behind it."""
 
+    text_size = forms.IntegerField(
+        min_value=24,
+        max_value=96,
+        step_size=4,
+        initial=56,
+        widget=SliderInput(unit="px"),
+    )
     text_position = forms.ChoiceField(
         choices=GridPosition.choices,
         initial=GridPosition.BOTTOM_LEFT,
@@ -173,6 +181,9 @@ class _EditorWidgetsStatesForm(forms.Form):
     )
     badge_position = forms.ChoiceField(
         choices=GridPosition.choices, required=False, widget=PositionPicker
+    )
+    columns = forms.IntegerField(
+        min_value=1, max_value=6, initial=3, widget=SliderInput
     )
 
 

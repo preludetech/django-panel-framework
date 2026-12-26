@@ -250,6 +250,20 @@ def _check_editor_widgets(page: Page) -> None:
         position.locator("label").filter(has_text="Top right").click()
     assert by_cell.value.status == 204
     expect(position.get_by_role("radio", name="Top right")).to_be_checked()
+
+    size = example.get_by_role("slider", name="Text size")
+    size.focus()
+    with page.expect_response("**?example=editor-widgets") as by_slider_key:
+        page.keyboard.press("ArrowRight")
+    assert by_slider_key.value.status == 204
+    expect(size).to_have_attribute("aria-valuetext", "60 px")
+    with page.expect_response("**?example=editor-widgets") as by_track:
+        # A press on the track's far end takes the thumb there.
+        box = size.bounding_box()
+        assert box is not None
+        size.click(position={"x": box["width"] - 1, "y": box["height"] / 2})
+    assert by_track.value.status == 204
+    expect(size).to_have_attribute("aria-valuetext", "96 px")
     assert_no_horizontal_overflow(page)
 
 

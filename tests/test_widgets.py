@@ -15,6 +15,7 @@ from panel_framework.widgets import (
     PanelClearableFileInput,
     PositionPicker,
     SegmentedControl,
+    SliderInput,
 )
 from tests.stub_models import StubBanner
 
@@ -248,3 +249,36 @@ def test_a_cleared_position_picker_stores_empty_over_the_model_default() -> None
 
     banner.refresh_from_db()
     assert banner.badge_position == ""
+
+
+def _slider(unit: str, value: int | None) -> HtmlElement:
+    class _Form(forms.Form):
+        size = forms.IntegerField(
+            min_value=24,
+            max_value=96,
+            step_size=4,
+            initial=value,
+            widget=SliderInput(unit=unit),
+        )
+
+    root = lxml.html.fromstring(f"<div>{_Form()['size']}</div>")
+    return root.xpath("//input[@type='range']")[0]
+
+
+@pytest.mark.parametrize(("unit", "value_text"), [("px", "56 px"), ("", "56")])
+def test_a_slider_is_first_drawn_with_its_value_in_words(
+    unit: str, value_text: str
+) -> None:
+    slider = _slider(unit, 56)
+
+    assert slider.get("value") == "56"
+    assert slider.get("aria-valuetext") == value_text
+    assert (slider.get("min"), slider.get("max"), slider.get("step")) == (
+        "24",
+        "96",
+        "4",
+    )
+
+
+def test_a_slider_without_a_value_claims_none() -> None:
+    assert _slider("px", None).get("aria-valuetext") is None

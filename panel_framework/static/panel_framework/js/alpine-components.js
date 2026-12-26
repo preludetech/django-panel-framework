@@ -4047,6 +4047,24 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // A slider's value in words (widgets/slider_input.html), following the
+    // thumb. It sends no event: the browser fires `change` when the thumb is
+    // released, which is when a live form saves.
+    Alpine.data("sliderValue", () => ({
+        // The browser rounds a value that is off its step, or out of range, so
+        // what it shows may differ from what the server worded.
+        init() {
+            this.showValue();
+        },
+        showValue() {
+            const input = this.$root.querySelector('input[type="range"]');
+            const unit = this.$root.dataset.unit;
+            const text = unit ? `${input.value} ${unit}` : input.value;
+            input.setAttribute("aria-valuetext", text);
+            this.$root.querySelector("output").textContent = text;
+        },
+    }));
+
     // Time since a moment (cotton/panel-time-since.html). The server renders
     // the words and the seconds it counted; this counts on from those seconds,
     // not from the browser's clock, so a clock set wrong cannot skew it.

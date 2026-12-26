@@ -40,7 +40,8 @@ def test_editor_widgets_flow(
 ) -> None:
     """A live form with groups: a group's error takes focus when nothing in the
     form has it, a pick saves and clears the error, arrow keys save from the
-    segmented control and the position picker, and an optional position is
+    segmented control, the position picker and the slider, whose text follows
+    a drag before anything is saved, and an optional position is
     cleared by pressing it again, a required one is not."""
     banner = make_stub_banner()
     _open_tab(page, live_server, make_stub().pk, "widgets")
@@ -126,6 +127,34 @@ def test_editor_widgets_flow(
     expect(page.locator("[data-live-status]")).to_have_text("Saved")
     banner.refresh_from_db()
     assert banner.alignment == "centre"
+
+    size = page.get_by_role("slider", name="Text size")
+    size_text = page.locator("output[for='id_text_size']")
+    size.focus()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("ArrowRight")
+    expect(size_text).to_have_text("60 px")
+    expect(size).to_have_attribute("aria-valuetext", "60 px")
+    expect(page.locator("[data-live-status]")).to_have_text("Saved")
+
+    size.scroll_into_view_if_needed()
+    box = size.bounding_box()
+    assert box is not None
+    middle = box["y"] + box["height"] / 2
+    saves.clear()
+    page.mouse.move(box["x"] + box["width"] / 2, middle)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] - 1, middle, steps=5)
+    expect(size_text).to_have_text("96 px")
+    expect(size).to_have_attribute("aria-valuetext", "96 px")
+    # Longer than a live form waits before it saves typing.
+    page.wait_for_timeout(800)
+    assert saves == []
+    with page.expect_response("**/__actions/edit"):
+        page.mouse.up()
+    expect(page.locator("[data-live-status]")).to_have_text("Saved")
+    banner.refresh_from_db()
+    assert banner.text_size == 96
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)

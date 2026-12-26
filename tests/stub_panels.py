@@ -94,7 +94,7 @@ from panel_framework.views import (
     SectionConfigBase,
     StatusBadge,
 )
-from panel_framework.widgets import PositionPicker, SegmentedControl
+from panel_framework.widgets import PositionPicker, SegmentedControl, SliderInput
 
 if TYPE_CHECKING:
     from tests.stub_models import Workspace
@@ -1740,9 +1740,13 @@ def _stub_widgets_form_class() -> type[forms.ModelForm]:
     """Built on first use, so importing this module does not import the stub models."""
 
     class _StubWidgetsForm(forms.ModelForm):
+        text_size = forms.IntegerField(
+            min_value=24, max_value=96, step_size=4, widget=SliderInput(unit="px")
+        )
+
         class Meta:
             model = apps.get_model("panel_framework", "StubBanner")
-            fields = ["label", "position", "badge_position", "alignment"]
+            fields = ["label", "position", "badge_position", "alignment", "text_size"]
             widgets = {
                 "position": PositionPicker,
                 "badge_position": PositionPicker,
