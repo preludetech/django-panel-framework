@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Page, Request, expect
+from playwright.sync_api import Locator, Page, Request, expect
 
 from django.contrib.sites.models import Site
 
@@ -84,3 +84,37 @@ def test_tile_picker_flow(
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         assert_no_horizontal_overflow(page)
+
+
+def _look(tile: Locator) -> list[str]:
+    return tile.evaluate(
+        "el => [getComputedStyle(el).borderColor, getComputedStyle(el).backgroundColor]"
+    )
+
+
+@pytest.mark.browser_context_args(java_script_enabled=False)
+def test_tile_picker_without_scripting(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: None,
+) -> None:
+    """With scripting off the native input alone shows the pick. The tile the
+    server drew as picked used to keep its ring, tint and tick after the pick
+    moved elsewhere."""
+    banner = make_stub_banner(position="top_left")
+    harbour, _ = make_stub("Harbour"), make_stub("Ridge")
+    banner.background = harbour
+    banner.save()
+    page.goto(
+        f"{live_server.url}/test-panel/framework/stubs/{harbour.pk}/__tabs/widgets"
+    )
+    single = page.get_by_role("group", name="Background (optional)")
+    drawn_picked = single.get_by_role("button", name="Harbour")
+    other = single.get_by_role("button", name="Ridge")
+
+    single.get_by_role("radio", name="Ridge").check()
+
+    expect(single.get_by_role("radio", name="Harbour")).not_to_be_checked()
+    expect(drawn_picked.locator(":scope > [aria-hidden]")).to_be_hidden()
+    assert _look(drawn_picked) == _look(other)
