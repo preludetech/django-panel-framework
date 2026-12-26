@@ -11,6 +11,8 @@ from django.db.models.fields import BLANK_CHOICE_DASH
 
 __all__ = [
     "SEARCH_SUFFIX",
+    "CountedTextInput",
+    "CountedTextarea",
     "GridPosition",
     "PanelClearableFileInput",
     "PositionPicker",
@@ -147,6 +149,72 @@ class SliderInput(forms.NumberInput):
         context["widget"]["unit"] = self.unit
         context["widget"]["value_text"] = value_text
         return context
+
+
+def _one_line_break(text: str) -> str:
+    """A textarea submits CRLF, which would count each line break twice."""
+    return text.replace("\r\n", "\n")
+
+
+def _count_text(count: int, limit: int) -> str:
+    over = count - limit
+    if over <= 0:
+        return f"{count} of {limit} characters"
+    return (
+        f"{over} {'character' if over == 1 else 'characters'} over the limit of {limit}"
+    )
+
+
+class _CountedText(forms.Widget):
+    """What the counted text widgets share."""
+
+    template_name = "panel_framework/widgets/counted_text.html"
+    #: The template of the control the count sits under.
+    control_template_name: str
+
+    def __init__(self, limit: int, attrs: dict[str, object] | None = None) -> None:
+        super().__init__(attrs)
+        self.limit = limit
+
+    def value_from_datadict(
+        self, data: Mapping[str, object], files: Mapping[str, object], name: str
+    ) -> object:
+        value = super().value_from_datadict(data, files, name)
+        return _one_line_break(value) if isinstance(value, str) else value
+
+    def get_context(
+        self, name: str, value: object, attrs: dict[str, object] | None
+    ) -> dict[str, object]:
+        context = super().get_context(name, value, attrs)
+        count = len(_one_line_break(context["widget"]["value"] or "").strip())
+        control_attrs = context["widget"]["attrs"]
+        input_id = control_attrs.get("id")
+        if input_id:
+            limit_id = f"{input_id}_limit"
+            described = control_attrs.get("aria-describedby")
+            control_attrs["aria-describedby"] = (
+                f"{described} {limit_id}" if described else limit_id
+            )
+            context["widget"]["limit_id"] = limit_id
+        context["widget"]["control_template_name"] = self.control_template_name
+        context["widget"]["limit"] = self.limit
+        context["widget"]["over"] = count > self.limit
+        context["widget"]["count_text"] = _count_text(count, self.limit)
+        return context
+
+
+class CountedTextInput(_CountedText, forms.TextInput):
+    """A one-line text box with a count under it that warns past `limit`. It
+    counts what `CharField` saves, without outer whitespace, and caps nothing.
+    A form may set `limit` on its own widget."""
+
+    control_template_name = forms.TextInput.template_name
+
+
+class CountedTextarea(_CountedText, forms.Textarea):
+    """`CountedTextInput` over several lines. A line break counts one."""
+
+    control_template_name = forms.Textarea.template_name
 
 
 class SearchChoiceInput(forms.Widget):

@@ -226,6 +226,22 @@ def _check_editor_widgets(page: Page) -> None:
     example = page.locator("#editor-widgets-live")
     alignment = example.get_by_role("group", name="Alignment")
     status = example.locator("[data-live-status]")
+    title = example.get_by_role("textbox", name="Title")
+    title_count = example.locator("[data-count]").first
+
+    title.focus()
+    title.press("End")
+    with page.expect_response("**?example=editor-widgets") as by_typing:
+        page.keyboard.type("!!!")
+    assert by_typing.value.status == 204
+    expect(title_count).to_have_text("1 character over the limit of 60")
+
+    description = example.get_by_role("textbox", name="Description")
+    description.click()
+    with page.expect_response("**?example=editor-widgets") as by_text_box:
+        description.fill("Doors open at 10:00.")
+    assert by_text_box.value.status == 204
+    expect(example.locator("[data-count]").nth(1)).to_have_text("20 of 200 characters")
 
     alignment.get_by_role("radio", name="Left").focus()
     with page.expect_response("**?example=editor-widgets") as by_keyboard:

@@ -61,6 +61,8 @@ from panel_framework.panels import (
 from panel_framework.tables import Column, DataTable, TableQuery
 from panel_framework.views import SectionConfigBase
 from panel_framework.widgets import (
+    CountedTextarea,
+    CountedTextInput,
     GridPosition,
     PanelClearableFileInput,
     PositionPicker,
@@ -139,6 +141,15 @@ def file_field_inline_form() -> forms.Form:
 class _EditorWidgetsForm(forms.Form):
     """The live form of the editor field widgets, which has no record behind it."""
 
+    title = forms.CharField(
+        initial="Open day on Saturday: meet the team and look round with us",
+        help_text="Shown in large type at the top.",
+        widget=CountedTextInput(limit=60),
+    )
+    description = forms.CharField(
+        initial="Doors open at 09:00.\nParking is free, and lunch is on us.",
+        widget=CountedTextarea(limit=200, attrs={"rows": 3}),
+    )
     text_size = forms.IntegerField(
         min_value=24,
         max_value=96,
@@ -185,6 +196,14 @@ class _EditorWidgetsStatesForm(forms.Form):
     columns = forms.IntegerField(
         min_value=1, max_value=6, initial=3, widget=SliderInput
     )
+    long_title = forms.CharField(
+        label="Title",
+        initial="Open day on Saturday 14 March: meet the team, look around and stay on",
+        widget=CountedTextInput(limit=60),
+    )
+    short_label = forms.CharField(
+        label="Button text", initial="Book now!", widget=CountedTextInput(limit=8)
+    )
 
 
 class _EditorWidgetsRefusedForm(forms.Form):
@@ -193,10 +212,16 @@ class _EditorWidgetsRefusedForm(forms.Form):
     text_position = forms.ChoiceField(
         choices=GridPosition.choices, widget=PositionPicker
     )
+    title = forms.CharField(widget=CountedTextInput(limit=60))
+
+    def clean_title(self) -> str:
+        raise forms.ValidationError("Another banner already uses this title.")
 
 
 def _editor_widgets_refused_form() -> _EditorWidgetsRefusedForm:
-    form = _EditorWidgetsRefusedForm(data={}, prefix="editor-widgets-refused")
+    prefix = "editor-widgets-refused"
+    title = "Open day on Saturday 14 March: meet the team, look around and stay on"
+    form = _EditorWidgetsRefusedForm(data={f"{prefix}-title": title}, prefix=prefix)
     form.is_valid()
     return form
 

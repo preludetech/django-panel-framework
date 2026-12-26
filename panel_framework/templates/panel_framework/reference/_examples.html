@@ -850,6 +850,25 @@ somewhere on the page to land.
             </section>
         </div>
 
+        <div id="editor-widgets-counted-over">
+            <p class="text-sm text-muted">Counted text past its limit, by many characters and by one. It still saves.</p>
+            <c-panel-card>
+                <form class="space-y-4">
+                    <c-panel-form-field :field="editor_widgets_states.long_title" />
+                    <c-panel-form-field :field="editor_widgets_states.short_label" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="editor-widgets-counted-refused">
+            <p class="text-sm text-muted">Counted text past its limit in a field with an error: the count keeps its words and leaves the warning to the error.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_refused.title" />
+                </form>
+            </c-panel-card>
+        </div>
+
         <div id="editor-widgets-slider-no-unit">
             <p class="text-sm text-muted">A slider for a number with no unit.</p>
             <c-panel-card>

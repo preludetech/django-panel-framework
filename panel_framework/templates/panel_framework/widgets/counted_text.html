@@ -1,0 +1,17 @@
+{% load component_tags %}
+{% comment %}
+A text control with its count under it. countedText rewrites the visible line on
+each input and gives the status span the words after a pause, so a screen reader
+does not hear every key. The line warns while it has data-over and the control
+is not invalid, so a field's error is the only alarm.
+{% endcomment %}
+{% panel_icon "warning" "size-4 shrink-0" as warning_icon %}
+<div class="group [&>textarea]:block" x-data="countedText" x-on:input="count" data-limit="{{ widget.limit|stringformat:'d' }}">
+    {% include widget.control_template_name %}
+    <p class="group/count mt-1 flex items-center gap-1 text-sm text-muted group-not-has-[[aria-invalid=true]]:data-over:text-on-warning-light" data-count{% if widget.over %} data-over{% endif %}>
+        <span class="hidden group-not-has-[[aria-invalid=true]]:group-data-over/count:inline-flex">{{ warning_icon }}</span>
+        <span data-count-text>{{ widget.count_text }}</span>
+    </p>
+    {% if widget.limit_id %}<span id="{{ widget.limit_id }}" class="sr-only">Limit: {{ widget.limit|stringformat:'d' }} characters</span>{% endif %}
+    <span role="status" class="sr-only"></span>
+</div>

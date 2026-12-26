@@ -11,6 +11,8 @@ from lxml.html import HtmlElement
 from django import forms
 
 from panel_framework.widgets import (
+    CountedTextarea,
+    CountedTextInput,
     GridPosition,
     PanelClearableFileInput,
     PositionPicker,
@@ -18,6 +20,7 @@ from panel_framework.widgets import (
     SliderInput,
 )
 from tests.stub_models import StubBanner
+from tests.stub_panels import _stub_widgets_form_class
 
 
 class _StoredFile:
@@ -282,3 +285,106 @@ def test_a_slider_is_first_drawn_with_its_value_in_words(
 
 def test_a_slider_without_a_value_claims_none() -> None:
     assert _slider("px", None).get("aria-valuetext") is None
+
+
+class _CountedForm(forms.Form):
+    title = forms.CharField(
+        required=False, help_text="Shown large.", widget=CountedTextInput(limit=5)
+    )
+    body = forms.CharField(required=False, widget=CountedTextarea(limit=5))
+
+    def __init__(self, *args: object, limit: int = 5, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["title"].widget.limit = limit
+
+    def clean_title(self) -> str:
+        if self.cleaned_data["title"] == "taken":
+            raise forms.ValidationError("Already used.")
+        return self.cleaned_data["title"]
+
+
+def _counted(form: forms.Form, name: str) -> HtmlElement:
+    return lxml.html.fragment_fromstring(str(form[name]), create_parent="div")
+
+
+def _count_line(root: HtmlElement) -> tuple[str, bool]:
+    (line,) = root.cssselect("[data-count]")
+    return line.text_content().strip(), "data-over" in line.attrib
+
+
+@pytest.mark.parametrize(
+    ("value", "text", "over"),
+    [
+        ("", "0 of 5 characters", False),
+        ("abcde", "5 of 5 characters", False),
+        ("abcdef", "1 character over the limit of 5", True),
+        ("abcdefg", "2 characters over the limit of 5", True),
+        ("abcd\U0001f389", "5 of 5 characters", False),
+        ("ab\r\ncd", "5 of 5 characters", False),
+        ("  \n abcde \u3000 ", "5 of 5 characters", False),
+    ],
+    ids=["empty", "at", "one-over", "two-over", "astral", "crlf", "outer-space"],
+)
+def test_counted_text_counts_what_is_saved(value: str, text: str, over: bool) -> None:
+    form = _CountedForm(data={"body": value})
+
+    assert _count_line(_counted(form, "body")) == (text, over)
+
+
+def test_counted_text_hands_on_a_line_break_as_one_character() -> None:
+    form = _CountedForm(data={"title": "", "body": "ab\r\ncd"})
+
+    assert form.is_valid()
+    assert form.cleaned_data["body"] == "ab\ncd"
+
+
+@pytest.mark.parametrize(("name", "tag"), [("title", "input"), ("body", "textarea")])
+def test_counted_text_describes_its_control_and_never_caps_it(
+    name: str, tag: str
+) -> None:
+    form = _CountedForm(data={"title": "taken"})
+    form.is_valid()
+
+    root = _counted(form, name)
+
+    (control,) = root.cssselect(tag)
+    described = control.get("aria-describedby", "").split()
+    help_and_error = ["id_title_helptext", "id_title_error"] if name == "title" else []
+    assert described == [*help_and_error, f"id_{name}_limit"]
+    assert root.cssselect(f"#id_{name}_limit")[0].text == "Limit: 5 characters"
+    assert "maxlength" not in control.attrib
+    assert root.cssselect('[role="status"]')[0].text_content() == ""
+
+
+def test_counted_text_without_an_id_adds_no_description() -> None:
+    root = _counted(_CountedForm(auto_id=False), "body")
+
+    assert root.cssselect("[aria-describedby], [id]") == []
+
+
+def test_counted_text_takes_a_limit_set_on_the_form_instance() -> None:
+    narrowed = _CountedForm(data={"title": "abc"}, limit=2)
+
+    assert _count_line(_counted(narrowed, "title")) == (
+        "1 character over the limit of 2",
+        True,
+    )
+    assert _count_line(_counted(_CountedForm(), "title"))[0] == "0 of 5 characters"
+
+
+def test_text_over_its_limit_is_saved_unchanged() -> None:
+    title, body = "t" * 61, "b" * 201
+    form = _stub_widgets_form_class()(
+        data={
+            "label": "Banner",
+            "title": title,
+            "body": body,
+            "position": "top_left",
+            "alignment": "left",
+            "text_size": "56",
+        },
+        instance=StubBanner(),
+    )
+
+    assert form.is_valid(), form.errors
+    assert (form.instance.title, form.instance.body) == (title, body)

@@ -18,6 +18,21 @@ const GRID_ARROW_STEPS = {
     ArrowRight: [0, 1],
 };
 
+// The characters Python's str.strip drops. String.trim differs: it drops U+FEFF
+// and keeps U+0085 and U+001C to U+001F.
+const PYTHON_SPACE =
+    "[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+const PYTHON_STRIP = new RegExp(`^${PYTHON_SPACE}+|${PYTHON_SPACE}+$`, "g");
+
+// The words widgets.py counts a text with: by code point, as Python does.
+function countedWords(text, limit) {
+    const count = Array.from(text.replace(PYTHON_STRIP, "")).length;
+    const over = count - limit;
+    if (over <= 0) return { over: false, words: `${count} of ${limit} characters` };
+    const noun = over === 1 ? "character" : "characters";
+    return { over: true, words: `${over} ${noun} over the limit of ${limit}` };
+}
+
 // Where focus goes in a group: its picked control, else the first one on show.
 function groupFocusTarget(group) {
     const controls = Array.from(group.querySelectorAll("input, select, textarea, button")).filter(
@@ -4062,6 +4077,25 @@ document.addEventListener("alpine:init", () => {
             const text = unit ? `${input.value} ${unit}` : input.value;
             input.setAttribute("aria-valuetext", text);
             this.$root.querySelector("output").textContent = text;
+        },
+    }));
+
+    // The count under a text control (widgets/counted_text.html). The server
+    // draws it first.
+    Alpine.data("countedText", () => ({
+        announceTimer: null,
+        count({ target }) {
+            const { over, words } = countedWords(target.value, Number(this.$root.dataset.limit));
+            const line = this.$root.querySelector("[data-count]");
+            line.toggleAttribute("data-over", over);
+            line.querySelector("[data-count-text]").textContent = words;
+            clearTimeout(this.announceTimer);
+            this.announceTimer = setTimeout(() => {
+                this.$root.querySelector('[role="status"]').textContent = words;
+            }, 1000);
+        },
+        destroy() {
+            clearTimeout(this.announceTimer);
         },
     }));
 

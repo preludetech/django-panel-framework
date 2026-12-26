@@ -41,8 +41,9 @@ def test_editor_widgets_flow(
     """A live form with groups: a group's error takes focus when nothing in the
     form has it, a pick saves and clears the error, arrow keys save from the
     segmented control, the position picker and the slider, whose text follows
-    a drag before anything is saved, and an optional position is
-    cleared by pressing it again, a required one is not."""
+    a drag before anything is saved, an optional position is cleared by
+    pressing it again, a required one is not. The count under a text box
+    matches the server's, and is announced."""
     banner = make_stub_banner()
     _open_tab(page, live_server, make_stub().pk, "widgets")
     group = page.get_by_role("group", name="Position:", exact=True)
@@ -155,6 +156,19 @@ def test_editor_widgets_flow(
     expect(page.locator("[data-live-status]")).to_have_text("Saved")
     banner.refresh_from_db()
     assert banner.text_size == 96
+
+    # An emoji outside the basic plane, a line break, and outer spaces that
+    # String.trim and Python's str.strip disagree about.
+    body = page.get_by_role("textbox", name="Body")
+    body_count = page.locator("[data-count]").filter(has_text="of 200")
+    body_status = body.locator("xpath=..").get_by_role("status")
+    with page.expect_response("**/__actions/edit"):
+        body.fill("\x1c Hi \U0001f389\nthere\x85 ")
+    expect(body_count).to_have_text("10 of 200 characters")
+    expect(body_status).to_have_text("10 of 200 characters")
+    expect(page.locator("[data-live-status]")).to_have_text("Saved")
+    page.reload()
+    expect(body_count).to_have_text("10 of 200 characters")
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)

@@ -214,6 +214,8 @@ class StubBanner(models.Model):
         default="left",
     )
     text_size = models.PositiveIntegerField(default=56)
+    title = models.TextField(blank=True)
+    body = models.TextField(blank=True)
 
     class Meta:
         app_label = "panel_framework"
