@@ -92,6 +92,7 @@ reports each one that is missing. `manage.py check` runs them. An id in
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
+| `panel_framework.W005` | warning | a table's `empty_message` is blank. A table with its own `empty_state_template_name`, and `EntryStream` itself, are exempt |
 
 The panel checks (E001 to E009 and E012) walk every `Panel` and `ListViewConfig` subclass reachable from the
 root URLconf, which they import first. `panel_framework.W002` counts sites, so it runs only under
@@ -248,6 +249,21 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   muted text. Any other value raises `ImproperlyConfigured`.
 - A section with `list_view = None` has no list page: its bare list path is a 404 when
   `in_menu = False`, and raises `ImproperlyConfigured` when the section is still in the menu.
+
+### List page subtitle and help
+
+A list page explains itself in its page header, so nothing sits between the header and the table.
+
+- `ListViewConfig.get_subtitle(request)` returns one or two short sentences of plain text for under
+  the heading, or `""` (the default) for none. On a tab, `ListTab.subtitle` replaces it: `None`
+  keeps the section's and `""` shows none.
+- Anything longer goes in a `panel_framework.actions.HelpAction(title, body_template_name)`,
+  returned among the list page's or tab's actions. It draws a "?" beside the heading, named
+  "Help: <title>", which opens a dialog holding the title, your body template and Close.
+- `intro_template_name`, on a `ListViewConfig` or a `ListTab`, and `get_intro_context` are
+  deprecated. The intro still renders inside the list's card, above the toolbar (the card is flush,
+  so the template pads itself), and using either option or overriding the method emits
+  `panel_framework.deprecation.PanelFrameworkDeprecationWarning`.
 
 ### Redirecting a replaced instance
 
@@ -508,6 +524,7 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `get_queryset(request)` | the rows, scoped to what the request may see, with every relation a column reads already selected or prefetched |
 | `get_columns()` | the `Column`s, left to right |
 | `search_fields` | the fields the search box looks in |
+| `search_placeholder` | what the empty search box says it searches, `"Search..."` by default. An entry stream has no search box |
 | `default_sort` | the `sort_field` the queryset's own ordering already applies |
 | `noun`, `noun_singular` | the words the caption, footer, selection bar and bulk dialogs use; empty means the model's verbose names |
 | `get_filters()` | the table's filters |
@@ -516,7 +533,7 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `get_export_columns()` | the export's columns; an empty list turns the export off |
 | `prepare_export_rows(request, rows)` | classmethod called once per export chunk, before that chunk's cells are read; set per-row attributes your export columns read, loading related data for the whole chunk instead of one query per row. Does nothing by default |
 | `get_row_label(row)` | the accessible name of the row's selection checkbox |
-| `empty_message`, `empty_no_results`, `empty_state_template_name` | the empty states |
+| `empty_message`, `empty_no_results`, `empty_state_template_name` | the [empty states](#empty-states) |
 | `get_end_note(request, query, page_obj)` | classmethod: a line shown below the footer on the last page, and under the empty-state message when there are no rows. Empty by default, which shows nothing |
 | `page_size` | rows per page, else `PANEL_TABLE_PAGE_SIZE` |
 | `compact` | shorter rows from `md` up |
@@ -538,6 +555,22 @@ and a sort naming a field no sortable column owns is dropped.
 prefixed with the `table_key` (`<key>-q`, `<key>-sort`, `<key>-page`), so two tables on one page
 never read each other's parameters. The search term arrives without surrounding spaces or NUL
 characters. Build a link to another state of a table from the query's `*_changes` methods.
+
+### Empty states
+
+A table or entry stream with no rows says one of two things:
+
+- With nothing hiding rows, `empty_message`. Blank, it reads "No {noun} yet", and
+  `panel_framework.W005` asks for a message ([System checks](#system-checks)). `c-data-table` used
+  without a panel or a noun reads "Nothing here yet".
+- With a search, a filter or a filter's default hiding every row, `empty_no_results`. Blank, it
+  reads "No {noun} match your search or filters."
+
+The first also offers the table's create action in a small secondary button under the message,
+whatever the action's `variant`. It does so only when exactly one action that the request may use
+has `creates_record`, among the panel's own, or the list page's or tab's. Row actions do not count,
+and neither do the actions in an instance page's header. A table with its own
+`empty_state_template_name` draws no button.
 
 ### Content above the table
 
@@ -721,6 +754,7 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 | --- | --- |
 | `renders_in_header` | draw the trigger in the panel header |
 | `renders_in_footer` | draw it in the panel footer, or per row when `False` |
+| `creates_record` | the action adds a record to the table it sits with, so that table's [empty state](#empty-states) may offer it. `False` by default, `True` on `CreateInstanceAction` |
 | `submit_buttons` | a form's buttons |
 | `row_param` | the parameter a row-scoped action reads |
 | `get_row(ctx)` | the row `row_param` names, from `find_row`, once per request |
@@ -778,6 +812,12 @@ status=422)` renders a refusal and `ConfirmAction.refuse` calls it. `DeleteActio
 its `get_known_blocked_reason(ctx, instance)` returns a refusal known without collecting the
 cascade.
 
+A blocked delete shows a lead line, a list under it, and Close in place of Cancel.
+`get_blocked_reason(instance, error)` words only the lead line when a protected or restricted
+relation blocks the delete: the framework lists a count of each blocking type under it.
+`get_known_blockers(ctx, instance)` lists what stands behind a known reason, one line each, and
+`_blocked_response` takes the same list as `blockers`. With no list the reason shows alone.
+
 `ReasonMixin` adds a reason to the dialog, validated by a `ReasonForm` (`reason_form_class`).
 List it first in the bases. An action with its own submit overrides `handle_confirmed_submit`, not
 `handle_submit`. `reason_max_length` is set on the `ReasonForm` subclass and `reason_required`
@@ -811,6 +851,15 @@ hand-built request for it all the same.
 `wants_add_another(ctx)` detects it and `add_another_response(ctx, events, "Added <name>.")`
 returns the dialog again with an empty form and that status message. Put the button ahead of "Add"
 in `submit_buttons`, as `CreateInstanceAction` does.
+
+### Optional fields
+
+A dialog or panel form, and the bulk picker, add "(optional)" to the label of each field with
+`required=False`, so a label never says it itself. Single checkboxes, disabled fields and hidden
+fields are not marked. A form names in `no_optional_marker`, a tuple of field names on the class or
+the instance, the fields that are not `required` yet are refused blank in some cases.
+`field.label` stays bare, for error lines. A template of your own gets the marked label from
+`panel_framework.forms.marked_label(field)`.
 
 ### Forms that refresh as a field changes
 
@@ -915,6 +964,10 @@ in the flow instead: the dialog grows while the list is open, and the body scrol
   default, so an unscoped action returns `None` itself.
 - Each skip reason is worded twice: `confirmation_skip_line` for the preview and `result_line`
   for the result.
+- The dialog's title is "{label} {count} {noun}?", counting the rows that will change, with the
+  table's noun. With nothing to change, or on an error, it is "{label}?". Override
+  `confirmation_title` where the label does not read as a verb before a count. Its default returns
+  `""`, as `ConfirmationWording.sentence` defaults to `""`, which draws no line.
 - `failure_exceptions` names the exception types `apply` turns into a failed row; any other
   exception propagates. The row's reason is "could not be changed" unless the
   action overrides `failure_reason(exc, cleaned_data)`, which returns a phrase that follows a
@@ -995,8 +1048,9 @@ wrappers have no effect.
   toast out of band leaves it closed.
 - Closing returns focus to the trigger, or to `#main-content` when a swap removed it. When a refresh
   replaced the region that held the trigger, focus goes to the same row's new trigger, matched by its
-  `href`. The dialog
-  closes before htmx saves history.
+  `href`. When the refresh removes a dialog's trigger for good, as the first row does to the button
+  under an empty message, focus goes to the same action's trigger elsewhere on the page, whatever
+  `next` either link carries. The dialog closes before htmx saves history.
 - After each fragment lands, the values of its forms are the baseline for the dirty-form guard. A dirty
   form held by Esc or `requestClose()` shows the discard prompt.
 - `running` is true while a confirm that runs in the request is under way. The footer Cancel and
@@ -1206,7 +1260,8 @@ A `ListViewConfig` whose `get_tabs(request)` returns `ListTab`s shows one table 
 | `refresh_events` | the events that make the tab's table fetch itself again |
 | `row_sequence` | a callable from the request to the tab's rows, when they are computed rather than a queryset; the tab's table is then a sequence table (no search, sort, export or bulk actions; `noun` and `noun_singular` set) |
 | `bulk_actions` | a callable from the request to the tab's bulk actions, used instead of the section's `get_bulk_actions`; `None` (the default) keeps the section's |
-| `intro_template_name` | a template shown inside the tab's card, above its toolbar, in place of the section's `intro_template_name`; it renders with the section's `get_intro_context`. `None` keeps the section's intro |
+| `subtitle` | replaces the section's `get_subtitle` on this tab ([List page subtitle and help](#list-page-subtitle-and-help)) |
+| `intro_template_name` | deprecated ([List page subtitle and help](#list-page-subtitle-and-help)); it replaces the section's intro on this tab, and `None` keeps it |
 | `model` | on a section whose `models` lists several, the one model this tab's table covers: its rows come from the tab's own `list_view` queryset, with search, filters and paging, not from the section's mixed rows. Without it the tab keeps the mixed rows |
 
 The first tab is served at the section's own URL and the others at `<section>/__tab/<name>`; an

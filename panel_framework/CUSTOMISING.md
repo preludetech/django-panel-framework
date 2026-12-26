@@ -93,6 +93,9 @@ A template of yours that replaces one of these keeps what a page title's actions
 
 - `panel_framework/views/_instance_header.html` and `cotton/panel-page-header.html` keep the
   `title_actions` slot, outside the heading element.
+- `panel_framework/views/_list_view_base.html` passes `main.subtitle` to the page header and draws
+  `main.title_actions` in that slot, or a list page loses its
+  [subtitle and "?"](../docs/reference.md#list-page-subtitle-and-help).
 - `cotton/modal-trigger.html` and the trigger partials in `panel_framework/partials/`
   (`action_button.html`, `modal_trigger.html`, `post_trigger.html`) pass `id` and `aria_label` to the
   button. The `id` returns focus to the trigger after a swap, and the `aria_label` is the action's
@@ -449,8 +452,8 @@ Notes that do not fit a row:
   `.panel-data-table td` and `.panel-data-table-card`, the small size inside `[data-modal-footer]`
   below md (`max-md:px-2 max-md:py-1.5 max-md:text-sm`, with no height set, so the footer's buttons
   match every other small button on a phone), `whitespace-nowrap` inside
-  `.panel-data-table-actions`, and the `link` variant's minimum width below md
-  (`.panel-btn-link` in `css/panel_framework.css`). A host whose button class differs copies them onto its own.
+  `.panel-data-table-actions`, and the `link` variant's minimum widths, at every
+  width and below md (`.panel-btn-link` in `css/panel_framework.css`). A host whose button class differs copies them onto its own.
 - `panel-button`: `tone="error"` adds `text-error` to the button, in a dropdown menu and outside
   one. The selection bar uses it for a destructive action below md. A wrapper keeps the colour.
 - `panel-button-table-cell`, `panel-button-footer`, `panel-button-header` and
@@ -478,8 +481,9 @@ Notes that do not fit a row:
   `panel-stat-tile` set `data-panel-box` on their root. A page template of your own shows a notice
   there as a `panel-callout-page` and puts every paragraph, button and empty state inside a box.
   `assert_canvas_holds_only_boxes` in `tests/playwright/assertions.py` checks a loaded page. A list
-  page's `intro_template_name` renders inside the list's card, above the toolbar; the card is flush,
-  so the template pads itself.
+  page explains itself in its
+  [subtitle and help dialog](../docs/reference.md#list-page-subtitle-and-help), which replace the
+  deprecated `intro_template_name`.
 - A form in a panel is a `FormPanel`, whose template (`panel_framework/panels/form_panel.html`)
   lays the form out. A panel template of your own extends it and fills `panel_form_before` or
   `panel_form_after`. `inline_forms_outside_a_form_panel` in the same module lists the templates
@@ -557,6 +561,21 @@ What an override changes:
   a field. Restyle that one through the [colour roles](#colours) or override `panel-callout-text`.
 - An override of one of the other three takes the props and hooks in its row above.
 
+
+## Overriding empty states, form fields and blocked deletes
+
+For what each shows, see [Empty states](../docs/reference.md#empty-states),
+[Optional fields](../docs/reference.md#optional-fields) and
+[Actions](../docs/reference.md#actions) in `docs/reference.md`. A template of yours keeps these:
+
+- `partials/table_empty.html`, or an empty-state template that prints `empty_message` or
+  `empty_no_results`: either can be blank, so it words its own fallback. To offer the create button,
+  draw `{% render_action panel.create_action panel.ctx variant="secondary" %}` when
+  `panel.create_action` is set, with no `trigger_id`: a table draws this state twice.
+- `cotton/panel-form-field.html` and `partials/bulk_picker.html` draw the "(optional)" marker with
+  `{% marked_label_tag field %}` and `{% marked_label field %}`, from `panel_tags`.
+- `modal/delete_confirmation.html` draws `blockers` under `blocked_reason`, and `modal/confirm.html`
+  labels its footer's cancel "Close" when `blocked_reason` is set.
 
 ## Navigation feedback
 
