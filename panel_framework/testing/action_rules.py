@@ -9,23 +9,12 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable
 
 from panel_framework.actions import PanelAction
+from panel_framework.subclasses import subclasses_of
 
 __all__ = ["ADD_VERBS", "add_actions_not_in_header", "subclasses_of"]
 
 #: The first words of an add/create action's label.
 ADD_VERBS: tuple[str, ...] = ("Add", "Create", "Register", "Import", "New")
-
-
-def subclasses_of(base: type[PanelAction]) -> list[type[PanelAction]]:
-    """Every subclass of `base`, at any depth, in a stable order."""
-    found: list[type[PanelAction]] = []
-    pending = list(base.__subclasses__())
-    while pending:
-        cls = pending.pop(0)
-        if cls not in found:
-            found.append(cls)
-            pending.extend(cls.__subclasses__())
-    return sorted(found, key=lambda cls: f"{cls.__module__}.{cls.__qualname__}")
 
 
 def add_actions_not_in_header(
