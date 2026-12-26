@@ -78,7 +78,7 @@ want to change:
 | `partials/toast_card.html` | one toast card, from `message` and `level` (`info` or `error`): in `panel_framework/partials/`, not `shell/` |
 | `navigation.html` | the navigation `<dialog>` |
 | `sidebar.html` | what the navigation holds: by default, the menu alone, with the scope switcher above it in a scoped interface |
-| `overlays.html` | the quick view, the modal dialog and the screen-reader announcer |
+| `overlays.html` | the quick view, the modal dialog, the screen-reader announcer and the [navigation feedback](#navigation-feedback) markup |
 | `panels/editor_layout.html` | the `EditorLayout` panel's own template: it extends `_editor_layout_base.html` and adds nothing |
 | `panels/_editor_layout_base.html` | the layout: a `@container` wrapper with a grid of the shown areas, in `rail`, `main`, `pane` order, filled through the `areas` block. The grid columns follow which areas are shown, and the areas sit side by side only when the layout is wide enough (`@4xl` for two areas, `@6xl` for three), so override this file to change a width or the gap |
 
@@ -556,6 +556,40 @@ What an override changes:
   a field. Restyle that one through the [colour roles](#colours) or override `panel-callout-text`.
 - An override of one of the other three takes the props and hooks in its row above.
 
+
+## Navigation feedback
+
+A link or form of yours with `hx-get`, whose `hx-target` is a loading area, shows the same pending
+and loading states as the framework's own, with no extra markup. The loading areas are
+`LOADING_AREAS` in `static/panel_framework/js/shell-components.js`. The target must be the area
+itself, not an element inside it.
+
+Restyle the states through these attributes, with rules outside any `@layer` so that they beat the
+framework's in `css/panel_framework.css`:
+
+- `data-navigation-pending` is on the clicked link or button while its request is out. Select on the
+  attribute alone to match every pending control. Its value says where the spinner sits, going by
+  the control's end padding: `inside` it, `inside-small` (inside, at a smaller size, where the
+  padding is tight) or `outside`, just past the control's end edge, where there is no room.
+- `data-navigation-loading` is on the loading area once a request is slow. The framework dims the
+  pieces inside the area, not the area, because opacity on the area would also dim what must stay
+  usable. To change the dimming, start from the framework's selector.
+- `data-navigation-keep` marks what stays usable and undimmed in a loading area, such as tabs, the
+  back link and a list's toolbar.
+
+To change the spinners or the error messages, override
+[`partials/navigation_feedback.html`](templates/panel_framework/partials/navigation_feedback.html).
+An override keeps:
+
+- each `<template>` with its `data-navigation-template` name and a single root element
+- the `data-navigation-control-spinner`, `data-navigation-area-spinner` and `data-navigation-error`
+  attribute on that root
+- `role=""` on the page callouts, so that an error added to the page is announced as an alert
+
+An override of a template that carries `data-navigation-keep` or a loading area's attribute keeps
+it. A toolbar marked `data-navigation-keep` stays a direct child of its region, because the area
+spinner and the error message go below it. An override of `cotton/panel-toolbar.html` passes
+`{{ attrs }}` to its root, which is how the toolbar gets the mark.
 
 ## Overriding a reorderable table
 
