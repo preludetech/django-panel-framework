@@ -64,6 +64,23 @@ def _apply_range(
     submit.click()
 
 
+def _expect_whole_dates(fieldset: Locator) -> None:
+    """Each date input is at least as wide as the browser draws a whole date, so
+    no digit is hidden under its calendar button."""
+    for end in ("From", "To"):
+        width, needed = fieldset.get_by_label(end).evaluate(
+            """input => {
+                const width = input.getBoundingClientRect().width;
+                const styled = input.style.width;
+                input.style.width = "max-content";
+                const needed = input.getBoundingClientRect().width;
+                input.style.width = styled;
+                return [width, needed];
+            }"""
+        )
+        assert width >= needed, f"{end} is {width}px wide and a date needs {needed}px"
+
+
 def _expect_no_error(fieldset: Locator) -> None:
     to = fieldset.get_by_label("To")
     expect(fieldset.locator("[data-range-error]")).to_be_hidden()
@@ -98,7 +115,11 @@ def test_a_number_range_and_a_date_range_apply_at_each_viewport(
         ).to_be_visible()
         assert_no_horizontal_overflow(page)
 
-        _apply_range(page, viewport, "Published", ("2027-01-01", "2027-02-01"))
+        published, submit = _open_range(page, viewport, "Published")
+        _fill_range(published, ("2027-01-01", "2027-02-01"))
+        _expect_whole_dates(published)
+        assert_no_horizontal_overflow(page)
+        submit.click()
         expect(
             region.get_by_text("Published: 1 Jan 2027 to 1 Feb 2027")
             .filter(visible=True)
@@ -108,6 +129,12 @@ def test_a_number_range_and_a_date_range_apply_at_each_viewport(
             region.get_by_text("Pages: 18 to 30").filter(visible=True).first
         ).to_be_visible()
         assert_no_horizontal_overflow(page)
+
+        # Once applied, the toolbar offers the filter in a dropdown of its own.
+        if viewport["width"] >= _TOOLBAR_MIN_WIDTH:
+            region.locator("summary", has_text="Published:").click()
+            _expect_whole_dates(region.locator("details[open] fieldset"))
+            assert_no_horizontal_overflow(page)
 
 
 @pytest.mark.parametrize(
