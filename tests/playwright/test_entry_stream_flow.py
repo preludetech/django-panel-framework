@@ -18,6 +18,7 @@ from playwright.sync_api import Browser, Locator, Page, Request, Route, expect
 from django.contrib.sites.models import Site
 from django.urls import reverse
 
+from panel_framework.filters import ChoiceFilter, DateRangeFilter, TableFilter
 from tests.playwright.assertions import assert_canvas_holds_only_boxes
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
@@ -36,7 +37,7 @@ from tests.stub_panels import (
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
-_PHONE, _, _DESKTOP = QA_VIEWPORTS
+_PHONE, _TABLET, _DESKTOP = QA_VIEWPORTS
 # Long enough that three entries are taller than the box at every viewport.
 _LONG_TEXT = "A sentence that fills the line. " * 60 + "unbroken" * 40
 _SHORT = "The short version."
@@ -945,6 +946,70 @@ def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     clear.click()
     expect(_entries(page)).to_have_count(0)
     expect(page.locator("#stream-table"), "the stream emptied").to_be_focused()
+
+
+def _expect_popover_in_window(page: Page, filter_: Locator, step: str) -> None:
+    """The open filter's popover lies inside the window, starting at its
+    trigger wherever it fits there, and the page is no wider than the window."""
+    trigger = filter_.locator(":scope > summary")
+    popover = filter_.locator(":scope > :not(summary)")
+    expect(popover, step).to_be_visible()
+
+    # The browser reports the opening a moment after it draws the popover.
+    page.wait_for_function(
+        """([trigger, popover]) => {
+            const start = trigger.getBoundingClientRect().left;
+            const box = popover.getBoundingClientRect();
+            const width = document.documentElement.clientWidth;
+            if (start + box.width <= width) return Math.abs(box.left - start) < 1;
+            return box.left >= 0 && box.right <= width;
+        }""",
+        arg=[trigger.element_handle(), popover.element_handle()],
+    )
+    assert_no_horizontal_overflow(page)
+
+
+def test_a_filters_popover_stays_inside_the_window(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A popover opened from a trigger near the right edge used to run off the
+    screen and make the page scroll sideways."""
+    choices = [("a", "A choice with a fairly long label"), ("b", "B")]
+    topic = ChoiceFilter("topic", "Topic", choices=choices)
+    topic.widget = "grouped_checklist"
+    filters: list[TableFilter] = [
+        ChoiceFilter(f"shown{n}", label, choices=choices, always_shown=True)
+        for n, label in enumerate(("Entry kind", "Message channel", "Sender"))
+    ]
+    filters += [
+        DateRangeFilter("date", "Date", always_shown=True),
+        DateRangeFilter("edited", "Last edited", always_shown=True),
+        topic,
+    ]
+    monkeypatch.setattr(StubEntryStream, "get_filters", lambda: filters)
+    resize_viewport(page, _TABLET)
+    page.goto(stream_url)
+    toolbar_filters = page.locator("#stream-table details:has(> summary):visible")
+    expect(toolbar_filters).to_have_count(6)
+
+    for index in range(6):
+        filter_ = toolbar_filters.nth(index)
+        summary = filter_.locator(":scope > summary")
+        summary.focus()
+        page.keyboard.press("Enter")
+        _expect_popover_in_window(page, filter_, f"filter {index}")
+        summary.click()
+        expect(filter_).not_to_have_attribute("open", "")
+
+    # A filter opened inside "Add filter" widens the popover around it.
+    add_filter = page.locator("#stream-table").get_by_test_id("add-filter")
+    add_filter.locator(":scope > summary").click()
+    add_filter.locator("summary", has_text="Topic").click()
+    _expect_popover_in_window(page, add_filter, "a filter inside Add filter")
+
+    # Widening the window gives an open popover its place under the trigger back.
+    resize_viewport(page, _DESKTOP)
+    _expect_popover_in_window(page, add_filter, "a wider window")
 
 
 def _is_search(request: Request) -> bool:
