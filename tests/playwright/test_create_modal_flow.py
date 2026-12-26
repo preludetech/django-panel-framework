@@ -512,3 +512,24 @@ def test_a_save_answering_behind_the_discard_prompt(
     expect(prompt).to_be_visible()
     page.get_by_role("button", name="Keep editing").click()
     expect(other).to_have_value("Unsent")
+
+
+def test_a_save_in_a_dialog_opened_at_its_own_address_frees_the_page_behind_it(
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    page: Page,
+    mock_site_context: None,
+) -> None:
+    page.goto(f"{live_server.url}{_LIST_PATH}")
+    address = page.get_by_role("link", name="Create Item").first.get_attribute("href")
+    page.goto(f"{live_server.url}{address}")
+    modal = page.locator("#app-modal")
+    modal.get_by_label("Name").fill("Opened in a tab")
+    modal.get_by_role("button", name="Add", exact=True).click()
+    expect(page).to_have_url(re.compile(rf"{_LIST_PATH}\d+$"))
+
+    page.locator("#main-content a[href]:visible").first.click(timeout=5000)
+    _open_create_modal(page)
+
+    expect(page.locator("#app-modal:modal")).to_be_visible()
+    expect(modal).not_to_have_attribute("data-server-open", re.compile(""))

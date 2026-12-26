@@ -40,6 +40,8 @@ and its behaviour is the `quickView` component. A host's shell includes both
   summary when it has errors, else the first field of a form, else Cancel or Close. While it is
   open `<main id="interface-main">` and the navigation dialog are `inert`; a host's own `<main>`
   and hand-written navigation add `inert` when `main.server_modal_html` is set.
+  With JavaScript on, closing the dialog lifts `inert` from `#interface-main` and
+  `[data-shell-navigation]`, so a host's own elements need that id and attribute.
 
 `panel_framework.testing.template_rules.dialogs_missing_a_part`,
 `dialogs_with_a_footer_inside_the_body`, `dialogs_padding_their_own_body` and

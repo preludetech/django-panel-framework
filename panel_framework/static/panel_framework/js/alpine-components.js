@@ -925,6 +925,7 @@ document.addEventListener("alpine:init", () => {
             });
 
             trackListener(this._handlers, this._dialog, "close", () => {
+                this._releasePage();
                 this._hideDiscardPrompt();
                 this._tracker.snapshot();
                 this._typedTracker.snapshot();
@@ -1068,8 +1069,21 @@ document.addEventListener("alpine:init", () => {
         discard() {
             this._dialog.close();
         },
+        // A dialog the server rendered open is not modal, so the server marks
+        // the page behind it inert. Once it closes nothing else lifts that, and
+        // the next dialog to open is an ordinary modal one.
+        _releasePage() {
+            if (!this._dialog.hasAttribute("data-server-open")) return;
+            this._dialog.removeAttribute("data-server-open");
+            this._dialog.removeAttribute("aria-modal");
+            document
+                .querySelectorAll("#interface-main[inert], [data-shell-navigation][inert]")
+                .forEach((element) => element.removeAttribute("inert"));
+        },
         _closeAfterSave() {
             this._dialog.close();
+            // Before focus moves: an inert element cannot take it.
+            this._releasePage();
             const target = focusableReturnTarget(this._trigger);
             if (target) target.focus({ preventScroll: true });
             rememberReturnTrigger(this._trigger);
