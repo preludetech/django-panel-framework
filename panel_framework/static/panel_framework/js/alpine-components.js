@@ -3106,13 +3106,16 @@ document.addEventListener("alpine:init", () => {
             const kind = this.swapKind(event.detail.requestConfig);
             // htmx drops the answer to a request whose element was replaced, so
             // a poll or refresh that lands while "Load older" or a filter is on
-            // its way would lose that click with no error.
-            const running = region.querySelector(".htmx-request");
-            if ((kind === "poll" || kind === "refresh") && running) {
+            // its way would lose that click with no error. A swap also replaces
+            // the search form and the debounce waiting on it, so a search that
+            // is about to go out counts as on its way.
+            const pending =
+                region.querySelector(".htmx-request") || unsentSearchForm(region);
+            if ((kind === "poll" || kind === "refresh") && pending) {
                 event.detail.shouldSwap = false;
                 // The next poll asks again by itself. A refresh would not.
                 if (kind === "refresh") {
-                    this.resendAfter(running, event.detail.requestConfig.elt);
+                    this.resendAfter(pending, event.detail.requestConfig.elt);
                 }
                 return;
             }
@@ -4392,11 +4395,15 @@ document.addEventListener("htmx:afterSwap", () => {
 // When the swap was not started by the search form itself, copy the incoming
 // input's value onto the kept element. While the user is typing, the form's
 // own value stands: the response may lag behind what they have typed since.
+// So does a swap that continues an entry stream's view (a poll, a refresh or
+// "Load older"), which nobody asked for a different search with.
 document.addEventListener("htmx:beforeSwap", (event) => {
     const target = event.detail.target;
-    if (!event.detail.shouldSwap || !target || !target.hasAttribute("data-table-region")) {
-        return;
-    }
+    if (!event.detail.shouldSwap || !target) return;
+    const startsStreamView =
+        target.hasAttribute("data-entry-stream") &&
+        !("X-Panel-Oldest-Entry" in event.detail.requestConfig.headers);
+    if (!target.hasAttribute("data-table-region") && !startsStreamView) return;
     const source = event.detail.requestConfig && event.detail.requestConfig.elt;
     if (source && source.matches("form[id$='-search']")) return;
     const kept = target.querySelector("input[type='search'][hx-preserve]");
@@ -4412,25 +4419,60 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 // input holds text nothing will ask for. The new form sends it, once htmx is
 // listening on it. The typing is the request's event, so it is a navigation the
 // user started when they typed, and gives way to anything they did since.
+// An entry stream's "Load older" replaces the form too, and what it last sent
+// is the search in the address.
 const lastTyping = new WeakMap();
 document.addEventListener("input", (event) => {
     if (event.target.matches("form[id$='-search'] input[type='search']")) {
         lastTyping.set(event.target, event);
     }
 });
+
+function searchInAddress(name) {
+    return (new URLSearchParams(window.location.search).get(name) || "").trim();
+}
+
+// The search form in an entry stream's region whose box holds a search the
+// address does not, or null.
+function unsentSearchForm(region) {
+    const input = region.querySelector("form[id$='-search'] input[type='search']");
+    return input && input.value.trim() !== searchInAddress(input.name) ? input.form : null;
+}
+
+function sendSearch(form) {
+    htmx
+        .ajax("GET", form.getAttribute("hx-get"), {
+            event: lastTyping.get(form.querySelector("input[type='search']")),
+            source: form,
+        })
+        // The navigation's own error message says the search failed.
+        .catch(() => {});
+}
+
 document.addEventListener("htmx:afterSettle", (event) => {
     const source = event.detail.requestConfig?.elt;
+    if (source?.matches("[data-entry-stream-older]")) {
+        const unsent = unsentSearchForm(event.target);
+        if (unsent) sendSearch(unsent);
+        return;
+    }
     if (!source?.matches("form[id$='-search']")) return;
     const form = document.getElementById(source.id);
     if (!form || form === source || !event.target.contains(form)) return;
     const input = form.querySelector("input[type='search']");
     if (input.value !== event.detail.requestConfig.parameters[input.name]) {
-        htmx
-            .ajax("GET", form.getAttribute("hx-get"), {
-                event: lastTyping.get(input),
-                source: form,
-            })
-            // The navigation's own error message says the search failed.
-            .catch(() => {});
+        sendSearch(form);
     }
+});
+
+// Back and Forward keep the search box, old text and all. An entry stream's box
+// takes the search of the address arrived at, before the swap: htmx reads the
+// value a box has when it starts listening, and ignores typing that returns
+// the box to it.
+document.addEventListener("htmx:historyCacheMissLoad", () => {
+    document
+        .querySelectorAll("[data-entry-stream] input[type='search'][hx-preserve]")
+        .forEach((input) => {
+            input.value = searchInAddress(input.name);
+        });
 });

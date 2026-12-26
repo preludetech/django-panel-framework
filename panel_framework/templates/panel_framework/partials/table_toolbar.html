@@ -7,9 +7,20 @@ sorted column shows itself in the table header, so the toolbar does not
 repeat it. Below md that row collapses to the search box, the applied-filter
 chips, a "Filter" button that opens the sheet in table_sheet.html and a
 "Sort" menu with one entry per sortable column, each the same link the
-column header carries. Every control is a real link or form, so both layouts
+column header carries. A table that clears its search also has "Clear all"
+after the chips there. Every control is a real link or form, so both layouts
 work with JavaScript off.
 {% endcomment %}
+{% partialdef clear-all %}
+    {% querystring request.GET clear_changes as clear_qs %}
+    <c-panel-button variant="link" size="small" class="shrink-0 whitespace-nowrap"
+              data-testid="filters-clear"
+              href="{{ page_url }}{{ clear_qs }}"
+              hx-get="{{ base_url }}{{ clear_qs }}"
+              hx-target="#{{ region_id }}"
+              hx-swap="outerHTML"
+              data-clear-filters>Clear all</c-panel-button>
+{% endpartialdef %}
 {% partialdef sort-menu %}
     {% comment %}
     The Sort menu: one entry per sortable column, each the link the column
@@ -215,16 +226,7 @@ reason, and is nothing below lg.
             </c-panel-filter-toggle>
         {% endif %}
 
-        {% if any_filter_set %}
-            {% querystring request.GET clear_changes as clear_qs %}
-            <c-panel-button variant="link" size="small" class="shrink-0 whitespace-nowrap"
-                      data-testid="filters-clear"
-                      href="{{ page_url }}{{ clear_qs }}"
-                      hx-get="{{ base_url }}{{ clear_qs }}"
-                      hx-target="#{{ region_id }}"
-                      hx-swap="outerHTML"
-                      data-clear-filters>Clear all</c-panel-button>
-        {% endif %}
+        {% if can_clear %}{% partial clear-all %}{% endif %}
     </c-slot>
 
     <c-slot name="actions">
@@ -243,7 +245,7 @@ reason, and is nothing below lg.
     </c-slot>
 
     <c-slot name="mobile">
-        {% if toolbar or sortable_columns or exports %}
+        {% if toolbar or sortable_columns or exports or clears_search and can_clear %}
             {% for entry in toolbar %}
                 {% if entry.values %}
                     {% if entry.filter.default %}
@@ -259,6 +261,7 @@ reason, and is nothing below lg.
                     {% endif %}
                 {% endif %}
             {% endfor %}
+            {% if clears_search and can_clear %}{% partial clear-all %}{% endif %}
 
             {% comment %}
             Filter and Sort belong together, so they wrap onto a new row as

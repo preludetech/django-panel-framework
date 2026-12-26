@@ -149,6 +149,11 @@ class TableQuery:
         changes[self.param("page")] = None
         return changes
 
+    def clear_search_changes(self) -> dict[str, object]:
+        """The `{% querystring %}` changes that drop the search and reset the
+        page."""
+        return {self.param("q"): None, self.param("page"): None}
+
     def show_all_changes(self, filters: list[TableFilter]) -> dict[str, object]:
         """The `{% querystring %}` changes that widen every defaulted filter
         to all of its choices, for when the defaults alone hide every row.
@@ -344,6 +349,10 @@ class DataTable:
     #: it (a <details> disclosure below md). None means rows have no detail
     #: and the table renders no toggle column.
     row_detail_template_name: str | None = None
+
+    #: "Clear all", the sheet's "Reset" and the empty state's button clear the
+    #: search along with the filters, and "Clear all" shows with only a search.
+    clears_search: bool = False
 
     @classmethod
     def is_searchable(cls) -> bool:
@@ -711,10 +720,14 @@ class DataTable:
             columns[: columns.index(primary_column)] if primary_column else []
         )
 
-        # "Reset" clears every filter, but not the search text or the sort:
-        # the sheet holds neither (search has its own form, sort is a menu),
-        # so both stay in place.
+        # "Reset" and "Clear all" clear every filter and leave the sort. They
+        # leave the search text too, unless the table says it clears it.
         reset_changes = query.clear_filters_changes(filter_keys)
+        clear_changes = query.clear_filters_changes(filter_keys)
+        if cls.clears_search:
+            reset_changes.update(query.clear_search_changes())
+            clear_changes.update(query.clear_search_changes())
+        any_filter_set = any(entry["changed"] for entry in toolbar)
 
         if cls.child_rows_on_open and not (
             cls.has_child_rows and cls.child_rows_collapsed
@@ -760,14 +773,17 @@ class DataTable:
             "hidden_inputs": hidden_inputs(request, query, exclude=("q", "page")),
             "toolbar": toolbar,
             "add_filter": [entry for entry in toolbar if not entry["shown"]],
-            "clear_changes": query.clear_filters_changes(filter_keys),
+            "clear_changes": clear_changes,
             "show_all_changes": query.show_all_changes(filters),
             "has_defaulted_filters": any(f.default for f in filters),
             "has_filters": bool(filters),
-            "any_filter_set": any(entry["changed"] for entry in toolbar),
+            "any_filter_set": any_filter_set,
+            "clears_search": cls.clears_search,
+            "can_clear": any_filter_set
+            or (cls.clears_search and bool(query.search)),
             "exports": bool(cls.get_export_columns()),
             "export_changes": {query.param("export"): "csv"},
-            "clear_search_changes": {query.param("q"): None, query.param("page"): None},
+            "clear_search_changes": query.clear_search_changes(),
             "primary_column": primary_column,
             "secondary_columns": secondary_columns,
             "action_columns": action_columns,
@@ -808,6 +824,7 @@ class EntryStream(DataTable):
     #: has no `search_fields`: the panel narrows its row sequence by
     #: `table_query.search` itself.
     searchable: bool = False
+    clears_search: bool = True
 
     @classmethod
     def is_searchable(cls) -> bool:

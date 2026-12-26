@@ -832,6 +832,15 @@ def test_clear_all_keeps_search_and_sort(mock_site_context: Site) -> None:
     assert "stub-kind" not in href
 
 
+def test_clear_all_is_absent_with_only_a_search(mock_site_context: Site) -> None:
+    stub = make_stub(name="row-x", kind="a")
+
+    html = fetch(_panel_path(stub.pk), data={"stub-q": "row"}).content.decode()
+
+    document = lxml.html.fromstring(html)
+    assert not document.cssselect("[data-testid='filters-clear']")
+
+
 def test_search_input_keeps_its_id_and_name_and_has_a_label(
     mock_site_context: Site,
 ) -> None:

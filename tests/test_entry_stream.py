@@ -527,6 +527,28 @@ def test_a_filter_that_matches_nothing_says_so_and_offers_to_clear_it() -> None:
     assert announcement.text.strip(), "the empty result was not announced"
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"stream-q": "nothing", "stream-side": "a", "stream-page": "2"},
+        {"stream-q": "nothing"},
+    ],
+)
+def test_clearing_a_stream_drops_the_search_and_every_filter(
+    query: dict[str, str],
+) -> None:
+    region = _region(**query)
+
+    toolbar_links = region.cssselect("a[data-testid=filters-clear]")
+    reset_links = region.cssselect("dialog#stream-sheet a[hx-get]")
+    empty_links = region.cssselect("a[data-testid=table-reset]")
+    phone_links = region.cssselect(".md\\:hidden a[data-testid=filters-clear]")
+    links = [*toolbar_links, *reset_links, *empty_links]
+    assert (len(toolbar_links), len(phone_links), len(reset_links)) == (2, 1, 1)
+    assert [link.get("hx-get").partition("?")[2] for link in links] == [""] * 4
+    assert empty_links[0].text_content() == toolbar_links[0].text_content()
+
+
 def _poll(
     shown: lxml.html.HtmlElement, **query: str
 ) -> HttpResponse | StreamingHttpResponse:

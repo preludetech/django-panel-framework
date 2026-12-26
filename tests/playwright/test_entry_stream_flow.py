@@ -25,6 +25,7 @@ from tests.playwright.helpers import (
     assert_no_horizontal_overflow,
     resize_viewport,
     sign_in_as_staff,
+    stop_clock,
 )
 from tests.stub_panels import (
     StubEntryStream,
@@ -944,3 +945,143 @@ def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     clear.click()
     expect(_entries(page)).to_have_count(0)
     expect(page.locator("#stream-table"), "the stream emptied").to_be_focused()
+
+
+def _is_search(request: Request) -> bool:
+    return request.headers.get("hx-trigger") == "stream-search"
+
+
+def _search_box(page: Page) -> Locator:
+    return page.locator("#stream-q")
+
+
+def _type_more(page: Page, letters: str) -> None:
+    """Type at the end of the search box."""
+    _search_box(page).focus()
+    page.keyboard.press("End")
+    page.keyboard.type(letters)
+
+
+def _expect_searched(page: Page, text: str, step: str) -> None:
+    """The box holds `text` and the address says it was searched."""
+    expect(page, step).to_have_url(
+        re.compile(rf"[?&]stream-q={text.replace(' ', '(\\+|%20)')}(&|$)")
+    )
+    expect(_search_box(page), step).to_have_value(text)
+
+
+@pytest.mark.usefixtures("polled", "refreshed")
+def test_the_search_box_holds_the_right_text_and_clear_all_empties_it(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def show(count: int) -> None:
+        _set_rows(monkeypatch, make_stream_rows(count, "hello world"))
+
+    show(8)
+    resize_viewport(page, _DESKTOP)
+    # A stopped clock holds the search box's delay, so letters stay unsent
+    # for as long as a step needs.
+    page.clock.install()
+    page.goto(stream_url)
+    stop_clock(page)
+    box = _search_box(page)
+
+    box.click()
+    page.keyboard.type("hel")
+    page.clock.run_for(400)
+    _expect_searched(page, "hel", "a search")
+    page.clock.run_for(100)
+    expect(box, "a search").to_be_focused()
+
+    # A poll answers while a letter is unsent.
+    show(9)
+    polls = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_poll)
+    page.clock.run_for(1100)
+    polls.wait_for_count(1)
+    _type_more(page, "l")
+    polls.release(0)
+    expect(_section(page), "the poll is over").not_to_have_class(_RUNNING)
+    expect(_entry(page, 8), "the poll was swapped in").to_have_count(0)
+    expect(box).to_have_value("hell")
+    polls.open = True
+    page.clock.run_for(400)
+    _expect_searched(page, "hell", "after a poll")
+    expect(_entry(page, 8)).to_be_attached()
+    page.clock.run_for(100)
+
+    # A refresh answers while a letter is unsent, and is sent again after the
+    # search.
+    show(10)
+    refreshes = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_event_refresh)
+    _refresh(page)
+    refreshes.wait_for_count(1)
+    _type_more(page, "o")
+    refreshes.release(0)
+    expect(_section(page), "the refresh is over").not_to_have_class(_RUNNING)
+    expect(_entry(page, 9), "the refresh was swapped in").to_have_count(0)
+    page.clock.run_for(400)
+    _expect_searched(page, "hello", "after a refresh")
+    refreshes.wait_for_count(2)
+    refreshes.release(1)
+    expect(_section(page), "the refresh is over").not_to_have_class(_RUNNING)
+    page.clock.run_for(100)
+
+    # "Load older" answers while letters are unsent.
+    older = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_older)
+    _older_link(page).click()
+    older.wait_for_count(1)
+    _type_more(page, " w")
+    older.release(0)
+    # Long enough to settle the swap, too short for the box's own delay.
+    expect(_entries(page), "older entries").to_have_count(6)
+    page.clock.run_for(100)
+    _expect_searched(page, "hello w", "after loading older entries")
+    page.clock.run_for(100)
+
+    # A letter typed while the search's own response is on the way.
+    searches = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_search)
+    _type_more(page, "o")
+    page.clock.run_for(400)
+    searches.wait_for_count(1)
+    _type_more(page, "r")
+    searches.release(0)
+    expect(page).to_have_url(re.compile(r"stream-q=hello(\+|%20)wo(&|$)"))
+    page.clock.run_for(100)
+    searches.wait_for_count(2)
+    searches.release_all_and_stop_holding()
+    _expect_searched(page, "hello wor", "after the search's own response")
+    page.clock.run_for(100)
+
+    _choose_side_a(page)
+    expect(page).to_have_url(re.compile("stream-side=a"))
+    page.clock.run_for(100)
+    expect(box, "a filter chosen").to_have_value("hello wor")
+    box.fill("hello")
+    page.clock.run_for(400)
+    _expect_searched(page, "hello", "a search of the filtered view")
+    page.clock.run_for(100)
+
+    page.go_back()
+    expect(page).not_to_have_url(re.compile("stream-side"))
+    page.clock.run_for(100)
+    _expect_searched(page, "hello wor", "back")
+    # The text the box held before Back is a new search again.
+    box.fill("hello")
+    page.clock.run_for(400)
+    _expect_searched(page, "hello", "typing after back")
+    page.clock.run_for(100)
+
+    page.clock.resume()
+    clear = page.locator("#stream-table [data-clear-filters]:visible")
+    for viewport in QA_VIEWPORTS:
+        size = f"at {viewport['width']}px"
+        resize_viewport(page, viewport)
+        box.fill("world")
+        _expect_searched(page, "world", size)
+        assert_no_horizontal_overflow(page)
+
+        clear.click()
+
+        expect(page, size).not_to_have_url(re.compile("stream-q"))
+        expect(box, size).to_have_value("")
+        expect(clear, size).to_have_count(0)
