@@ -51,7 +51,8 @@ and its behaviour is the `quickView` component. A host's shell includes both
 
 - `<c-modal-footer>` renders its own Cancel at the left (`cancel`, `cancel_href`, `cancel_click`,
   `focus_cancel`), the actions in the default slot at the right, the primary last; three or more
-  group at the right. No template writes a Cancel button or a `cancel` slot.
+  group at the right. Actions too long to share the row wrap among themselves, and Cancel stays at
+  the bottom left, level with the primary. No template writes a Cancel button or a `cancel` slot.
   `<c-button-group>` is for buttons outside a dialog.
 - `<c-modal-footer stepping="true">` is the exception, for a dialog that steps through a list:
   Previous at the left (`previous` slot), Next at the right (`next` slot), no Cancel, no Close; the

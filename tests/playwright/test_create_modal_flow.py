@@ -69,6 +69,28 @@ def _check_settling_does_not_take_focus_back(page: Page) -> None:
         page.evaluate("htmx.config.defaultSettleDelay = 20")
 
 
+def _check_cancel_stays_level_with_the_primary_button(page: Page) -> None:
+    """Cancel sits at the footer's bottom left, level with the primary button,
+    when the actions share its row and when they are too long to."""
+    footer = page.locator("#app-modal-body [data-modal-footer]")
+    cancel = footer.get_by_role("button", name="Cancel")
+    primary = footer.locator("button[type='submit']").last
+    for label in ["Create stage", "Create a stage with a long name"]:
+        primary.evaluate("(button, label) => { button.textContent = label; }", label)
+        for viewport in QA_VIEWPORTS:
+            page.set_viewport_size(viewport)
+            footer_box = footer.bounding_box()
+            cancel_box = cancel.bounding_box()
+            primary_box = primary.bounding_box()
+            assert footer_box
+            assert cancel_box
+            assert primary_box
+            assert cancel_box["x"] == pytest.approx(footer_box["x"] + 24, abs=1)
+            assert cancel_box["y"] + cancel_box["height"] == pytest.approx(
+                primary_box["y"] + primary_box["height"], abs=1
+            ), f"Cancel is out of line with {label!r} at {viewport}"
+
+
 def _name_cells(page: Page) -> Locator:
     """The Name column of the stub table (second cell, after the checkbox).
 
@@ -335,6 +357,10 @@ def test_create_modal_flow(
 
         page.keyboard.press("Escape")
         expect(modal).to_be_hidden()
+
+    page.goto(list_url)
+    _open_create_modal(page)
+    _check_cancel_stays_level_with_the_primary_button(page)
 
     # The handler only parks the route: a handler that blocks also blocks the
     # assertions below, which then run after the response has arrived.

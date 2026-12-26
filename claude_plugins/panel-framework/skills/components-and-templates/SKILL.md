@@ -197,6 +197,8 @@ the rest of what an override keeps.
 
 - Every control has padding on all four sides. The base `<select>` rule draws its chevron inside
   the end padding, clear of the edge.
+- A menu opens over the page, with JavaScript and without: its button stays where it was, in line
+  with the buttons beside it, and nothing around it moves.
 - Siblings sit apart through the container (`gap-*` or `space-*`); children carry no margins.
 - A list value in a details panel sits flush with its label: the bullets line up with the label's
   first letter. Override the base `ul` margin (`ml-0`) and keep wrapped lines under the text. Its
