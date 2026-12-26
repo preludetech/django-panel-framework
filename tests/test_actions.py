@@ -673,10 +673,10 @@ def test_create_action_posting_the_retired_value_adds_and_navigates(
 @pytest.mark.parametrize(
     ("add_another", "listed", "values"),
     [
-        (False, False, [None]),
-        (True, False, ["add_another", None]),
-        (False, True, ["add_another", None]),
-        (True, True, ["add_another", None]),
+        (False, [], [None]),
+        (True, [], ["add_another", None]),
+        (False, [ADD_ANOTHER_BUTTON], ["add_another", None]),
+        (True, [ADD_ANOTHER_BUTTON], ["add_another", None]),
     ],
     ids=["neither", "opted-in", "listed", "both"],
 )
@@ -684,13 +684,12 @@ def test_create_action_posting_the_retired_value_adds_and_navigates(
 def test_the_create_dialog_offers_add_and_add_another_only_when_asked(
     mock_site_context: Site,
     add_another: bool,
-    listed: bool,
+    listed: list[dict[str, str]],
     values: list[str | None],
 ) -> None:
     action = StubCreateAction()
     action.add_another = add_another
-    if listed:
-        action.submit_buttons = [ADD_ANOTHER_BUTTON, *action.submit_buttons]
+    action.submit_buttons = [*listed, *action.submit_buttons]
     request = RequestFactory().get("/")
     request.user = make_staff_user()
 
@@ -702,7 +701,7 @@ def test_the_create_dialog_offers_add_and_add_another_only_when_asked(
 
 
 @pytest.mark.django_db
-def test_add_another_posted_to_a_dialog_without_the_button_adds_and_navigates(
+def test_add_another_posted_to_a_dialog_without_the_button_is_a_plain_add(
     mock_site_context: Site,
 ) -> None:
     action = StubCreateAction()
