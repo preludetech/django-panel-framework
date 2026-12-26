@@ -6,7 +6,8 @@ visible inputs carry no name; the `rangeFilter` component copies each into its
 named hidden input, so a lone end survives the round trip through the URL. It
 also refuses a reversed range on submit, showing the message under To. The
 toolbar and the phone sheet are both on the page, so the sheet's message id
-takes a suffix.
+takes a suffix. A pair sits side by side, except a date range in the toolbar
+popover, which is too narrow for two whole dates, so it stacks them.
 {% endcomment %}
 {% if entry.filter.widget == "text" %}
     <label class="flex flex-col gap-1">
@@ -16,7 +17,7 @@ takes a suffix.
 {% else %}
     <fieldset class="space-y-2 border-0 p-0" x-data="rangeFilter" x-on:input="sync">
         <legend class="{% if sheet %}px-0 text-xs font-semibold uppercase tracking-wide text-muted{% else %}sr-only{% endif %}">{{ entry.filter.label }}</legend>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid gap-2 {% if entry.filter.input_type == "date" and not sheet %}grid-cols-1{% else %}grid-cols-2{% endif %}">
             <label class="flex min-w-0 flex-col gap-1 text-sm">
                 From
                 <input type="{{ entry.filter.input_type }}" {% if entry.filter.input_type == "number" %}step="any"{% endif %} class="min-w-0" data-range-input="from" value="{{ entry.from_value }}">
