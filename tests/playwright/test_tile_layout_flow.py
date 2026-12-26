@@ -34,6 +34,33 @@ def _press_picture(tile: Locator) -> None:
     )
 
 
+# The points around a control's middle at which a click still reaches it, or the
+# label around it: its click target, including any part drawn by a pseudo-element.
+_CLICK_TARGET = """el => {
+    const target = el.closest("label") || el;
+    target.scrollIntoView({ block: "center" });
+    const box = target.getBoundingClientRect();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const reach = (dx, dy) => {
+        let steps = 0;
+        while (target.contains(document.elementFromPoint(
+            x + dx * (steps + 1), y + dy * (steps + 1)))) steps += 1;
+        return steps;
+    };
+    const top = y - reach(0, -1);
+    const bottom = y + reach(0, 1);
+    const left = x - reach(-1, 0);
+    const right = x + reach(1, 0);
+    return { x, y, top, bottom, left, right,
+             width: right - left + 1, height: bottom - top + 1 };
+}"""
+
+
+def _click_target(control: Locator) -> dict[str, float]:
+    return control.evaluate(_CLICK_TARGET)
+
+
 def test_tile_layout_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -145,6 +172,43 @@ def test_tile_layout_flow(
     assert_no_horizontal_overflow(page)
     bar.get_by_role("button", name="Clear", exact=True).click()
     expect(bar).to_be_hidden()
+
+    # The page's tick boxes are easy to hit: a click near the edge of the target
+    # ticks them, and the larger target takes nothing from the button above it.
+    select_all = region.get_by_label("Select all on this page")
+    page_box = bar.get_by_label("Select page")
+    resize_viewport(page, {"width": 390, "height": 844})
+    sort = region.get_by_role("button", name="Sort", exact=True)
+    assert _click_target(sort)["height"] >= 44
+    target = _click_target(select_all)
+    assert target["height"] >= 44
+    page.mouse.click(target["x"], target["top"])
+    expect(ticked).to_have_count(size)
+    target = _click_target(page_box)
+    assert target["height"] >= 44
+    assert target["width"] >= 44
+    page.mouse.click(target["left"], target["y"])
+    expect(ticked).to_have_count(0)
+    expect(bar).to_be_hidden()
+    target = _click_target(select_all)
+    page.mouse.click(target["x"], target["bottom"])
+    expect(ticked).to_have_count(size)
+    target = _click_target(page_box)
+    page.mouse.click(target["x"], target["bottom"])
+    expect(ticked).to_have_count(0)
+
+    resize_viewport(page, QA_VIEWPORTS[2])
+    target = _click_target(select_all)
+    assert target["height"] >= 24
+    page.mouse.click(target["x"], target["bottom"])
+    expect(ticked).to_have_count(size)
+    target = _click_target(page_box)
+    assert target["height"] >= 24
+    assert target["width"] >= 24
+    page.mouse.click(target["x"], target["top"])
+    expect(ticked).to_have_count(0)
+    expect(bar).to_be_hidden()
+    resize_viewport(page, QA_VIEWPORTS[0])
 
     # A tile whose record is still loading keeps the spinner of its link inside itself.
     held: list[Route] = []

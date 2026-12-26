@@ -24,15 +24,21 @@ actions; Clear is a sibling of that wrapping group, so it stays alone at the
 right edge however the group wraps. Without JavaScript only the action buttons
 show: the checkbox, count, link and Clear are x-cloak, and the count is empty
 until tableSelection fills it.
+The page checkbox's label is there for its ::before, a click target centred on
+the box that adds no size to it: 44px square below md and 24px from md up. The
+lines of the group are further apart below md so that the next line's 44px
+button targets stop short of it.
 {% endcomment %}
 <div class="panel-table-selection-bar sticky top-[var(--sidebar-top,0px)] z-10 flex min-h-16.75 items-start gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-md:max-h-[70dvh] max-md:overflow-y-auto md:px-6"
      data-selection-bar-pending
      x-bind:style="barStyle"
      data-page-count="{{ page_obj|length }}"
      data-total-count="{{ page_obj.paginator.count }}">
-    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
-        <input type="checkbox" aria-label="Select page" data-select-all x-cloak
-               x-on:change="toggleAll" x-bind:disabled="running">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 max-md:gap-y-4.5">
+        <label class="relative m-0 flex cursor-pointer before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] md:before:size-6" x-cloak>
+            <input type="checkbox" aria-label="Select page" data-select-all class="relative" x-cloak
+                   x-on:change="toggleAll" x-bind:disabled="running">
+        </label>
         <span class="inline-flex items-center gap-2 text-sm" x-cloak>
             <span x-show="running"><c-panel-icon name="loading" class="size-4 animate-spin" /></span>
             <span x-text="countSentence"></span>

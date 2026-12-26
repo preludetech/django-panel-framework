@@ -9,12 +9,17 @@ the header of the list under it, as the column headers are of the table: below
 md it closes the toolbar, which leaves its own rule out, and the rule under
 this row separates it from the first item. toolbarClass hides it while the
 selection bar, which has its own page checkbox, takes the toolbar's place.
+
+The label's ::before is a larger click target that adds no height: 44px below md
+and 24px from md up. Below md it reaches further down than up, because the
+toolbar's buttons have their own 44px targets just above it.
 {% endcomment %}
 <div data-card-select-all x-bind:class="toolbarClass" class="border-b border-border px-4 pb-3 sm:px-6 {% if searchable or toolbar or layout_links %}pt-0 md:pt-3{% else %}pt-3{% endif %}{% if hide_class %} {{ hide_class }}{% endif %}">
-    <label class="inline-flex items-center gap-2 text-sm">
+    <label class="relative inline-flex cursor-pointer items-center gap-2 text-sm before:absolute before:inset-x-0 before:-top-1.5 before:-bottom-4.5 before:content-[''] md:before:-inset-y-0.5">
         <input type="checkbox"
                aria-label="Select all on this page"
                data-select-all
+               class="relative"
                x-on:change="toggleAll"
                x-bind:disabled="running">
         Select all on this page
