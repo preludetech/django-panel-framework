@@ -46,7 +46,8 @@
         leading_columns=""
         row_template_colspan=""
         poll_marker=""
-        reorder="" />
+        reorder=""
+        has_row_actions="" />
 {% load data_table_tags %}
 
 <div id="{{ region_id }}" data-table-region{% if poll_marker %} data-poll-marker="{{ poll_marker }}"{% endif %} class="panel-data-table{% if cards_when_narrow %} @container{% endif %}{% if compact %} panel-data-table-compact{% endif %}{% if reorder %} [&>[data-panel-callout-form]]:mx-4 [&>[data-panel-callout-form]]:my-3 [&>[data-panel-callout-form]]:scroll-mt-[var(--sidebar-top,0px)] sm:[&>[data-panel-callout-form]]:mx-6{% endif %}"{% if bulk_actions %} x-data="tableSelection"{% endif %}>
@@ -156,7 +157,8 @@
                                     {{ header.column.header }}
                                 {% endif %}
                             </th>
-                        {% endfor %}
+                        {% endfor %}{% if has_row_actions %}
+                        <th scope="col"><span class="sr-only">Actions</span></th>{% endif %}
                     </tr>
                 </thead>
                 <tbody{% if align_top %} class="align-top"{% endif %}>

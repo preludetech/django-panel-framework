@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Literal, TypedDict, cast
-from urllib.parse import quote, unquote, urlencode
+from urllib.parse import quote, unquote
 
 from django import forms
 from django.core.exceptions import ImproperlyConfigured
@@ -24,6 +24,7 @@ from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest
 from django.utils.timezone import localtime
 
+from panel_framework.action_placement import render_row_actions
 from panel_framework.actions import (
     EditableListAddAction,
     EditableListEditAction,
@@ -162,11 +163,12 @@ def table_region_context(
         "reorder": {},
         # Every column a full-width cell must span: the data columns, the
         # toggle column when rows have a detail, the selection column when
-        # bulk actions render, and the column of drag handles.
+        # bulk actions render, the column of drag handles and that of row actions.
         "table_colspan": len(columns)
         + (1 if table.row_detail_template_name else 0)
         + (1 if bulk_entries else 0)
-        + (1 if has_reorder_cell else 0),
+        + (1 if has_reorder_cell else 0)
+        + (1 if table.row_actions else 0),
     }
 
 
@@ -800,6 +802,55 @@ class DataTablePanel(Panel):
             )
         return action
 
+    def _row_actions(self) -> list[PanelAction]:
+        """The actions `row_actions` names, in the table's order, each checked
+        as one a row can draw."""
+        names = self.data_table.row_actions
+        if not names:
+            return []
+        by_name = {action.action_name: action for action in self.get_actions()}
+        actions: list[PanelAction] = []
+        for name in names:
+            action = by_name.get(name)
+            problem = ""
+            if action is None:
+                problem = "which names no action"
+            elif isinstance(action, ReorderRowAction):
+                problem = "which is a ReorderRowAction, named by `reorder_action`"
+            elif action.row_param is None:
+                problem = "which sets no row_param"
+            if action is None or problem:
+                raise ImproperlyConfigured(
+                    f"{self.data_table.__name__} lists {name!r} in `row_actions`, "
+                    f"{problem} of {type(self).__name__}."
+                )
+            actions.append(action)
+        return actions
+
+    def _set_row_actions_html(self, rows: list[dict[str, object]]) -> None:
+        """Sets `actions_html` on each record's row dict to the buttons and menu
+        the row draws."""
+        configured = self._row_actions()
+        if not configured:
+            return
+        # Matched by name: `get_actions()` may build new objects on each call.
+        available = {action.action_name: action for action in self.available_actions}
+        actions = [
+            available[action.action_name]
+            for action in configured
+            if action.action_name in available
+        ]
+        for row in rows:
+            if row["row_template_name"]:
+                continue
+            row["actions_html"] = render_row_actions(
+                self.ctx,
+                actions,
+                row["object"],
+                str(row["label"]),
+                f"{self.region_id}:{row['row_key']}",
+            )
+
     def get_group_context(self, digest: str) -> dict[str, object] | None:
         """The context for the rows under one group on this request's page,
         or None when the page has no group with that key digest."""
@@ -875,6 +926,7 @@ class DataTablePanel(Panel):
                 reorder_action,
                 reorder_url,
             )
+        self._set_row_actions_html(cast(list[dict[str, object]], context["rows"]))
         context["header_template_name"] = self.header_template_name
         # An empty page with every filter at its default is "nothing yet"
         # only when the scope itself is empty; otherwise the defaults are
@@ -1334,12 +1386,12 @@ class EditableListPanel(Panel):
                     pk=entry.pk,
                     summary=self.get_summary(entry),
                     edit_url=(
-                        self._entry_action_url(edit_action, entry)
+                        edit_action.get_row_action_url(self.ctx, entry)
                         if edit_action
                         else ""
                     ),
                     remove_url=(
-                        self._entry_action_url(remove_action, entry)
+                        remove_action.get_row_action_url(self.ctx, entry)
                         if remove_action
                         else ""
                     ),
@@ -1364,7 +1416,3 @@ class EditableListPanel(Panel):
         gone: the next one, else the previous one, else nothing."""
         neighbour = neighbour_index(index, len(self.loaded_entries))
         return "" if neighbour is None else str(self.loaded_entries[neighbour].pk)
-
-    def _entry_action_url(self, action: PanelAction, entry: Model) -> str:
-        row_param = cast(str, action.row_param)
-        return f"{action.get_action_url(self.ctx)}?{urlencode({row_param: entry.pk})}"

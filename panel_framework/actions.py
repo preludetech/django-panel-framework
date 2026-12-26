@@ -4,8 +4,8 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import Literal, Protocol, cast
-from urllib.parse import urlsplit, urlunsplit
+from typing import ClassVar, Literal, Protocol, cast
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from django import forms
 from django.contrib import messages
@@ -197,6 +197,13 @@ class PanelAction:
     label: str = ""
     variant: str = "primary"
     action_name: str = ""
+    #: Where the action shows on a row or in a header: as a button, or in the menu.
+    show: Literal["always", "menu"] = "always"
+    #: The action removes, disconnects or revokes something. On a row or in a header
+    #: it is always in the menu, whatever `show` says. Never read from a variant.
+    destructive: bool = False
+    #: Its control opens a dialog. False: the control posts.
+    opens_dialog: ClassVar[bool] = False
     #: The trigger's `aria-label`, for a label that does not say what it acts
     #: on. It starts with the visible label, so the name still matches what is
     #: on screen. Empty gives the button none.
@@ -347,6 +354,29 @@ class PanelAction:
             "action_url": self.get_action_url(ctx),
             "aria_label": self.accessible_name,
         }
+
+    def get_row_action_url(self, ctx: PanelContext, row: object) -> str:
+        """The action's URL with `row_param` naming `row`."""
+        if self.row_param is None:
+            raise ImproperlyConfigured(f"{type(self).__name__} sets no row_param.")
+        query = urlencode({self.row_param: self.get_row_value(row)})
+        return f"{self.get_action_url(ctx)}?{query}"
+
+    def get_row_trigger_context(
+        self, ctx: PanelContext, row: object, row_label: str
+    ) -> dict[str, object]:
+        """`get_trigger_context` for one row: its URL, and a name that says which row."""
+        return {
+            **self.get_trigger_context(ctx),
+            "action_url": self.get_row_action_url(ctx, row),
+            "aria_label": f"{self.accessible_name or self.label}: {row_label}",
+        }
+
+    def get_menu_item_template_name(self) -> str:
+        """The template that draws the action in a menu."""
+        if self.opens_dialog:
+            return "panel_framework/partials/modal_menu_item.html"
+        return "panel_framework/partials/post_menu_item.html"
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
         return self.get_trigger_context(ctx)
@@ -514,6 +544,7 @@ class ReorderRowAction(PanelAction):
 class ModalPanelAction(PanelAction):
     """An action whose button opens its fragment in the app modal."""
 
+    opens_dialog = True
     trigger_template_name = "panel_framework/partials/modal_trigger.html"
 
 
@@ -1131,6 +1162,7 @@ class DeleteAction(ConfirmAction):
     label = "Delete"
     variant = "error"
     action_name = "delete"
+    destructive = True
     template_name = "panel_framework/modal/delete_confirmation.html"
     confirm_variant = "error"
     loading_text = "Deleting…"
@@ -1500,6 +1532,7 @@ class EditableListEditAction(_EditableListEntryAction, FormPanelAction):
 class EditableListRemoveAction(_EditableListEntryAction, ConfirmAction):
     label = "Remove"
     action_name = "remove_entry"
+    destructive = True
     capability_verb = "delete"
     template_name = "panel_framework/modal/editable_list_remove.html"
     confirm_variant = "error"

@@ -6,9 +6,11 @@ from __future__ import annotations
 import datetime
 import json
 from typing import Literal, cast
+from urllib.parse import parse_qs, urlsplit
 
 import lxml.html
 import pytest
+import pytest_django
 
 from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured
@@ -17,7 +19,7 @@ from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpRespons
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 
-from panel_framework.actions import DeleteAction, PanelAction
+from panel_framework.actions import DeleteAction, PanelAction, ReorderRowAction
 from panel_framework.bulk_actions import (
     BulkAction,
 )
@@ -38,6 +40,7 @@ from panel_framework.panels import (
     promote_bulk_actions,
     region_id_for,
 )
+from panel_framework.row_keys import row_key_of
 from panel_framework.tables import Column, DataTable, ExportColumn
 from panel_framework.views import (
     BaseViewConfig,
@@ -51,7 +54,12 @@ from panel_framework.views import (
     build_menu_items,
     sections_by_url_name,
 )
-from tests.helpers import make_stub, make_stub_child, make_stub_entry
+from tests.helpers import (
+    make_stub,
+    make_stub_child,
+    make_stub_entry,
+    make_stub_sortable,
+)
 from tests.stub_models import StubChild, StubModel
 from tests.stub_panels import (
     RecordingCapabilityConfig,
@@ -72,6 +80,9 @@ from tests.stub_panels import (
     StubPairStack,
     StubPurgeBulkAction,
     StubRecordedBulkAction,
+    StubRowActionsDataTable,
+    StubRowActionsTablePanel,
+    StubRowEditAction,
     StubSequenceDataTable,
     StubSequenceTablePanel,
     StubTabSet,
@@ -1861,3 +1872,195 @@ def test_a_single_unlabelled_count_renders_as_one_span_with_the_number() -> None
 
 def test_a_tab_with_no_count_renders_no_span() -> None:
     assert _tab_nav_links()["bare"].cssselect("span") == []
+
+
+def _row_actions_page(
+    panel_class: type[DataTablePanel] = StubRowActionsTablePanel,
+) -> lxml.html.HtmlElement:
+    request = make_request("rows")
+    panel = panel_class(
+        PanelContext(
+            request=request,
+            instance=None,
+            base_url="/test-panel/row-actions/rows",
+            name="",
+            config=RecordingCapabilityConfig,
+        )
+    )
+    html = render_to_string(
+        panel.template_name, panel.get_context_data(), request=request
+    )
+    return lxml.html.fromstring(html)
+
+
+def _table_with(*names: str) -> type[DataTablePanel]:
+    """The stub row-actions panel, its table naming only `names`."""
+
+    class Table(StubRowActionsDataTable):
+        row_actions = names
+
+    class NarrowedPanel(StubRowActionsTablePanel):
+        data_table = Table
+
+    return NarrowedPanel
+
+
+def _buttons(cell: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    """The controls of a row's actions cell that sit outside its menu."""
+    return cell.xpath(
+        ".//*[self::a or self::button][not(ancestor::*[@data-action-menu])]"
+    )
+
+
+def _menu_entries(cell: lxml.html.HtmlElement) -> list[str]:
+    """The names of the menu's items in order, "---" for its divider."""
+    entries = cell.xpath('.//*[@role="menuitem" or @role="separator"]')
+    return [
+        "---" if entry.get("role") == "separator" else entry.get("aria-label")
+        for entry in entries
+    ]
+
+
+def _row_param(url: str) -> list[str]:
+    return parse_qs(urlsplit(url).query)["row"]
+
+
+def test_a_row_draws_two_buttons_then_its_menu_with_destructive_items_last(
+    mock_site_context: Site,
+) -> None:
+    age = make_stub_sortable("Age", 1)
+
+    page = _row_actions_page()
+
+    [cell] = page.xpath("//tbody/tr/td[@data-row-actions]")
+    assert [button.get("aria-label") for button in _buttons(cell)] == [
+        "Edit: Age",
+        "Pin: Age",
+    ]
+    assert _menu_entries(cell) == [
+        "Send to end: Age",
+        "History: Age",
+        "Restricted: Age",
+        "---",
+        "Delete: Age",
+    ]
+    [menu] = cell.xpath(".//*[@data-action-menu]")
+    assert menu.get("data-action-menu") == f"rowactions-table:{row_key_of(age)}"
+    [trigger] = menu.xpath('.//button[@aria-haspopup="menu"]')
+    assert trigger.get("aria-label") == "More actions for Age"
+    assert len(page.xpath("//thead/tr/th")) == 2
+
+
+def test_every_row_control_names_its_row(mock_site_context: Site) -> None:
+    label = "O'Brien <b>"
+    row = make_stub_sortable(label, 1)
+
+    [cell] = _row_actions_page().xpath("//tbody/tr/td[@data-row-actions]")
+
+    controls = cell.xpath(".//*[@hx-get or @hx-post]")
+    urls = [control.get("hx-get") or control.get("hx-post") for control in controls]
+    assert [_row_param(url) for url in urls] == [[str(row.pk)]] * 6
+    assert [control.get("aria-label") for control in controls] == [
+        f"Edit: {label}",
+        f"Pin: {label}",
+        f"Send to end: {label}",
+        f"History: {label}",
+        f"Restricted: {label}",
+        f"Delete: {label}",
+    ]
+
+
+def test_a_posting_button_requests_as_a_posting_menu_item_does(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+
+    [cell] = _row_actions_page().xpath("//tbody/tr/td[@data-row-actions]")
+
+    [button] = cell.xpath('.//*[@aria-label="Pin: Age"]')
+    [item] = cell.xpath('.//*[@aria-label="Send to end: Age"]')
+    assert urlsplit(button.get("hx-post")).path.endswith("/__actions/pin_row")
+    assert urlsplit(item.get("hx-post")).path.endswith("/__actions/send_row_to_end")
+    for name in ("hx-target", "hx-swap", "hx-disabled-elt"):
+        assert button.get(name) == item.get(name) is not None
+
+
+def test_a_menu_of_only_destructive_items_has_no_divider(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+
+    page = _row_actions_page(_table_with("edit_row", "delete_row"))
+
+    [cell] = page.xpath("//tbody/tr/td[@data-row-actions]")
+    assert _menu_entries(cell) == ["Delete: Age"]
+
+
+def test_a_row_with_nothing_for_a_menu_draws_none(mock_site_context: Site) -> None:
+    make_stub_sortable("Age", 1)
+
+    page = _row_actions_page(_table_with("edit_row", "pin_row"))
+
+    [cell] = page.xpath("//tbody/tr/td[@data-row-actions]")
+    assert len(_buttons(cell)) == 2
+    assert cell.xpath(".//*[@data-action-menu]") == []
+
+
+def test_an_action_the_request_may_not_run_is_on_no_row(
+    mock_site_context: Site,
+) -> None:
+    make_stub_sortable("Age", 1)
+    make_stub_sortable("Name", 2)
+    RecordingCapabilityConfig.reset(answer=False)
+
+    page = _row_actions_page(_table_with("restricted_row", "edit_row"))
+
+    cells = page.xpath("//tbody/tr/td[@data-row-actions]")
+    assert [
+        [control.get("aria-label") for control in cell.xpath(".//*[@aria-label]")]
+        for cell in cells
+    ] == [["Edit: Age"], ["Edit: Name"]]
+
+
+class _ActionWithoutRowParam(PanelAction):
+    action_name = "no_row"
+    capability = "panel_framework.delete_stubsortable"
+
+
+class _RowReorderAction(ReorderRowAction):
+    action_name = "move_row"
+    row_param = "row"
+
+
+@pytest.mark.parametrize("name", ["missing", "no_row", "move_row"])
+def test_a_row_action_a_row_cannot_draw_is_improperly_configured(
+    mock_site_context: Site, name: str
+) -> None:
+    class BadPanel(_table_with(name)):
+        def get_actions(self) -> list[PanelAction]:
+            return [_ActionWithoutRowParam(), _RowReorderAction(), StubRowEditAction()]
+
+    RecordingCapabilityConfig.reset(answer=False)
+
+    with pytest.raises(ImproperlyConfigured, match=f"Table.*'{name}'.*BadPanel"):
+        _row_actions_page(BadPanel)
+
+
+def test_the_empty_state_spans_the_actions_column(mock_site_context: Site) -> None:
+    page = _row_actions_page()
+
+    [cell] = page.xpath("//tbody/tr/td")
+    assert cell.get("colspan") == "2"
+
+
+@pytest.mark.parametrize("count", [2, 20])
+def test_row_actions_cost_no_query_per_row(
+    mock_site_context: Site,
+    django_assert_max_num_queries: pytest_django.DjangoAssertNumQueries,
+    count: int,
+) -> None:
+    for number in range(count):
+        make_stub_sortable(f"Row {number}", number)
+
+    with django_assert_max_num_queries(6):
+        _row_actions_page()

@@ -28,6 +28,7 @@ from tests.stub_panels import (
     CREATING_CONFIG,
     POLL_CONFIG,
     REORDER_CONFIG,
+    ROW_ACTIONS_CONFIG,
     STREAM_CONFIG,
     STUB_CONFIG,
     TABBED_CONFIG,
@@ -86,6 +87,17 @@ def _creating_view(
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:creating",
+    )
+
+
+def _row_actions_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    return panel_framework_view(
+        config=ROW_ACTIONS_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:row-actions",
     )
 
 
@@ -387,6 +399,9 @@ urlpatterns = [
     re_path(r"^reorder/(?P<path_string>.*)$", _reorder_view, name="reorder"),
     re_path(r"^creating/(?P<path_string>.*)$", _creating_view, name="creating"),
     re_path(r"^poll/(?P<path_string>.*)$", _poll_view, name="poll"),
+    re_path(
+        r"^row-actions/(?P<path_string>.*)$", _row_actions_view, name="row-actions"
+    ),
     re_path(r"^stream/(?P<path_string>.*)$", _stream_view, name="stream"),
     re_path(r"^counted/(?P<path_string>.*)$", _counted_view, name="counted"),
     path("counted-count/", _count_view, name="counted_count"),

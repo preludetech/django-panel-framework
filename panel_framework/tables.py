@@ -334,6 +334,10 @@ class DataTable:
     #: on one page. The order shown is `get_queryset`'s, so order it by the
     #: stored position.
     reorder_action: str | None = None
+    #: The action names of the table's panel that each row draws, in display
+    #: order: up to two buttons and a menu with the rest, in a last column. Each
+    #: action needs a `row_param`.
+    row_actions: tuple[str, ...] = ()
     #: A template that replaces the default card body (the primary/secondary
     #: cell rendering) below md, for a denser layout than the generic card
     #: gives. `None` keeps the default.
@@ -785,7 +789,10 @@ class DataTable:
             "compact": cls.compact,
             "align_top": cls.align_top,
             "leading_columns": leading_columns,
-            "row_template_colspan": len(columns) - len(leading_columns),
+            "has_row_actions": bool(cls.row_actions),
+            "row_template_colspan": len(columns)
+            - len(leading_columns)
+            + (1 if cls.row_actions else 0),
             "empty_state_template_name": cls.empty_state_template_name,
             "empty_message": cls.empty_message,
             "empty_no_results": cls.empty_no_results,

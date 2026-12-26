@@ -2591,6 +2591,140 @@ REORDER_CONFIG = [
 ]
 
 
+class _StubRowAction(PanelAction):
+    """An action on one `StubSortable` row."""
+
+    row_param = "row"
+    renders_in_footer = False
+    success_events = ("sortableChanged",)
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _sortables()
+
+
+class StubRowEditAction(_StubRowAction, ConfirmAction):
+    label = "Edit"
+    action_name = "edit_row"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        return changed_response(self.get_success_events(self.get_row_object(ctx)))
+
+
+class StubRowPinAction(_StubRowAction, PostOnClickAction):
+    """Refuses a row that is already pinned."""
+
+    label = "Pin"
+    action_name = "pin_row"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        row = self.get_row_object(ctx)
+        if row.is_pinned:
+            return refusal_response(
+                ctx, title="Pin", message="This row is already pinned."
+            )
+        row.is_pinned = True
+        row.save(update_fields=["is_pinned"])
+        return changed_response(self.get_success_events(row))
+
+
+class StubRowHistoryAction(StubRowEditAction):
+    label = "History"
+    action_name = "history_row"
+    show = "menu"
+
+
+class StubRowSendToEndAction(_StubRowAction, PostOnClickAction):
+    label = "Send to end"
+    action_name = "send_row_to_end"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        row = self.get_row_object(ctx)
+        row.position = max(each.position for each in _sortables()) + 1
+        row.save(update_fields=["position"])
+        return row
+
+
+class StubRowDeleteAction(_StubRowAction, ConfirmAction):
+    """Archives the row. It says "always", which a destructive action ignores."""
+
+    label = "Delete"
+    action_name = "delete_row"
+    destructive = True
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        row = self.get_row_object(ctx)
+        row.is_archived = True
+        row.save(update_fields=["is_archived"])
+        return changed_response(self.get_success_events(row))
+
+
+class StubRowRestrictedAction(_StubRowAction, PostOnClickAction):
+    label = "Restricted"
+    action_name = "restricted_row"
+    show = "menu"
+    capability = "panel_framework.delete_stubsortable"
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        # The list has no scope of its own; the config's canned answer decides.
+        return _sortable_model()()
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        return self.get_row_object(ctx)
+
+
+class StubRowActionsDataTable(DataTable):
+    row_actions = (
+        "edit_row",
+        "pin_row",
+        "history_row",
+        "send_row_to_end",
+        "delete_row",
+        "restricted_row",
+    )
+
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return _sortables()
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Name",
+                template_name="cotton/data-table-cells/text.html",
+                attr="name",
+                card="primary",
+            )
+        ]
+
+
+class StubRowActionsTablePanel(DataTablePanel):
+    title = "Row actions"
+    data_table = StubRowActionsDataTable
+    table_key = "rowactions"
+    refresh_events = ("sortableChanged",)
+
+    def get_actions(self) -> list[PanelAction]:
+        # New objects on each call, in another order than the table names them.
+        return [
+            StubRowDeleteAction(),
+            StubRowRestrictedAction(),
+            StubRowSendToEndAction(),
+            StubRowHistoryAction(),
+            StubRowPinAction(),
+            StubRowEditAction(),
+        ]
+
+
+class StubRowActionsConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "rows"
+    menu_label = "Row actions"
+    panel = StubRowActionsTablePanel
+
+
+ROW_ACTIONS_CONFIG = [NavGroup("Rows", [StubRowActionsConfig])]
+
+
 @dataclass(frozen=True)
 class StubStreamRow:
     """One entry of the stub stream."""
