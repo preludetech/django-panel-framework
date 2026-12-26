@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), callouts by place (which callout a message takes, and its tone, title, action and length), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, adding or rewording a callout, warning, error or notice, making a list draggable, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), callouts by place (which callout a message takes, and its tone, title, action and length), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, adding or rewording a callout, warning, error or notice, making a list draggable, writing a navigation link, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -157,6 +157,29 @@ For every kind:
 
 `panel_framework/CUSTOMISING.md`, "Callouts by place", has what a host's override of each kind
 keeps.
+
+## Navigation feedback
+
+A link or form of yours with `hx-get` whose `hx-target` is a loading area (`#main-content`, or a
+tab, table or entry stream region) shows the framework's pending and loading states with no extra
+markup. Target the area itself, not an element inside it.
+
+Give a navigation link no `hx-indicator`, because those states already show the wait. Give it no
+`hx-sync` either, because the framework already drops repeat clicks and lets the last click win,
+while htmx applies `hx-sync` first and can drop the newer click, or abort the older navigation
+before the user has answered an unsaved-changes prompt.
+
+- Restyle the states through `data-navigation-pending` (the clicked link or button; its value,
+  `inside`, `inside-small` or `outside`, says where the spinner sits), `data-navigation-loading`
+  (the loading area, once a request is slow) and `data-navigation-keep` (what stays usable and
+  undimmed in that area).
+- An override of `partials/navigation_feedback.html` keeps each `<template>`'s
+  `data-navigation-template` name and single root, the `data-navigation-*` attribute on that root
+  and the page callouts' `role=""`. An override of a template that carries `data-navigation-keep`
+  or a loading area's attribute keeps it.
+
+`panel_framework/CUSTOMISING.md`, "Navigation feedback", has how to write the restyling rules and
+the rest of what an override keeps.
 
 ## Padding, gaps and phones
 
