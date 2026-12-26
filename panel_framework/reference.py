@@ -1265,6 +1265,11 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             layout="list",
             entries=_editable_list_entries(contacts, image_urls=pictures),
         ),
+        "table_pictures": _render_editable_list(
+            region_id="editable-list-table-pictures-region",
+            layout="table",
+            entries=_editable_list_entries(contacts, image_urls=pictures),
+        ),
         "reorder": _render_editable_list(
             region_id="editable-list-reorder-region",
             layout="list",

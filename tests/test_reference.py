@@ -162,6 +162,7 @@ def test_reference_has_each_example() -> None:
         "editable-list-cap",
         "editable-list-table",
         "editable-list-pictures",
+        "editable-list-table-pictures",
         "editable-list-reorder",
         "editor-widgets-live",
         "editor-widgets-segmented-wrap",
@@ -493,6 +494,16 @@ def test_reference_editable_list_draws_add_the_way_a_real_panel_does(
     real = fetch(path, htmx=True).content.decode()
 
     assert _add_trigger_looks(_render_examples()) == _add_trigger_looks(real)
+
+
+def test_reference_shows_pictures_in_a_table_layout_editable_list() -> None:
+    """Pictures in the table layout were never shown: its only example had none."""
+    rows = _reference_document().xpath(
+        '//div[@id="editable-list-table-pictures"]//tr[@data-editable-list-entry]'
+    )
+
+    assert [len(row.xpath(".//img")) for row in rows] == [1, 1, 0]
+    assert len(rows[2].xpath('.//*[@aria-hidden="true"]//*[local-name()="svg"]')) == 1
 
 
 def test_reference_editor_layout_example_shows_rail_main_and_pane() -> None:
