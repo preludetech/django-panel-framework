@@ -118,49 +118,37 @@ class _GroupForm(forms.Form):
     no_optional_marker = ("days",)
 
 
-def _group(form: forms.Form, name: str) -> lxml.html.HtmlElement:
-    (group,) = _inline(form).cssselect(f"fieldset[data-field-group='id_{name}']")
+def _group(document: lxml.html.HtmlElement, name: str) -> lxml.html.HtmlElement:
+    (group,) = document.cssselect(f"fieldset[data-field-group='id_{name}']")
     return group
 
 
 def test_a_group_field_is_a_fieldset_named_by_its_legend() -> None:
-    group = _group(_GroupForm(), "colour")
+    document = _inline(_GroupForm())
 
-    (legend,) = group.cssselect(":scope > legend")
-    assert legend.text_content().startswith("Colour")
-    assert group.get("aria-describedby") == "id_colour_helptext"
-    assert group.get("id") is None
-    assert len(group.cssselect("input[type='radio']")) == 2
-    assert group.xpath("ancestor::div[1]//*[@id='id_colour_helptext']")
+    colour = _group(document, "colour")
+    (colour_legend,) = colour.cssselect(":scope > legend")
+    (sizes_legend,) = _group(document, "sizes").cssselect(":scope > legend")
+    (days_legend,) = _group(document, "days").cssselect(":scope > legend")
+    assert colour_legend.text_content().startswith("Colour")
+    assert "(optional)" in colour_legend.text_content()
+    assert "(optional)" not in sizes_legend.text_content()
+    assert "(optional)" not in days_legend.text_content()
+    assert colour.get("aria-describedby") == "id_colour_helptext"
+    assert colour.get("id") is None
+    assert len(colour.cssselect("input[type='radio']")) == 2
+    assert colour.xpath("ancestor::div[1]//*[@id='id_colour_helptext']")
+    assert _group(document, "sizes").get("aria-describedby") is None
+    (title,) = document.cssselect("input[name='title']")
+    assert title.getprevious().tag == "label"
+    assert not title.xpath("ancestor::fieldset")
 
 
 def test_a_group_in_error_is_described_by_its_help_and_its_error() -> None:
     form = _GroupForm({"colour": "nope"})
 
-    group = _group(form, "colour")
+    group = _group(_inline(form), "colour")
 
     assert group.get("aria-describedby") == "id_colour_helptext id_colour_error"
     assert group.xpath("ancestor::div[1]//*[@id='id_colour_error']")
     assert group.cssselect("input[aria-describedby]") == []
-
-
-def test_a_group_with_nothing_to_describe_it_names_no_description() -> None:
-    assert _group(_GroupForm(), "sizes").get("aria-describedby") is None
-
-
-@pytest.mark.parametrize(
-    ("name", "marked"),
-    [("colour", True), ("sizes", False), ("days", False)],
-)
-def test_a_legend_says_when_its_group_can_stay_blank(name: str, marked: bool) -> None:
-    (legend,) = _group(_GroupForm(), name).cssselect(":scope > legend")
-
-    assert ("(optional)" in legend.text_content()) is marked
-
-
-def test_a_text_field_is_not_a_group() -> None:
-    document = _inline(_GroupForm())
-
-    (field,) = document.cssselect("input[name='title']")
-    assert field.getprevious().tag == "label"
-    assert not field.xpath("ancestor::fieldset")

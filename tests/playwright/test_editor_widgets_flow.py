@@ -19,6 +19,7 @@ from tests.playwright.helpers import (
     resize_viewport,
 )
 
+# transaction=True: the live server reads the rows on another connection.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
