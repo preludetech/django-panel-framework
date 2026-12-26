@@ -14,6 +14,9 @@ Attributes:
           with a trailing "next" icon below md (default none: plain text).
   class   Extra classes for the <li>.
 
+The `leading` slot holds what sits before the title, such as a small picture.
+The title, detail and footer line up after it.
+
 The default slot holds the trailing content (a badge, a figure, a progress
 bar). It sits above the stretched link so its controls stay clickable.
 
@@ -28,6 +31,7 @@ whatever their length.
 {% endcomment %}
 
 <li class="relative flex items-center gap-3 py-3 {{ class }}" {{ attrs }}>
+    {% if leading %}<div class="flex shrink-0 items-center gap-2">{{ leading }}</div>{% endif %}
     <div class="min-w-0 grow">
         {% if trigger %}<div class="flex min-w-0 items-center gap-1">{% endif %}
         {% if href %}

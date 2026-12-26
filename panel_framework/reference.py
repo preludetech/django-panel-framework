@@ -1010,17 +1010,24 @@ def _is_after_fields_request(request: HttpRequest) -> bool:
 
 
 def _editable_list_entries(
-    people: Sequence[tuple[str, str]], *, editable: bool = True
+    people: Sequence[tuple[str, str]],
+    *,
+    editable: bool = True,
+    image_urls: Sequence[str] = (),
 ) -> list[dict[str, object]]:
     """Entries built by the panel's own helper, from `(title, detail)` pairs
-    numbered from 1."""
+    numbered from 1. `image_urls`, when given, holds one per pair."""
     entries: list[dict[str, object]] = []
     for index, (title, detail) in enumerate(people):
         neighbour = neighbour_index(index, len(people))
         entries.append(
             editable_list_entry(
                 pk=index + 1,
-                summary=EditableListSummary(title=title, detail=detail),
+                summary=EditableListSummary(
+                    title=title,
+                    detail=detail,
+                    image_url=image_urls[index] if image_urls else "",
+                ),
                 edit_url="#" if editable else "",
                 remove_url="#" if editable else "",
                 focus_after_remove="" if neighbour is None else neighbour + 1,
@@ -1051,6 +1058,7 @@ def _render_editable_list(
         "noun": "contact",
         "empty_message": "No emergency contacts yet.",
         "entries": entries,
+        "show_pictures": any(entry["image_url"] for entry in entries),
         "add_trigger": (
             None
             if cap_line
@@ -1239,6 +1247,18 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             region_id="editable-list-table-region",
             layout="table",
             entries=_editable_list_entries(contacts),
+        ),
+        "pictures": _render_editable_list(
+            region_id="editable-list-pictures-region",
+            layout="list",
+            entries=_editable_list_entries(
+                contacts,
+                image_urls=(
+                    _example_picture("#f2b48c", "#3d5a80"),
+                    _example_picture("#8ab6d6", "#334e3f"),
+                    "",
+                ),
+            ),
         ),
     }
     return {

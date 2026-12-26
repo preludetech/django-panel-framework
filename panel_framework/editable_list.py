@@ -11,13 +11,15 @@ from django.db.models import Model, QuerySet
 
 @dataclass(frozen=True)
 class EditableListSummary:
-    """How one entry reads in the list: its name, an optional line under it and
-    optional longer text under that."""
+    """How one entry reads in the list: its name, an optional line under it,
+    optional longer text under that and an optional small picture before it."""
 
     title: str
     detail: str = ""
     #: Plain text, drawn with its line breaks kept.
     body: str = ""
+    #: A list where any entry has one draws a placeholder for those without.
+    image_url: str = ""
 
 
 class EditableList(Protocol):

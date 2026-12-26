@@ -1814,6 +1814,50 @@ def test_an_entrys_body_is_escaped_text_under_its_detail(
     assert not root.xpath("//b")
 
 
+@pytest.mark.parametrize(("tab", "drawn"), [("entries", 1), ("entries_table", 2)])
+def test_a_list_with_some_pictures_draws_a_placeholder_for_the_rest(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch, tab: str, drawn: int
+) -> None:
+    parent = make_stub()
+    make_stub_entry(parent, "Alpha")
+    make_stub_entry(parent, "Beta")
+    monkeypatch.setattr(
+        StubEditableListPanel,
+        "get_summary",
+        lambda panel, entry: EditableListSummary(
+            title=entry.title,
+            image_url="/alpha.png" if entry.title == "Alpha" else "",
+        ),
+    )
+
+    root = _layout_entries_html(parent, tab)
+
+    pictured = root.xpath("//*[@data-entry-title='Alpha'][@data-editable-list-entry]")
+    bare = root.xpath("//*[@data-entry-title='Beta'][@data-editable-list-entry]")
+    assert [entry.xpath(".//img/@src") for entry in pictured] == [
+        ["/alpha.png"]
+    ] * drawn
+    assert [len(entry.xpath(".//*[@aria-hidden='true']//svg")) for entry in bare] == [
+        1
+    ] * drawn
+    assert not root.xpath("//*[@data-entry-title='Beta']//img")
+
+
+@pytest.mark.parametrize("tab", ["entries", "entries_table"])
+def test_a_list_with_no_pictures_draws_no_picture_or_placeholder(
+    mock_site_context: Site, tab: str
+) -> None:
+    parent = make_stub()
+    make_stub_entry(parent, "Alpha")
+
+    root = _layout_entries_html(parent, tab)
+
+    entries = "//*[@data-editable-list-entry]"
+    assert root.xpath(entries)
+    assert not root.xpath(f"{entries}//img")
+    assert not root.xpath(f"{entries}//*[@aria-hidden='true']")
+
+
 def test_a_quote_in_a_title_stays_one_escaped_entry_title_value(
     mock_site_context: Site,
 ) -> None:

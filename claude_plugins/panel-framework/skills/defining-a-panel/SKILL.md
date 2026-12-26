@@ -46,9 +46,10 @@ and the instance is what renders, so a definition holds no request state.
   - `layout`, `"list"` (default) or `"table"`.
 
   It implements `get_entries()` and `get_summary(entry)`, which returns an
-  `EditableListSummary(title, detail, body)`.
+  `EditableListSummary(title, detail, body, image_url)`.
   `detail` is a muted line under the title. `body` is plain text under it, with its line breaks
-  kept. Both are optional.
+  kept. `image_url` is a small picture before the title; when any entry has one, the others draw
+  a placeholder. All three are optional.
 
 `fields` names must be a field, property or method on `model` (`panel_framework.E001`), and a panel
 that sets `fields` sets `model` (`panel_framework.E002`). Every value in `children` is a `Panel`

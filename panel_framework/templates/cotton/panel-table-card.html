@@ -5,6 +5,9 @@ One row of a <c-panel-table> with `cards` set, as the card shown below md: the
 row's main value on top, then its other values labelled. The slot holds
 <c-panel-definition-row> pairs; a pair left out of the slot is left off the card.
 
+The `leading` slot holds what sits before the main value, such as a small
+picture. Everything else on the card lines up after it.
+
 The `content` slot holds free content (a detail line, a row of buttons). It
 sits under the main value and outside the label/value grid, which would
 otherwise turn each child into its own grid cell.
@@ -16,8 +19,10 @@ left-aligned with the main value.
 Other attributes (a data-* hook, say) land on the <li>.
 {% endcomment %}
 <li class="px-4 py-4 sm:px-6" {{ attrs }}>
+    {% if leading %}<div class="flex items-center gap-3"><div class="flex shrink-0 items-center gap-2">{{ leading }}</div><div class="min-w-0 grow">{% endif %}
     <p class="min-w-0 break-words font-bold">{{ primary }}</p>
     {% if content %}<div class="mt-1">{{ content }}</div>{% endif %}
     {% if slot.strip %}<c-panel-definition-list layout="inline" class="mt-3">{{ slot }}</c-panel-definition-list>{% endif %}
     {% if footer %}<div data-item-footer class="mt-3">{{ footer }}</div>{% endif %}
+    {% if leading %}</div></div>{% endif %}
 </li>

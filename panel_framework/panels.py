@@ -1346,6 +1346,7 @@ def editable_list_entry(
         "title": summary.title,
         "detail": summary.detail,
         "body": summary.body,
+        "image_url": summary.image_url,
         "accessible_name": (
             f"{summary.title}, {summary.detail}" if summary.detail else summary.title
         ),
@@ -1469,6 +1470,7 @@ class EditableListPanel(Panel):
                 "noun": self.get_noun(),
                 "empty_message": self.empty_message,
                 "entries": entries,
+                "show_pictures": any(entry["image_url"] for entry in entries),
                 "add_trigger": add_trigger,
                 "cap_line": cap_line,
                 "entry_count": count_noun(self.entry_model, len(self.loaded_entries)),

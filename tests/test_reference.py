@@ -161,6 +161,7 @@ def test_reference_has_each_example() -> None:
         "editable-list-empty",
         "editable-list-cap",
         "editable-list-table",
+        "editable-list-pictures",
         "editor-widgets-live",
         "editor-widgets-segmented-wrap",
         "editor-widgets-segmented-empty",
