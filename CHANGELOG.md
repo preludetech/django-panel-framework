@@ -7,6 +7,36 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.45.0] - 2026-12-26
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-avatar-chip.html
+  - cotton/panel-list-row.html
+  - panel_framework/panels/_editable_list_base.html
+  - panel_framework/partials/form.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `SearchChoiceField(search_with=(...))` names other fields of the same form whose current values travel with a search, so a search can be narrowed by them. The form that answers such a search is bound to the query and not validated, so its `__init__` can read `self["<name>"].value()`. A field without it behaves as before.
+- `EditableListSummary(body=...)` draws plain text under an entry's detail, with its line breaks kept, in the list, the table and its phone cards. `<c-panel-list-row>` takes the same text as `body`. An entry without it draws as before.
+- `FormPanelAction.refresh_labels` says what each refresh field's `<noscript>` submit reads, by field name. An empty string leaves that field's submit out. A form that includes `partials/form.html` itself may pass `refresh_labels`.
+
+### Changed
+
+- The `<noscript>` refresh submit of a form dialog reads "Update the fields below" instead of "Show what changes", and sits clear of the control above it. The bulk picker's button is unchanged.
+
+### Fixed
+
+- The fallback icon of `<c-panel-avatar-chip>` stayed 16px in the `lg` and `xl` circles. It is now 24px and 64px.
+
+Upgrade: a host that shadows `cotton/panel-avatar-chip.html` adds the two `[&_svg]` size classes. A host that shadows `panel_framework/partials/form.html` copies the refresh submit's markup, which uses the `refresh_label` filter. A host that shadows `cotton/panel-list-row.html` or `panel_framework/panels/_editable_list_base.html` copies the body's markup. A host with its own Tailwind build rebuilds it.
+
 ## [0.44.1] - 2026-12-26
 
 ```yaml
