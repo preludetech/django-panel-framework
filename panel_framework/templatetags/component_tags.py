@@ -20,3 +20,13 @@ def panel_icon(name: str, css_class: str = "size-5") -> SafeString:
         f'<c-panel-icon name="{name}" class="{css_class}" />'
     )
     return Template(source).render(Context())
+
+
+@register.simple_tag
+def panel_empty_message(message: str) -> SafeString:
+    """A compact c-panel-empty-state saying `message`, which is passed as a
+    value and never read as template source."""
+    source = CottonCompiler().process(
+        '<c-panel-empty-state size="compact" :message="message" />'
+    )
+    return Template(source).render(Context({"message": message}))

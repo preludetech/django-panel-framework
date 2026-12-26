@@ -11,11 +11,15 @@ from django.db.models import Model, QuerySet
 from django.forms import BoundField
 from django.utils.html import format_html
 
+from panel_framework.tiles import Tile
 from panel_framework.widgets import (
     HEX_COLOUR,
+    NOTHING_TO_CHOOSE,
     SearchChoiceInput,
     Swatch,
     SwatchPicker,
+    TileMultiplePicker,
+    TilePicker,
 )
 
 __all__ = [
@@ -25,6 +29,8 @@ __all__ = [
     "SearchChoiceField",
     "SearchResults",
     "SwatchField",
+    "TileChoiceField",
+    "TileMultipleChoiceField",
     "marked_label",
 ]
 
@@ -233,3 +239,46 @@ class SwatchField(forms.CharField):
         # which a form may have changed since the field was built.
         self.widget.is_required = self.required
         return super().get_bound_field(form, field_name)
+
+
+class _TileFieldMixin(forms.Field):
+    """What the tile choice fields share. A subclass says what each row's tile
+    shows; `label_from_instance` names it."""
+
+    def __init__(
+        self,
+        queryset: QuerySet,
+        *,
+        empty_message: str = NOTHING_TO_CHOOSE,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(queryset, **kwargs)
+        self.empty_message = empty_message
+
+    def get_tile(self, obj: Model) -> Tile:
+        raise NotImplementedError
+
+    def get_bound_field(self, form: forms.BaseForm, field_name: str) -> BoundField:
+        # A form deep-copies its fields, so only this copy knows the queryset
+        # and `required` the form may have changed.
+        self.widget.get_tile = self.get_tile
+        self.widget.empty_message = self.empty_message
+        self.widget.is_required = self.required
+        return super().get_bound_field(form, field_name)
+
+
+class TileChoiceField(_TileFieldMixin, forms.ModelChoiceField):
+    """Picks one row of `queryset` by its picture."""
+
+    widget = TilePicker
+
+    def __init__(self, queryset: QuerySet, **kwargs: object) -> None:
+        super().__init__(queryset, **kwargs)
+        # No blank tile: unpicking is how the field is emptied.
+        self.empty_label = None
+
+
+class TileMultipleChoiceField(_TileFieldMixin, forms.ModelMultipleChoiceField):
+    """Picks several rows of `queryset` by their pictures."""
+
+    widget = TileMultiplePicker

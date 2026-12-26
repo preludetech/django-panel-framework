@@ -1,0 +1,11 @@
+{% comment %}
+A tile: a picture, a name and a meta line. Spans only, so that a button can hold
+it, and no cotton tag, so that a form widget's template can include it.
+Context: tile (a Tile), and either name, or column and object to draw the name
+with the column's cell template.
+{% endcomment %}
+<span class="flex flex-col gap-1">
+    {% include "panel_framework/partials/tile_picture.html" with image_url=tile.image_url size_class="aspect-square w-full" only %}
+    <span class="block text-sm break-words" data-tile-name>{% if column %}{% include column.template_name with object=object column=column %}{% else %}{{ name }}{% endif %}</span>
+    {% if tile.meta %}<span class="block text-xs break-words text-muted">{{ tile.meta }}</span>{% endif %}
+</span>

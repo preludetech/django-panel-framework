@@ -952,6 +952,57 @@ somewhere on the page to land.
     </section>
 
     <section class="space-y-6">
+        <h2>Tile picker</h2>
+
+        <div id="tile-picker-single">
+            <p class="text-sm text-muted">Use <code>TileChoiceField</code> when a person picks one record by its picture. A record with no picture shows a placeholder.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="tile_picker.background" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="tile-picker-several">
+            <p class="text-sm text-muted">Use <code>TileMultipleChoiceField</code> when a person picks several.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="tile_picker.gallery" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="tile-picker-refused">
+            <p class="text-sm text-muted">A required picker saved with nothing picked. Once a tile is picked, pressing it again keeps it.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="tile_picker_refused.cover" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="tile-picker-empty">
+            <p class="text-sm text-muted">A picker with nothing to choose from.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="tile_picker.empty" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="tile-picker-narrow">
+            <p class="text-sm text-muted">In a 280px side column the grid keeps two columns.</p>
+            <div class="w-70 max-w-full">
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="tile_picker.narrow" />
+                </form>
+            </c-panel-card>
+            </div>
+        </div>
+    </section>
+
+    <section class="space-y-6">
         <h2>Search choice field</h2>
 
         <div id="search-choice">

@@ -298,6 +298,29 @@ def _check_editor_widgets(page: Page) -> None:
     assert_no_horizontal_overflow(page)
 
 
+def _check_tile_picker(page: Page) -> None:
+    page.set_viewport_size(QA_VIEWPORTS[0])
+    single = page.locator("#tile-picker-single")
+    ridge = single.get_by_role("button", name="Mountain ridge")
+    city = single.get_by_role("button", name="City at night")
+    expect(ridge).to_have_attribute("aria-pressed", "true")
+
+    city.focus()
+    page.keyboard.press("Enter")
+    expect(city).to_have_attribute("aria-pressed", "true")
+    expect(ridge).to_have_attribute("aria-pressed", "false")
+    city.click()
+    expect(city).to_have_attribute("aria-pressed", "false")
+
+    required = page.locator("#tile-picker-refused")
+    pools = required.get_by_role("button", name="Tide pools")
+    pools.click()
+    pools.focus()
+    page.keyboard.press("Space")
+    expect(pools).to_have_attribute("aria-pressed", "true")
+    assert_no_horizontal_overflow(page)
+
+
 def test_component_reference_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -331,6 +354,7 @@ def test_component_reference_flow(
     _check_text_callouts(page)
     _check_avatar_fallback_icon_scales_with_its_circle(page)
     _check_editor_widgets(page)
+    _check_tile_picker(page)
 
     # The progress bar's fill is the primary colour, not the browser default.
     # Chromium drops a whole CSS rule when one selector in a list uses an

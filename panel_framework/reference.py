@@ -15,6 +15,7 @@ import datetime
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
+from urllib.parse import quote
 
 from django import forms
 from django.contrib.admin.views.decorators import staff_member_required
@@ -59,6 +60,7 @@ from panel_framework.panels import (
     table_region_context,
 )
 from panel_framework.tables import Column, DataTable, TableQuery
+from panel_framework.tiles import Tile
 from panel_framework.views import SectionConfigBase
 from panel_framework.widgets import (
     CountedTextarea,
@@ -70,6 +72,8 @@ from panel_framework.widgets import (
     SegmentedControl,
     SliderInput,
     Swatch,
+    TileMultiplePicker,
+    TilePicker,
 )
 
 __all__ = [
@@ -249,6 +253,80 @@ def _editor_widgets_refused_form() -> _EditorWidgetsRefusedForm:
 
 
 _EDITOR_WIDGETS_REFUSED_FORM = _editor_widgets_refused_form()
+
+
+def _example_picture(sky: str, ground: str) -> str:
+    """A picture as a data URI, so the page fetches no file."""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3">'
+        f'<path fill="{sky}" d="M0 0h4v3H0z"/>'
+        f'<path fill="{ground}" d="M0 3l1.5-2 1 1 .5-.5 1 1.5z"/></svg>'
+    )
+    return f"data:image/svg+xml,{quote(svg)}"
+
+
+_TILES = {
+    "harbour": (
+        "Harbour at dawn",
+        Tile(_example_picture("#f2b48c", "#3d5a80"), "1600 x 1200"),
+    ),
+    "ridge": (
+        "Mountain ridge",
+        Tile(_example_picture("#8ab6d6", "#334e3f"), "2400 x 1800"),
+    ),
+    "city": (
+        "City at night",
+        Tile(_example_picture("#1d2147", "#8a7f5c"), "1080 x 1350"),
+    ),
+    "pools": ("Tide pools", Tile("", "1600 x 1200")),
+}
+_TILE_CHOICES = [(key, name) for key, (name, _) in _TILES.items()]
+
+
+def _example_tile(key: str) -> Tile:
+    return _TILES[key][1]
+
+
+class _TilePickerForm(forms.Form):
+    """The tile picker's states, with fixed choices in place of rows."""
+
+    background = forms.ChoiceField(
+        label="Background image",
+        choices=_TILE_CHOICES,
+        initial="ridge",
+        required=False,
+        widget=TilePicker(get_tile=_example_tile),
+    )
+    gallery = forms.MultipleChoiceField(
+        label="Gallery images",
+        choices=_TILE_CHOICES,
+        initial=["harbour", "city"],
+        required=False,
+        help_text="Pick as many as you like.",
+        widget=TileMultiplePicker(get_tile=_example_tile),
+    )
+    cover = forms.ChoiceField(
+        label="Cover image",
+        choices=_TILE_CHOICES,
+        widget=TilePicker(get_tile=_example_tile),
+    )
+    empty = forms.ChoiceField(label="Background image", choices=[], widget=TilePicker)
+    narrow = forms.ChoiceField(
+        label="Background image",
+        choices=_TILE_CHOICES,
+        initial="city",
+        widget=TilePicker(get_tile=_example_tile),
+    )
+
+
+def _tile_picker_refused_form() -> _TilePickerForm:
+    prefix = "tile-picker-refused"
+    form = _TilePickerForm(data={}, prefix=prefix)
+    form.is_valid()
+    return form
+
+
+_TILE_PICKER_REFUSED_FORM = _tile_picker_refused_form()
 
 
 _EDITOR_WIDGETS_EXAMPLE = "editor-widgets"
@@ -1102,6 +1180,8 @@ def example_context(request: HttpRequest) -> dict[str, object]:
             prefix="editor-widgets-states"
         ),
         "editor_widgets_refused": _EDITOR_WIDGETS_REFUSED_FORM,
+        "tile_picker": _TilePickerForm(prefix="tile-picker"),
+        "tile_picker_refused": _TILE_PICKER_REFUSED_FORM,
         "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,

@@ -30,6 +30,10 @@ RENDER_TIME_NAMES = {
     "boolean_true",
     "boolean_false",
 }
+# Names a form widget's template draws with the `panel_icon` tag alone.
+TAG_DRAWN_NAMES = {
+    "image",
+}
 
 
 def _names_in_templates() -> set[str]:
@@ -44,7 +48,12 @@ def _names_in_templates() -> set[str]:
 
 
 def test_required_icon_names_equal_the_names_the_templates_draw() -> None:
-    derived = _names_in_templates() | PRIMITIVE_DRAWN_NAMES | RENDER_TIME_NAMES
+    derived = (
+        _names_in_templates()
+        | PRIMITIVE_DRAWN_NAMES
+        | RENDER_TIME_NAMES
+        | TAG_DRAWN_NAMES
+    )
 
     assert derived ^ REQUIRED_ICON_NAMES == set()
 

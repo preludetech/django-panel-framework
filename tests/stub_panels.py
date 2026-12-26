@@ -65,7 +65,12 @@ from panel_framework.filters import (
     TableFilter,
     ToggleFilter,
 )
-from panel_framework.forms import SearchChoiceField, SwatchField
+from panel_framework.forms import (
+    SearchChoiceField,
+    SwatchField,
+    TileChoiceField,
+    TileMultipleChoiceField,
+)
 from panel_framework.models import BulkActionRun
 from panel_framework.panels import (
     DataTablePanel,
@@ -85,6 +90,7 @@ from panel_framework.quick_view import QuickView
 from panel_framework.row_keys import row_key_of
 from panel_framework.scoping import ScopeDenied
 from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
+from panel_framework.tiles import Tile
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
@@ -1752,7 +1758,21 @@ def _stub_widgets_form_class() -> type[forms.ModelForm]:
         Swatch("white", "White", "#ffffff"),
     )
 
+    class _Pictured:
+        def get_tile(self, obj: Model) -> Tile:
+            return Tile("", meta=obj.get_kind_display())
+
+    class _Background(_Pictured, TileChoiceField):
+        pass
+
+    class _Gallery(_Pictured, TileMultipleChoiceField):
+        pass
+
+    rows = apps.get_model("panel_framework", "StubModel").objects.order_by("pk")
+
     class _StubWidgetsForm(forms.ModelForm):
+        background = _Background(rows, required=False)
+        gallery = _Gallery(rows, required=False)
         background_colour = SwatchField(swatches, allow_custom=True, required=False)
         text_colour = SwatchField(swatches)
         text_size = forms.IntegerField(
@@ -1771,6 +1791,8 @@ def _stub_widgets_form_class() -> type[forms.ModelForm]:
                 "text_size",
                 "title",
                 "body",
+                "background",
+                "gallery",
             ]
             widgets = {
                 "position": PositionPicker,

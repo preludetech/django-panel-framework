@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from django import forms
 from django.db import models
 from django.db.models.fields import BLANK_CHOICE_DASH
+from django.forms.models import ModelChoiceIteratorValue
+
+from panel_framework.tiles import Tile
 
 __all__ = [
     "SEARCH_SUFFIX",
@@ -23,6 +26,8 @@ __all__ = [
     "SliderInput",
     "Swatch",
     "SwatchPicker",
+    "TileMultiplePicker",
+    "TilePicker",
 ]
 
 #: Appended to a search field's name to name its text box and the query
@@ -131,6 +136,82 @@ class PositionPicker(_ClearableRadioSelect):
 
     def draws(self, option: dict[str, object]) -> bool:
         return option["value"] != ""
+
+
+#: What a tile picker with no choices says unless it is told otherwise.
+NOTHING_TO_CHOOSE = "Nothing to choose from yet"
+
+
+class _TilePickerMixin(forms.widgets.ChoiceWidget):
+    """What the tile pickers share. `get_tile` is read from a model choice's row,
+    or from the value of a fixed choice."""
+
+    template_name = "panel_framework/widgets/tile_picker.html"
+
+    def __init__(
+        self,
+        attrs: dict[str, object] | None = None,
+        choices: Iterable[tuple[object, str]] = (),
+        *,
+        get_tile: Callable[..., Tile] = lambda choice: Tile(""),
+        empty_message: str = NOTHING_TO_CHOOSE,
+    ) -> None:
+        super().__init__(attrs, choices)
+        self.get_tile = get_tile
+        self.empty_message = empty_message
+
+    def use_required_attribute(self, initial: object) -> bool:
+        # htmx would not post a form holding an unpicked required radio, so a
+        # live form would stop saving; the server's error is the one report.
+        return False
+
+    def value_omitted_from_data(
+        self, data: Mapping[str, object], files: Mapping[str, object], name: str
+    ) -> bool:
+        # A picker with nothing picked posts nothing, and Django would then keep
+        # a model field's default over the empty value.
+        return False
+
+    def create_option(
+        self,
+        name: str,
+        value: object,
+        label: str,
+        selected: bool,
+        index: int,
+        subindex: int | None = None,
+        attrs: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        option = super().create_option(
+            name, value, label, selected, index, subindex, attrs
+        )
+        option["tile"] = self.get_tile(
+            value.instance if isinstance(value, ModelChoiceIteratorValue) else value
+        )
+        return option
+
+    def get_context(
+        self, name: str, value: object, attrs: dict[str, object] | None
+    ) -> dict[str, object]:
+        context = super().get_context(name, value, attrs)
+        # The inputs are not on show, so the first button takes the focus.
+        context["widget"]["autofocus"] = context["widget"]["attrs"].pop(
+            "autofocus", False
+        )
+        for _, options, _ in context["widget"]["optgroups"]:
+            for option in options:
+                option["attrs"].pop("autofocus", None)
+        context["widget"]["empty_message"] = self.empty_message
+        return context
+
+
+class TilePicker(_TilePickerMixin, forms.RadioSelect):
+    """Picks one choice by its picture. Pressing the picked tile of an optional
+    field unpicks it."""
+
+
+class TileMultiplePicker(_TilePickerMixin, forms.CheckboxSelectMultiple):
+    """Picks several choices by their pictures."""
 
 
 #: A colour written as "#rrggbb".

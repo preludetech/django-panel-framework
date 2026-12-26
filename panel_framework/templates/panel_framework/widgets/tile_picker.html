@@ -1,0 +1,26 @@
+{% load component_tags %}
+{% comment %}
+Choices as a grid of tiles. Each tile is a button that says whether it is picked
+and drives the native input before it, which holds the value. The inputs show
+only with scripting off, where the buttons do nothing. A picked tile has a border,
+a tint and a tick. tilePicker does the pressing; a required field is marked so
+that pressing the pick does not unpick it.
+{% endcomment %}
+{% if widget.optgroups %}
+    {% panel_icon "check" "size-4" as tick %}
+    <div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %} class="panel-tile-grid" x-data="tilePicker" x-on:change="sync"{% if widget.required %} data-required{% endif %}>
+        {% for group, options, index in widget.optgroups %}
+            {% for option in options %}
+                <div class="flex min-w-0 flex-col items-start gap-1">
+                    <input type="{{ option.type }}" class="hidden noscript:inline-block" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}" aria-label="{{ option.label }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
+                    <button type="button" class="relative flex w-full flex-1 cursor-pointer flex-col rounded-lg border-2 border-transparent p-1 text-left font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 group" aria-pressed="{% if option.selected %}true{% else %}false{% endif %}" x-on:click="press"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.autofocus and forloop.first and forloop.parentloop.first %} autofocus{% endif %}>
+                        {% include "panel_framework/partials/tile.html" with tile=option.tile name=option.label only %}
+                        <span class="absolute top-2.5 right-2.5 hidden size-6 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary group-aria-pressed:flex noscript:hidden" aria-hidden="true">{{ tick }}</span>
+                    </button>
+                </div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+{% else %}
+    {% panel_empty_message widget.empty_message %}
+{% endif %}

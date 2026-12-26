@@ -4089,6 +4089,28 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Tiles that each drive the radio or checkbox before them
+    // (widgets/tile_picker.html). The browser unpicks the other radios.
+    Alpine.data("tilePicker", () => ({
+        // A dialog's field refresh puts the picks back before this component
+        // starts, and fires no event.
+        init() {
+            this.sync();
+        },
+        press(event) {
+            const input = event.currentTarget.previousElementSibling;
+            const single = input.type === "radio";
+            if (single && input.checked && this.$root.hasAttribute("data-required")) return;
+            input.checked = !input.checked;
+            sendChange(input);
+        },
+        sync() {
+            for (const input of this.$root.querySelectorAll("input")) {
+                input.nextElementSibling.setAttribute("aria-pressed", String(input.checked));
+            }
+        },
+    }));
+
     // A slider's value in words (widgets/slider_input.html), following the
     // thumb. It sends no event: the browser fires `change` when the thumb is
     // released, which is when a live form saves.

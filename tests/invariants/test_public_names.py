@@ -28,6 +28,7 @@ PUBLIC_MODULES = [
     "testing",
     "testing.action_rules",
     "testing.template_rules",
+    "tiles",
     "views",
     "widgets",
 ]

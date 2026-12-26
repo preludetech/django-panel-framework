@@ -71,6 +71,7 @@ REQUIRED_ICON_NAMES: frozenset[str] = frozenset(
         "dropdown",
         "error",
         "filter",
+        "image",
         "info",
         "loading",
         "menu",

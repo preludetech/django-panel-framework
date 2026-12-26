@@ -387,6 +387,7 @@ download
 dropdown
 error
 filter
+image
 info
 loading
 menu

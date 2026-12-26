@@ -1,0 +1,11 @@
+{% load component_tags %}
+{% comment %}
+The square picture of a tile, cropped to fill, or a placeholder when there is
+none. It is decorative: whatever draws it names the tile beside it. Context:
+image_url and size_class.
+{% endcomment %}
+{% if image_url %}
+    <img src="{{ image_url }}" alt="" loading="lazy" class="block rounded-md border border-border object-cover {{ size_class }}">
+{% else %}
+    <span class="flex items-center justify-center rounded-md border border-border bg-surface-2 text-muted {{ size_class }}" aria-hidden="true">{% panel_icon "image" "size-6" %}</span>
+{% endif %}

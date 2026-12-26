@@ -173,6 +173,11 @@ def test_reference_has_each_example() -> None:
         "editor-widgets-slider-no-unit",
         "editor-widgets-counted-over",
         "editor-widgets-counted-refused",
+        "tile-picker-single",
+        "tile-picker-several",
+        "tile-picker-refused",
+        "tile-picker-empty",
+        "tile-picker-narrow",
     ]
 
     assert [name for name in example_ids if f'id="{name}"' not in html] == []

@@ -6,6 +6,7 @@ from typing import cast
 
 import lxml.html
 import pytest
+from pytest_django import DjangoAssertNumQueries
 
 from django import forms
 from django.template.loader import render_to_string
@@ -15,9 +16,14 @@ from panel_framework.forms import (
     REASON_LENGTH,
     ReasonForm,
     SwatchField,
+    TileChoiceField,
+    TileMultipleChoiceField,
     marked_label,
 )
-from panel_framework.widgets import Swatch
+from panel_framework.tiles import Tile
+from panel_framework.widgets import Swatch, TilePicker
+from tests.helpers import make_stub, make_stub_banner
+from tests.stub_models import StubBanner, StubModel
 
 CHOICES = [("moved", "Moved away"), ("other", "Other")]
 SWATCHES = (Swatch("ink", "Ink", "#1f2937"), Swatch("plum", "Plum", "#7e3f8f"))
@@ -271,3 +277,133 @@ def test_a_swatch_picker_follows_the_required_a_form_sets(required: bool) -> Non
 
     assert (root.get("data-required") is not None) is required
     assert root.xpath("//input[@required]") == []
+
+
+class _StubTile:
+    def get_tile(self, obj: StubModel) -> Tile:
+        return Tile("/beta.png" if obj.kind == "b" else "", meta=obj.kind)
+
+
+class _StubTileField(_StubTile, TileChoiceField):
+    pass
+
+
+class _StubTilesField(_StubTile, TileMultipleChoiceField):
+    pass
+
+
+_TILE_FIELDS = [_StubTileField, _StubTilesField]
+
+
+def _tile_form(
+    field_class: type[_StubTileField] | type[_StubTilesField], **kwargs: object
+) -> forms.Form:
+    class _TileForm(forms.Form):
+        picture = field_class(StubModel.objects.order_by("pk"), **kwargs)
+
+    return _TileForm()
+
+
+def _drawn(form: forms.Form) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(str(form["picture"]))
+
+
+@pytest.mark.django_db
+def test_a_tile_field_refuses_a_row_outside_its_queryset() -> None:
+    inside, outside = make_stub(), make_stub()
+    queryset = StubModel.objects.filter(pk=inside.pk)
+
+    with pytest.raises(forms.ValidationError) as one:
+        _StubTileField(queryset).clean(str(outside.pk))
+    with pytest.raises(forms.ValidationError) as several:
+        _StubTilesField(queryset).clean([str(inside.pk), str(outside.pk)])
+
+    assert (one.value.code, several.value.code) == ("invalid_choice", "invalid_choice")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_class", _TILE_FIELDS)
+@pytest.mark.parametrize("required", [True, False])
+def test_a_tile_picker_follows_the_required_a_form_sets(
+    field_class: type[_StubTileField] | type[_StubTilesField], required: bool
+) -> None:
+    make_stub()
+    form = _tile_form(field_class)
+    form.fields["picture"].required = required
+
+    root = _drawn(form)
+
+    assert (root.get("data-required") is not None) is required
+    assert root.xpath("//input[@required]") == []
+
+
+@pytest.mark.django_db
+def test_a_tile_picker_with_nothing_picked_clears_a_field_with_a_default() -> None:
+    class _BadgeForm(forms.ModelForm):
+        class Meta:
+            model = StubBanner
+            fields = ["badge_position"]
+            widgets = {"badge_position": TilePicker}
+
+    form = _BadgeForm({}, instance=make_stub_banner(position="top_left"))
+
+    assert form.is_valid()
+    assert form.instance.badge_position == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_class", _TILE_FIELDS)
+def test_a_tile_picker_draws_its_rows_with_one_query(
+    field_class: type[_StubTileField] | type[_StubTilesField],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    plain, pictured = make_stub(), make_stub(kind="b")
+    form = _tile_form(field_class)
+
+    with django_assert_max_num_queries(1):
+        root = _drawn(form)
+
+    assert [box.get("value") for box in root.xpath("//input")] == [
+        str(plain.pk),
+        str(pictured.pk),
+    ]
+    assert [box.get("aria-label") for box in root.xpath("//input")] == [
+        plain.name,
+        pictured.name,
+    ]
+    # A tile with no picture draws no <img>.
+    assert [image.get("src") for image in root.xpath("//img")] == ["/beta.png"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_class", _TILE_FIELDS)
+def test_a_tile_picker_with_no_rows_shows_its_message_escaped(
+    field_class: type[_StubTileField] | type[_StubTilesField],
+) -> None:
+    form = _tile_form(field_class, empty_message="Add <one> first {{ here }}")
+
+    root = _drawn(form)
+
+    assert "Add <one> first {{ here }}" in root.text_content()
+    assert root.xpath("//one | //button | //input") == []
+
+
+@pytest.mark.django_db
+def test_a_disabled_tile_field_draws_disabled_buttons() -> None:
+    make_stub()
+
+    root = _drawn(_tile_form(_StubTileField, disabled=True))
+
+    assert len(root.xpath("//button")) == len(root.xpath("//button[@disabled]")) == 1
+
+
+@pytest.mark.django_db
+def test_a_tile_pickers_autofocus_goes_to_its_first_button() -> None:
+    make_stub()
+    make_stub()
+    form = _tile_form(_StubTileField)
+    form.fields["picture"].widget.attrs["autofocus"] = True
+
+    root = _drawn(form)
+
+    assert root.xpath("//*[@autofocus]") == root.xpath("//button")[:1]

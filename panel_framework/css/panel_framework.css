@@ -516,3 +516,13 @@
         @apply cursor-not-allowed opacity-50
     }
 }
+
+@layer components {
+    /* Tiles fill as many columns as their container allows, and never fewer
+     * than two, so a narrow side column still holds a grid. */
+    .panel-tile-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(9rem, calc(50% - 0.5rem)), 1fr));
+        gap: 1rem;
+    }
+}

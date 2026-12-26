@@ -218,6 +218,14 @@ class StubBanner(models.Model):
     text_size = models.PositiveIntegerField(default=56)
     title = models.TextField(blank=True)
     body = models.TextField(blank=True)
+    background = models.ForeignKey(
+        StubModel,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    gallery = models.ManyToManyField(StubModel, blank=True, related_name="+")
 
     class Meta:
         app_label = "panel_framework"
