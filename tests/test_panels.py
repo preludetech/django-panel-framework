@@ -18,6 +18,7 @@ from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.template.loader import render_to_string
 from django.test import RequestFactory
+from django.urls import reverse
 
 from panel_framework.actions import DeleteAction, PanelAction, ReorderRowAction
 from panel_framework.bulk_actions import (
@@ -1882,7 +1883,9 @@ def _row_actions_page(
         PanelContext(
             request=request,
             instance=None,
-            base_url="/test-panel/row-actions/rows",
+            base_url=reverse(
+                "panel_framework_test:row-actions", kwargs={"path_string": "rows"}
+            ),
             name="",
             config=RecordingCapabilityConfig,
         )
@@ -1949,6 +1952,16 @@ def test_a_row_draws_two_buttons_then_its_menu_with_destructive_items_last(
     [trigger] = menu.xpath('.//button[@aria-haspopup="menu"]')
     assert trigger.get("aria-label") == "More actions for Age"
     assert len(page.xpath("//thead/tr/th")) == 2
+    [pin] = cell.xpath('.//*[@aria-label="Pin: Age"]')
+    [send_to_end] = cell.xpath('.//*[@aria-label="Send to end: Age"]')
+    assert urlsplit(pin.get("hx-post")).path.endswith("/__actions/pin_row")
+    assert urlsplit(send_to_end.get("hx-post")).path.endswith(
+        "/__actions/send_row_to_end"
+    )
+    request_attributes = ("hx-target", "hx-swap", "hx-disabled-elt")
+    on_the_button = [pin.get(name) for name in request_attributes]
+    assert on_the_button == [send_to_end.get(name) for name in request_attributes]
+    assert None not in on_the_button
 
 
 def test_every_row_control_names_its_row(mock_site_context: Site) -> None:
@@ -1968,21 +1981,6 @@ def test_every_row_control_names_its_row(mock_site_context: Site) -> None:
         f"Restricted: {label}",
         f"Delete: {label}",
     ]
-
-
-def test_a_posting_button_requests_as_a_posting_menu_item_does(
-    mock_site_context: Site,
-) -> None:
-    make_stub_sortable("Age", 1)
-
-    [cell] = _row_actions_page().xpath("//tbody/tr/td[@data-row-actions]")
-
-    [button] = cell.xpath('.//*[@aria-label="Pin: Age"]')
-    [item] = cell.xpath('.//*[@aria-label="Send to end: Age"]')
-    assert urlsplit(button.get("hx-post")).path.endswith("/__actions/pin_row")
-    assert urlsplit(item.get("hx-post")).path.endswith("/__actions/send_row_to_end")
-    for name in ("hx-target", "hx-swap", "hx-disabled-elt"):
-        assert button.get(name) == item.get(name) is not None
 
 
 def test_a_menu_of_only_destructive_items_has_no_divider(
@@ -2053,14 +2051,15 @@ def test_the_empty_state_spans_the_actions_column(mock_site_context: Site) -> No
     assert cell.get("colspan") == "2"
 
 
-@pytest.mark.parametrize("count", [2, 20])
-def test_row_actions_cost_no_query_per_row(
-    mock_site_context: Site,
-    django_assert_max_num_queries: pytest_django.DjangoAssertNumQueries,
-    count: int,
-) -> None:
-    for number in range(count):
+@pytest.fixture
+def twenty_rows(mock_site_context: Site) -> None:
+    for number in range(20):
         make_stub_sortable(f"Row {number}", number)
 
+
+@pytest.mark.usefixtures("twenty_rows")
+def test_row_actions_cost_no_query_per_row(
+    django_assert_max_num_queries: pytest_django.DjangoAssertNumQueries,
+) -> None:
     with django_assert_max_num_queries(6):
         _row_actions_page()
