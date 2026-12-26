@@ -88,6 +88,33 @@ class TestFullPage:
         assert 'id="sidebar-nav"' in content
         assert "Restored Stub" in content
 
+    @pytest.mark.parametrize("path_string", ["stubs/999999", "no-such-section"])
+    def test_a_history_restore_of_a_missing_page_gets_a_not_found_page_in_the_shell(
+        self, path_string: str, mock_site_context: Site
+    ) -> None:
+        # What htmx sends with historyRestoreAsHxRequest off, as the shell sets it.
+        response = fetch(path_string, restore=True)
+
+        # htmx swaps nothing into the page for an error status.
+        assert response.status_code == 200
+        document = lxml.html.fromstring(response.content.decode())
+        assert document.cssselect("#sidebar-nav a")
+        assert document.cssselect("#main-content [data-testid='page-not-found']")
+        (heading,) = document.cssselect("#main-content h1")
+        assert heading.text_content().strip() == "Page not found"
+        assert (
+            document.cssselect("title")[0]
+            .text_content()
+            .strip()
+            .startswith("Page not found")
+        )
+
+    def test_a_plain_request_for_a_missing_page_still_raises_http404(
+        self, mock_site_context: Site
+    ) -> None:
+        with pytest.raises(Http404):
+            fetch("stubs/999999")
+
     def test_the_modal_host_appears_exactly_once_on_the_full_page(
         self, mock_site_context: Site
     ) -> None:

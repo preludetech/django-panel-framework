@@ -164,6 +164,8 @@ mounted through `panel_framework_view`.
   the replacement. Scope the lookup to what the request may reach: `pk` is the raw URL segment.
   Don't override `get_instance` to serve another row under the old URL. `docs/reference.md`,
   "Redirecting a replaced instance", has the responses.
+- Back or Forward to a path that raises `Http404`, such as a deleted record's page, shows
+  `views/not_found_view.html` inside the shell with a 200. A host adds nothing for it.
 - `StatusBadge` and `HeaderStat`, from `get_status_badge()` and `get_stats()`, feed the header;
   `get_subtitle()` returns one muted line under the heading. `get_document_heading()` returns the
   first segment of the browser tab title: the instance label by default. When it differs from the

@@ -277,6 +277,13 @@ and the host scopes its lookup to what the request may reach.
 - Any other htmx request gets a 204 with `HX-Redirect` to the replacement's instance page.
 - Any other method is a 404, as is an unknown tab or action on an instance that exists.
 
+### Back or Forward to a missing page
+
+htmx swaps nothing on Back and Forward when the server answers with an error. A history restore of a
+path that raises `Http404` therefore gets the shell with `panel_framework/views/not_found_view.html`
+in it and a 200, so the navigation and the rest of the history keep working. Every other request for
+that path is still a 404.
+
 ### Layout inside a panel
 
 A page has three layers: the header band (`.panel-surface`), the canvas (`.panel-canvas`) and the
