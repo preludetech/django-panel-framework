@@ -309,8 +309,10 @@ Filtering and sorting both return to page 1.
   component runs it. A popover's option list scrolls inside the popover.
 - Controls that belong together sit together: Filter next to Sort, the search field next to its
   filters, each sized to its content.
-- From `md` up the toolbar is one row: search, filters, "Add filter", "Clear all" and Export. The
-  search field shrinks (`md:flex-1 md:min-w-40 md:max-w-72`) before anything wraps.
+- From `md` up the toolbar is one row: search, filters, "Add filter", "Clear all" and Export.
+  Below `xl` the search field shrinks, from 22rem down to 10rem, before anything wraps. From `xl`
+  it keeps its 22rem, so its placeholder reads in full, and the filters wrap to a second row when
+  they do not fit.
 
 ## Selection bar
 
