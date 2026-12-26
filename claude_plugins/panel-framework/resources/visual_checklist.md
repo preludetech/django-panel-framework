@@ -11,11 +11,15 @@ configuration decide.
   under the list. An empty list's button under its message is the exception.
 - A panel that lists things to act on has those actions on the panel, and each row links to its
   own page.
-- In an action column or a card the host writes, every button is outline, a Remove or Delete
-  trigger included, never red. Per-item buttons sit on their item's line in their own column, the
-  whole-row buttons in the last column, and buttons that sit together have a gap. A card shows each
-  item's buttons under that item, never every item's buttons together under one label, with one
-  rule the width of the card's content above the whole-row buttons.
+- A row shows at most two buttons beside its menu, in an actions cell the host writes too. In a
+  menu, a destructive item is last, in red text, below a divider when other items sit above it.
+- A header shows at most one filled button, and a panel at most one outside a dialog.
+- In an action column or a card the host writes, every button is outline, never red. A table row,
+  as a line or a card, has no Remove, Delete, Disconnect or Revoke button: that action is in its
+  menu. Per-item buttons sit on their item's line in their own column, the whole-row buttons in
+  the last column, and buttons that sit together have a gap. A card shows each item's buttons
+  under that item, never every item's buttons together under one label, with one rule the width
+  of the card's content above the whole-row buttons.
 - A list of records the person acts on has each row's actions on that row's line, with no radio
   column.
 - A card template the host writes labels every value but the title with its column header, and
