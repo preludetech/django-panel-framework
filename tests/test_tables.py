@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Callable
 from typing import Literal, cast
 from unittest import mock
 
@@ -1555,6 +1556,7 @@ def test_show_all_changes_selects_every_choice_of_each_defaulted_filter() -> Non
     assert query.show_all_changes(_DefaultedFilterTable.get_filters()) == {
         "stub-kind": ["a", "b"],
         "stub-page": None,
+        "stub-entry": None,
     }
 
 
@@ -2619,3 +2621,42 @@ def test_an_empty_reorderable_table_is_one_empty_page() -> None:
 
     assert list(page.object_list) == []
     assert page.paginator.num_pages == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        lambda query: query.page_changes(2),
+        lambda query: query.sort_changes(Column("name", "Name", sortable=True)),
+        lambda query: query.filter_changes("kind", ["a"]),
+        lambda query: query.all_rows_changes(),
+        lambda query: query.clear_filters_changes(["kind"]),
+        lambda query: query.clear_search_changes(),
+        lambda query: query.show_all_changes(_DefaultedFilterTable.get_filters()),
+    ],
+    ids=[
+        "page",
+        "sort",
+        "filter",
+        "all-rows",
+        "clear-filters",
+        "clear-search",
+        "show-all",
+    ],
+)
+def test_every_change_of_a_query_drops_the_target_entry(
+    changes: Callable[[TableQuery], dict[str, object]],
+) -> None:
+    assert changes(TableQuery(key="stub"))["stub-entry"] is None
+
+
+def test_a_link_to_a_target_entry_drops_the_rest_of_the_query() -> None:
+    query = TableQuery(key="stub", search="x", sort="name", page="3")
+
+    assert query.target_changes("7", ["kind"]) == {
+        "stub-q": None,
+        "stub-sort": None,
+        "stub-page": None,
+        "stub-kind": None,
+        "stub-entry": "7",
+    }

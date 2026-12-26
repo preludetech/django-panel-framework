@@ -2931,19 +2931,21 @@ document.addEventListener("alpine:init", () => {
             this._before = null;
             // The listener that sends a dropped refresh again.
             this._resend = null;
-            // The elements of the toast saying "Load older" failed.
-            this._olderToast = [];
+            // The elements of each failure toast showing, by its template.
+            this._toasts = new Map();
             this._handlers = [];
             const on = (type, handler) =>
                 trackListener(this._handlers, this.$root, type, handler);
             on("htmx:beforeSwap", (event) => this.onBeforeSwap(event));
             on("htmx:afterSwap", () => this.onAfterSwap());
             on("htmx:beforeRequest", (event) => {
-                if (this.isOlderLink(event)) this.removeOlderToast();
+                const failed = this.failureTemplate(event);
+                if (failed) this.removeOlderToast(failed);
             });
             for (const type of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
                 on(type, (event) => {
-                    if (this.isOlderLink(event)) this.showOlderToast();
+                    const failed = this.failureTemplate(event);
+                    if (failed) this.showOlderToast(failed);
                 });
             }
             trackListener(this._handlers, window, "resize", () => this.onResize());
@@ -2951,7 +2953,7 @@ document.addEventListener("alpine:init", () => {
             // the box's top is where it will stay.
             this.$nextTick(() => {
                 this.fit();
-                this.showEnd();
+                this.showStart();
             });
             this.showEndAfterReload();
         },
@@ -2959,22 +2961,21 @@ document.addEventListener("alpine:init", () => {
             this._handlers.forEach(([target, type, handler]) =>
                 target.removeEventListener(type, handler));
             this.stopResending();
-            this.removeOlderToast();
+            for (const template of this._toasts.keys()) this.removeOlderToast(template);
         },
         // Alpine starts any component on the card once it is in the page.
-        showOlderToast() {
-            this.removeOlderToast();
+        showOlderToast(selector) {
+            this.removeOlderToast(selector);
             const region = document.getElementById("toast-region-assertive");
-            const template = this.$root.querySelector(
-                "template[data-entry-stream-older-failed]");
+            const template = this.$root.querySelector(selector);
             if (!region || !template) return;
             const card = template.content.cloneNode(true);
-            this._olderToast = Array.from(card.children);
+            this._toasts.set(selector, Array.from(card.children));
             region.append(card);
         },
-        removeOlderToast() {
-            this._olderToast.forEach((element) => element.remove());
-            this._olderToast = [];
+        removeOlderToast(selector) {
+            this._toasts.get(selector)?.forEach((element) => element.remove());
+            this._toasts.delete(selector);
         },
         isEmbedded() {
             return this.$root.hasAttribute("data-entry-stream-embedded");
@@ -3004,8 +3005,27 @@ document.addEventListener("alpine:init", () => {
             const below = box.getBoundingClientRect().bottom - window.innerHeight;
             if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
         },
+        // A stream opens at the entry its address names, else at its end.
+        showStart() {
+            const target = this.$root.querySelector("[data-entry-target]");
+            if (target) this.showTarget(target);
+            else this.showEnd();
+        },
+        // The entry in the middle of the box, or its top at the box's top when
+        // it is taller, clear of the edges either way, and focused. The box
+        // itself stops the scroll at its first and last entry.
+        showTarget(entry) {
+            if (this.isEmbedded()) return;
+            const box = entry.closest("[data-entry-stream-box]");
+            const bounds = entry.getBoundingClientRect();
+            const offset = Math.max((box.clientHeight - bounds.height) / 2, 8);
+            box.scrollTop += bounds.top - box.getBoundingClientRect().top - offset;
+            const below = box.getBoundingClientRect().bottom - window.innerHeight;
+            if (below > 0) window.scrollBy({ top: Math.ceil(below), behavior: "instant" });
+            entry.focus({ preventScroll: true });
+        },
         // A reload puts the old scroll position back while the page finishes
-        // loading, over what showEnd() did. Show the end again after that,
+        // loading, over what showStart() did. Do it again after that,
         // unless the reader has started to move around by then.
         showEndAfterReload() {
             if (document.readyState === "complete") return;
@@ -3017,7 +3037,7 @@ document.addEventListener("alpine:init", () => {
             }
             trackListener(this._handlers, window, "load", () => {
                 setTimeout(() => {
-                    if (!touched) this.showEnd();
+                    if (!touched) this.showStart();
                 });
             });
         },
@@ -3031,8 +3051,16 @@ document.addEventListener("alpine:init", () => {
             if (place.atEnd) box.scrollTop = 0;
             else this.restorePlace(box, place);
         },
-        isOlderLink(event) {
-            return event.target.hasAttribute("data-entry-stream-older");
+        // The template of the toast that says the link sending a request
+        // failed, "" for any other sender.
+        failureTemplate(event) {
+            if (event.target.hasAttribute("data-entry-stream-older")) {
+                return "template[data-entry-stream-older-failed]";
+            }
+            if (event.target.hasAttribute("data-entry-target-link")) {
+                return "template[data-entry-stream-target-failed]";
+            }
+            return "";
         },
         // Two pixels of slack: scroll positions are fractional on zoomed or
         // high-density screens.
@@ -3189,8 +3217,8 @@ document.addEventListener("alpine:init", () => {
             // header and the filter chips.
             this.fit();
             const box = region.querySelector("[data-entry-stream-box]");
-            // A filter change starts a new view, which opens at its end.
-            if (before.kind === "filter") this.showEnd();
+            // A filter change and a link to a target entry start a new view.
+            if (before.kind === "filter") this.showStart();
             else if (box) {
                 if (toEnd) box.scrollTop = 0;
                 else this.restorePlace(box, before.place);
@@ -3208,7 +3236,10 @@ document.addEventListener("alpine:init", () => {
             if (before.kind === "older") this.showOlder(region, before.ids);
             else if (before.kind === "filter") {
                 // The search field is kept through the swap and keeps its focus.
-                if (!before.search) this.focusAfterFilter(region, before.filter);
+                // A target entry has the focus already.
+                if (!before.search && !region.querySelector("[data-entry-target]")) {
+                    this.focusAfterFilter(region, before.filter);
+                }
             } else if (before.focus) this.restoreFocus(region, before.focus);
         },
         // The key of the filter whose own disclosure holds `control`, "" for a

@@ -10,6 +10,7 @@ ExampleMessage.
         <p>{{ object.more }}</p>
     </div>
     {% include "panel_framework/partials/entry_toggle.html" with label=entry.label %}
+    {% include "panel_framework/partials/entry_target_link.html" with text="Show in stream" label=entry.label %}
 {% else %}
     <p>{{ object.text }}</p>
 {% endif %}

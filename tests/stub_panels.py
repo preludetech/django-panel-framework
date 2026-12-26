@@ -80,6 +80,7 @@ from panel_framework.panels import (
     poll_marker_digest,
 )
 from panel_framework.quick_view import QuickView
+from panel_framework.row_keys import row_key_of
 from panel_framework.scoping import ScopeDenied
 from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
 from panel_framework.views import (
@@ -2609,6 +2610,10 @@ class StubStreamPanel(EntryStreamPanel):
         search = self.table_query.search.casefold()
         rows = [row for row in rows if search in row.text.casefold()]
         return sorted(rows, key=lambda row: row.at, reverse=True)
+
+    def get_row_position(self, row_key: str) -> int | None:
+        names = [row_key_of(row) for row in self.get_row_sequence(self.request)]
+        return names.index(row_key) if row_key in names else None
 
     def get_entry_time(self, row: object) -> datetime:
         return cast(StubStreamRow, row).at

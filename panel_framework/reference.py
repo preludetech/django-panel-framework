@@ -265,6 +265,7 @@ EXAMPLE_STREAM_ENTRIES: list[StreamEntry] = [
         placement="end",
         background="own",
         new_day=None,
+        target_changes={"example-entry": "2"},
     ),
     StreamEntry(
         object=ExampleMessage(
@@ -618,6 +619,10 @@ def _render_entry_stream() -> SafeString:
         "entry_template_name": "panel_framework/reference/_stream_entry.html",
         "older_changes": None,
         "entry_count": count_phrase(entry_total, "entry", "entries"),
+        # What the link to a target entry reads. It leads nowhere here.
+        "request": HttpRequest(),
+        "page_url": "#",
+        "base_url": "#",
     }
     return render_to_string("panel_framework/panels/entry_stream_region.html", context)
 

@@ -12,7 +12,7 @@ import hashlib
 import math
 import re
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Literal, TypedDict, cast
 from urllib.parse import quote, unquote, urlencode
@@ -918,6 +918,10 @@ class StreamEntry:
     background: EntryBackground
     #: The entry's date when it is the first one shown from that day, else None.
     new_day: datetime.date | None
+    #: Whether the address names this entry as the one to open at.
+    is_target: bool = False
+    #: The `{% querystring %}` changes of a link that opens the stream at it.
+    target_changes: dict[str, object] = field(default_factory=dict)
 
 
 #: The request header naming the oldest entry an entry stream shows. A poll,
@@ -963,6 +967,10 @@ class EntryStreamPanel(DataTablePanel):
     that continues the view on screen (`continues_view`) also reaches back to
     the oldest entry showing, so entries that arrive never push one out.
 
+    The address can name a target entry by its row key. The stream then shows
+    every entry down to it and a page of older ones, as `get_row_position()`
+    says how far down it is.
+
     A divider starts each day of the current time zone, read from
     `get_entry_time()`, the moment a row is sorted on.
     """
@@ -984,6 +992,24 @@ class EntryStreamPanel(DataTablePanel):
 
     def get_entry_background(self, row: object) -> EntryBackground:
         return "neutral"
+
+    def get_row_position(self, row_key: str) -> int | None:
+        """How many rows of the sequence are newer than the one `row_key`
+        names, or None when it holds no such row. The key is the address's
+        word, so it may be anything."""
+        return None
+
+    @property
+    def _target_key(self) -> str:
+        return self.request.GET.get(self.table_query.param("entry"), "")
+
+    @cached_property
+    def _target_position(self) -> int | None:
+        """Asked only for a new view: one that continues is already bounded by
+        the oldest entry showing."""
+        if self.continues_view or not self._target_key:
+            return None
+        return self.get_row_position(self._target_key)
 
     def swaps_poll_in_place(self) -> bool:
         """Always: every entry on screen is covered by the marker and survives
@@ -1028,9 +1054,13 @@ class EntryStreamPanel(DataTablePanel):
 
     def _shown_rows(self, sequence: Sequence[object]) -> list[object]:
         """The rows on screen, newest first: the pages the address asks for,
-        and as far back as the oldest entry already showing."""
+        as far back as a page past the target entry, and as far back as the
+        oldest entry already showing."""
         size, total = self.data_table.get_page_size(), len(sequence)
-        asked = min(self._pages_asked * size, total)
+        asked = self._pages_asked * size
+        if self._target_position is not None:
+            asked = max(asked, self._target_position + 1 + size)
+        asked = min(asked, total)
         oldest = self._oldest_showing
         if oldest is None:
             return list(sequence[:asked])
@@ -1081,6 +1111,11 @@ class EntryStreamPanel(DataTablePanel):
             placement=self.get_entry_placement(row),
             background=self.get_entry_background(row),
             new_day=new_day,
+            is_target=key == self._target_key
+            and (self.continues_view or self._target_position is not None),
+            target_changes=self.table_query.target_changes(
+                key, [table_filter.key for table_filter in self._table_filters]
+            ),
         )
 
     def _entries(self) -> list[StreamEntry]:

@@ -327,10 +327,12 @@ function followArea(navigation) {
     if (navigation.loading) markLoading(area);
 }
 
+function navigationsOver(area) {
+    return [...navigations].filter((other) => overlaps(area, other.detail.target));
+}
+
 function startNavigation(navigation, detail) {
-    const superseded = [...navigations].filter((other) =>
-        overlaps(detail.target, other.detail.target),
-    );
+    const superseded = navigationsOver(detail.target);
     abortNavigations(superseded);
     clearNavigationErrors(detail.target);
     // htmx forgets a source's request when one of its requests ends, so ending
@@ -403,10 +405,12 @@ document.addEventListener("htmx:confirm", (event) => {
         elt === document.body &&
         target.id === "main-content" &&
         path === saveFollowUp?.path;
-    // "Load older" adds to a list and has its own loading label. Polls, event
-    // refreshes and lazy loads start from no event or a synthetic one.
+    // "Load older" adds to a list, and it and the link to a target entry have
+    // their own loading labels. Polls, event refreshes and lazy loads start
+    // from no event or a synthetic one.
     const byUser =
-        triggeringEvent?.isTrusted && !elt.hasAttribute("data-entry-stream-older");
+        triggeringEvent?.isTrusted &&
+        !elt.matches("[data-entry-stream-older], [data-entry-target-link]");
     if (!afterSave && !byUser) return;
     const navigation = {
         areaId: target.id,
@@ -458,7 +462,21 @@ document.addEventListener("htmx:confirm", (event) => {
 // Nothing shows before the request is really sent, so a click cancelled at
 // htmx:beforeRequest shows nothing.
 document.addEventListener("htmx:beforeSend", (event) => {
-    const navigation = event.detail.etc?.panelNavigation;
+    const { elt, target, etc } = event.detail;
+    const navigation = etc?.panelNavigation;
+    const toTarget = elt.hasAttribute("data-entry-target-link");
+    // The link to a target entry shows its own progress, so it is no
+    // navigation, but the last click still wins. A search or filter on its way
+    // would land after it and replace the entry, and a link on its way would
+    // push its address over a view asked for since.
+    if (toTarget) abortNavigations(navigationsOver(target));
+    if (toTarget || navigation || elt.hasAttribute("data-entry-stream-older")) {
+        target
+            ?.querySelectorAll("[data-entry-target-link].htmx-request")
+            .forEach((link) => {
+                if (link !== elt) htmx.trigger(link, "htmx:abort");
+            });
+    }
     if (navigation) startNavigation(navigation, event.detail);
 });
 

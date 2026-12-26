@@ -1085,3 +1085,199 @@ def test_the_search_box_holds_the_right_text_and_clear_all_empties_it(
         expect(page, size).not_to_have_url(re.compile("stream-q"))
         expect(box, size).to_have_value("")
         expect(clear, size).to_have_count(0)
+
+
+# Long enough that a target view, a page past its entry, overflows the box.
+_MEDIUM = "A sentence that fills the line. " * 8
+_TARGET = 14
+
+
+def _is_target(request: Request) -> bool:
+    return "stream-entry" in request.url
+
+
+def _target_link(page: Page, number: int) -> Locator:
+    return _entry(page, number).locator("[data-entry-target-link]")
+
+
+def _expect_clear_of_the_edges(page: Page, entry: Locator, step: str) -> None:
+    above = _offset(entry)
+    below = _height(_box(page)) - above - _height(entry)
+    assert above >= 4, f"{step}: the target is {above}px below the box's top"
+    assert below >= 4, f"{step}: the target is {below}px above the box's foot"
+
+
+def _expect_at_target(page: Page, step: str) -> None:
+    entry = _entry(page, _TARGET)
+    expect(entry, step).to_be_focused()
+    expect(entry, step).to_have_attribute("data-entry-target", "")
+    expect(entry, step).to_be_in_viewport(ratio=1)
+    expect(entry, step).not_to_have_css("box-shadow", "none")
+    _expect_clear_of_the_edges(page, entry, step)
+
+
+def _expect_target_at_each_width(page: Page) -> None:
+    for viewport in QA_VIEWPORTS:
+        size = f"at {viewport['width']}px"
+        resize_viewport(page, viewport)
+        page.reload()
+        _expect_at_target(page, size)
+        assert_no_horizontal_overflow(page)
+
+
+@pytest.mark.parametrize(
+    ("text", "from_the_top"),
+    [(_SHORT, False), (_MEDIUM * 30, True)],
+    ids=["shorter-than-the-box", "taller-than-the-box"],
+)
+def test_a_target_entry_sits_in_the_middle_of_the_box_or_at_its_top(
+    page: Page,
+    stream_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    from_the_top: bool,
+) -> None:
+    rows = make_stream_rows(40, _MEDIUM)
+    rows[_TARGET] = replace(rows[_TARGET], text=text)
+    _set_rows(monkeypatch, rows)
+    resize_viewport(page, _DESKTOP)
+
+    page.goto(f"{stream_url}?stream-entry={_TARGET}")
+
+    entry = _entry(page, _TARGET)
+    expect(entry).to_be_focused()
+    space = _height(_box(page)) - _height(entry)
+    expected = 8 if from_the_top else space / 2
+    assert (space < 0) == from_the_top, "the entry is the wrong height for the case"
+    assert abs(_offset(entry) - expected) <= 2
+
+
+def test_the_link_to_a_target_entry_opens_the_whole_stream_at_it(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    page.goto(f"{stream_url}?stream-side=a&stream-q=sentence")
+    sent: list[Request] = []
+    page.on("request", lambda r: sent.append(r) if _is_target(r) else None)
+    pattern = "**/stub-stream?stream-entry=*"
+    toasts = page.locator("#toast-region-assertive > *")
+    link = _target_link(page, _TARGET)
+
+    page.route(pattern, lambda route: route.fulfill(status=500))
+    link.click()
+    expect(toasts, "a server error").to_have_count(1)
+    expect(toasts).to_contain_text(StubEntryStream.noun_singular)
+    page.unroute(pattern)
+
+    held = HeldRoutes(page, "**/stub-stream**", only=_is_target)
+    sent.clear()
+    link.click()
+    held.wait_for_count(1)
+    expect(toasts, "the retry left the toast up").to_have_count(0)
+    expect(link.locator("[data-target-loading]")).to_be_visible()
+    expect(link.locator("[data-target-label]")).to_be_hidden()
+    expect(page.locator("[data-navigation-spinner]")).to_have_count(0)
+    link.click()
+    held.release_all_and_stop_holding()
+
+    expect(page).to_have_url(f"{stream_url}?stream-entry={_TARGET}")
+    _expect_at_target(page, "from the link")
+    assert len(sent) == 1, "a second click sent another request"
+    expect(_search_box(page)).to_have_value("")
+    expect(_target_link(page, _TARGET)).to_have_count(0)
+    _expect_target_at_each_width(page)
+
+
+@pytest.mark.usefixtures("polled", "refreshed")
+def test_a_reader_who_left_the_target_is_not_taken_back_to_it(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def rows(count: int, edited: str = _MEDIUM) -> None:
+        _edit(monkeypatch, make_stream_rows(count, _MEDIUM), 18, edited)
+
+    rows(20)
+    resize_viewport(page, _DESKTOP)
+    page.goto(f"{stream_url}?stream-entry={_TARGET}")
+    _expect_at_target(page, "on opening")
+    _scroll_box(page, _AWAY)
+    reading = _entry(page, 18)
+    offset = _offset(reading)
+
+    rows(21)
+    expect(_entry(page, 20)).to_be_attached(timeout=_POLL_WAIT_MS)
+    _expect_in_place(page, reading, offset, "after a poll")
+    expect(_entry(page, _TARGET), "after a poll").to_have_attribute(
+        "data-entry-target", ""
+    )
+
+    rows(21, "Edited.")
+    _refresh(page)
+    expect(reading).to_contain_text("Edited.")
+    offset_after_refresh = _offset(reading)
+    assert abs(offset_after_refresh - offset) <= 1, "a refresh moved the reader"
+    expect(_entry(page, _TARGET), "after a refresh").to_have_attribute(
+        "data-entry-target", ""
+    )
+
+    offset = _offset(_entry(page, 19))
+    _older_link(page).dispatch_event("click")
+    expect(page).not_to_have_url(re.compile("stream-entry"))
+    expect(page.locator("[data-entry-target]")).to_have_count(0)
+    _expect_in_place(page, _entry(page, 19), offset, "after loading older entries")
+
+
+def test_a_filter_in_flight_gives_way_to_a_link_to_a_target_entry(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    page.goto(f"{stream_url}?stream-q=sentence")
+    filters = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_filter)
+    _choose_side_a(page)
+    filters.wait_for_count(1)
+    targets = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_target)
+
+    _target_link(page, 19).click()
+    targets.wait_for_count(1)
+    targets.release(0)
+    expect(_entry(page, 19)).to_be_focused()
+    filters.release(0)
+    page.wait_for_function("() => !document.querySelector('.htmx-request')")
+
+    expect(page).to_have_url(f"{stream_url}?stream-entry=19")
+    expect(_entry(page, 19)).to_have_attribute("data-entry-target", "")
+
+
+@pytest.mark.parametrize(
+    ("act", "address"),
+    [
+        (_choose_side_a, "stream-q=sentence&stream-side=a"),
+        (lambda page: _older_link(page).click(), "stream-q=sentence&stream-page=2"),
+        (lambda page: _target_link(page, 18).click(), "stream-entry=18"),
+    ],
+    ids=["a-filter", "load-older", "another-link"],
+)
+def test_a_link_to_a_target_entry_in_flight_gives_way_to_a_later_click(
+    page: Page,
+    stream_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    act: Callable[[Page], None],
+    address: str,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    page.goto(f"{stream_url}?stream-q=sentence")
+    targets = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_target)
+    _target_link(page, 19).click()
+    targets.wait_for_count(1)
+    targets.open = True
+
+    with page.expect_event(
+        "requestfailed", lambda request: request.url.endswith("stream-entry=19")
+    ):
+        act(page)
+    targets.release(0)
+
+    expect(page).to_have_url(f"{stream_url}?{address}")
+    expect(page.locator("#toast-region-assertive > *")).to_have_count(0)

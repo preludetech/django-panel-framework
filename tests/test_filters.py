@@ -337,7 +337,7 @@ def test_another_tables_parameters_are_left_alone(case: FilterCase) -> None:
     query = table.parse_query(request, "t")
     changes = query.filter_changes(filter_.key, filter_.toggled([value], value))
 
-    assert set(changes) == {f"t-{filter_.key}", "t-page"}
+    assert set(changes) == {f"t-{filter_.key}", "t-page", "t-entry"}
     assert set(query.to_params()) == {f"t-{filter_.key}", "t-page"}
 
 

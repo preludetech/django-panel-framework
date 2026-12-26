@@ -917,7 +917,7 @@ somewhere on the page to land.
 
         <div id="entry-stream-default">
             <p class="text-sm text-muted">Use <code>EntryStreamPanel</code> when rows are read in time order, oldest first, such as a conversation: each row is an entry placed by side, under a divider for its day.</p>
-            <div x-data="entryStream" data-entry-stream-embedded>
+            <div x-data="entryStream" data-entry-stream-embedded hx-disable>
                 {{ entry_stream }}
             </div>
         </div>
