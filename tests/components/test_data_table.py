@@ -1185,7 +1185,7 @@ class _NarrowTileTablePanel(DataTablePanel):
     table_key = "narrowtiles"
 
 
-def test_tile_layout_draws_tiles_in_place_of_the_table_and_cards(
+def test_tile_layout_draws_a_tile_with_one_key_box_for_each_row_and_no_table(
     mock_site_context: Site,
 ) -> None:
     stubs = [make_stub(name=f"row-{number}") for number in range(2)]
@@ -1200,14 +1200,6 @@ def test_tile_layout_draws_tiles_in_place_of_the_table_and_cards(
         .rsplit("/", 1)[1]
         for tile in tiles
     ] == [str(stub.pk) for stub in stubs]
-
-
-def test_a_bulk_tile_table_gives_each_row_one_key_box_in_the_bulk_form(
-    mock_site_context: Site,
-) -> None:
-    stubs = [make_stub(name=f"row-{number}") for number in range(2)]
-
-    document = _render(StubTileTablePanel)
 
     boxes = document.cssselect("form[method='post'] li input[name='keys']")
     assert [box.get("value") for box in boxes] == [str(stub.pk) for stub in stubs]
