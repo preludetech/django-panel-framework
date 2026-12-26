@@ -3,18 +3,24 @@ read honours that, while the startup checks keep reading the static sets."""
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest
 from django.test import RequestFactory
 
+from panel_framework.bulk_actions import BulkAction
 from panel_framework.checks import filter_key_errors
+from panel_framework.context import PanelContext
 from panel_framework.filters import ChoiceFilter, TableFilter
 from panel_framework.panels import DataTablePanel, table_region_context
 from panel_framework.tables import Column, TableQuery
+from panel_framework.views import SectionConfigBase
 from tests.helpers import make_stub
-from tests.stub_panels import StubDataTable
+from tests.stub_models import StubModel
+from tests.stub_panels import StubDataTable, StubDataTablePanel
 
 
 def _wants_extras(request: HttpRequest) -> bool:
@@ -212,3 +218,69 @@ def test_listing_applied_filters_with_an_invalid_request_filter_key_raises(
 ) -> None:
     with pytest.raises(ImproperlyConfigured, match="declares a filter key"):
         _bad_key_table(bad_key).applied_filter_text(_request(), TableQuery(key="stub"))
+
+
+class _RecordFilterPanel(StubDataTablePanel):
+    """Offers a filter whose one choice is the kind of the panel's own record."""
+
+    #: One item for each call of `get_table_filters`.
+    calls: list[None]
+
+    def get_table_filters(self) -> list[TableFilter]:
+        self.calls.append(None)
+        record = cast(StubModel, self.instance)
+        return [
+            *super().get_table_filters(),
+            ChoiceFilter(
+                "own", "Own kind", lookup="kind", choices=[(record.kind, "Mine")]
+            ),
+        ]
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return []
+
+
+def _record_panel(**params: str) -> _RecordFilterPanel:
+    panel = _RecordFilterPanel(
+        PanelContext(
+            request=_request(**params),
+            instance=StubModel(kind="a"),
+            base_url="/p",
+            name="",
+            config=SectionConfigBase,
+            page_url="/p",
+        )
+    )
+    panel.calls = []
+    return panel
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("value", "selected", "shown"),
+    [("a", ["a"], ["first"]), ("b", [], ["first", "second"])],
+    ids=["the record's", "another"],
+)
+def test_a_panel_filter_is_built_from_its_record(
+    value: str, selected: list[str], shown: list[str]
+) -> None:
+    make_stub(name="first", kind="a")
+    make_stub(name="second", kind="b")
+    panel = _record_panel(**{"stub-own": value})
+
+    context = panel.get_context_data()
+
+    entries = {entry["filter"].key: entry for entry in context["toolbar"]}  # type: ignore[attr-defined]
+    assert entries["own"]["values"] == selected
+    assert [row["object"].name for row in context["rows"]] == shown  # type: ignore[attr-defined]
+    assert len(panel.calls) == 1
+
+
+@pytest.mark.parametrize("bad_key", ["page", "Bad Key!"])
+def test_parsing_a_query_with_an_invalid_key_in_a_passed_list_raises(
+    bad_key: str,
+) -> None:
+    filters: list[TableFilter] = [ChoiceFilter(bad_key, "Bad", choices=[("a", "A")])]
+
+    with pytest.raises(ImproperlyConfigured, match="declares a filter key"):
+        StubDataTable.parse_query(_request(), "stub", filters)
