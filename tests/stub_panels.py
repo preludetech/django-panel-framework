@@ -187,6 +187,7 @@ class StubCreateAction(CreateInstanceAction):
     # has_permission is still overridden below: the base implementation reads
     # form_class.Meta.model, which only a ModelForm subclass has.
     form_class = staticmethod(_build_stub_create_form)
+    add_another = True
 
     def has_permission(self, ctx: PanelContext) -> bool:
         # Stub: always allow in tests so the create button appears in playwright tests

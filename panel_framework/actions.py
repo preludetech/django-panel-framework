@@ -206,7 +206,7 @@ class PanelAction:
     """
 
     label: str = ""
-    variant: str = "primary"
+    variant: str = "secondary"
     action_name: str = ""
     #: Where the action shows on a row or in a header: as a button, or in the menu.
     show: Literal["always", "menu"] = "always"
@@ -984,8 +984,19 @@ class FormPanelAction(ModalPanelAction):
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
         raise NotImplementedError
 
+    def has_add_another_button(self, ctx: PanelContext) -> bool:
+        """Whether the dialog offers "Add and add another"."""
+        return any(
+            button.get("name") == ADD_ANOTHER_BUTTON["name"]
+            and button.get("value") == ADD_ANOTHER_BUTTON["value"]
+            for button in self.submit_buttons
+        )
+
     def wants_add_another(self, ctx: PanelContext) -> bool:
-        return ctx.request.POST.get("action") == ADD_ANOTHER_BUTTON["value"]
+        """False for a dialog without the button, whatever was posted."""
+        return ctx.request.POST.get("action") == ADD_ANOTHER_BUTTON[
+            "value"
+        ] and self.has_add_another_button(ctx)
 
     def add_another_response(
         self,
@@ -1032,9 +1043,22 @@ class CreateInstanceAction(FormPanelAction):
     renders_in_header = True
     creates_record = True
     submit_buttons: list[dict[str, str]] = [
-        ADD_ANOTHER_BUTTON,
         {"label": "Add", "variant": "primary", "loading_text": "Adding…"},
     ]
+    #: Offers "Add and add another" ahead of the other submit buttons.
+    add_another: bool = False
+
+    def has_add_another_button(self, ctx: PanelContext) -> bool:
+        return self.add_another or super().has_add_another_button(ctx)
+
+    def get_fragment_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        context = super().get_fragment_context(ctx, form)
+        # A button listed in `submit_buttons` is already there.
+        if self.add_another and not super().has_add_another_button(ctx):
+            context["submit_buttons"] = [ADD_ANOTHER_BUTTON, *self.submit_buttons]
+        return context
 
     def get_success_url(self, ctx: PanelContext, instance: Model) -> str:
         """Return the URL to redirect to after successful creation."""
@@ -1068,7 +1092,6 @@ class CreateInstanceAction(FormPanelAction):
 
 class EditAction(FormPanelAction):
     label = "Edit"
-    variant = "secondary"
     action_name = "edit"
     submit_buttons: list[dict[str, str]] = [
         {"label": "Save", "variant": "primary"},
@@ -1140,7 +1163,6 @@ class ConfirmAction(ModalPanelAction):
     """
 
     template_name = "panel_framework/modal/confirm.html"
-    variant = "secondary"
     #: The confirm button's label; the action's own label when empty.
     confirm_label: str = ""
     confirm_variant: str = "primary"
@@ -1456,6 +1478,7 @@ class _EditableListAction(PanelAction):
 
 class EditableListAddAction(_EditableListAction, FormPanelAction):
     action_name = "add_entry"
+    variant = "primary"
     capability_verb = "add"
     renders_in_header = True
     submit_buttons = [{"label": "Add", "variant": "primary", "loading_text": "Adding…"}]
@@ -1472,6 +1495,9 @@ class EditableListAddAction(_EditableListAction, FormPanelAction):
         return refusal_response(
             ctx, title=self.form_title, message=self.panel.get_cap_line()
         )
+
+    def has_add_another_button(self, ctx: PanelContext) -> bool:
+        return self.panel.add_another
 
     def _offers_add_another(self, entry_count: int) -> bool:
         """Not on the last free place: the dialog would stay open on a form that can only be refused."""
@@ -1545,7 +1571,6 @@ class _EditableListEntryAction(_EditableListAction):
 
 class EditableListEditAction(_EditableListEntryAction, FormPanelAction):
     label = "Edit"
-    variant = "secondary"
     action_name = "edit_entry"
     capability_verb = "change"
 
