@@ -867,6 +867,24 @@ somewhere on the page to land.
                 </form>
             </c-panel-card>
         </div>
+
+        <div id="editor-widgets-position-empty">
+            <p class="text-sm text-muted">A position picker with nothing picked. This one is optional, so pressing the picked cell again clears it.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.badge_position" />
+                </form>
+            </c-panel-card>
+        </div>
+
+        <div id="editor-widgets-position-refused">
+            <p class="text-sm text-muted">A required position picker saved with nothing picked.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_refused.text_position" />
+                </form>
+            </c-panel-card>
+        </div>
     </section>
 
     <section class="space-y-6">

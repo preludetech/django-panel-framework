@@ -94,7 +94,7 @@ from panel_framework.views import (
     SectionConfigBase,
     StatusBadge,
 )
-from panel_framework.widgets import SegmentedControl
+from panel_framework.widgets import PositionPicker, SegmentedControl
 
 if TYPE_CHECKING:
     from tests.stub_models import Workspace
@@ -1740,17 +1740,14 @@ def _stub_widgets_form_class() -> type[forms.ModelForm]:
     """Built on first use, so importing this module does not import the stub models."""
 
     class _StubWidgetsForm(forms.ModelForm):
-        # Declared, so no blank choice is offered and the group starts empty.
-        position = forms.ChoiceField(
-            choices=[("top", "Top"), ("bottom", "Bottom")], widget=forms.RadioSelect
-        )
-        # htmx would not post a form holding an unpicked required radio.
-        use_required_attribute = False
-
         class Meta:
             model = apps.get_model("panel_framework", "StubBanner")
-            fields = ["label", "position", "alignment"]
-            widgets = {"alignment": SegmentedControl}
+            fields = ["label", "position", "badge_position", "alignment"]
+            widgets = {
+                "position": PositionPicker,
+                "badge_position": PositionPicker,
+                "alignment": SegmentedControl,
+            }
 
     return _StubWidgetsForm
 

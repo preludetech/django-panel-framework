@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Request, expect
 
 from django.contrib.sites.models import Site
 
@@ -39,13 +39,13 @@ def test_editor_widgets_flow(
     mock_site_context: None,
 ) -> None:
     """A live form with groups: a group's error takes focus when nothing in the
-    form has it, a pick saves and clears the error, and an arrow key on the
-    segmented control saves."""
+    form has it, a pick saves and clears the error, arrow keys save from the
+    segmented control and the position picker, and an optional position is
+    cleared by pressing it again, a required one is not."""
     banner = make_stub_banner()
     _open_tab(page, live_server, make_stub().pk, "widgets")
-    group = page.get_by_role("group", name="Position")
-    top = group.get_by_role("radio", name="Top")
-    bottom = group.get_by_role("radio", name="Bottom")
+    group = page.get_by_role("group", name="Position:", exact=True)
+    top_left = group.get_by_role("radio", name="Top left")
     error = page.locator("#id_position_error")
 
     held = HeldRoutes(page, "**/__tabs/widgets/__actions/edit")
@@ -55,18 +55,67 @@ def test_editor_widgets_flow(
     held.release_all_and_stop_holding()
 
     expect(error).to_be_visible()
-    expect(top).to_be_focused()
+    expect(top_left).to_be_focused()
     expect(group).to_have_attribute("aria-describedby", "id_position_error")
-    expect(top).to_have_attribute("aria-invalid", "true")
+    expect(top_left).to_have_attribute("aria-invalid", "true")
 
-    bottom.check()
+    group.locator("label").filter(has_text="Top centre").click()
 
     expect(page.locator("[data-live-status]")).to_have_text("Saved")
     expect(error).to_have_count(0)
     expect(group).not_to_have_attribute("aria-describedby", "id_position_error")
     expect(group.locator("[aria-invalid]")).to_have_count(0)
     banner.refresh_from_db()
-    assert (banner.label, banner.position) == ("Summer sale", "bottom")
+    assert (banner.label, banner.position) == ("Summer sale", "top_centre")
+
+    saves: list[Request] = []
+    page.on(
+        "request",
+        lambda request: saves.append(request) if request.method == "POST" else None,
+    )
+    top_centre = group.get_by_role("radio", name="Top centre")
+    top_centre.focus()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("ArrowDown")
+    middle_centre = group.get_by_role("radio", name="Middle centre")
+    expect(middle_centre).to_be_checked()
+    expect(middle_centre).to_be_focused()
+
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("ArrowLeft")
+    middle_left = group.get_by_role("radio", name="Middle left")
+    expect(middle_left).to_be_checked()
+    # Past the edge, and on the picked cell of a required picker: neither saves.
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("Space")
+    group.locator("label").filter(has_text="Middle left").click()
+    expect(middle_left).to_be_checked()
+    expect(middle_left).to_be_focused()
+
+    badge = page.get_by_role("group", name="Badge position")
+    badge_top_left = badge.get_by_role("radio", name="Top left")
+    badge_cell = badge.locator("label").filter(has_text="Top left")
+    expect(badge_top_left).to_be_checked()
+    with page.expect_response("**/__actions/edit"):
+        badge_cell.click()
+    expect(badge_top_left).not_to_be_checked()
+    expect(badge_top_left).to_be_focused()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("Space")
+    expect(badge_top_left).to_be_checked()
+    with page.expect_response("**/__actions/edit"):
+        page.keyboard.press("Space")
+    expect(badge_top_left).not_to_be_checked()
+    expect(badge_top_left).to_be_focused()
+    expect(page.locator("[data-live-status]")).to_have_text("Saved")
+    # Two arrow moves, the clearing click, and Space twice.
+    assert len(saves) == 5
+    banner.refresh_from_db()
+    assert (banner.position, banner.badge_position) == ("middle_left", "")
+
+    page.reload()
+    expect(middle_left).to_be_checked()
+    expect(badge.get_by_role("radio", checked=True)).to_have_count(0)
 
     alignment = page.get_by_role("group", name="Alignment")
     alignment.get_by_role("radio", name="Left").focus()

@@ -1,0 +1,18 @@
+{% comment %}
+One of nine places, drawn as a 3x3 grid. Each cell is a label around its own
+radio, which only screen readers see, and the radio's name is the place in words.
+positionPicker moves across the grid with the arrow keys; a required field is
+marked so that pressing the picked cell does not clear it. The focus outline
+sits outside the cell, so it shows on a picked cell too.
+{% endcomment %}
+<div{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %} class="grid w-max grid-cols-3 gap-px rounded-md border border-border bg-border" x-data="positionPicker" x-on:keydown="onKeydown"{% if widget.required %} data-required{% endif %}>
+    {% for group, options, index in widget.optgroups %}
+        {% for option in options %}
+            <label class="relative m-0 flex size-8 cursor-pointer items-center justify-center bg-surface has-checked:bg-primary has-focus-visible:z-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 max-md:size-11 nth-1:rounded-tl-sm nth-3:rounded-tr-sm nth-7:rounded-bl-sm nth-9:rounded-br-sm"{% if option.attrs.id %} for="{{ option.attrs.id }}"{% endif %}>
+                <input type="radio" class="peer sr-only" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
+                <span class="sr-only">{{ option.label }}</span>
+                <span class="size-1 rounded-full bg-muted peer-checked:size-2.5 peer-checked:rounded-xs peer-checked:bg-on-primary" aria-hidden="true"></span>
+            </label>
+        {% endfor %}
+    {% endfor %}
+</div>

@@ -61,7 +61,9 @@ from panel_framework.panels import (
 from panel_framework.tables import Column, DataTable, TableQuery
 from panel_framework.views import SectionConfigBase
 from panel_framework.widgets import (
+    GridPosition,
     PanelClearableFileInput,
+    PositionPicker,
     SearchChoiceInput,
     SegmentedControl,
 )
@@ -136,6 +138,11 @@ def file_field_inline_form() -> forms.Form:
 class _EditorWidgetsForm(forms.Form):
     """The live form of the editor field widgets, which has no record behind it."""
 
+    text_position = forms.ChoiceField(
+        choices=GridPosition.choices,
+        initial=GridPosition.BOTTOM_LEFT,
+        widget=PositionPicker,
+    )
     alignment = forms.ChoiceField(
         choices=[("left", "Left"), ("centre", "Centre"), ("right", "Right")],
         initial="left",
@@ -164,6 +171,26 @@ class _EditorWidgetsStatesForm(forms.Form):
         required=False,
         widget=SegmentedControl,
     )
+    badge_position = forms.ChoiceField(
+        choices=GridPosition.choices, required=False, widget=PositionPicker
+    )
+
+
+class _EditorWidgetsRefusedForm(forms.Form):
+    """Editor field widgets as a save that refused them draws them."""
+
+    text_position = forms.ChoiceField(
+        choices=GridPosition.choices, widget=PositionPicker
+    )
+
+
+def _editor_widgets_refused_form() -> _EditorWidgetsRefusedForm:
+    form = _EditorWidgetsRefusedForm(data={}, prefix="editor-widgets-refused")
+    form.is_valid()
+    return form
+
+
+_EDITOR_WIDGETS_REFUSED_FORM = _editor_widgets_refused_form()
 
 
 _EDITOR_WIDGETS_EXAMPLE = "editor-widgets"
@@ -1016,6 +1043,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
         "editor_widgets_states": _EditorWidgetsStatesForm(
             prefix="editor-widgets-states"
         ),
+        "editor_widgets_refused": _EDITOR_WIDGETS_REFUSED_FORM,
         "entry_stream": _render_entry_stream(),
         "tab_counts": _render_tab_counts(),
         "reason_dialogs": reason_dialogs,

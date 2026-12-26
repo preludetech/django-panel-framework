@@ -1,6 +1,6 @@
 """Tests for the framework's widgets: what the file widget prints for the current
-file and keeps apart from the file input, and which choices a segmented control
-draws."""
+file and keeps apart from the file input, which choices a segmented control and a
+position picker draw, and what a cleared position picker stores."""
 
 from __future__ import annotations
 
@@ -10,7 +10,13 @@ from lxml.html import HtmlElement
 
 from django import forms
 
-from panel_framework.widgets import PanelClearableFileInput, SegmentedControl
+from panel_framework.widgets import (
+    GridPosition,
+    PanelClearableFileInput,
+    PositionPicker,
+    SegmentedControl,
+)
+from tests.stub_models import StubBanner
 
 
 class _StoredFile:
@@ -194,3 +200,51 @@ def test_a_required_segmented_control_draws_no_required_input() -> None:
     root = _segments([("soft", "Soft"), ("strong", "Strong")])
 
     assert root.xpath("//input[@required]") == []
+
+
+def _picker(*, required: bool) -> HtmlElement:
+    class _Form(forms.Form):
+        corner = forms.ChoiceField(
+            choices=[("", "---------"), ("", "Nowhere"), *GridPosition.choices],
+            required=required,
+            widget=PositionPicker,
+        )
+
+    return lxml.html.fromstring(f"<div>{_Form()['corner']}</div>")
+
+
+def test_a_position_picker_without_a_value_draws_the_places_with_none_checked() -> None:
+    root = _picker(required=False)
+
+    radios = root.xpath("//input[@type='radio']")
+    assert [radio.get("value") for radio in radios] == GridPosition.values
+    assert root.xpath("//input[@checked]") == []
+
+
+@pytest.mark.parametrize("required", [True, False])
+def test_only_a_required_position_picker_is_marked_required_on_its_wrapper(
+    required: bool,
+) -> None:
+    """The mark keeps a press on the picked cell from clearing it. The radios
+    are never required: htmx would not post an unpicked one."""
+    root = _picker(required=required)
+
+    assert bool(root.xpath("//*[@data-required]")) is required
+    assert root.xpath("//input[@required]") == []
+
+
+@pytest.mark.django_db
+def test_a_cleared_position_picker_stores_empty_over_the_model_default() -> None:
+    """A cleared picker posts no value, which Django would otherwise read as
+    leave to keep the model's default."""
+    form_class = forms.modelform_factory(
+        StubBanner,
+        fields=["badge_position"],
+        widgets={"badge_position": PositionPicker},
+    )
+    form = form_class(data={}, instance=StubBanner(label="Banner"))
+
+    banner = form.save()
+
+    banner.refresh_from_db()
+    assert banner.badge_position == ""

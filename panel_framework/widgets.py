@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 
 from django import forms
+from django.db import models
 from django.db.models.fields import BLANK_CHOICE_DASH
 
 __all__ = [
     "SEARCH_SUFFIX",
+    "GridPosition",
     "PanelClearableFileInput",
+    "PositionPicker",
     "SearchChoiceInput",
     "SegmentedControl",
 ]
@@ -54,30 +58,68 @@ class PanelClearableFileInput(forms.ClearableFileInput):
         return context
 
 
-class SegmentedControl(forms.RadioSelect):
-    """A choice drawn as one joined row. Django's own "---------" choice is not
-    drawn; an empty choice worded any other way is."""
-
-    template_name = "panel_framework/widgets/segmented_control.html"
+class _DrawnRadioSelect(forms.RadioSelect):
+    """A radio group drawn as a control of its own, which may leave choices out."""
 
     def use_required_attribute(self, initial: object) -> bool:
         # htmx would not post a form holding an unpicked required radio, so a
         # live form would stop saving; the server's error is the one report.
         return False
 
+    def draws(self, option: dict[str, object]) -> bool:
+        raise NotImplementedError
+
     def optgroups(
         self, name: str, value: list[str], attrs: dict[str, object] | None = None
     ) -> list[tuple[str | None, list[dict[str, object]], int | None]]:
-        dash = BLANK_CHOICE_DASH[0][1]
-        groups = []
-        for group, options, index in super().optgroups(name, value, attrs):
-            drawn = [
-                option
-                for option in options
-                if not (option["value"] == "" and option["label"] == dash)
-            ]
-            groups.append((group, drawn, index))
-        return groups
+        return [
+            (group, [option for option in options if self.draws(option)], index)
+            for group, options, index in super().optgroups(name, value, attrs)
+        ]
+
+
+class SegmentedControl(_DrawnRadioSelect):
+    """A choice drawn as one joined row. Django's own "---------" choice is not
+    drawn; an empty choice worded any other way is."""
+
+    template_name = "panel_framework/widgets/segmented_control.html"
+
+    def draws(self, option: dict[str, object]) -> bool:
+        return not (
+            option["value"] == "" and option["label"] == BLANK_CHOICE_DASH[0][1]
+        )
+
+
+class GridPosition(models.TextChoices):
+    """One of nine places in a 3x3 grid, listed row by row."""
+
+    TOP_LEFT = "top_left", "Top left"
+    TOP_CENTRE = "top_centre", "Top centre"
+    TOP_RIGHT = "top_right", "Top right"
+    MIDDLE_LEFT = "middle_left", "Middle left"
+    MIDDLE_CENTRE = "middle_centre", "Middle centre"
+    MIDDLE_RIGHT = "middle_right", "Middle right"
+    BOTTOM_LEFT = "bottom_left", "Bottom left"
+    BOTTOM_CENTRE = "bottom_centre", "Bottom centre"
+    BOTTOM_RIGHT = "bottom_right", "Bottom right"
+
+
+class PositionPicker(_DrawnRadioSelect):
+    """A `GridPosition` choice drawn as a 3x3 grid. The arrow keys move across
+    the grid, and pressing the picked cell of an optional field clears it. No
+    empty choice is drawn."""
+
+    template_name = "panel_framework/widgets/position_picker.html"
+
+    def draws(self, option: dict[str, object]) -> bool:
+        return option["value"] != ""
+
+    def value_omitted_from_data(
+        self, data: Mapping[str, object], files: Mapping[str, object], name: str
+    ) -> bool:
+        # A cleared picker posts nothing, and Django would then keep a model
+        # field's default over the empty value.
+        return False
 
 
 class SearchChoiceInput(forms.Widget):

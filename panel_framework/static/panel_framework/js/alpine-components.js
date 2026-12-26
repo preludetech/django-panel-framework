@@ -10,6 +10,14 @@
 // file is going up, so a failed upload never leaves "Uploading…" behind.
 const UPLOADING_LABEL = "Uploading…";
 
+// Rows and columns an arrow key moves in a position picker.
+const GRID_ARROW_STEPS = {
+    ArrowUp: [-1, 0],
+    ArrowDown: [1, 0],
+    ArrowLeft: [0, -1],
+    ArrowRight: [0, 1],
+};
+
 // Where focus goes in a group: its picked control, else the first one on show.
 function groupFocusTarget(group) {
     const controls = Array.from(group.querySelectorAll("input, select, textarea, button")).filter(
@@ -28,6 +36,45 @@ function focusFirstInvalid(root) {
     const target = group ? groupFocusTarget(group) : field;
     target?.focus();
     return target;
+}
+
+// Setting a value from a script fires nothing, so what listens for `change`,
+// such as a live form, is told.
+function sendChange(input) {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+// A press on the picked radio under `root` unchecks it. A native radio reports
+// no `change` for that press, so which one was picked is remembered. Returns a
+// function that removes the listeners.
+function clearOnRepeatPress(root) {
+    const pickedRadio = () => root.querySelector('input[type="radio"]:checked');
+    let picked = pickedRadio();
+    const clear = (radio) => {
+        radio.checked = false;
+        sendChange(radio);
+    };
+    const onClick = ({ target }) => {
+        if (target === picked) clear(target);
+    };
+    // Some browsers click nothing for Space on a picked radio, so the key is
+    // read too. Cancelled, or a browser that does click would pick the radio
+    // that was just unchecked.
+    const onKeyUp = (event) => {
+        if (event.key !== " " || event.target !== picked) return;
+        event.preventDefault();
+        clear(event.target);
+    };
+    // A click fires before its change, so a new pick is not yet `picked` there.
+    const onChange = () => { picked = pickedRadio(); };
+    root.addEventListener("click", onClick);
+    root.addEventListener("keyup", onKeyUp);
+    root.addEventListener("change", onChange);
+    return () => {
+        root.removeEventListener("click", onClick);
+        root.removeEventListener("keyup", onKeyUp);
+        root.removeEventListener("change", onChange);
+    };
 }
 
 // A form's request-error holder. A bulk confirm's holder sits in the dialog
@@ -3954,20 +4001,49 @@ document.addEventListener("alpine:init", () => {
             this.$refs.value.value = option.dataset.value;
             this.$refs.text.value = option.dataset.label;
             this.close();
-            this.sendChange();
+            this.reportPick();
         },
         // The dropped pick is reported on leaving the box, not while the user
         // is in it: a dialog refresh would replace a search being typed.
         onBlur() {
             // A window losing focus blurs the box and leaves it the active element.
             if (!this.unpicked || document.activeElement === this.$refs.text) return;
-            this.sendChange();
+            this.reportPick();
         },
-        // Setting a value from a script fires nothing, and the dialog may
-        // depend on the pick (refresh_on_change).
-        sendChange() {
+        // The dialog may depend on the pick (refresh_on_change).
+        reportPick() {
             this.unpicked = false;
-            this.$refs.value.dispatchEvent(new Event("change", { bubbles: true }));
+            sendChange(this.$refs.value);
+        },
+    }));
+
+    // The nine cells of a position picker (widgets/position_picker.html), radios
+    // listed row by row. A native radio group reads Down as "next" and wraps,
+    // so the arrow keys are handled here and stop at the edges.
+    Alpine.data("positionPicker", () => ({
+        _stopClearing: null,
+        init() {
+            if (!this.$el.hasAttribute("data-required")) {
+                this._stopClearing = clearOnRepeatPress(this.$el);
+            }
+        },
+        destroy() {
+            this._stopClearing?.();
+        },
+        onKeydown(event) {
+            const step = GRID_ARROW_STEPS[event.key];
+            // A modified arrow is the browser's, such as Alt+Left for Back.
+            if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+            event.preventDefault();
+            const radios = Array.from(this.$root.querySelectorAll('input[type="radio"]'));
+            const index = radios.indexOf(event.target);
+            const row = Math.floor(index / 3) + step[0];
+            const column = (index % 3) + step[1];
+            if (row < 0 || row > 2 || column < 0 || column > 2) return;
+            const target = radios[row * 3 + column];
+            target.checked = true;
+            target.focus();
+            sendChange(target);
         },
     }));
 

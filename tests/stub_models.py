@@ -14,6 +14,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from panel_framework.widgets import GridPosition
+
 
 class StubModel(models.Model):
     name = models.CharField(max_length=120, unique=True)
@@ -199,9 +201,12 @@ class StubBanner(models.Model):
     """What the stub form of editor widgets edits."""
 
     label = models.CharField(max_length=120)
-    position = models.CharField(
+    position = models.CharField(max_length=20, choices=GridPosition.choices)
+    badge_position = models.CharField(
         max_length=20,
-        choices=[("top", "Top"), ("bottom", "Bottom")],
+        choices=GridPosition.choices,
+        blank=True,
+        default=GridPosition.TOP_LEFT,
     )
     alignment = models.CharField(
         max_length=20,

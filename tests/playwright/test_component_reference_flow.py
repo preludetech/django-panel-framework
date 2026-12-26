@@ -239,6 +239,17 @@ def _check_editor_widgets(page: Page) -> None:
         segment.click()
     assert by_mouse.value.status == 204
     expect(alignment.get_by_role("radio", name="Right")).to_be_checked()
+
+    position = example.get_by_role("group", name="Text position")
+    position.get_by_role("radio", name="Bottom left").focus()
+    with page.expect_response("**?example=editor-widgets") as by_arrow:
+        page.keyboard.press("ArrowUp")
+    assert by_arrow.value.status == 204
+    expect(position.get_by_role("radio", name="Middle left")).to_be_checked()
+    with page.expect_response("**?example=editor-widgets") as by_cell:
+        position.locator("label").filter(has_text="Top right").click()
+    assert by_cell.value.status == 204
+    expect(position.get_by_role("radio", name="Top right")).to_be_checked()
     assert_no_horizontal_overflow(page)
 
 
