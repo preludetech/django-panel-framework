@@ -202,6 +202,12 @@ a record reached from another section's page rather than from a list. Ask
 `section.is_in_menu(request)`, which also applies `is_visible` and `is_available`; the menu and
 `first_visible_section` both use it. The default is `True`.
 
+Name a `menu_parent` on such a section when a menu item should stay marked on its pages, usually
+that of the section its records are reached from (`SectionConfigBase` in
+`panel_framework/sections.py`). A name no section has raises `ImproperlyConfigured`. A scope switch
+never stays on a section outside the menu: it lands on the parent's list when the menu shows the
+parent in the new scope, and otherwise on the first section the menu shows.
+
 A section can show a count beside its menu label. `get_menu_count(request)` renders it with the
 page. `get_menu_count_url(request)` names a view that returns the count as a fragment, polled every
 `get_menu_count_poll_seconds()` and reloaded on each event `get_menu_count_events()` names; that

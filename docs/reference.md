@@ -240,6 +240,12 @@ through `panel_framework_view(sections, request, path_string, url_name=...)`.
   `get_tab_counts()` wraps `get_tab_count()`, so a panel that defines only that renders as before.
 - `in_menu = False` keeps a section out of the menu while its paths still resolve.
   `section.is_in_menu(request)` also applies `is_visible` and `is_available`.
+- Name a `menu_parent` on such a section when a menu item should stay marked on its pages, usually
+  that of the section its records are reached from (`SectionConfigBase` in
+  `panel_framework/sections.py`). A name no section has raises `ImproperlyConfigured`. A scope
+  switch never stays on a section outside the menu: it lands on the parent's list when the menu
+  shows the parent in the new scope, with the `ScopeDenied` toast ("The switcher") if the page was a
+  record's, and otherwise on the first section the menu shows.
 - A section can show a count beside its menu label. `get_menu_count(request)` renders it with the
   page. `get_menu_count_url(request)` names a view that returns the count as a fragment, polled every
   `get_menu_count_poll_seconds()` and reloaded on each event `get_menu_count_events()` names; that
@@ -367,8 +373,8 @@ Choosing an option requests the same path under the new scope with the `X-Scope-
 header. On a switch:
 
 - the page announces `Now viewing <scope>` to screen readers;
-- a section the user's roles in the new scope do not show is replaced by one that is shown, and the
-  response sets `HX-Push-Url` to match;
+- a section the menu does not show in the new scope is replaced by one it does, and the response
+  sets `HX-Push-Url` to match;
 - a `ScopeDenied` from path resolution, meaning the object belongs to another scope, lands on the
   section's list, and the response appends an out-of-band toast to `#toast-region-polite` through
   `panel_framework/partials/toast.html`. No Django message is queued. Without the header the same
