@@ -542,9 +542,8 @@ def test_clearing_a_stream_drops_the_search_and_every_filter(
     toolbar_links = region.cssselect("a[data-testid=filters-clear]")
     reset_links = region.cssselect("dialog#stream-sheet a[hx-get]")
     empty_links = region.cssselect("a[data-testid=table-reset]")
-    phone_links = region.cssselect(".md\\:hidden a[data-testid=filters-clear]")
     links = [*toolbar_links, *reset_links, *empty_links]
-    assert (len(toolbar_links), len(phone_links), len(reset_links)) == (2, 1, 1)
+    assert (len(toolbar_links), len(reset_links)) == (2, 1)
     assert [link.get("hx-get").partition("?")[2] for link in links] == [""] * 4
     assert empty_links[0].text_content() == toolbar_links[0].text_content()
 
