@@ -29,6 +29,7 @@ from django.utils.safestring import SafeString
 from panel_framework.action_placement import render_row_actions
 from panel_framework.actions import (
     CHOOSE_AGAIN_MESSAGE,
+    EditableListAddAction,
     FormPanelAction,
     ModalPanelAction,
     PanelAction,
@@ -745,7 +746,11 @@ def _render_editable_list(
         "add_trigger": (
             None
             if cap_line
-            else {"label": "Add contact", "variant": "secondary", "action_url": "#"}
+            else {
+                "label": "Add contact",
+                "variant": EditableListAddAction.variant,
+                "action_url": "#",
+            }
         ),
         "cap_line": cap_line,
         "entry_count": count_phrase(len(entries), "contact", "contacts"),
