@@ -786,6 +786,12 @@ A `trigger_template_name` of your own draws its button with the `variant`, `aria
 after a swap, and replaces `variant` for a title action. A `get_trigger_context` override builds on
 `super()`'s.
 
+`is_offered` hides an action that does not apply. `get_disabled_reason(ctx)` is for one that
+applies but cannot be used until something the person can change does, and the reason says what. It
+changes only the trigger, so the submit makes the same check and refuses. The framework's own
+triggers in page headers, panel headers and panel footers draw the reason. Rows, menus and a
+`trigger_template_name` of your own do not.
+
 A GET to an action with no `template_name` answers 405. The action's URL is `action_url` in every
 fragment.
 
