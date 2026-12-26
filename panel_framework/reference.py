@@ -180,8 +180,8 @@ EXAMPLE_CONTEXT: dict[str, object] = {
 @dataclass(frozen=True)
 class ExampleItem:
     """One row of an example table: a name, a status, a longer description
-    for the row detail, the rows nested under it and the key that names it
-    in a reorderable table."""
+    for the row detail, the rows nested under it, the key that names it in a
+    reorderable table and a view count for a column of numbers."""
 
     name: str
     status: str
@@ -189,23 +189,27 @@ class ExampleItem:
     kind: str = "item"
     children: tuple[ExampleItem, ...] = ()
     pk: str = ""
+    views: int = 0
 
 
 EXAMPLE_ITEMS: list[ExampleItem] = [
     ExampleItem(
         pk="1",
+        views=1204,
         name="Quarterly report",
         status="Published",
         description="Totals for the quarter, with a breakdown by team.",
     ),
     ExampleItem(
         pk="2",
+        views=87,
         name="Onboarding checklist",
         status="Draft",
         description="Steps a new member completes in their first week.",
     ),
     ExampleItem(
         pk="3",
+        views=9,
         name="Annual review",
         status="Archived",
         description="The year in figures, kept for reference.",
@@ -400,6 +404,18 @@ class RowActionsExampleTable(_ExampleTable):
         "archive_example",
         "delete_example",
     )
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            *_ExampleTable.get_columns(),
+            Column(
+                header="Views",
+                template_name="cotton/data-table-cells/text.html",
+                attr="views",
+                align="right",
+            ),
+        ]
 
 
 class _ExampleHeaderAction(PanelAction):

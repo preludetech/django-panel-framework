@@ -134,7 +134,7 @@
                         {% endif %}
                         {% if row_detail_template_name %}<th scope="col" class="w-0 pr-0"><span class="sr-only">Details</span></th>{% endif %}
                         {% for header in header_columns %}
-                            <th scope="col"{% if header.column.sortable %} aria-sort="{% if header.state == 'asc' %}ascending{% elif header.state == 'desc' %}descending{% else %}none{% endif %}"{% endif %} class="font-mono text-xs font-bold uppercase tracking-wide{% if header.column.header_class %} {{ header.column.header_class }}{% endif %}">
+                            <th scope="col"{% if header.column.align == "right" %} data-align="right"{% endif %}{% if header.column.sortable %} aria-sort="{% if header.state == 'asc' %}ascending{% elif header.state == 'desc' %}descending{% else %}none{% endif %}"{% endif %} class="font-mono text-xs font-bold uppercase tracking-wide{% if header.column.header_class %} {{ header.column.header_class }}{% endif %}">
                                 {% if header.column.sortable %}
                                     {% querystring request.GET header.changes as qs %}
                                     <a href="{{ page_url }}{{ qs }}"
