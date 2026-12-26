@@ -624,3 +624,68 @@ def test_the_new_entries_button_is_labelled_with_the_panel_prompt(
     [button] = _region().cssselect("[data-entry-stream-new]")
 
     assert button.text_content().strip() == "New stubs"
+
+
+def _targets(region: lxml.html.HtmlElement) -> list[str]:
+    return [article.get("id") for article in region.cssselect("[data-entry-target]")]
+
+
+def test_a_target_beyond_the_first_page_shows_with_a_page_of_older_entries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20))
+
+    region = _region(**{"stream-entry": "8"})
+
+    assert _names(region) == _messages(*range(5, 20))
+    assert _targets(region) == [f"{REGION_ID}-entry-8"]
+
+
+def test_a_key_with_no_position_opens_at_the_newest_page() -> None:
+    region = _region(**{"stream-entry": "999"})
+
+    assert _names(region) == _messages(5, 6, 7)
+    assert _targets(region) == []
+
+
+def test_a_continuing_request_keeps_the_target_marked_and_asks_no_position(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(panel: StubStreamPanel, row_key: str) -> int | None:
+        raise AssertionError("a position was asked")
+
+    monkeypatch.setattr(StubStreamPanel, "get_row_position", refuse)
+
+    region = _continuing_region(_oldest_header(3), **{"stream-entry": "4"})
+
+    assert _names(region) == _messages(3, 4, 5, 6, 7)
+    assert _targets(region) == [f"{REGION_ID}-entry-4"]
+
+
+def test_no_link_or_form_of_a_target_view_keeps_the_target(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20))
+
+    region = _region(**{"stream-side": "a", "stream-q": "Hello", "stream-entry": "14"})
+
+    links = [
+        link.get("hx-get")
+        for link in region.cssselect("a[hx-get]:not([data-entry-target-link])")
+    ]
+    hidden = region.cssselect("input[type=hidden][name=stream-entry]")
+    assert region.cssselect("[data-entry-stream-older]"), "no older link"
+    assert region.cssselect("a[data-testid=filters-clear]"), "no clear link"
+    assert region.cssselect("a[data-filter-option]"), "no filter link"
+    assert [link for link in links if "stream-entry" in link] == []
+    assert hidden == []
+
+
+def test_the_link_to_a_target_entry_names_only_the_target() -> None:
+    region = _region(**{"stream-side": "a", "stream-q": "Hello", "stream-page": "2"})
+
+    link = region.cssselect("a[data-entry-target-link]")[0]
+    assert link.get("href").partition("?")[2] == "stream-entry=0"
+    assert link.get("hx-get").partition("?")[2] == "stream-entry=0"
+    assert link.get("hx-target") == f"#{REGION_ID}"
+    assert link.cssselect(".sr-only")[0].text == "message-0 at 09:00"

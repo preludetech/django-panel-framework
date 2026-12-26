@@ -1,0 +1,12 @@
+{% comment %}
+The link from an entry stream's entry to the whole stream opened at that entry.
+An entry template includes this where it offers it, with `text`, what the link
+reads, and `label` (the entry's label), which completes its accessible name.
+`entry.target_changes` drops the search and every filter, and names the entry.
+
+A second click while the first is out is dropped. The two labels switch on the
+link's own request class, as "Load older" does. The entryStream element shows a
+toast when the request fails.
+{% endcomment %}
+{% querystring request.GET entry.target_changes as target_qs %}
+<c-panel-button variant="link" size="small" class="group/target self-start" href="{{ page_url }}{{ target_qs }}" hx-get="{{ base_url }}{{ target_qs }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" hx-sync="this:drop" data-entry-target-link><span data-target-label class="group-[.htmx-request]/target:hidden">{{ text }}</span><span data-target-loading class="hidden items-center gap-2 group-[.htmx-request]/target:inline-flex"><c-panel-icon name="loading" class="size-5 animate-spin" /> Loading…</span> <span class="sr-only">{{ label }}</span></c-panel-button>

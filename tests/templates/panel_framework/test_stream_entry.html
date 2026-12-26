@@ -10,5 +10,8 @@
 {% else %}
     <p>{{ object.text }}</p>
 {% endif %}
+{% if any_filter_set or query.search %}
+    {% include "panel_framework/partials/entry_target_link.html" with text="Show in stream" label=entry.label %}
+{% endif %}
 {% comment %}The box has a fixed height, so the image moves nothing when it arrives.{% endcomment %}
 {% if object.image %}<div style="height: 10rem"><img src="{{ object.image }}" alt="Stub" style="height: 100%"></div>{% endif %}

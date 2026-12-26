@@ -36,7 +36,7 @@ __all__ = [
 FILTER_SEARCH_THRESHOLD = 8
 
 _TABLE_KEY_PATTERN = re.compile(r"^[a-z0-9_]+$")
-_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export", "children", "all"}
+_RESERVED_FILTER_KEYS = {"q", "sort", "page", "export", "children", "all", "entry"}
 
 
 def is_valid_filter_key(key: str) -> bool:
@@ -115,7 +115,7 @@ class TableQuery:
 
     def page_changes(self, number: int) -> dict[str, object]:
         """The `{% querystring %}` changes that link to page `number`."""
-        return {self.param("page"): number}
+        return self._without_target({self.param("page"): number})
 
     def sort_changes(self, column: Column) -> dict[str, object]:
         """The `{% querystring %}` changes that sort by `column`, flipping
@@ -126,33 +126,34 @@ class TableQuery:
         next_sort = (
             f"-{column.sort_field}" if currently_ascending else column.sort_field
         )
-        return {self.param("sort"): next_sort, self.param("page"): None}
+        return self._without_target(
+            {self.param("sort"): next_sort, self.param("page"): None}
+        )
 
     def filter_changes(self, filter_key: str, values: list[str]) -> dict[str, object]:
         """The `{% querystring %}` changes that set `filter_key` to `values`,
         clearing it when `values` is empty. Filtering always returns to page
         1, since the current page may not exist once the rows are narrowed."""
-        return {
-            self.param(filter_key): values or None,
-            self.param("page"): None,
-        }
+        return self._without_target(
+            {self.param(filter_key): values or None, self.param("page"): None}
+        )
 
     def all_rows_changes(self) -> dict[str, object]:
         """The `{% querystring %}` changes that render every row of a table
         that otherwise fetches a group's rows when it is opened."""
-        return {self.param("all"): "1"}
+        return self._without_target({self.param("all"): "1"})
 
     def clear_filters_changes(self, filter_keys: list[str]) -> dict[str, object]:
         """The `{% querystring %}` changes "Clear all" applies: every filter
         removed and the page reset. Search and sort are left alone."""
         changes: dict[str, object] = {self.param(key): None for key in filter_keys}
         changes[self.param("page")] = None
-        return changes
+        return self._without_target(changes)
 
     def clear_search_changes(self) -> dict[str, object]:
         """The `{% querystring %}` changes that drop the search and reset the
         page."""
-        return {self.param("q"): None, self.param("page"): None}
+        return self._without_target({self.param("q"): None, self.param("page"): None})
 
     def show_all_changes(self, filters: list[TableFilter]) -> dict[str, object]:
         """The `{% querystring %}` changes that widen every defaulted filter
@@ -167,7 +168,20 @@ class TableQuery:
             if table_filter.default
         }
         changes[self.param("page")] = None
+        return self._without_target(changes)
+
+    def target_changes(self, row_key: str, filter_keys: list[str]) -> dict[str, object]:
+        """The `{% querystring %}` changes that open the whole list at the row
+        `row_key` names: no search, sort, page or filter."""
+        names = ["q", "sort", "page", *filter_keys]
+        changes: dict[str, object] = {self.param(name): None for name in names}
+        changes[self.param("entry")] = row_key
         return changes
+
+    def _without_target(self, changes: dict[str, object]) -> dict[str, object]:
+        """`changes` and the dropping of the target entry, which only the link
+        to it names."""
+        return {**changes, self.param("entry"): None}
 
 
 def page_links(page_obj: Page, query: TableQuery) -> dict[str, object]:
