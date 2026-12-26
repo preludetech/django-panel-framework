@@ -1523,7 +1523,7 @@ class StubPickPanel(Panel):
 
 class _StubCountForm(forms.Form):
     name = forms.CharField()
-    note = forms.CharField(required=False)
+    note = forms.CharField(required=False, widget=CountedTextInput(limit=20))
     kind = forms.ChoiceField(choices=[("a", "Kind A"), ("b", "Kind B")], required=False)
 
 

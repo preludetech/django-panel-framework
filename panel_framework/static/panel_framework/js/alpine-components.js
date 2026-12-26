@@ -4084,11 +4084,21 @@ document.addEventListener("alpine:init", () => {
     // draws it first.
     Alpine.data("countedText", () => ({
         announceTimer: null,
-        count({ target }) {
-            const { over, words } = countedWords(target.value, Number(this.$root.dataset.limit));
+        // A dialog's field refresh puts typed text back before this component
+        // starts, and fires no input event.
+        init() {
+            this.showCount();
+        },
+        showCount() {
+            const control = this.$root.querySelector("input, textarea");
+            const { over, words } = countedWords(control.value, Number(this.$root.dataset.limit));
             const line = this.$root.querySelector("[data-count]");
             line.toggleAttribute("data-over", over);
             line.querySelector("[data-count-text]").textContent = words;
+            return words;
+        },
+        count() {
+            const words = this.showCount();
             clearTimeout(this.announceTimer);
             this.announceTimer = setTimeout(() => {
                 this.$root.querySelector('[role="status"]').textContent = words;

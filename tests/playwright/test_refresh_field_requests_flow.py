@@ -94,6 +94,7 @@ def _check_typing_during_a_refresh_survives_it(page: Page, modal: Locator) -> No
     page.wait_for_function("window.refreshSettled")
 
     expect(note).to_have_value("call")
+    expect(modal.locator("[data-count]")).to_have_text("4 of 20 characters")
     expect(name).to_have_value("ada")
     expect(note).to_be_focused()
     note.press_sequentially(" back")
