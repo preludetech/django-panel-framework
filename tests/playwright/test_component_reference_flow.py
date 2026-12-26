@@ -339,6 +339,20 @@ def _check_tile_layout(page: Page) -> None:
     expect(switch.get_by_role("link", name="Tiles")).to_be_focused()
     assert_no_horizontal_overflow(page)
 
+    # Its tick boxes work by keyboard and by mouse, and the bulk action is
+    # answered without opening a dialog.
+    bar = example.locator("[data-total-count]")
+    boxes = tiles.get_by_role("checkbox")
+    boxes.first.focus()
+    page.keyboard.press("Space")
+    expect(boxes.first).to_be_checked()
+    boxes.nth(1).click()
+    expect(bar).to_contain_text("2 selected")
+    with page.expect_response(lambda response: response.status == 204):
+        bar.get_by_role("button", name="Archive").click()
+    expect(page.locator("#app-modal")).to_be_hidden()
+    assert_no_horizontal_overflow(page)
+
 
 def test_component_reference_flow(
     page: Page,

@@ -1856,16 +1856,16 @@ document.addEventListener("alpine:init", () => {
             return this.hasSelection && !this.running;
         },
 
-        // Every row has two checkboxes: one in the <table>, which carries the
-        // name that submits the key, and one on its card. The table's boxes
-        // are the selection, whichever layout shows, so the count and the
-        // submitted keys never depend on which of the two is visible. The
-        // card's box has no name and only mirrors the table's.
+        // Each row has one box that carries the name which submits its key: in
+        // the <table>, or on its tile when the region draws tiles. Beside a
+        // <table>, the row's card has a second box with no name that only
+        // mirrors it, so the count and the submitted keys never depend on
+        // which of the two is visible.
         _rowBoxes(form) {
             return Array.from(form.querySelectorAll('input[name="keys"]'));
         },
 
-        // Both boxes of every row, or of the one row named by `rowKey`.
+        // Every box of every row, or of the one row named by `rowKey`.
         _boxesFor(form, rowKey) {
             return Array.from(form.querySelectorAll("input[data-key]")).filter(
                 (box) => rowKey === undefined || box.dataset.key === rowKey,
@@ -1889,7 +1889,7 @@ document.addEventListener("alpine:init", () => {
             this._recount();
         },
 
-        // Recount the table's row boxes and sync every page checkbox:
+        // Recount the named row boxes and sync every page checkbox:
         // unchecked when none are ticked, indeterminate when some are,
         // checked when all are.
         _recount() {
@@ -1941,9 +1941,9 @@ document.addEventListener("alpine:init", () => {
 
         // A control inside the bar that empties the selection takes the bar
         // away with it, so focus is moved to the page checkbox that is
-        // actually on screen: the header's from md up, the card list's below.
-        // The card list's row is hidden while the bar shows, so the search
-        // waits for the bar's going to bring it back.
+        // actually on screen: the header's, or the one in the row that heads
+        // the cards or tiles. That row is hidden while the bar shows, so the
+        // search waits for the bar's going to bring it back.
         _returnFocus(event) {
             if (!event.target.closest("[data-total-count]")) return;
             this.$nextTick(() => {

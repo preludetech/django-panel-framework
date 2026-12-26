@@ -40,6 +40,7 @@ from panel_framework.actions import (
     count_phrase,
     field_error_count,
 )
+from panel_framework.bulk_action_base import BulkAction
 from panel_framework.context import PanelContext
 from panel_framework.filters import (
     DateRangeFilter,
@@ -719,6 +720,7 @@ def _render_table(
     region_id: str,
     reorder_action: ReorderRowAction | None = None,
     row_actions: Sequence[PanelAction] = (),
+    bulk_entries: list[BulkActionEntry] | None = None,
 ) -> SafeString:
     """The table's region as a host gets it: the framework's own context and
     template, over `rows`. A `reorder_action` draws the handles and arrows of
@@ -733,7 +735,6 @@ def _render_table(
         page_url=request.path,
         region_id=region_id,
     )
-    no_bulk_actions: list[BulkActionEntry] = []
     context.update(
         table_region_context(
             table,
@@ -742,7 +743,7 @@ def _render_table(
             entry_count=entry_count_text(
                 cast(Page, context["page_obj"]), table.noun_singular, table.noun
             ),
-            bulk_entries=no_bulk_actions,
+            bulk_entries=bulk_entries or [],
             has_reorder_cell=reorder_action is not None,
         )
     )
@@ -821,6 +822,14 @@ class TileLayoutExampleTable(_ExampleTable):
         return _example_tile(cast(ExampleItem, row).pk)
 
 
+class _ExampleBulkAction(BulkAction):
+    """A button for the selection bar. The page answers its POST with 204, so
+    it opens no dialog and changes nothing."""
+
+    label = "Archive"
+    action_name = "archive_example"
+
+
 def _render_tile_layout_table(request: HttpRequest) -> SafeString:
     """The tile layout example, sorted here: its rows are a list, so no
     queryset sorts them."""
@@ -833,8 +842,18 @@ def _render_tile_layout_table(request: HttpRequest) -> SafeString:
         key=attrgetter(query.effective_sort.removeprefix("-")),
         reverse=query.effective_sort.startswith("-"),
     )
+    entry: BulkActionEntry = {
+        "action": _ExampleBulkAction(),
+        "url": request.path,
+        "separator_before": False,
+    }
     return _render_table(
-        request, TileLayoutExampleTable, rows, "images", _TILE_LAYOUT_REGION_ID
+        request,
+        TileLayoutExampleTable,
+        rows,
+        "images",
+        _TILE_LAYOUT_REGION_ID,
+        bulk_entries=[entry],
     )
 
 
@@ -1281,6 +1300,9 @@ def component_reference(
         and request.GET.get("example") == _EDITOR_WIDGETS_EXAMPLE
     ):
         return _save_editor_widgets(request)
+    # A bulk form alone posts a selection mode: the tile layout example's.
+    if request.method == "POST" and "mode" in request.POST:
+        return HttpResponse(status=204)
     if _is_after_fields_request(request):
         action = _AfterFieldsExampleAction()
         ctx = _reference_context(request)

@@ -19,6 +19,7 @@ from tests.playwright.helpers import (
     assert_no_horizontal_overflow,
     resize_viewport,
 )
+from tests.stub_models import StubModel
 from tests.stub_panels import StubTileDataTable
 
 # transaction=True: the live server reads the rows on another connection.
@@ -39,9 +40,9 @@ def test_tile_layout_flow(
     live_server_site: Site,
     mock_site_context: None,
 ) -> None:
-    """A tile opens its record and its quick view, and the search, sort and page
-    reached in tile layout are still there in table layout, with focus on the
-    switch."""
+    """A tile opens its record and its quick view, its tick box feeds the bulk
+    actions, and the search, sort and page reached in tile layout are still there
+    in table layout, with focus on the switch."""
     size = StubTileDataTable.page_size
     records = [make_stub(f"Harbour {number}") for number in range(size * 2)]
     make_stub("Ridge")
@@ -79,11 +80,41 @@ def test_tile_layout_flow(
     region.get_by_role("link", name="2", exact=True).click()
     expect(names.last).to_have_text(first.name)
 
+    # Ticking leaves the record closed, and the bulk action gets the rows
+    # ticked on this page.
+    paged_url = page.url
+    bar = region.locator("[data-total-count]")
+    boxes = tiles.get_by_role("checkbox")
+    ticked = region.locator("input[name='keys']:checked")
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    expect(bar).to_contain_text("2 selected")
+    expect(page).to_have_url(paged_url)
+
+    bar.get_by_role("button", name=f"Select all {len(records)}").click()
+    expect(bar).to_contain_text(f"{len(records)} selected")
+    expect(ticked).to_have_count(size)
+    bar.get_by_role("button", name="Clear", exact=True).click()
+    expect(ticked).to_have_count(0)
+    expect(bar).to_be_hidden()
+
+    region.get_by_label("Select all on this page").check()
+    expect(ticked).to_have_count(size)
+    bar.get_by_role("button", name="Mark processed").click()
+    modal = page.locator("#app-modal")
+    modal.get_by_role("button", name="Mark processed").click()
+    expect(modal).to_contain_text(f"{size} stub models changed.")
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    expect(ticked).to_have_count(0)
+    assert StubModel.objects.filter(is_active=False).count() == size
+
     switch = region.get_by_role("group", name="Layout")
     switch.get_by_role("link", name="Table").focus()
     page.keyboard.press("Enter")
     expect(region.locator("tbody tr")).to_have_count(size)
     expect(tiles).to_have_count(0)
+    expect(ticked).to_have_count(0)
     expect(switch.get_by_role("link", name="Table")).to_be_focused()
     expect(switch.get_by_role("link", name="Table")).to_have_attribute(
         "aria-current", "true"
@@ -106,8 +137,16 @@ def test_tile_layout_flow(
         expect(tiles).to_have_count(size)
         assert_no_horizontal_overflow(page)
 
-    # The last size is the narrowest, with two columns. A tile whose record is
-    # still loading keeps the spinner of its link inside itself.
+    # The last size is the narrowest, with two columns.
+    paged_url = page.url
+    boxes.nth(1).click()
+    expect(bar).to_contain_text("1 selected")
+    expect(page).to_have_url(paged_url)
+    assert_no_horizontal_overflow(page)
+    bar.get_by_role("button", name="Clear", exact=True).click()
+    expect(bar).to_be_hidden()
+
+    # A tile whose record is still loading keeps the spinner of its link inside itself.
     held: list[Route] = []
     page.route(re.compile(r"/stubs/\d+$"), lambda route: held.append(route))
     end_tile = tiles.nth(1)

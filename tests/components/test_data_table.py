@@ -424,10 +424,15 @@ def test_a_table_without_bulk_actions_has_no_select_all_row(
     assert document.cssselect("[data-card-select-all]") == []
 
 
+@pytest.mark.parametrize(
+    "panel_class",
+    [_bulk_panel([StubBulkAction()]), StubTileTablePanel],
+    ids=["table", "tiles"],
+)
 def test_a_bulk_table_with_no_rows_offers_no_select_all(
-    mock_site_context: Site,
+    mock_site_context: Site, panel_class: type[DataTablePanel]
 ) -> None:
-    document = _render(_bulk_panel([StubBulkAction()]))
+    document = _render(panel_class)
 
     assert document.cssselect("[data-card-select-all]") == []
     assert document.cssselect("table [data-select-all]") == []
@@ -1195,6 +1200,21 @@ def test_tile_layout_draws_tiles_in_place_of_the_table_and_cards(
         .rsplit("/", 1)[1]
         for tile in tiles
     ] == [str(stub.pk) for stub in stubs]
+
+
+def test_a_bulk_tile_table_gives_each_row_one_key_box_in_the_bulk_form(
+    mock_site_context: Site,
+) -> None:
+    stubs = [make_stub(name=f"row-{number}") for number in range(2)]
+
+    document = _render(StubTileTablePanel)
+
+    boxes = document.cssselect("form[method='post'] li input[name='keys']")
+    assert [box.get("value") for box in boxes] == [str(stub.pk) for stub in stubs]
+    assert [box.get("data-key") for box in boxes] == [str(stub.pk) for stub in stubs]
+    assert all(box.get("aria-label") for box in boxes)
+    assert len(document.cssselect("input[data-key]")) == len(stubs)
+    assert len(document.cssselect("[data-card-select-all] [data-select-all]")) == 1
 
 
 @pytest.mark.parametrize(

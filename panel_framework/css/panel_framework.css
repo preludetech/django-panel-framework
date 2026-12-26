@@ -555,8 +555,8 @@
 
     [data-table-tiles] [data-quick-view-trigger] {
         position: absolute;
-        top: 0.25rem;
-        inset-inline-end: 0.25rem;
+        top: 0.5rem;
+        inset-inline-end: 0.5rem;
         z-index: 1;
         margin: 0;
         border: 1px solid var(--color-border);

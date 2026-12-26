@@ -476,6 +476,10 @@ class StubTileTablePanel(DataTablePanel):
     title = "Tile table"
     data_table = StubTileDataTable
     table_key = "tiles"
+    refresh_events = ("itemChanged",)
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return [StubBulkAction()]
 
 
 class StubPlaceholderDataTable(StubDataTable):

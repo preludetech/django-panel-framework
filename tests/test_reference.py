@@ -606,3 +606,18 @@ def test_the_tile_layout_example_answers_with_its_own_region(
     root = lxml.html.fromstring(response.content.decode())
     assert root.get("id") == "data-table-tile-layout-region"
     assert len(root.cssselect("table")) == tables
+
+
+def test_the_tile_layout_examples_bulk_action_changes_nothing(
+    client: Client, mock_site_context: object
+) -> None:
+    client.force_login(make_staff_user())
+
+    response = client.post(
+        reverse("panel_framework_test:component_reference"),
+        {"mode": "keys", "keys": ["harbour", "city"]},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="app-modal-body",
+    )
+
+    assert response.status_code == 204

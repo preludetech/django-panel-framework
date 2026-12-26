@@ -91,26 +91,14 @@
     {% if bulk_actions and rows %}
         {% comment %}
         The header checkbox lives in the desktop <table>, which is hidden
-        while the cards show, so cards need their own "select all" control.
-        It has to be inside the bulk form, not the search form in the toolbar
-        above: the handlers sync every page checkbox they find through the
-        bulk form. It sits inside this wrapper so that it hides on the same
-        width the cards do. It is the header of the card list, as the column
-        headers are of the table: below md it closes the toolbar, which leaves
-        its own rule out, and the rule under this row separates it from the
-        first card. toolbarClass hides it while the selection bar, which has
-        its own page checkbox, takes the toolbar's place.
+        while the cards show, so cards need their own "select all" control,
+        hidden on the same width the cards are.
         {% endcomment %}
-        <div data-card-select-all x-bind:class="toolbarClass" class="border-b border-border px-4 pb-3 sm:px-6 {% if searchable or toolbar %}pt-0 md:pt-3{% else %}pt-3{% endif %} {% if cards_when_narrow %}@min-[58rem]:hidden{% else %}md:hidden{% endif %}">
-            <label class="inline-flex items-center gap-2 text-sm">
-                <input type="checkbox"
-                       aria-label="Select all on this page"
-                       data-select-all
-                       x-on:change="toggleAll"
-                       x-bind:disabled="running">
-                Select all on this page
-            </label>
-        </div>
+        {% if cards_when_narrow %}
+            {% include "panel_framework/partials/table_select_all.html" with hide_class="@min-[58rem]:hidden" %}
+        {% else %}
+            {% include "panel_framework/partials/table_select_all.html" with hide_class="md:hidden" %}
+        {% endif %}
     {% endif %}
     <div role="region" aria-label="{{ noun|default:"Data"|capfirst }}" tabindex="0" class="hidden overflow-x-auto {% if cards_when_narrow %}@min-[58rem]:block{% else %}md:block{% endif %} {{ class }}{% if reorder %} relative{% endif %}"{% if reorder %} x-data="panelSortable" data-item-selector="[data-sortable-item]" data-handle-selector="[data-sortable-handle]" data-key-attribute="data-sortable-item"{% endif %}>{% if reorder %}{% include "panel_framework/partials/sortable_host.html" %}{% endif %}
         {% comment %}

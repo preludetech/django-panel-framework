@@ -63,6 +63,7 @@ from tests.stub_panels import (
     StubDataTablePanel,
     StubDiscardBulkAction,
     StubRecordedBulkAction,
+    StubTileTablePanel,
 )
 from tests.view_helpers import call_view, fetch, make_request
 
@@ -199,6 +200,48 @@ def test_all_matching_never_leaves_the_panels_scope(mock_site_context: Site) -> 
     queryset = resolve_selection(panel, request, Selection(mode="all_matching"))
 
     assert list(queryset) == [kept]
+
+
+class _NarrowedTileTablePanel(StubTileTablePanel):
+    """The tile table, scoped to rows whose name starts with "keep"."""
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet:
+        return super().get_queryset(request).filter(name__startswith="keep")
+
+
+def test_a_bulk_action_from_tile_layout_gets_the_ticked_rows_in_scope(
+    mock_site_context: Site,
+) -> None:
+    ticked = make_stub(name="keep-ticked")
+    unticked = make_stub(name="keep-unticked")
+    outside = make_stub(name="drop-me")
+    request = RequestFactory().post(
+        "/stubs/__actions/stub_bulk",
+        {
+            "mode": "keys",
+            "keys": [str(ticked.pk), str(outside.pk)],
+            "confirmed": "1",
+            "expected_count": "1",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    request.user = make_staff_user()
+    panel = _NarrowedTileTablePanel(
+        PanelContext(
+            request=request,
+            instance=None,
+            base_url="/stubs",
+            name="",
+            config=SectionConfigBase,
+        )
+    )
+
+    _handle_action(request, _ResolvedAction(StubBulkAction(), panel.ctx), panel)
+
+    assert list(StubModel.objects.filter(is_active=True).order_by("pk")) == [
+        unticked,
+        outside,
+    ]
 
 
 def _refusal_numbers(response: HttpResponse) -> list[str]:

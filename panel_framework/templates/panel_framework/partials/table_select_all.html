@@ -1,0 +1,22 @@
+{% comment %}
+"Select all on this page", for the layouts with no header row to hold it: the
+cards and the tiles. Context: hide_class, the classes that hide it where the
+<table> and its header checkbox show, plus the table region's context.
+
+It has to be inside the bulk form, not the search form in the toolbar above:
+the handlers sync every page checkbox they find through the bulk form. It is
+the header of the list under it, as the column headers are of the table: below
+md it closes the toolbar, which leaves its own rule out, and the rule under
+this row separates it from the first item. toolbarClass hides it while the
+selection bar, which has its own page checkbox, takes the toolbar's place.
+{% endcomment %}
+<div data-card-select-all x-bind:class="toolbarClass" class="border-b border-border px-4 pb-3 sm:px-6 {% if searchable or toolbar or layout_links %}pt-0 md:pt-3{% else %}pt-3{% endif %}{% if hide_class %} {{ hide_class }}{% endif %}">
+    <label class="inline-flex items-center gap-2 text-sm">
+        <input type="checkbox"
+               aria-label="Select all on this page"
+               data-select-all
+               x-on:change="toggleAll"
+               x-bind:disabled="running">
+        Select all on this page
+    </label>
+</div>

@@ -4,11 +4,20 @@ A table drawn as tiles: each row's picture and meta line, named by its primary
 column. The name's link is stretched over the tile (css/panel_framework.css).
 `isolate` keeps what a tile raises above that link under the sticky selection
 bar. No other column is drawn.
+
+With bulk actions each tile starts with its tick box, above the link and on
+the backing the quick-view trigger has, and "Select all on this page" heads
+the grid at every width. The list's side padding gives up what each tile's own
+takes, so the pictures stay level with the panel's heading.
 {% endcomment %}
 {% if rows %}
-    <ul class="panel-tile-grid list-none ml-0 space-y-0 px-4 py-4 sm:px-6" aria-label="{{ noun|default:"Data"|capfirst }}" data-table-tiles>
+    {% if bulk_actions %}{% include "panel_framework/partials/table_select_all.html" %}{% endif %}
+    <ul class="panel-tile-grid list-none ml-0 space-y-0 px-3 py-3 sm:px-5" aria-label="{{ noun|default:"Data"|capfirst }}" data-table-tiles>
         {% for row in rows %}
-            <li class="relative isolate min-w-0">
+            <li class="relative isolate min-w-0 rounded-lg p-1 has-checked:bg-primary/10 has-checked:ring-2 has-checked:ring-primary">{% if bulk_actions %}
+                <label class="absolute start-2 top-2 z-1 m-0 flex size-11 cursor-pointer items-center justify-center rounded-md border border-border bg-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus-ring md:size-8">
+                    {% include "panel_framework/partials/row_checkbox.html" %}
+                </label>{% endif %}
                 {% include "panel_framework/partials/tile.html" with tile=row.tile column=primary_column object=row.object %}
             </li>
         {% endfor %}
