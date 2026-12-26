@@ -7,6 +7,64 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table-card.html
+  - cotton/data-table.html
+  - cotton/modal-footer.html
+  - cotton/panel-action-menu.html
+  - panel_framework/panels/_data_table_region_base.html
+  - panel_framework/panels/_panel_base.html
+  - panel_framework/partials/header_actions.html
+  - panel_framework/partials/modal_menu_item.html
+  - panel_framework/partials/post_menu_item.html
+  - panel_framework/partials/row_actions.html
+  - panel_framework/partials/table_row.html
+  - panel_framework/reference/_examples.html
+  - panel_framework/views/_instance_header.html
+  - panel_framework/views/_list_view_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+This release breaks hosts by changing two defaults. The deprecation rule above keeps a renamed name, path or setting working for one tag. Changed defaults get no warning period.
+
+- `PanelAction.variant` is `"secondary"`, not `"primary"`. An action that set no variant and should stay primary sets `variant = "primary"`.
+- `CreateInstanceAction` offers no "Add and add another". One that should still offer it sets `add_another = True`.
+
+### Added
+
+- `DataTable.row_actions` names actions of the table's panel. Each row draws them in a last column, and a card in its footer: up to two buttons, then a menu with the rest. See the `tables-and-filters` skill, "Row actions".
+- `PanelAction.show`: `"always"`, the default, draws a button, and `"menu"` puts the action in the row's menu or the header's More menu.
+- `PanelAction.destructive` puts the action last in that menu, in the error colour, whatever `show` says.
+- `PanelAction.is_offered_for_row(ctx, row)` says whether one row draws the action.
+- `PanelAction.menu_item_template_name` names the template that draws the action in a menu.
+- `Column.align="right"` lines a column's header and cells up on the right, with digits of equal width.
+- `{% render_header_actions actions ctx menu_key %}` in `panel_tags` draws a header's buttons and More menu.
+- `manage.py check_panel_conventions` lists where a project breaks the conventions for row and header actions. It changes nothing and always exits 0. The plugin's update command runs it.
+- The row menu and the More menu work without JavaScript. After a dialog or a post from a menu, keyboard focus returns to the menu's button.
+
+### Changed
+
+- The default `variant` and "Add and add another", as above.
+- Page, record and panel headers draw their actions through `render_header_actions`, so an action with `show = "menu"` or `destructive = True` is in the More menu and not a button.
+- `DeleteAction` and `EditableListRemoveAction` are `destructive`, so in a header they are in the More menu.
+- An action with its own `trigger_template_name` that lands in a menu, such as a subclass of `DeleteAction` in a header, raises `ImproperlyConfigured` until it sets `menu_item_template_name`.
+- `FormPanelAction.wants_add_another` is `False` for a dialog that has no "Add and add another" button, whatever was posted.
+- On a card, the buttons of a hand-written actions column sit in `<c-data-table-actions>`, in one footer with the row's actions and the move arrows.
+
+### Fixed
+
+- When a dialog's footer buttons wrapped, the button at the left did not stay level with the primary button. It now does, and two actions beside it take less padding, so that longer labels share one line.
+- Deleting a row could scroll the page, when focus fell back to the top of a table above the window.
+- The component reference page drew its editable list's Add button as secondary, unlike a real panel.
+
+Upgrade: set `variant = "primary"` on each action that should stay primary and `add_another = True` on each `CreateInstanceAction` that should still offer "Add and add another". Run `manage.py check_panel_conventions` to list what to look at. Give an action with its own trigger template a `menu_item_template_name` if it is destructive in a header or goes in a menu. Move a hand-written actions cell that runs panel actions to `row_actions`, with `is_offered_for_row` for a button only some rows have. A host that shadows `cotton/data-table.html` declares `has_row_actions` and copies the last column's header, the `data-align` attribute and the hidden post form. One that shadows `panels/_data_table_region_base.html` passes `has_row_actions` on to `c-data-table`. One that shadows `partials/table_row.html` copies the `data-row-actions` cell and the `data-align` attributes, and one that shadows `cotton/data-table-card.html` draws `row.actions_html` in the item footer. A host that shadows `panels/_panel_base.html`, `views/_instance_header.html` or `views/_list_view_base.html` draws its actions with `render_header_actions`, or `show` and `destructive` do nothing there. One that shadows `cotton/modal-footer.html` changes `items-center` to `items-end` and drops `max-sm:flex-wrap`. The other templates listed are new, or the reference page's own. A host with its own Tailwind build rebuilds it.
+
 ## [0.46.1] - 2026-12-26
 
 ```yaml
