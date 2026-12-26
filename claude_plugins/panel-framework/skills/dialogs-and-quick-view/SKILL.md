@@ -190,11 +190,16 @@ document to a short one keeps the dialog still. On a phone it is the wide size's
   trigger. When the fragment lands, `appModal` calls `showModal()` if the dialog is closed, so
   native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A 204 never
   swaps, so that event is how a success is seen.
-- Closing returns focus to the recorded trigger. When a swap removed it, focus goes to the link
-  that took its place, matched by its address without the return URL (`next`): the same row's new
-  trigger, or the same action's trigger elsewhere, as when the first row removes the button under
-  an empty message. With no match it goes to the refreshed table's anchor or `#main-content`. The
-  dialog also closes before htmx saves history, so Back never reopens it.
+- Closing returns focus to the recorded trigger. An item of a closed dropdown menu cannot take it,
+  so the menu's button does. A host's own dropdown gets this when it has `role="menu"` and an
+  `aria-haspopup="menu"` button. When the table or header holding the trigger is refreshed, while the
+  dialog is open or by the save that closes it, focus goes to what replaced the trigger: for a link,
+  the link with its address, ignoring the return URL (`next`): the same row's new link, or the same
+  action's trigger elsewhere, as when the first row removes the button under an empty message; for
+  an item of a row menu or a header's More menu, the new menu button of that row or header, even when
+  the item is no longer offered. When nothing replaced it (the row or its menu is gone), a save's
+  refresh focuses the table's anchor, else a heading of the refreshed region. Otherwise focus goes to
+  `#main-content`. The dialog also closes before htmx saves history, so Back never reopens it.
 - Dirty-form guard. After each fragment lands, the form's values are the baseline, so a field
   edited and changed back reads clean. Every form in the fragment counts, and a region of the
   fragment that a swap replaces takes a fresh baseline with its forms. A dirty form held by Esc or `requestClose()` shows the
@@ -246,8 +251,6 @@ otherwise).
   `accessible_to` for its creator, or the view rolls the save back and raises
   `ImproperlyConfigured`. `ScopeConfig.create_form_kwargs(request)` is how the form learns its
   creator: its dict is passed to the form as keyword arguments on GET and POST.
-- The create item is a `role="menuitem"` button in a dropdown menu, so closing the dialog returns
-  focus to the menu's button, found by `aria-haspopup="menu"` markup rather than by component.
 
 ## The quick view
 
