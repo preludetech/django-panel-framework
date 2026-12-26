@@ -358,7 +358,9 @@ def test_component_reference_flow(
     posts: list[str] = []
     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
     handle = example.get_by_role("button", name="Reorder Annual review")
-    handle.scroll_into_view_if_needed()
+    # A drag near an edge of the window scrolls the page, which would move the rows
+    # away from the places measured here.
+    handle.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
     grip = handle.bounding_box()
     first = rows.first.bounding_box()
     assert grip is not None
