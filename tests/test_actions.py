@@ -113,6 +113,7 @@ class StubCreateAction(CreateInstanceAction):
     label = "Create Item"
     action_name = "create_item"
     success_events = ("itemChanged",)
+    add_another = True
 
     def get_success_url(self, ctx: PanelContext, instance: Model) -> str:
         return f"/items/{instance.pk}"
@@ -669,10 +670,54 @@ def test_create_action_posting_the_retired_value_adds_and_navigates(
     )
 
 
-def test_create_action_offers_add_and_add_another_then_add() -> None:
-    values = [button.get("value") for button in StubCreateAction().submit_buttons]
+@pytest.mark.parametrize(
+    ("add_another", "listed", "values"),
+    [
+        (False, False, [None]),
+        (True, False, ["add_another", None]),
+        (False, True, ["add_another", None]),
+        (True, True, ["add_another", None]),
+    ],
+    ids=["neither", "opted-in", "listed", "both"],
+)
+@pytest.mark.django_db
+def test_the_create_dialog_offers_add_and_add_another_only_when_asked(
+    mock_site_context: Site,
+    add_another: bool,
+    listed: bool,
+    values: list[str | None],
+) -> None:
+    action = StubCreateAction()
+    action.add_another = add_another
+    if listed:
+        action.submit_buttons = [ADD_ANOTHER_BUTTON, *action.submit_buttons]
+    request = RequestFactory().get("/")
+    request.user = make_staff_user()
 
-    assert values == ["add_another", None]
+    response = action.render_fragment(_ctx(request, None, "/items"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    buttons = document.cssselect("button[type='submit']:not([hidden])")
+    assert [button.get("value") for button in buttons] == values
+
+
+@pytest.mark.django_db
+def test_add_another_posted_to_a_dialog_without_the_button_adds_and_navigates(
+    mock_site_context: Site,
+) -> None:
+    action = StubCreateAction()
+    action.add_another = False
+    request = RequestFactory().post("/", {"name": "Item D", "action": "add_another"})
+    request.user = make_staff_user()
+
+    response = action.handle_submit(_ctx(request, None, "/items"))
+
+    item = StubModel.objects.get(name="Item D")
+    assert response.status_code == 204
+    assert response["HX-Trigger"] == build_hx_trigger(
+        {"itemChanged": [str(item.pk)]}, close_modal=True
+    )
+    assert json.loads(response["HX-Location"])["path"] == f"/items/{item.pk}"
 
 
 @pytest.mark.django_db

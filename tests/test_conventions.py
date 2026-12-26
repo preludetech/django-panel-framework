@@ -217,18 +217,21 @@ HEADERS = """\
 
     class New(PanelAction):
         renders_in_header = True
+        variant = "primary"
 
 
     class Import(PanelAction):
         renders_in_header = True
+        variant = "primary"
 
 
     class History(PanelAction):
-        pass
+        variant = "primary"
 
 
     class Export(PanelAction):
         show = "menu"
+        variant = "primary"
 
 
     class Wipe(ConfirmAction):
@@ -238,6 +241,7 @@ HEADERS = """\
 
     class Row(PanelAction):
         renders_in_footer = False
+        variant = "primary"
 
 
     TAB_ACTIONS = (New, Import)
