@@ -218,6 +218,10 @@ class PanelAction:
     #: on. It starts with the visible label, so the name still matches what is
     #: on screen. Empty gives the button none.
     accessible_name: str = ""
+    #: The trigger's `id`, for code that has to name the button, such as a
+    #: `data-refocus-id`. Empty gives it none. It is for an action whose
+    #: trigger renders once on a page.
+    trigger_id: str = ""
     #: Rendered by {% render_action %} from get_trigger_context(ctx): cheap,
     #: never form- or cascade-related.
     trigger_template_name: str = _BUTTON_TRIGGER_TEMPLATE

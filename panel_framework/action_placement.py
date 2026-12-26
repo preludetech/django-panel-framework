@@ -142,7 +142,11 @@ def render_header_actions(
     form_id = f"{menu_key}-post-form"
     context: dict[str, object] = {
         "buttons": [
-            render_trigger(action, ctx, action.get_trigger_context(ctx))
+            render_trigger(
+                action,
+                ctx,
+                {"trigger_id": action.trigger_id, **action.get_trigger_context(ctx)},
+            )
             for action in placed.buttons
         ],
         **_menus(placed, ctx, lambda action: action.get_trigger_context(ctx), form_id),

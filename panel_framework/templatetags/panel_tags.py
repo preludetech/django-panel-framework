@@ -196,13 +196,17 @@ def render_panel(panel: Panel, **overrides: object) -> SafeString:
 
 @register.simple_tag
 def render_action(
-    action: PanelAction, ctx: PanelContext, variant: str = "", trigger_id: str = ""
+    action: PanelAction,
+    ctx: PanelContext,
+    variant: str = "",
+    trigger_id: str | None = None,
 ) -> SafeString:
     """Render an action's trigger for the panel or view whose context is `ctx`.
 
     `variant` draws the button in that style in place of the action's own.
     `trigger_id` is the button's `id`: htmx returns focus to it after a swap
-    that re-renders the trigger.
+    that re-renders the trigger. Left out, it is the action's own `trigger_id`;
+    blank, the button has none, for a second drawing of the same trigger.
 
     Its fragment (the form, the confirmation) is rendered separately, only on
     a GET of the action's own URL, so nothing here builds a form or a cascade
@@ -211,7 +215,7 @@ def render_action(
     context = action.get_trigger_context(ctx)
     if variant:
         context["variant"] = variant
-    context["trigger_id"] = trigger_id
+    context["trigger_id"] = action.trigger_id if trigger_id is None else trigger_id
     return render_trigger(action, ctx, context)
 
 

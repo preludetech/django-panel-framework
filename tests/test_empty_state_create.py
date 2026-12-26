@@ -94,6 +94,24 @@ def test_an_empty_table_offers_the_header_trigger_under_its_message(
     assert [name for name, count in ids.items() if count > 1] == []
 
 
+@pytest.mark.parametrize(
+    "path", ["creating-table", "creating-stream"], ids=["table", "entry-stream"]
+)
+def test_only_the_header_trigger_takes_the_actions_own_id(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    monkeypatch.setattr(StubAddAction, "trigger_id", "add-stub")
+
+    root = _page(path)
+
+    under_message = root.xpath(f"{_REGION}//{_TRIGGER}")
+    assert under_message
+    assert [trigger.get("id") for trigger in under_message] == [None] * len(
+        under_message
+    )
+    assert len(root.xpath("//*[@id='add-stub']")) == 1
+
+
 def test_a_search_with_no_match_offers_no_create_button(
     mock_site_context: Site,
 ) -> None:

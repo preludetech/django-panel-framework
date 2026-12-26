@@ -33,6 +33,14 @@ class _LinkAction(PanelAction):
     trigger_template_name = "panel_framework/test_action_url.html"
 
 
+class _IdentifiedAction(PanelAction):
+    """Gives its button an id of its own."""
+
+    label = "Go"
+    action_name = "go"
+    trigger_id = "own-id"
+
+
 @pytest.mark.django_db
 def test_resolve_url_path_template_builds_url_from_object_attrs(
     mock_site_context: None,
@@ -119,6 +127,32 @@ def test_render_action_builds_the_action_url_from_the_context(
     result = template.render(Context({"action": _LinkAction(), "ctx": ctx}))
 
     assert 'data-url="/a/b/__actions/go"' in result
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("argument", "button_id"),
+    [("", "own-id"), (' trigger_id="given-id"', "given-id")],
+    ids=["its-own", "the-argument-wins"],
+)
+def test_render_action_gives_the_button_an_id(
+    mock_site_context: None, argument: str, button_id: str
+) -> None:
+    ctx = PanelContext(
+        request=RequestFactory().get("/"),
+        instance=None,
+        base_url="/a/b",
+        name="",
+        config=SectionConfigBase,
+    )
+    template = Template(
+        f"{{% load panel_tags %}}{{% render_action action ctx{argument} %}}"
+    )
+
+    result = template.render(Context({"action": _IdentifiedAction(), "ctx": ctx}))
+
+    (button,) = lxml.html.fromstring(result).xpath("//button")
+    assert button.get("id") == button_id
 
 
 @pytest.mark.parametrize("value", ["success"])

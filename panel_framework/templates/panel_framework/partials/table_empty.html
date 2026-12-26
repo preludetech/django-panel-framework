@@ -22,7 +22,7 @@ has one, shows under whichever message renders.
     </c-panel-empty-state>
 {% else %}
     <c-panel-empty-state message="{{ empty_message|or_nothing_yet:noun }}">
-        {% if panel.create_action %}{% render_action panel.create_action panel.ctx variant="secondary" %}{% endif %}
+        {% if panel.create_action %}{% render_action panel.create_action panel.ctx variant="secondary" trigger_id="" %}{% endif %}
     </c-panel-empty-state>
 {% endif %}
 {% if end_note %}<p class="pb-6 text-sm text-muted" data-testid="table-end-note">{{ end_note }}</p>{% endif %}
