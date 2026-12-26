@@ -7,6 +7,75 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - cotton/panel-form-field.html
+  - panel_framework/modal/confirm.html
+  - panel_framework/modal/delete_confirmation.html
+  - panel_framework/modal/help.html
+  - panel_framework/panels/_data_table_region_base.html
+  - panel_framework/panels/_entry_stream_region_base.html
+  - panel_framework/partials/bulk_confirmation_message.html
+  - panel_framework/partials/bulk_picker.html
+  - panel_framework/partials/table_empty.html
+  - panel_framework/partials/table_toolbar.html
+  - panel_framework/reference/_examples.html
+  - panel_framework/views/_list_view_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `PanelAction.creates_record`, default `False`, says that an action adds a record to the table it sits with. `CreateInstanceAction` sets it to `True`. While a table or entry stream has nothing yet, it offers that action in a small secondary button under its empty message. The button shows only when the viewer may use exactly one of the list page's, tab's or panel's actions that has `creates_record`. Row actions do not count. There is no button when a search, a filter or a filter's default hides every row, or on a table with its own empty-state template.
+- `DataTable.search_placeholder`, default `"Search..."`, says what the search field covers.
+- `ListViewConfig.get_subtitle(request)` puts a short line of plain text under a list page's heading. `ListTab.subtitle` replaces it on one tab: `None` keeps the section's and `""` shows none.
+- `HelpAction(title, body_template_name)`, returned among a list page's or tab's actions, draws a "?" beside the heading. It opens a dialog with the title, your body template and "Close".
+- A form's `no_optional_marker` names the fields that must not be marked "(optional)", such as one that `clean` requires in some cases. `panel_framework.forms.marked_label` gives a template of your own the same label.
+- `DeleteAction.get_known_blockers(ctx, instance)` lists what stands behind `get_known_blocked_reason`, one line each. `_blocked_response` takes the same list as `blockers`. Both are empty by default.
+- System check `panel_framework.W005` warns about each table with a blank `empty_message`, except `EntryStream` itself and a table with its own empty-state template.
+
+### Changed
+
+- A visible optional field reads "(optional)" after its label, in dialog and panel forms and in the bulk picker. Single checkboxes and disabled fields are not marked. `field.label` is unchanged, so error lines read as before.
+- `ReasonForm.reason_label` and `reason_detail_label` are now "Reason" and "Details". The marker adds "(optional)", so people read what they read before.
+- `DataTable.empty_message` defaults to `""`, not "Nothing to see", and reads "No {noun} yet". A blank `empty_no_results` reads "No {noun} match your search or filters." `<c-data-table>` used on its own says "Nothing here yet" instead of "No data available" when it has no noun.
+- A bulk action that words no title of its own asks its label, the count of rows that will change and the table's noun, such as "Tag 12 people?". With nothing to change, or on an error, the title is still the label with a question mark.
+- "This will affect ..." is gone from the default confirmation, including a background run's. The reason shown when there is nothing to change, and the "selected" line of an unfinished picker, count with the table's noun.
+- `BulkAction.confirmation_title` returns `""` and `ConfirmationWording.sentence` defaults to `""`. Code that calls `super()` and builds on either string now gets nothing.
+- A delete that a protected relation blocks says "This {noun} can't be deleted because it still has:" and lists one count to a line below it. Every blocked delete's footer button reads "Close", not "Cancel".
+- From the `xl` breakpoint the table search field keeps its full 22rem, and filters that do not fit beside it wrap to a second row. Below `xl` it still shrinks first.
+- A link button (`.panel-btn-link`) is at least 1.5rem wide.
+- When a refresh removes the button that opened a dialog, as the first row does to the button under an empty message, focus moves to the same action's button elsewhere on the page. The match ignores the `next` parameter in the two links.
+
+### Deprecated
+
+- `intro_template_name`, on a `ListViewConfig` or a `ListTab`, and `ListViewConfig.get_intro_context`. Use a subtitle and a `HelpAction`. Using either of the old ones emits `panel_framework.deprecation.PanelFrameworkDeprecationWarning`. The intro still renders, and the next tag removes it.
+
+Upgrade:
+
+- Set `creates_record = True` on each of your actions that adds a record to its table. `CreateInstanceAction` subclasses have it already, so their empty tables gain the button with no change.
+- Run `manage.py check` and set `empty_message` on each table that `panel_framework.W005` names.
+- Remove "(optional)" from labels you wrote, including an override of `reason_label` or `reason_detail_label`, or it shows twice. List in `no_optional_marker` the fields that are not `required` but are refused blank.
+- Review an override of `get_blocked_reason`. It now words only the line above the list, so counts it includes appear twice.
+- Move each list intro to `get_subtitle`, `ListTab.subtitle` or a `HelpAction`. A test run that turns warnings into errors fails until you do.
+- Update tests that look for the old empty, bulk or blocked-delete wording. A browser test that clicks a create button by its name can now find two on an empty list.
+- If you have your own Tailwind build, rebuild it.
+
+If you shadow one of these templates, copy the change across:
+
+- `partials/table_empty.html`, or a template of your own that prints `{{ empty_message }}` or `{{ empty_no_results }}`. It draws no create button, and shows a blank for a table that sets no message.
+- `cotton/data-table.html` or `panels/_entry_stream_region_base.html`, for the default messages. `panels/_data_table_region_base.html` passes `search_placeholder` to `c-data-table`, and `partials/table_toolbar.html` uses it and carries the new width classes.
+- `views/_list_view_base.html` passes `subtitle` to the page header and fills its `title_actions` slot, or neither the subtitle nor the "?" shows.
+- `modal/delete_confirmation.html` draws `blockers`, or the dialog ends at "because it still has:". `modal/confirm.html` labels the button "Close" when `blocked_reason` is set.
+- `cotton/panel-form-field.html` and `partials/bulk_picker.html` draw the marker with `{% marked_label_tag field %}` and `{% marked_label field %}` from `panel_tags`. Without it a reason field no longer says it is optional.
+- `partials/bulk_confirmation_message.html` no longer has a fallback built from `count` and `noun`.
+
 ## [0.45.0] - 2026-12-26
 
 ```yaml
