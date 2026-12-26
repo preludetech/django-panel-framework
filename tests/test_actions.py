@@ -862,6 +862,33 @@ def test_a_form_action_over_a_plain_form_rerenders_422_with_the_error_count(
     assert "1 field to fix" in response.content.decode()
 
 
+class _NoticeFormAction(StubPlainFormAction):
+    def get_notice(self, ctx: PanelContext, form: forms.BaseForm) -> str:
+        return "Saved items are hidden."
+
+
+@pytest.mark.django_db
+def test_a_form_dialog_opens_with_its_notice(mock_site_context: Site) -> None:
+    ctx = _ctx(RequestFactory().get("/"))
+
+    response = _NoticeFormAction().render_fragment(ctx)
+
+    (callout,) = _visible_form_callouts(lxml.html.fromstring(response.content))
+    assert callout.text_content().strip() == "Saved items are hidden."
+
+
+@pytest.mark.django_db
+def test_a_refused_submit_shows_the_error_summary_instead_of_the_notice(
+    mock_site_context: Site,
+) -> None:
+    request = RequestFactory().post("/", {"name": ""})
+
+    response = _NoticeFormAction().handle_submit(_ctx(request))
+
+    (callout,) = _visible_form_callouts(lxml.html.fromstring(response.content))
+    assert callout.xpath("descendant-or-self::*[@data-error-summary]")
+
+
 def test_a_form_action_over_a_plain_form_calls_form_valid_with_ctx_and_form() -> None:
     request = RequestFactory().post("/", {"name": "Ada"})
     StubPlainFormAction.saved.clear()

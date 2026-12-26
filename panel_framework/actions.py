@@ -910,6 +910,11 @@ class FormPanelAction(ModalPanelAction):
         """The sentence that replaces a picker with nothing to offer."""
         return None
 
+    def get_notice(self, ctx: PanelContext, form: forms.BaseForm) -> str:
+        """A sentence above the fields that informs before the user submits.
+        Errors and a status message take its place. Empty for none."""
+        return ""
+
     def get_fragment_context(
         self, ctx: PanelContext, form: forms.BaseForm
     ) -> dict[str, object]:
@@ -941,6 +946,7 @@ class FormPanelAction(ModalPanelAction):
                 refresh_labels=self.refresh_labels,
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
+            "notice": self.get_notice(ctx, form),
             "form_id": self.inline_form_id,
             # The action has no link to its panel on a POST, so a live form
             # says so itself, and its 422 re-renders as the live form.
