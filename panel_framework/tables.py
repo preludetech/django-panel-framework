@@ -267,8 +267,8 @@ class Column:
     #: (the cell's own default when blank).
     empty_text: str = ""
     #: Whether a row has a value for this column. When it answers False, the
-    #: row's card leaves the column out; the table keeps the cell. With None, a
-    #: card still leaves out a badge column that has no badge.
+    #: row's card leaves the column out; the table keeps the cell. A card always
+    #: leaves out a badge column that has no badge, whatever this answers.
     has_value: Callable[[object], bool] | None = None
 
     def __post_init__(self) -> None:
