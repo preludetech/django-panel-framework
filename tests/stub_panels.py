@@ -2672,6 +2672,23 @@ class StubRowRestrictedAction(_StubRowAction, PostOnClickAction):
         return self.get_row_object(ctx)
 
 
+class StubRowLockAction(_StubRowAction, ConfirmAction):
+    """Locks a row where it is, which leaves nothing more to lock."""
+
+    label = "Lock"
+    action_name = "lock_row"
+    show = "menu"
+
+    def is_offered_for_row(self, ctx: PanelContext, row: object) -> bool:
+        return not row.is_pinned
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        row = self.get_row_object(ctx)
+        row.is_pinned = True
+        row.save(update_fields=["is_pinned"])
+        return changed_response(self.get_success_events(row))
+
+
 class StubRowActionsDataTable(DataTable):
     row_actions = (
         "edit_row",
@@ -2764,8 +2781,36 @@ class StubRowBulkConfig(RecordingCapabilityConfig, BaseViewConfig):
     panel = StubRowBulkTablePanel
 
 
+class StubRowLockDataTable(StubRowActionsDataTable):
+    row_actions = (*StubRowActionsDataTable.row_actions, "lock_row")
+
+
+class StubRowLockTablePanel(StubRowActionsTablePanel):
+    """Row actions where a save from the menu takes its item off the row."""
+
+    table_key = "rowlock"
+    data_table = StubRowLockDataTable
+
+    def get_actions(self) -> list[PanelAction]:
+        return [*super().get_actions(), StubRowLockAction()]
+
+
+class StubRowLockConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "lock"
+    menu_label = "Row actions with a lock"
+    panel = StubRowLockTablePanel
+
+
 ROW_ACTIONS_CONFIG = [
-    NavGroup("Rows", [StubRowActionsConfig, StubRowOfferedConfig, StubRowBulkConfig])
+    NavGroup(
+        "Rows",
+        [
+            StubRowActionsConfig,
+            StubRowOfferedConfig,
+            StubRowBulkConfig,
+            StubRowLockConfig,
+        ],
+    )
 ]
 
 

@@ -490,12 +490,31 @@ function takeReturnTrigger(region) {
     return shownLinkTo(wanted.href, region);
 }
 
-// The link that took the place of `trigger` when its region was refreshed: a
-// dialog's trigger, or a link that held focus. It is matched by its address,
-// within `root`. In a table that fetches rows on opening, a link with no such
-// match is replaced by the toggle of the row it was in. Else null.
+// The shown button of the action menu named `menuKey` within `root`. The table
+// and its cards each hold a copy, and only one of them is on screen. Alpine has
+// not started on a swapped region yet, so the cloak around a new button is
+// lifted first: a cloaked button has no box and cannot take focus.
+function actionMenuButton(menuKey, root) {
+    const buttons = Array.from(
+        root.querySelectorAll(
+            `[data-action-menu="${CSS.escape(menuKey)}"] [aria-haspopup="menu"]`,
+        ),
+    );
+    buttons.forEach((button) => button.closest("[x-cloak]")?.removeAttribute("x-cloak"));
+    return buttons.find((button) => button.getClientRects().length > 0) || null;
+}
+
+// What took the place of `trigger` when its region was refreshed, looked for
+// within `root`: a dialog's trigger, or a link or menu button that held focus.
+// Anything in an action menu is replaced by that menu's button, for as long as
+// the menu is still there. A link is otherwise matched by its address. In a
+// table that fetches rows on opening, a link with no such match is replaced by
+// the toggle of the row it was in. Else null.
 function replacedTrigger(trigger, root = document) {
     if (!trigger || trigger.isConnected) return null;
+    const menu = trigger.closest("[data-action-menu]");
+    const button = menu && actionMenuButton(menu.dataset.actionMenu, root);
+    if (button) return button;
     const href = trigger.getAttribute("href");
     if (!href) return null;
     return shownLinkTo(href, root) || rowToggle(trigger);
@@ -4028,8 +4047,18 @@ document.addEventListener("alpine:init", () => {
             // panel visually open after the swap — nothing else closes it.
             // Every other dropdown option navigates away or reloads the
             // page, so this is a no-op for them.
-            this.$el.addEventListener("htmx:afterRequest", () => {
+            // An action menu's item that posts is disabled while its request
+            // runs, which drops focus to <body>, so the menu's button takes it
+            // back. A dialog the item opened holds focus in its own field by
+            // now, and keeps it.
+            const root = this.$el;
+            root.addEventListener("htmx:afterRequest", () => {
                 this.close();
+                if (!root.closest("[data-action-menu]")) return;
+                const active = document.activeElement;
+                if (active === document.body || this.$refs.menuPanel.contains(active)) {
+                    this.$refs.menuButton.focus();
+                }
             });
         },
     }));
