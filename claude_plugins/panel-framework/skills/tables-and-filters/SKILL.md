@@ -1,6 +1,6 @@
 ---
 name: tables-and-filters
-description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row detail and child rows, row reordering, sequence-backed tables, entry streams, the selection bar, and the rowDetail, childRows, tableSelection and entryStream Alpine components. Use when adding or changing a table, a column, a filter, a sort, drag-to-reorder rows, a conversation or activity history read from the newest entry, a table footer, an empty state or the selection bar."
+description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row actions, row detail and child rows, row reordering, sequence-backed tables, entry streams, the selection bar, and the rowDetail, childRows, tableSelection and entryStream Alpine components. Use when adding or changing a table, a column, a filter, a sort, the buttons and menu on a row, drag-to-reorder rows, a conversation or activity history read from the newest entry, a table footer, an empty state or the selection bar."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -19,6 +19,9 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
 - `get_columns()`: the `Column`s, left to right. A column sorts only when `sortable = True`; its
   `sort_field` defaults to `text_attr` or `attr`. A sort naming a field no sortable column owns is
   dropped, not passed to `order_by`.
+- A column of numbers sets `align="right"`, which right-aligns its header, sort link and cells and
+  gives digits equal width. Cards keep their label and value layout. Never right-align through
+  `header_class` or `cell_class`.
 - `search_fields`: the fields the search box looks in.
 - `noun` and `noun_singular`: the words the caption, footer, selection bar, bulk dialogs and
   default empty messages use. Empty means the model's verbose names, which is wrong when a table
@@ -79,6 +82,27 @@ quick view.
 vendored from Django's admin utilities and is private: a host never imports it.
 
 ## Rows
+
+### Row actions
+
+`row_actions` names actions of the table's panel, in display order, and each row draws them in a
+last column. Which show as buttons and which go in the row menu is in
+`panel-framework:actions-and-bulk-actions`, "Triggers and buttons".
+
+- Use it for every panel action a row offers, never a hand-written cell: it places them, names each
+  after its row (`get_row_label`), draws them on cards and keeps them working without JavaScript. A
+  hand-written cell is for what is not a panel action, such as a link to another page. A table that
+  names no `row_actions` gains no column, and a cell of its own can read an action's URL from
+  `row_action_urls`.
+- Each name is an action with a `row_param`. A name that matches no action, an action without one
+  and a `ReorderRowAction` raise `ImproperlyConfigured`.
+- To leave an action off some rows, override its `is_offered_for_row(ctx, row)`. It runs for every
+  row, so it reads the loaded row and runs no query. It only hides the control, so `handle_submit`
+  still refuses a stale submit with a reason.
+- An action with its own `trigger_template_name` draws that template on the row, with the row's URL
+  as `action_url` and its accessible name as `aria_label`.
+- Cards show the same buttons and menu, so a `card_template_name` template draws none of them. A
+  row drawn from a row template has no actions.
 
 ### Row detail
 
