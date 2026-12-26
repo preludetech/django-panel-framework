@@ -4376,8 +4376,14 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 // The debounce of a search belongs to the form that was typed in, so a swap
 // that replaces the form drops what was typed since it last sent: the kept
 // input holds text nothing will ask for. The new form sends it, once htmx is
-// listening on it. requestSubmit fires a trusted submit event, so the request
-// is a navigation like one the user's typing sends.
+// listening on it. The typing is the request's event, so it is a navigation the
+// user started when they typed, and gives way to anything they did since.
+const lastTyping = new WeakMap();
+document.addEventListener("input", (event) => {
+    if (event.target.matches("form[id$='-search'] input[type='search']")) {
+        lastTyping.set(event.target, event);
+    }
+});
 document.addEventListener("htmx:afterSettle", (event) => {
     const source = event.detail.requestConfig?.elt;
     if (!source?.matches("form[id$='-search']")) return;
@@ -4385,6 +4391,12 @@ document.addEventListener("htmx:afterSettle", (event) => {
     if (!form || form === source || !event.target.contains(form)) return;
     const input = form.querySelector("input[type='search']");
     if (input.value !== event.detail.requestConfig.parameters[input.name]) {
-        form.requestSubmit();
+        htmx
+            .ajax("GET", form.getAttribute("hx-get"), {
+                event: lastTyping.get(input),
+                source: form,
+            })
+            // The navigation's own error message says the search failed.
+            .catch(() => {});
     }
 });

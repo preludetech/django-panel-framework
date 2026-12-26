@@ -6,6 +6,8 @@ entry, so each close has to leave whatever is on its way alone.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, ViewportSize, expect
@@ -74,9 +76,9 @@ def _record_requests(page: Page) -> list[str]:
     sent: list[str] = []
     page.on(
         "request",
-        lambda request: sent.append(request.url)
-        if "hx-request" in request.headers
-        else None,
+        lambda request: (
+            sent.append(request.url) if "hx-request" in request.headers else None
+        ),
     )
     return sent
 
@@ -154,6 +156,20 @@ def test_sheet_leaves_a_navigation_to_land_flow(
     expect(page.locator(NAVIGATION_LOADING)).to_have_count(0)
     expect_settled(page)
     expect(_heading(page)).not_to_have_text(stub_base_heading)
+
+    # Forward onto the closed sheet's entry opens no page, so it ends nothing.
+    held = HeldRoutes(page, f"**{panel_path('framework', 'stubs')}?*")
+    page.get_by_role("searchbox", name="Search").first.fill("Row")
+    held.wait_for_count(1)
+    popped = sheet.popped()
+    page.go_forward()
+    sheet.expect_popped(popped + 1)
+    region = page.locator("[data-table-region]")
+    expect(region, "Forward: still busy").to_have_attribute("aria-busy", "true")
+    held.release_all_and_stop_holding()
+    expect(page).to_have_url(re.compile("q=Row"))
+    expect(page.locator(NAVIGATION_LOADING)).to_have_count(0)
+    expect_settled(page)
 
 
 def test_navigation_landing_under_an_open_sheet_flow(

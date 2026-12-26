@@ -109,7 +109,7 @@ const navigations = new Set();
 let saveFollowUp = null;
 
 // When the user last acted to go somewhere else in the page: the latest action
-// behind a navigation sent for an area inside #main-content, or behind Back or
+// behind a navigation that landed inside #main-content, or behind Back or
 // Forward.
 let lastNavigationAt = 0;
 
@@ -121,7 +121,8 @@ let sheetWithHistoryEntry = null;
 // A navigation:
 // { areaId, control, elt, path, values, actionAt,      set at htmx:confirm
 //   afterSave, fromHistory,
-//   xhr, detail, timer, announcement, loading, aborted }  set from htmx:beforeSend on
+//   xhr, detail, inPage, timer, announcement, loading,   set from htmx:beforeSend on
+//   aborted }
 //
 // The page load after a saved action has no control, and <body> as its source
 // element. The page load of Back or Forward starts at htmx:historyCacheMiss instead,
@@ -336,9 +337,8 @@ function startNavigation(navigation, detail) {
     navigation.xhr = detail.xhr;
     navigation.detail = detail;
     navigations.add(navigation);
-    if (detail.target.closest("#main-content")) {
-        lastNavigationAt = Math.max(lastNavigationAt, navigation.actionAt);
-    }
+    // Read now, because the swap may take the area out of the page.
+    navigation.inPage = detail.target.closest("#main-content") !== null;
     if (navigation.control) markPending(navigation.control);
     // An area that was already loading must not flash back to normal.
     if (superseded.some((other) => other.loading)) {
@@ -356,15 +356,19 @@ function startNavigation(navigation, detail) {
     detail.xhr.addEventListener("loadend", () => endNavigation(navigation));
 }
 
-// Whether the navigation ended in a failure nothing else tells the user about.
-function needsErrorMessage({ aborted, fromHistory, detail, xhr }) {
-    if (aborted) return false;
-    // htmx reports no failure for the page load of Back or Forward, and shows
-    // nothing of an error it answers with, so the status is all there is.
+function hasFailed({ fromHistory, detail, xhr }) {
+    // htmx reports no failure for the page load of Back or Forward, so the
+    // status is all there is.
     if (fromHistory) return xhr.status < 200 || xhr.status >= 400;
     // Status 0 is a dropped connection or a timeout.
-    if (!detail.failed && xhr.status !== 0) return false;
-    return !detail.requestConfig.panelErrorShown && !xhr.responseText.includes(TOAST_MARKER);
+    return Boolean(detail.failed) || xhr.status === 0;
+}
+
+// Whether something else already tells the user about a failed navigation.
+// htmx shows nothing of an error that answers Back or Forward.
+function failureIsShown({ fromHistory, detail, xhr }) {
+    if (fromHistory) return false;
+    return detail.requestConfig.panelErrorShown || xhr.responseText.includes(TOAST_MARKER);
 }
 
 function endNavigation(navigation) {
@@ -374,7 +378,14 @@ function endNavigation(navigation) {
     clearTimeout(navigation.timer);
     if (navigation.control) clearPending(navigation.control);
     clearLoading(navigation);
-    if (needsErrorMessage(navigation)) showNavigationError(navigation);
+    if (navigation.aborted) return;
+    if (!hasFailed(navigation)) {
+        if (navigation.inPage) {
+            lastNavigationAt = Math.max(lastNavigationAt, navigation.actionAt);
+        }
+    } else if (!failureIsShown(navigation)) {
+        showNavigationError(navigation);
+    }
 }
 
 // htmx:confirm is the one event that carries what started the request. The
@@ -508,6 +519,9 @@ window.addEventListener("popstate", (event) => {
         event.stopImmediatePropagation();
         return;
     }
+    // htmx loads a page only for an entry it marked. Any other, such as one a
+    // closed sheet left ahead or a #fragment, keeps this page showing.
+    if (!event.state?.htmx) return;
     lastNavigationAt = performance.now();
     abortNavigations([...navigations]);
 });

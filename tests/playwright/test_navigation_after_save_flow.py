@@ -1,6 +1,6 @@
 """Browser flows for the page load that follows a saved action: it shows its
-loading state, a failure says the change was saved, and it is not sent once the
-user has gone somewhere else."""
+loading state, a failure says the change was saved, and it is sent unless the
+user has gone somewhere else since."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from tests.playwright.helpers import (
     panel_path,
     resize_viewport,
     sign_in_as_staff,
+    stop_clock,
 )
 from tests.stub_models import StubModel
 
@@ -27,6 +28,9 @@ from tests.stub_models import StubModel
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _ERROR = "[data-navigation-error]"
+# Either side of the delay before a search is sent; two of the shorter fit in it.
+_PAST_THE_SEARCH_DELAY_MS = 600
+_WITHIN_THE_SEARCH_DELAY_MS = 100
 
 # Records each follow-up htmx offers to send, and whether it was refused. The
 # listener is added after the package's, so its answer is already in.
@@ -52,6 +56,10 @@ def _is_page_load(request: Request) -> bool:
 
 def _is_save(request: Request) -> bool:
     return request.method == "POST"
+
+
+def _is_search(request: Request) -> bool:
+    return request.method == "GET" and "-q=Row" in request.url
 
 
 def _pattern() -> str:
@@ -174,3 +182,82 @@ def test_save_the_user_has_navigated_away_from_flow(
     page.on("request", record_page_load)
     held.release_all_and_stop_holding()
     expect_follow_up_refused("Back", base_url)
+
+
+def test_page_load_after_a_save_the_user_has_not_left_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    sign_in_as_staff(page, live_server)
+    page.clock.install()
+    list_url = live_server.url + panel_path("framework", "stubs")
+    dialog = page.locator("#app-modal")
+
+    def expect_saved_page(step: str, name: str) -> None:
+        expect(page.locator("#instance-title"), step).to_have_text(name)
+        saved = StubModel.objects.get(name=name)
+        expect(page, step).to_have_url(
+            live_server.url + panel_path("framework", f"stubs/{saved.pk}")
+        )
+        expect(page.locator(NAVIGATION_LOADING), step).to_have_count(0)
+        expect(page.locator(_ERROR), step).to_have_count(0)
+
+    # The section the user asked for during the save did not load.
+    page.goto(list_url)
+    held = HeldRoutes(
+        page,
+        _pattern(),
+        only=lambda request: _is_save(request) or _is_page_load(request),
+    )
+    _submit_new_stub(page, "Still here")
+    held.wait_for_count(1)
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(dialog).to_be_hidden()
+    page.get_by_role("navigation", name="Sections").get_by_role(
+        "link", name="Stub base"
+    ).click()
+    held.wait_for_count(2)
+    held.fail(1)
+    expect(page.locator(_ERROR)).to_have_count(1)
+    held.release_all_and_stop_holding()
+    expect_saved_page("a failed click", "Still here")
+
+    # Letters typed before the save are searched for during it.
+    page.goto(list_url)
+    stop_clock(page)
+    # The stopped clock stamps an event when it is first read, not when it fires,
+    # so each is read as it happens to keep the order of the user's actions.
+    page.evaluate(
+        "['input', 'submit'].forEach((type) => document.addEventListener("
+        "type, (event) => event.timeStamp, true))"
+    )
+    held = HeldRoutes(
+        page,
+        _pattern(),
+        only=lambda request: _is_save(request) or _is_search(request),
+    )
+    search = page.get_by_role("searchbox", name="Search").first
+    search.press_sequentially("Row")
+    page.clock.run_for(_PAST_THE_SEARCH_DELAY_MS)
+    held.wait_for_count(1)
+    search.press_sequentially("s")
+    page.get_by_role("link", name="Create Item").first.click()
+    name = dialog.get_by_label("Name")
+    expect(name).to_be_visible()
+    page.clock.run_for(_WITHIN_THE_SEARCH_DELAY_MS)
+    name.fill("Searched meanwhile")
+    dialog.get_by_role("button", name="Add", exact=True).click()
+    held.wait_for_count(2)
+    page.clock.run_for(_WITHIN_THE_SEARCH_DELAY_MS)
+    held.release(0)
+    held.wait_for_count(3)
+    # The table refresh the save brings asks for the search too, and goes through.
+    held.open = True
+    held.release(1)
+    page.clock.resume()
+    expect_saved_page("a search sent again", "Searched meanwhile")
+    held.release_all_and_stop_holding()
+    expect_settled(page)
+    expect_saved_page("a search sent again, landing late", "Searched meanwhile")
