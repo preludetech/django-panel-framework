@@ -5330,13 +5330,15 @@ document.addEventListener("htmx:afterSettle", (event) => {
     }
 });
 
-// Back and Forward keep the search box, old text and all. An entry stream's box
-// takes the search of the address arrived at, before the swap: htmx reads the
-// value a box has when it starts listening, and ignores typing that returns
-// the box to it.
+// Back and Forward keep the search box, old text and all. A table's or entry
+// stream's box takes the search of the address arrived at, before the swap:
+// htmx reads the value a box has when it starts listening, and ignores typing
+// that returns the box to it.
 document.addEventListener("htmx:historyCacheMissLoad", () => {
     document
-        .querySelectorAll("[data-entry-stream] input[type='search'][hx-preserve]")
+        .querySelectorAll(
+            ":is([data-table-region], [data-entry-stream]) input[type='search'][hx-preserve]",
+        )
         .forEach((input) => {
             input.value = searchInAddress(input.name);
         });

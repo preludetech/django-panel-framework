@@ -16,6 +16,7 @@ from playwright.sync_api import (
     Browser,
     Locator,
     Page,
+    Request,
     Route,
     ViewportSize,
     expect,
@@ -26,7 +27,11 @@ from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub, make_stub_entry
 from tests.playwright.assertions import assert_is_error_callout, expect_no_nested_panel
-from tests.playwright.helpers import QA_VIEWPORTS, assert_no_horizontal_overflow
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    HeldRoutes,
+    assert_no_horizontal_overflow,
+)
 from tests.stub_models import StubModel
 from tests.stub_panels import (
     StubArchiveBulkAction,
@@ -50,6 +55,11 @@ _PHONE_VIEWPORT: ViewportSize = {"width": 390, "height": 844}
 def _expect_swap_settled(page: Page) -> None:
     """htmx attaches triggers to swapped-in content only once it settles."""
     expect(page.locator(".htmx-added")).to_have_count(0)
+
+
+def _is_history_load(request: Request) -> bool:
+    """The page load of Back or Forward."""
+    return "hx-history-restore-request" in request.headers
 
 
 def _page_link(page: Page, number: int) -> Locator:
@@ -434,8 +444,8 @@ def test_data_table_flow(
 ) -> None:
     """The stub data table from sort to layout.
 
-    Proves sorting, paging, search and two tables on one page, the header
-    checkbox, the bulk-action modal, tab history, the phone navigation toggle
+    Proves sorting, paging, search, the search box after Back and Forward,
+    two tables on one page, the header checkbox, the bulk-action modal, tab history, the phone navigation toggle
     and, at each viewport: no overflow, the filter sheet, phone cards and
     touch targets, the sticky selection bar, the bulk-action fieldset drawing
     no box, the More actions menu staying on screen, the bar taking the
@@ -536,6 +546,51 @@ def test_data_table_flow(
     search.fill("row-01")
     expect(rows).to_have_count(1)
     expect(rows.first).to_contain_text("row-01")
+    _expect_swap_settled(page)
+
+    # Back and Forward leave the box holding the search in the address, not the
+    # text it held when the reader left.
+    page.go_back()
+    expect(page).not_to_have_url(re.compile(r"stubs-q"))
+    expect(rows).to_have_count(PAGE_SIZE)
+    expect(search, "back").to_have_value("")
+    _expect_swap_settled(page)
+    page.go_forward()
+    expect(rows).to_have_count(1)
+    expect(search, "forward").to_have_value("row-01")
+    _expect_swap_settled(page)
+
+    # A search still waiting to be sent at Back is not sent, even when its delay
+    # runs out while the earlier page is loading.
+    searches: list[Request] = []
+
+    def record_search(request: Request) -> None:
+        if request.headers.get("hx-trigger") == "stubs-search":
+            searches.append(request)
+
+    page.on("request", record_search)
+    page.evaluate(
+        """() => document.addEventListener(
+            "panel-navigation-dropped", () => { window.searchDropped = true; }
+        )"""
+    )
+    search.press_sequentially("x")
+    loads = HeldRoutes(page, "**/*", only=_is_history_load)
+    page.go_back()
+    loads.wait_for_count(1)
+    page.wait_for_function("window.searchDropped")
+    loads.release_all_and_stop_holding()
+    expect(rows).to_have_count(PAGE_SIZE)
+    _expect_swap_settled(page)
+    expect(search, "back with a search unsent").to_have_value("")
+    expect(page).not_to_have_url(re.compile(r"stubs-q"))
+    assert searches == []
+    page.remove_listener("request", record_search)
+
+    # Typing the text the box held before Back searches for it again.
+    search.fill("row-01")
+    expect(page).to_have_url(re.compile(r"stubs-q=row-01"))
+    expect(rows).to_have_count(1)
     _expect_swap_settled(page)
 
     # A reader who pauses mid-search and carries on typing keeps focus and
