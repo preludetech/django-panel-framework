@@ -1,6 +1,6 @@
 ---
 name: tables-and-filters
-description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row actions, row detail and child rows, row reordering, sequence-backed tables, entry streams, the selection bar, and the rowDetail, childRows, tableSelection and entryStream Alpine components. Use when adding or changing a table, a column, a filter, a sort, the buttons and menu on a row, drag-to-reorder rows, a conversation or activity history read from the newest entry, a table footer, an empty state or the selection bar."
+description: "How a django-panel-framework data table is declared and how it looks: DataTable and TableQuery, Column, filters, search, sorting and paging, row actions, row detail and child rows, row reordering, a tiles (picture grid) layout, sequence-backed tables, entry streams, the selection bar, and the rowDetail, childRows, tableSelection and entryStream Alpine components. Use when adding or changing a table, a column, a filter, a sort, the buttons and menu on a row, drag-to-reorder rows, a picture grid or tiles/table switch, a conversation or activity history read from the newest entry, a table footer, an empty state or the selection bar."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -209,6 +209,22 @@ bulk actions. The section has no `model`.
 - `has_row_detail(row)` decides the detail per row, so it tells the models apart by `isinstance`.
 - A row action limited to one model sets `row_model`; see `actions-and-bulk-actions`.
 
+## Tile layout
+
+`layouts` on a `DataTable` lists how it can be drawn, `"tiles"` (a grid of pictures) and `"table"`,
+and a fresh visit shows the first one listed. Listing both gives the table its switch, so never
+build one.
+
+A tile is the picture and meta line that `get_tile(row)`, a static method, returns as a `Tile`,
+under the primary column, which must be a link. `get_queryset` preloads whatever `get_tile` reads.
+
+A tile draws no other column, no row buttons and no row detail, and no system check reports the
+loss. List `"table"` too when people need any of them. A table with `reorder_action`, child rows or
+note rows cannot list `"tiles"`.
+
+The full rules are under "Tile layout" in the package's `docs/reference.md`. The worked example is
+`TileLayoutExampleTable` in `panel_framework/reference.py`.
+
 ## Entry streams
 
 `EntryStreamPanel` shows computed rows as entries in time order, the oldest at the top, in a box that
@@ -311,8 +327,8 @@ An entry stream has its own paging and boxes (see "Entry streams").
 ## Filters
 
 `filters.py` holds the declared filters. Each is a `TableFilter` with a `key`, a `label` and a
-`lookup`. `children`, `all` and `entry` are reserved keys, as `q`, `sort`, `page` and `export`
-are: each names one of the table's own query parameters.
+`lookup`. `children`, `all`, `entry` and `layout` are reserved keys, as `q`, `sort`, `page` and
+`export` are: each names one of the table's own query parameters.
 
 - `ChoiceFilter`: a fixed, or per-request, set of choices. Each value is read as the lookup field's own
   type, so a boolean field takes `"true"` and `"false"`; never subclass it to convert values.
