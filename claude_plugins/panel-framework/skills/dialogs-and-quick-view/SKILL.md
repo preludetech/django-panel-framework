@@ -68,9 +68,13 @@ and its behaviour is the `quickView` component. A host's shell includes both
 
 ## Confirm tone and verbs
 
+Hard deletes and costly actions confirm. A reversible change to one record gets no confirm: it
+happens on click and offers Undo (`panel-framework:actions-and-bulk-actions`, "Success messages and
+Undo").
+
 Tone follows the effect. A confirm that deletes a row (Delete, Remove), or makes a change that
-cannot be undone, is `error`; one that flips a reversible state (Deactivate, Reactivate,
-`is_active`) is `primary`, as the bulk actions are. It is the action's `confirm_variant`, and
+cannot be undone, is `error`; one for a reversible change that still confirms (a costly one, or a
+bulk Deactivate, which has no Undo) is `primary`. It is the action's `confirm_variant`, and
 `DeleteAction` sets `error`.
 
 The verbs on a confirm and its trigger come from the skill named by the `Vocabulary skill` key in
@@ -104,8 +108,16 @@ rule that no two buttons in a row share a bare verb.
   about that page. Every other callout sits inside a card, a dialog body, a sheet or the quick
   view. Nothing sits above the page title.
 - A callout says something that is still true (a connection is down). A toast says what just
-  happened (saved, sent) and goes away. A notice about one record goes in that record's row or
-  card, and a shell notice is not repeated on the page that already shows it there.
+  happened (saved, sent). A notice about one record goes in that record's row or card, and a shell
+  notice is not repeated on the page that already shows it there.
+- A toast's level decides whether it stays, so pick the level by whether it may be missed. A
+  success or info toast goes away by itself, staying longer when it offers Undo (`panelToast` in
+  `alpine-components.js` holds the timing), and a later response's replaces it; toasts of one
+  response show together. A warning or error stays until it is closed, except the one for a
+  post-on-click or Undo request that failed to save, which the next successful post removes. A
+  message a full page draws follows the same rule.
+- Toasts sit outside `<dialog>`, so behind an open modal: there the timer waits and F8, the key
+  that reaches a toast, does nothing until the dialog closes.
 - A sentence that stands in for panel content the viewer may not see ("Question detail is hidden:
   …") is a plain `<p>` in the panel body, not a callout.
 - A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its
@@ -188,8 +200,10 @@ document to a short one keeps the dialog still. On a phone it is the wide size's
 
 - Opening. A request whose target is the body clears the previous fragment and records its
   trigger. When the fragment lands, `appModal` calls `showModal()` if the dialog is closed, so
-  native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A 204 never
-  swaps, so that event is how a success is seen.
+  native autofocus picks the first focus. A `closeModal` event on `<body>` closes it. A success
+  swaps nothing, so that event is how it is seen. It answers 204, which becomes a 200 with
+  `HX-Reswap: none` when there is a queued message to carry as a toast; `attach_queued_toasts` in
+  `panel_framework/toasts.py` has the exceptions.
 - Closing returns focus to the recorded trigger. An item of a closed dropdown menu cannot take it,
   so the menu's button does. A host's own dropdown gets this when it has `role="menu"` and an
   `aria-haspopup="menu"` button. When the table or header holding the trigger is refreshed, while the
