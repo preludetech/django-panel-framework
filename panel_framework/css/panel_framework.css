@@ -12,6 +12,14 @@
         display: none !important;
     }
 
+    /* An element that takes focus only by script, so that a screen reader
+     * announces it (the page content, a heading, an error summary), shows no
+     * outline. Controls keep theirs: a listbox option is focused by script
+     * too, and the outline shows which one is current. */
+    [tabindex="-1"]:not(a, button, input, select, textarea, summary):focus {
+        outline: none;
+    }
+
     /* The selection bar is server-rendered visible so it works without
      * JavaScript. With scripting on it stays hidden until tableSelection takes
      * over, which removes the attribute; x-show decides from then on.

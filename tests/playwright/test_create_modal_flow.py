@@ -278,7 +278,9 @@ def test_create_modal_flow(
     delta = StubModel.objects.get(name="zz-delta")
     detail_url = f"{live_server.url}{_LIST_PATH}{delta.pk}"
     expect(page).to_have_url(detail_url)
+    # The save came from the keyboard, so the browser would outline the page.
     expect(page.locator("#main-content")).to_be_focused()
+    expect(page.locator("#main-content")).to_have_css("outline-style", "none")
 
     # Add closes the modal and the navigation has a history entry.
     page.go_back()

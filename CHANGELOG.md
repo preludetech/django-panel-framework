@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Fixed
+
+- Closing a dialog by keyboard no longer draws the browser's outline round the whole page when the button that opened it is gone. No element that takes focus only by script shows an outline. Buttons, links and fields keep theirs.
+
 ## [0.50.0] - 2026-12-27
 
 ```yaml
