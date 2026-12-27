@@ -36,7 +36,7 @@ from panel_framework.views import BaseViewConfig, ListViewConfig, NavGroup
 from tests.helpers import make_stub
 from tests.stub_models import StubModel
 from tests.stub_panels import STUB_CONFIG, RecordingCapabilityConfig, StubDataTable
-from tests.view_helpers import call_view, make_request
+from tests.view_helpers import call_view, card_message, make_request
 
 pytestmark = pytest.mark.django_db
 
@@ -318,7 +318,7 @@ def test_a_plain_posts_success_message_shows_on_the_page_it_redirects_to(
 
     assert redirect["Location"] == RETURN_URL
     assert [
-        card.text_content().strip()
+        card_message(card)
         for card in page.cssselect("#toast-region-polite [data-toast-level]")
     ] == ["Archived Alpha."]
 

@@ -160,6 +160,16 @@ def oob_texts(response: HttpResponse, swap: str) -> list[str]:
     return [carrier.text_content().strip() for carrier in carriers]
 
 
+def card_message(card: lxml.html.HtmlElement) -> str:
+    """The message of a toast card, without what its buttons say."""
+    return card.find("p").text_content().strip()
+
+
 def toasts(response: HttpResponse, region: str) -> list[str]:
-    """The text of each toast the response appends to a region."""
-    return oob_texts(response, f"beforeend:#toast-region-{region}")
+    """The message of each toast the response appends to a region."""
+    fragment = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    carrier = f'[hx-swap-oob="beforeend:#toast-region-{region}"]'
+    return [
+        card_message(card)
+        for card in fragment.cssselect(f"{carrier} > [data-toast-level]")
+    ]

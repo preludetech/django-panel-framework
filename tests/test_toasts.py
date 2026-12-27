@@ -14,6 +14,7 @@ from tests.helpers import make_stub
 from tests.stub_panels import TOAST_CONFIG
 from tests.view_helpers import (
     call_view,
+    card_message,
     make_request,
     next_request,
     post_with_messages,
@@ -125,7 +126,7 @@ def test_a_history_restore_gets_no_toast() -> None:
     page = lxml.html.fromstring(response.content)
     assert page.cssselect("[hx-swap-oob]") == []
     assert [
-        card.text_content().strip()
+        card_message(card)
         for card in page.cssselect("#toast-region-polite [data-toast-level]")
     ] == ["Saved earlier"]
 

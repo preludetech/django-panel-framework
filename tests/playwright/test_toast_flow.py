@@ -71,11 +71,11 @@ def test_toast_flow(
 
     everything.click()
     expect(assertive).to_have_count(2)
-    expect(polite, "one response's cards stack, and replace the last").to_have_text(
-        ["For information", "It worked"]
-    )
+    expect(
+        polite.locator("p"), "one response's cards stack, and replace the last"
+    ).to_have_text(["For information", "It worked"])
     announce.click()
-    expect(polite, "a new success card replaces the earlier").to_have_text(
+    expect(polite.locator("p"), "a new success card replaces the earlier").to_have_text(
         ["Announced"]
     )
     expect(assertive, "a success card removed a warning or error").to_have_count(2)
@@ -85,7 +85,7 @@ def test_toast_flow(
     expect(assertive, "a warning or error closed itself").to_have_count(2)
     error = assertive.filter(has_text="It broke")
     error.get_by_role("button", name="Close").click()
-    expect(assertive, "Close left the card up").to_have_text(["Take care"])
+    expect(assertive.locator("p"), "Close left the card up").to_have_text(["Take care"])
 
     page.clock.resume()
     for viewport in QA_VIEWPORTS:

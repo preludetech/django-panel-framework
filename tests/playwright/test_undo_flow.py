@@ -71,7 +71,7 @@ def test_undo_flow(
     ).to_be_focused()
     undo.click()
     expect(archive_apple, "Undo did not bring the row back").to_have_count(1)
-    expect(cards, "the answered card stayed").to_have_text(["Undone."])
+    expect(cards.locator("p"), "the answered card stayed").to_have_text(["Undone."])
 
     archive_apple.click()
     expect(undo).to_have_count(1)
@@ -105,7 +105,7 @@ def test_undo_flow(
     archive_banana.click()
     expect(cards, "a new toast replaced a card whose Undo is out").to_have_count(2)
     held.release_all_and_stop_holding()
-    expect(cards, "the answered card stayed").to_have_text(["Undone."])
+    expect(cards.locator("p"), "the answered card stayed").to_have_text(["Undone."])
 
     _load_afresh(page)
     archive_apple.click()
@@ -131,3 +131,107 @@ def test_undo_flow(
         assert card["x"] >= 0, f"the card leaves the window at {width}"
         assert card["x"] + card["width"] <= width, f"the card is too wide at {width}"
         assert_no_horizontal_overflow(page)
+
+
+def test_a_toast_is_used_from_the_keyboard(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    apple = make_stub_sortable("Apple", 1)
+    make_stub_sortable("Banana", 2)
+    sign_in_as_staff(page, live_server)
+    page.goto(f"{live_server.url}{panel_path('undo', 'undo-stubs')}")
+    archive_apple = page.get_by_role("button", name="Archive: Apple")
+    archive_banana = page.get_by_role("button", name="Archive: Banana")
+    anchor = page.locator("[data-table-anchor]")
+    offered = page.locator("#toast-region-polite > [data-toast-undo]")
+    cards = page.locator("#toast-region-polite > [data-toast-level]")
+    undo = offered.get_by_role("button", name="Undo")
+    close = cards.get_by_role("button", name="Close")
+    hint = undo.locator("kbd")
+    dialog = page.locator("#app-modal")
+
+    archive_apple.press("Enter")
+    expect(archive_apple).to_have_count(0)
+    expect(undo).to_be_visible()
+    expect(anchor, "the card took focus as it arrived").to_be_focused()
+    expect(
+        offered.locator(":scope > :last-child"), "the card does not name its key"
+    ).to_contain_text("F8")
+
+    page.keyboard.press("F8")
+    expect(undo).to_be_focused()
+    expect(hint).to_be_visible()
+    expect(close.locator("kbd"), "two controls show the key").to_be_hidden()
+    for viewport in QA_VIEWPORTS:
+        width = viewport["width"]
+        resize_viewport(page, viewport)
+        expect(hint, f"no key hint at {width}").to_be_visible()
+        card = offered.bounding_box()
+        assert card is not None
+        assert card["x"] >= 0, f"the card leaves the window at {width}"
+        assert card["x"] + card["width"] <= width, f"the card is too wide at {width}"
+        for control in (undo, close):
+            box = control.bounding_box()
+            assert box is not None
+            assert min(box["width"], box["height"]) >= 24, f"too small at {width}"
+        assert_no_horizontal_overflow(page)
+
+    # Docking the sidebar moves focus, so the card is entered from the table again.
+    anchor.focus()
+    page.keyboard.press("F8")
+    page.keyboard.press("Enter")
+    expect(archive_apple, "Undo did not bring the row back").to_have_count(1)
+    expect(anchor, "focus did not land in the table").to_be_focused()
+
+    expect(cards).to_have_count(1)
+    page.keyboard.press("F8")
+    expect(close, "F8 did not reach the Close of a card with no Undo").to_be_focused()
+    expect(close.locator("kbd")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(cards, "Escape did not close the card").to_have_count(0)
+    expect(anchor).to_be_focused()
+
+    archive_apple.press("Enter")
+    expect(offered).to_have_count(1)
+    page.get_by_role("button", name="Lock: Banana").press("Enter")
+    expect(dialog).to_be_visible()
+    expect(dialog.locator(":focus")).to_have_count(1)
+    page.keyboard.press("F8")
+    expect(dialog.locator(":focus"), "F8 left the dialog").to_have_count(1)
+    header_close = dialog.get_by_role("button", name="Close").first.bounding_box()
+    assert header_close is not None
+    assert header_close["width"] == header_close["height"], "a dialog header grew"
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+    StubSortable.objects.filter(pk=apple.pk).update(position=3)
+    archive_banana.focus()
+    page.keyboard.press("F8")
+    expect(undo).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(dialog.get_by_role("heading", name="Not undone")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    # The refusal refreshes the table, so the button the card was entered from
+    # is gone and its region takes focus.
+    expect(anchor, "focus did not return to the table").to_be_focused()
+
+    page.route(
+        "**/__actions/archive?*", lambda route: route.fulfill(status=500), times=1
+    )
+    archive_banana.press("Enter")
+    errors = page.locator('#toast-region-assertive > [data-toast-level="error"]')
+    expect(errors).to_have_count(1)
+    expect(archive_banana).to_be_focused()
+    page.keyboard.press("F8")
+    expect(
+        errors.get_by_role("button", name="Close"),
+        "F8 did not reach the card of a failed save",
+    ).to_be_focused()
+    # A save that succeeds takes the failure's card away from under the reader.
+    archive_banana.dispatch_event("click")
+    expect(errors).to_have_count(0)
+    expect(anchor, "focus was lost with the card").to_be_focused()

@@ -460,6 +460,65 @@ document.addEventListener("htmx:afterRequest", (event) => {
     if (document.activeElement === document.body) elt.focus({ preventScroll: true });
 });
 
+// Every toast card a component drives, oldest first.
+const toastCards = new Set();
+// The element focus was on before it entered a card, by card.
+const toastOrigins = new WeakMap();
+// The id of the refreshed region or panel around such an element, noted while
+// it is still in the page.
+const returnRegions = new WeakMap();
+
+// Marks the control F8 reaches: the Undo of the newest card that has one, else
+// the Close of the newest card.
+function markToastKeyTarget() {
+    document
+        .querySelectorAll("[data-toast-key-target]")
+        .forEach((control) => control.removeAttribute("data-toast-key-target"));
+    const newestFirst = Array.from(toastCards).filter((card) => card.isConnected).reverse();
+    const control =
+        newestFirst.map((card) => card.querySelector("[data-post-on-click]")).find(Boolean) ||
+        newestFirst[0]?.querySelector("[data-toast-close] button");
+    control?.setAttribute("data-toast-key-target", "");
+}
+
+document.addEventListener("keydown", (event) => {
+    // A card behind a modal dialog cannot take focus.
+    if (event.key !== "F8" || document.querySelector("dialog:modal")) return;
+    const control = document.querySelector("[data-toast-key-target]");
+    if (!control) return;
+    event.preventDefault();
+    control.focus();
+});
+
+// Keeps the element focus came from as it enters `card`. Coming from another
+// card, it is the element that card was entered from.
+function noteToastOrigin(card, from) {
+    if (!from || card.contains(from)) return;
+    const otherCard = from.closest("[data-toast-level]");
+    const origin = otherCard ? toastOrigins.get(otherCard) : from;
+    if (!origin) return;
+    toastOrigins.set(card, origin);
+    const region = origin.closest("[data-table-region][id], [data-panel][id]");
+    if (region) returnRegions.set(origin, region.id);
+}
+
+// Takes a card off the page. A card that held focus gives it back to where it
+// came from, or to the dialog that has opened meanwhile, to give back as it
+// closes. `heldFocus` says it held focus before its button was disabled.
+function removeToast(card, heldFocus = false) {
+    const active = document.activeElement;
+    const inCard = card.contains(active);
+    card.remove();
+    if (!inCard && !heldFocus) return;
+    const origin = toastOrigins.get(card) ?? null;
+    const modal = document.getElementById("app-modal");
+    if (modal?.open) {
+        Alpine.$data(modal)._trigger = origin;
+    } else if (inCard || active === document.body) {
+        focusTriggerOrMain(origin);
+    }
+}
+
 // Appends a copy of a toast <template> to the assertive region and returns the
 // copy's elements. Alpine starts any component on them once they are in the page.
 function showTemplateToast(template) {
@@ -475,7 +534,7 @@ function showTemplateToast(template) {
 // no server says so in a toast, one at a time, until a later post succeeds.
 let postFailedToast = [];
 function removePostFailedToast() {
-    postFailedToast.forEach((element) => element.remove());
+    postFailedToast.forEach((card) => removeToast(card));
     postFailedToast = [];
 }
 function showPostFailedToast(event) {
@@ -805,20 +864,41 @@ function focusableReturnTarget(trigger) {
     return menuButton && inClosedMenu && isShown(menuButton) ? menuButton : null;
 }
 
-// Returns focus to whichever element opened a dialog, or to #main-content
-// when that element is no longer in the DOM (an htmx navigation that
-// followed the same close can remove it) or cannot take focus. Focus never
-// scrolls the page: a close that precedes a navigation would otherwise leave
-// the new page scrolled by the focused element's offset. Shared by appModal
-// and quickView.
+// Where focus goes when the element it was on has left `region`: the region's
+// table anchor, else its first heading (or its panel card's), else the page
+// content, which is also where it goes with no region.
+function focusRegionFallback(region, options) {
+    let fallback = region?.querySelector("[data-table-anchor]");
+    if (!fallback && region) {
+        const headings = "h1, h2, h3, h4, h5, h6";
+        // A region inside a panel card has no heading of its own: the
+        // card's heading names it.
+        fallback =
+            region.querySelector(headings) ||
+            (region.closest("[data-panel]") || region).querySelector(headings);
+        if (fallback) fallback.setAttribute("tabindex", "-1");
+    }
+    const focusTo = fallback || document.getElementById("main-content");
+    if (focusTo) focusTo.focus(options);
+}
+
+// Returns focus to the element that opened a dialog, or that was left for a
+// toast card. When that element is no longer in the DOM (an htmx navigation
+// that followed the same close can remove it) or cannot take focus, focus goes
+// to the fallback of the region noted for it, else to #main-content. Focus
+// never scrolls the page: a close that precedes a navigation would otherwise
+// leave the new page scrolled by the focused element's offset. Shared by
+// appModal, quickView and the toast cards.
 function focusTriggerOrMain(trigger) {
     const target = focusableReturnTarget(trigger);
     if (target) {
         target.focus({ preventScroll: true });
         return;
     }
-    const main = document.getElementById("main-content");
-    if (main) main.focus({ preventScroll: true });
+    const regionId = trigger && returnRegions.get(trigger);
+    focusRegionFallback(regionId ? document.getElementById(regionId) : null, {
+        preventScroll: true,
+    });
 }
 
 // Writes the dirty form's own discard wording into a host's discard prompt,
@@ -1019,15 +1099,30 @@ document.addEventListener("alpine:init", () => {
         running: false,
         _handlers: [],
         init() {
-            const offersUndo = this.$root.hasAttribute("data-toast-undo");
+            const card = this.$root;
+            toastCards.add(card);
+            trackListener(this._handlers, card, "focusin", (event) =>
+                noteToastOrigin(card, event.relatedTarget));
+            // Escape closes the card, and no dialog or sheet hears it.
+            trackListener(this._handlers, card, "keydown", (event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                event.stopPropagation();
+                this.requestClose();
+            });
+            const offersUndo = card.hasAttribute("data-toast-undo");
             if (offersUndo) this.watchUndo();
-            if (!this.$root.matches(PASSING_TOASTS)) return;
-            this.replaceEarlier();
-            this.$root.dataset.toastShown = "";
-            this.left = offersUndo ? TOAST_UNDO_SHOWN_MS : TOAST_SHOWN_MS;
-            this.timer = setInterval(() => this.tick(), TOAST_TICK_MS);
+            if (card.matches(PASSING_TOASTS)) {
+                this.replaceEarlier();
+                card.dataset.toastShown = "";
+                this.left = offersUndo ? TOAST_UNDO_SHOWN_MS : TOAST_SHOWN_MS;
+                this.timer = setInterval(() => this.tick(), TOAST_TICK_MS);
+            }
+            markToastKeyTarget();
         },
         destroy() {
+            toastCards.delete(this.$root);
+            markToastKeyTarget();
             clearInterval(this.timer);
             this._handlers.forEach(([target, type, handler, options]) => {
                 target.removeEventListener(type, handler, options);
@@ -1037,12 +1132,15 @@ document.addEventListener("alpine:init", () => {
         // answered, with the undo done or refused, takes the card with it; one
         // that failed leaves it, so Undo can be pressed again.
         watchUndo() {
+            // Noted as the request leaves: disabling the button blurs it.
+            let heldFocus = false;
             trackListener(this._handlers, this.$root, "htmx:beforeRequest", () => {
+                heldFocus = this.$root.contains(document.activeElement);
                 this.$root.dataset.toastUndoing = "";
             });
             trackListener(this._handlers, this.$root, "htmx:afterRequest", (event) => {
                 delete this.$root.dataset.toastUndoing;
-                if (event.detail.successful) this.$root.remove();
+                if (event.detail.successful) removeToast(this.$root, heldFocus);
             });
         },
         // Removes the success and info cards of earlier arrivals. A card is
@@ -1056,7 +1154,7 @@ document.addEventListener("alpine:init", () => {
             });
             for (const card of document.querySelectorAll(PASSING_TOASTS)) {
                 if (card.matches("[data-toast-shown]:not([data-toast-undoing])")) {
-                    card.remove();
+                    removeToast(card);
                 }
             }
         },
@@ -1080,7 +1178,7 @@ document.addEventListener("alpine:init", () => {
             );
         },
         requestClose() {
-            this.$root.remove();
+            removeToast(this.$root);
         },
     }));
 
@@ -3384,7 +3482,7 @@ document.addEventListener("alpine:init", () => {
             this._toasts.set(selector, showTemplateToast(this.$root.querySelector(selector)));
         },
         removeOlderToast(selector) {
-            this._toasts.get(selector)?.forEach((element) => element.remove());
+            this._toasts.get(selector)?.forEach((card) => removeToast(card));
             this._toasts.delete(selector);
         },
         isEmbedded() {
@@ -5066,18 +5164,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
         returned.focus();
         return;
     }
-    let fallback = region.querySelector("[data-table-anchor]");
-    if (!fallback) {
-        const headings = "h1, h2, h3, h4, h5, h6";
-        // A region inside a panel card has no heading of its own: the
-        // card's heading names it.
-        fallback =
-            region.querySelector(headings) ||
-            (region.closest("[data-panel]") || region).querySelector(headings);
-        if (fallback) fallback.setAttribute("tabindex", "-1");
-    }
-    const focusTo = fallback || document.getElementById("main-content");
-    if (focusTo) focusTo.focus({ preventScroll: !requestConfig.clickedLinkInTarget });
+    focusRegionFallback(region, { preventScroll: !requestConfig.clickedLinkInTarget });
 });
 
 // A focused search input survives its table region's swap (hx-preserve), but

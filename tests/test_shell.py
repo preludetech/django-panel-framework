@@ -20,7 +20,7 @@ from panel_framework.checks import SHELL_PARENT_PROCESSOR
 from panel_framework.context_processors import shell_parent
 from panel_framework.views import panel_framework_view
 from tests.stub_panels import STUB_CONFIG
-from tests.view_helpers import URL_NAME, fetch, make_request
+from tests.view_helpers import URL_NAME, card_message, fetch, make_request
 
 
 def stub_page_html() -> str:
@@ -263,11 +263,11 @@ def test_a_full_page_draws_a_card_for_each_message_in_the_region_for_its_level()
     )
 
     assert [
-        (card.get("data-toast-level"), card.text_content().strip())
+        (card.get("data-toast-level"), card_message(card))
         for card in page.cssselect("#toast-region-polite > [data-toast-level]")
     ] == [("info", "For information"), ("success", "It worked")]
     assert [
-        (card.get("data-toast-level"), card.text_content().strip())
+        (card.get("data-toast-level"), card_message(card))
         for card in page.cssselect("#toast-region-assertive > [data-toast-level]")
     ] == [("warning", "Take care"), ("error", "It broke")]
     assert len(page.cssselect("[role] > [data-toast-level] [x-cloak] button")) == 4

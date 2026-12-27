@@ -2,7 +2,8 @@
 One toast card: the level's icon, the text, Undo when undo_url is passed, and a Close button.
 Undo posts undo_values, a JSON object, to undo_url. level is "success", "info",
 "warning" or "error", and "info" when none is passed. The toast region it lands in
-(shell/toasts.html) announces it, so the card has no role. The panelToast component closes it;
+(shell/toasts.html) announces it, so the card has no role. The panelToast component closes it,
+and marks the one control on the page that F8 reaches, which then shows its F8 key.
 Close is cloaked, so it is absent where no script runs. With still set the card is an example that
 never closes and that no component drives, not even one around it. A host overrides this template
 to draw its own card.
@@ -14,7 +15,8 @@ to draw its own card.
      class="pointer-events-auto flex items-start gap-3 rounded-md border p-3 text-sm shadow-lg {% if level == "error" %}border-error bg-error-light text-on-error-light{% elif level == "warning" %}border-warning bg-warning-light text-on-warning-light{% elif level == "success" %}border-success bg-success-light text-on-success-light{% else %}border-info bg-info-light text-on-info-light{% endif %}">
     <c-panel-icon name="{{ level }}" class="size-5 shrink-0" />
     <p class="m-0 min-w-0 flex-1 break-words text-inherit">{{ message }}</p>
-    {% if undo_url %}<c-panel-button size="small" hx-post="{{ undo_url }}" hx-vals="{{ undo_values }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" data-post-on-click>Undo</c-panel-button>{% endif %}
-    <span class="flex"{% if not still %} x-cloak{% endif %}><c-panel-close-button /></span>
+    {% if undo_url %}<c-panel-button size="small" hx-post="{{ undo_url }}" hx-vals="{{ undo_values }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" data-post-on-click>Undo <kbd aria-hidden="true">F8</kbd></c-panel-button>{% endif %}
+    <span class="flex" data-toast-close{% if not still %} x-cloak{% endif %}><c-panel-close-button><kbd aria-hidden="true">F8</kbd></c-panel-close-button></span>
+    {% if undo_url %}<span class="sr-only">Press F8 to undo.</span>{% endif %}
 </div>
 {% endwith %}

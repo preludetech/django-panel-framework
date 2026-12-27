@@ -77,6 +77,16 @@
 }
 
 @layer components {
+    /* A toast's button shows its key while it is the one the key reaches and
+     * focus is showing somewhere on the page. */
+    [data-toast-level] kbd {
+        display: none;
+    }
+    :root:has(:focus-visible) [data-toast-key-target] kbd {
+        display: inline;
+        @apply text-xs;
+    }
+
     /* A link or button whose navigation is in flight shows a spinner, out of
      * the flow so that nothing moves: inside its end padding when that has
      * room, else in its icon's place when it holds only an icon, else just
