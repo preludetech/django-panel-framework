@@ -18,7 +18,9 @@ Attributes:
                 filter.
 
 A long label is capped in width and truncated with an ellipsis, its full text
-in a title tooltip; the remove link and chevron never shrink.
+in a title tooltip; the remove link and chevron never shrink. The remove link
+is 24px square round its 12px icon. Its negative margin keeps the chip's size,
+and reaches no further than the gap to the label and chevron.
 
 {{ attrs }} lands on the remove link, so a caller can add hx-get, hx-target
 and hx-swap to retract the filter without a full page load.
@@ -29,7 +31,7 @@ and hx-swap to retract the filter without a full page load.
     {% if remove_href %}
         <a href="{{ remove_href }}"
            aria-label="{% if remove_label %}{{ remove_label }}{% else %}Remove filter: {{ label }}{% endif %}"
-           class="inline-flex shrink-0 text-current no-underline hover:text-primary"
+           class="-m-1.5 inline-flex size-6 shrink-0 items-center justify-center text-current no-underline hover:text-primary"
            {{ attrs }}>
             <c-panel-icon name="close" class="size-3" />
         </a>

@@ -14,6 +14,7 @@ requires_migrations: false
 requires_template_review: true
 changed_template_paths:
   - cotton/data-table.html
+  - cotton/panel-applied-filter.html
   - cotton/panel-filter-toggle.html
   - panel_framework/panels/_data_table_region_base.html
   - panel_framework/panels/_entry_stream_base.html
@@ -47,6 +48,7 @@ requires_tailwind_rebuild: true
 
 - A range filter with From later or larger than To vanished without a word. It is now refused before it is sent, and the To field says "To must be after From." for dates or "To must be greater than From." for numbers. A reversed range typed into the address is still ignored.
 - A date range in a toolbar popover cut its dates short. From now sits above To.
+- The remove link on an applied filter's chip took clicks only on its 12px icon. It now takes them over 24px square.
 - A toolbar filter's popover, and "Add filter", could cross the right edge of the window. Both now stay inside it.
 
 Upgrade:
@@ -58,6 +60,7 @@ Upgrade:
 
 If you shadow one of these templates, copy the change across:
 
+- `cotton/panel-applied-filter.html` gives the remove link `-m-1.5 size-6 items-center justify-center`.
 - `partials/filter_free_input.html` gives each range its `data-range-error` element, with the `id` and `entry.filter.range_error`. Without it, a reversed range is sent and ignored, as before. Also copy the one-column layout for a date range outside the sheet.
 - `panels/_data_table_region_base.html` passes `clears_search` and `can_clear` to `c-data-table`, or no table draws "Clear all".
 - `cotton/data-table.html` declares `clears_search` and `can_clear`, both `""`.

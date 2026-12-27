@@ -905,6 +905,27 @@ def _filter_from_the_sheet(page: Page, choice: str, parameter: str) -> None:
     expect(trigger, f"after {choice} from the sheet").to_be_focused()
 
 
+def _expect_remove_target(link: Locator, step: str) -> None:
+    """A chip's remove link takes clicks over at least 24px each way without
+    making the chip taller or covering the label or chevron beside it."""
+    chip = link.locator("xpath=..")
+    box = link.bounding_box()
+    chip_box = chip.bounding_box()
+    label_box = chip.locator(":scope > span").bounding_box()
+    assert box is not None
+    assert chip_box is not None
+    assert label_box is not None
+    assert box["width"] >= 24, f"{step}: {box}"
+    assert box["height"] >= 24, f"{step}: {box}"
+    assert chip_box["height"] == pytest.approx(28, abs=0.5), f"{step}: {chip_box}"
+    assert label_box["x"] + label_box["width"] <= box["x"] + 0.5, f"{step}: label"
+    chevron = chip.locator(":scope > svg[data-icon=dropdown]")
+    if chevron.count():
+        chevron_box = chevron.bounding_box()
+        assert chevron_box is not None
+        assert box["x"] + box["width"] <= chevron_box["x"] + 0.5, f"{step}: chevron"
+
+
 def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -926,6 +947,14 @@ def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     expect(_side_button(page)).to_contain_text("Side A")
     expect(_side_button(page), "a filter chosen").to_be_focused()
     _expect_expanded(_entry(page, 6), True, "an entry that still matches")
+
+    _expect_remove_target(_side_button(page).locator("a"), "in the toolbar")
+    chevron = _side_button(page).locator("svg[data-icon=dropdown]")
+    popover = _side_button(page).locator("xpath=..").locator(":scope > :not(summary)")
+    chevron.click()
+    expect(popover, "the chevron opens the filter").to_be_visible()
+    chevron.click()
+    expect(popover, "the chevron closes the filter").to_be_hidden()
 
     _scroll_box(page, -600)
     _side_button(page).locator("a").click()
@@ -953,6 +982,10 @@ def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     resize_viewport(page, _PHONE)
     _filter_from_the_sheet(page, "Side A", "stream-side=a")
     _filter_from_the_sheet(page, "Side B", "stream-side=b")
+    _expect_remove_target(
+        page.locator('#stream-table a[aria-label="Remove Side filter"]:visible'),
+        "on a phone",
+    )
 
     # Nothing is left to show by the time the filters are cleared.
     resize_viewport(page, _DESKTOP)
