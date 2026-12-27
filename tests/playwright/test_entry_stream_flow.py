@@ -13,7 +13,15 @@ from dataclasses import replace
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Browser, Locator, Page, Request, Route, expect
+from playwright.sync_api import (
+    Browser,
+    FloatRect,
+    Locator,
+    Page,
+    Request,
+    Route,
+    expect,
+)
 
 from django.contrib.sites.models import Site
 from django.urls import reverse
@@ -571,10 +579,9 @@ def _is_older(request: Request) -> bool:
     return "stream-page" in request.url
 
 
-def _entry_tops_in_the_box(page: Page) -> list[float]:
-    """How far down the box each entry starts. The package's own toast regions are
-    in the page flow, so a toast moves the box itself down the window."""
-    return [_offset(entry) for entry in _entries(page).all()]
+def _entry_boxes(page: Page) -> list[FloatRect | None]:
+    """Where each entry is in the window."""
+    return [entry.bounding_box() for entry in _entries(page).all()]
 
 
 def test_a_failed_load_older_says_so_in_a_toast_until_it_is_retried(
@@ -591,14 +598,14 @@ def test_a_failed_load_older_says_so_in_a_toast_until_it_is_retried(
     toasts = page.locator("#toast-region-assertive > *")
     link = _older_link(page)
     link.scroll_into_view_if_needed()
-    before = _entry_tops_in_the_box(page)
+    before = _entry_boxes(page)
 
     page.route(pattern, lambda route: route.fulfill(status=500))
     link.click()
     expect(toasts, "a server error").to_have_count(1)
     expect(toasts).to_contain_text(StubEntryStream.noun)
     expect(_entries(page)).to_have_count(3)
-    assert _entry_tops_in_the_box(page) == before, "the failure moved the entries"
+    assert _entry_boxes(page) == before, "the failure moved the entries"
 
     with page.expect_request_finished(_is_older):
         link.click()

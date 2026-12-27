@@ -32,6 +32,7 @@ from tests.stub_panels import (
     STREAM_CONFIG,
     STUB_CONFIG,
     TABBED_CONFIG,
+    TOAST_CONFIG,
     creator_workspace_create_form,
     may_create_workspace,
     scoped_stub_config,
@@ -132,6 +133,18 @@ def _stream_view(
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:stream",
+    )
+
+
+def _toast_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    """The panel whose actions queue messages."""
+    return panel_framework_view(
+        config=TOAST_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:toast",
     )
 
 
@@ -403,6 +416,7 @@ urlpatterns = [
         r"^row-actions/(?P<path_string>.*)$", _row_actions_view, name="row-actions"
     ),
     re_path(r"^stream/(?P<path_string>.*)$", _stream_view, name="stream"),
+    re_path(r"^toast/(?P<path_string>.*)$", _toast_view, name="toast"),
     re_path(r"^counted/(?P<path_string>.*)$", _counted_view, name="counted"),
     path("counted-count/", _count_view, name="counted_count"),
     re_path(

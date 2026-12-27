@@ -2299,6 +2299,7 @@ class StubSilentAction(StubAnnounceAction):
     """Posts on click with no message of its own."""
 
     action_name = "silent"
+    label = "Stay quiet"
     success_message = ""
 
 
@@ -2306,6 +2307,7 @@ class StubEveryLevelAction(StubSilentAction):
     """Queues one message at each level."""
 
     action_name = "every_level"
+    label = "Say everything"
 
     def perform(self, ctx: PanelContext) -> Model | None:
         for level, text in (
@@ -2349,6 +2351,7 @@ class StubAnswerAction(StubSilentAction):
     """Queues a message, then gives the kind of response the POST names."""
 
     action_name = "answer"
+    label = "Answer"
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         messages.success(ctx.request, "Answered")

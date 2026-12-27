@@ -1217,4 +1217,18 @@ somewhere on the page to land.
         </div>
     </section>
 
+    <section class="space-y-6">
+        <h2>Toasts</h2>
+
+        <div id="toasts-levels">
+            <p class="text-sm text-muted">What a queued message looks like at each level. A success or info toast goes away by itself; a warning or error stays until it is closed. These examples stay, and their buttons are off.</p>
+            <fieldset disabled class="m-0 max-w-96 space-y-2 border-0 p-0">
+                {% include "panel_framework/partials/toast_card.html" with level="success" message="Report archived." still=True only %}
+                {% include "panel_framework/partials/toast_card.html" with level="info" message="You are now in the Autumn workspace." still=True only %}
+                {% include "panel_framework/partials/toast_card.html" with level="warning" message="Two learners have no email address." still=True only %}
+                {% include "panel_framework/partials/toast_card.html" with level="error" message="The report was not sent." still=True only %}
+            </fieldset>
+        </div>
+    </section>
+
 </div>

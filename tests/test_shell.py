@@ -10,6 +10,8 @@ import lxml.html
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
+from django.contrib import messages
+from django.contrib.messages.storage.base import Message
 from django.contrib.sites.models import Site
 from django.template.loader import render_to_string
 from django.test import RequestFactory
@@ -238,3 +240,31 @@ def test_a_host_that_fills_the_whole_navigation_renders_only_its_fill(
 
     assert len(page.cssselect(".side-panel-grid > #marker-whole-navigation")) == 1
     assert page.cssselect("dialog[data-shell-navigation]") == []
+
+
+def test_a_full_page_draws_a_card_for_each_message_in_the_region_for_its_level() -> (
+    None
+):
+    """Close is cloaked, so a page with no JavaScript shows no button that
+    could not work."""
+    waiting = [
+        Message(messages.INFO, "For information"),
+        Message(messages.SUCCESS, "It worked"),
+        Message(messages.WARNING, "Take care"),
+        Message(messages.ERROR, "It broke"),
+    ]
+
+    page = lxml.html.fragment_fromstring(
+        render_to_string("panel_framework/shell/toasts.html", {"messages": waiting}),
+        create_parent=True,
+    )
+
+    assert [
+        (card.get("data-toast-level"), card.text_content().strip())
+        for card in page.cssselect("#toast-region-polite > [data-toast-level]")
+    ] == [("info", "For information"), ("success", "It worked")]
+    assert [
+        (card.get("data-toast-level"), card.text_content().strip())
+        for card in page.cssselect("#toast-region-assertive > [data-toast-level]")
+    ] == [("warning", "Take care"), ("error", "It broke")]
+    assert len(page.cssselect("[data-toast-level] [x-cloak] button[aria-label]")) == 4

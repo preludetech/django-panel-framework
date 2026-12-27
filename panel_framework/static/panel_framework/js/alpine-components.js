@@ -210,6 +210,16 @@ const LIVE_FAILED_TEXT = "Not saved. Check your connection.";
 const LIVE_LEAVE_TEXT = "Your last change was not saved. Leave anyway?";
 // The units and wording of panel_framework/time_since.py, which renders the
 // first text: a change to either is made in both.
+// How long a success or info toast stays, and how often its time is counted
+// down. A warning or an error stays until it is closed.
+const TOAST_SHOWN_MS = 6000;
+const TOAST_TICK_MS = 250;
+const PASSING_TOASTS =
+    '[data-toast-level="success"], [data-toast-level="info"]';
+// True while the cards Alpine is starting in this task, one arrival, have
+// already replaced the earlier ones.
+let toastArrivalStarted = false;
+
 const TIME_SINCE_UNITS = [
     [365 * 86400, "year", "years"],
     [30 * 86400, "month", "months"],
@@ -957,6 +967,54 @@ document.addEventListener("alpine:init", () => {
     // "dialog" or "body", which sidePanel and other components also use)
     // overwrites the ancestor's own property instead of shadowing it
     // locally, silently corrupting that component's state.
+    // A toast card (partials/toast_card.html). `running` and `requestClose`
+    // are the names its close button binds.
+    Alpine.data("panelToast", () => ({
+        running: false,
+        init() {
+            if (!this.$root.matches(PASSING_TOASTS)) return;
+            this.replaceEarlier();
+            this.$root.dataset.toastShown = "";
+            this.left = TOAST_SHOWN_MS;
+            this.timer = setInterval(() => this.tick(), TOAST_TICK_MS);
+        },
+        destroy() {
+            clearInterval(this.timer);
+        },
+        // Removes the success and info cards of earlier arrivals. A card is
+        // marked as it starts, so the others of this arrival are left alone.
+        replaceEarlier() {
+            if (toastArrivalStarted) return;
+            toastArrivalStarted = true;
+            queueMicrotask(() => {
+                toastArrivalStarted = false;
+            });
+            for (const card of document.querySelectorAll(PASSING_TOASTS)) {
+                if (card.hasAttribute("data-toast-shown")) card.remove();
+            }
+        },
+        tick() {
+            if (this.isPaused()) return;
+            this.left -= TOAST_TICK_MS;
+            if (this.left <= 0) this.requestClose();
+        },
+        // The time stands still while the reader is on the card, is away from
+        // the window, or cannot reach the card behind a modal dialog. A tap
+        // leaves a touch screen hovering, so only a pointer that hovers counts.
+        isPaused() {
+            return (
+                (window.matchMedia("(hover: hover)").matches &&
+                    this.$root.matches(":hover")) ||
+                this.$root.contains(document.activeElement) ||
+                !document.hasFocus() ||
+                document.querySelector("dialog:modal") !== null
+            );
+        },
+        requestClose() {
+            this.$root.remove();
+        },
+    }));
+
     Alpine.data("appModal", () => ({
         _trigger: null,
         _handlers: [],

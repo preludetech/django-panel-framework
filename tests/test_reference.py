@@ -72,6 +72,7 @@ COMPONENT_NAMES = [
     "data-table-row-actions",
     "entry-stream",
     "editor-widgets",
+    "toasts",
 ]
 
 
@@ -187,6 +188,22 @@ def test_reference_has_each_example() -> None:
     ]
 
     assert [name for name in example_ids if f'id="{name}"' not in html] == []
+
+
+def test_reference_shows_a_still_toast_card_at_each_level() -> None:
+    """A still card has no component to time it out, and its button is off."""
+    (fieldset,) = _reference_document().xpath(
+        '//div[@id="toasts-levels"]//fieldset[@disabled]'
+    )
+    cards = fieldset.cssselect("[data-toast-level]")
+
+    assert [card.get("data-toast-level") for card in cards] == [
+        "success",
+        "info",
+        "warning",
+        "error",
+    ]
+    assert fieldset.cssselect("[x-data], [x-cloak]") == []
 
 
 def test_reference_lazy_panel_shows_its_as_of_stamp() -> None:

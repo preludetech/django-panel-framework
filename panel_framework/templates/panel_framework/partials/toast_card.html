@@ -1,6 +1,17 @@
 {% comment %}
-One toast card. level is "success", "info", "warning" or "error". The toast region it lands in
-(shell/toasts.html) announces it. A host overrides this template to draw its own
-card.
+One toast card: the level's icon, the text and a Close button. level is "success", "info",
+"warning" or "error", and "info" when none is passed. The toast region it lands in
+(shell/toasts.html) announces it, so the card has no role. The panelToast component closes it;
+Close is cloaked, so it is absent where no script runs. With still set the card is an example that
+never closes and that no component drives, not even one around it. A host overrides this template
+to draw its own card.
 {% endcomment %}
-<p>{{ message }}</p>
+{% with level=level|default:"info" %}
+<div {% if still %}x-ignore{% else %}x-data="panelToast"{% endif %}
+     data-toast-level="{{ level }}"
+     class="pointer-events-auto flex items-start gap-3 rounded-md border p-3 text-sm shadow-lg {% if level == "error" %}border-error bg-error-light text-on-error-light{% elif level == "warning" %}border-warning bg-warning-light text-on-warning-light{% elif level == "success" %}border-success bg-success-light text-on-success-light{% else %}border-info bg-info-light text-on-info-light{% endif %}">
+    <c-panel-icon name="{{ level }}" class="size-5 shrink-0" />
+    <p class="m-0 min-w-0 flex-1 break-words text-inherit">{{ message }}</p>
+    <span class="flex"{% if not still %} x-cloak{% endif %}><c-panel-close-button /></span>
+</div>
+{% endwith %}

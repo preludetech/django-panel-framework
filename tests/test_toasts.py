@@ -145,9 +145,10 @@ def test_a_history_restore_gets_no_toast() -> None:
 
     page = lxml.html.fromstring(response.content)
     assert page.cssselect("[hx-swap-oob]") == []
-    assert [item.text_content() for item in page.cssselect("[role=status] li")] == [
-        "Saved earlier"
-    ]
+    assert [
+        card.text_content().strip()
+        for card in page.cssselect("#toast-region-polite [data-toast-level]")
+    ] == ["Saved earlier"]
 
 
 ANSWER = "toast-stubs/__actions/answer"

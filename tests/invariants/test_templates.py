@@ -584,6 +584,9 @@ ALERT_OWNERS = frozenset(
         "cotton/panel-stat-tile.html",
         # The toast region of the framework's own shell.
         "panel_framework/shell/toasts.html",
+        # A toast is not in a place a callout takes: it floats over the page,
+        # so its card carries the tint of its level itself.
+        "panel_framework/partials/toast_card.html",
         # A group's failed fetch is one line of error-coloured text inside its
         # own table row, where a callout's box would not sit.
         "panel_framework/partials/child_rows_status.html",

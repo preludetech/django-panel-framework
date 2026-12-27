@@ -1139,7 +1139,7 @@ def test_data_table_no_js_flow(
 
         modal.get_by_role("button", name="Mark processed").click()
         expect(no_js_page).to_have_url(f"{live_server.url}{_FRAMEWORK_PATH}/stubs")
-        flash = no_js_page.locator("ul[role='status'] li")
+        flash = no_js_page.locator("#toast-region-polite [data-toast-level]")
         expect(flash).to_be_visible()
         expect(flash).to_contain_text(re.compile(r"\b2\b"))
         active_by_name = dict(StubModel.objects.values_list("name", "is_active"))

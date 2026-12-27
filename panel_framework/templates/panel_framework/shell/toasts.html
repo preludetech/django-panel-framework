@@ -1,13 +1,27 @@
+{% load panel_tags %}
 {% comment %}
 Where a page says what happened. A response carries a toast as an out-of-band
-fragment that appends to one of the two regions. The list is where a full-page
-response shows Django's messages: the outcome of a request made with scripting
-off (the bulk action that ran, the form that saved).
+fragment that appends to one of the two regions, and a full-page response draws
+Django's messages there with the same card: the outcome of a request made with
+scripting off (the bulk action that ran, the form that saved).
+
+The regions float over the foot of the page, so a toast moves nothing, and
+clicks pass through them where there is no card. `status` and `alert` imply
+aria-atomic, which would read every card again on each arrival.
 {% endcomment %}
-<div id="toast-region-polite" role="status" aria-live="polite"></div>
-<div id="toast-region-assertive" role="alert" aria-live="assertive"></div>
-{% if messages %}
-    <ul role="status" class="list-none m-0 px-4 py-2 text-sm sm:px-6 lg:px-8">
-        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
-    </ul>
-{% endif %}
+<div class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:left-auto sm:w-96 sm:max-w-full">
+    <div id="toast-region-polite" role="status" aria-live="polite" aria-atomic="false" class="flex flex-col gap-2">
+        {% for message in messages %}
+            {% with level=message.level|toast_level %}
+                {% if level == "success" or level == "info" %}{% include "panel_framework/partials/toast_card.html" %}{% endif %}
+            {% endwith %}
+        {% endfor %}
+    </div>
+    <div id="toast-region-assertive" role="alert" aria-live="assertive" class="flex flex-col gap-2">
+        {% for message in messages %}
+            {% with level=message.level|toast_level %}
+                {% if level == "warning" or level == "error" %}{% include "panel_framework/partials/toast_card.html" %}{% endif %}
+            {% endwith %}
+        {% endfor %}
+    </div>
+</div>

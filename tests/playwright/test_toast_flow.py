@@ -1,0 +1,107 @@
+"""Browser flow for the default toast: when a card goes away, and where it sits.
+
+The stub view needs no login of its own, but the shell's requests carry the
+signed-in staff user's session.
+"""
+
+from __future__ import annotations
+
+import pytest
+import pytest_django.live_server_helper
+from playwright.sync_api import FloatRect, Locator, Page, expect
+
+from django.contrib.sites.models import Site
+
+from tests.playwright.helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+    panel_path,
+    resize_viewport,
+    sign_in_as_staff,
+    stop_clock,
+)
+
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+# From the card's edge to the window's: the region's padding.
+_EDGE = 16
+
+
+def _box(locator: Locator) -> FloatRect:
+    box = locator.bounding_box()
+    assert box is not None
+    return box
+
+
+def test_toast_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    sign_in_as_staff(page, live_server)
+    page.clock.install()
+    page.goto(f"{live_server.url}{panel_path('toast', 'toast-stubs')}")
+    stop_clock(page)
+    announce = page.get_by_role("button", name="Announce", exact=True)
+    everything = page.get_by_role("button", name="Say everything")
+    polite = page.locator("#toast-region-polite > [data-toast-level]")
+    assertive = page.locator("#toast-region-assertive > [data-toast-level]")
+
+    announce.click()
+    expect(polite).to_have_count(1)
+    page.clock.run_for(4000)
+    polite.hover()
+    page.clock.run_for(10000)
+    expect(polite, "the card left from under the pointer").to_have_count(1)
+    page.mouse.move(0, 0)
+    page.clock.run_for(1500)
+    expect(polite, "the card lost time it had left").to_have_count(1)
+    page.clock.run_for(1000)
+    expect(polite, "the card started its time again").to_have_count(0)
+
+    announce.click()
+    expect(polite).to_have_count(1)
+    polite.get_by_role("button", name="Close").focus()
+    page.clock.run_for(10000)
+    expect(polite, "the card left with focus inside it").to_have_count(1)
+
+    everything.click()
+    expect(assertive).to_have_count(2)
+    expect(polite, "one response's cards stack, and replace the last").to_have_text(
+        ["For information", "It worked"]
+    )
+    announce.click()
+    expect(polite, "a new success card replaces the earlier").to_have_text(
+        ["Announced"]
+    )
+    expect(assertive, "a success card removed a warning or error").to_have_count(2)
+
+    page.clock.run_for(60000)
+    expect(polite).to_have_count(0)
+    expect(assertive, "a warning or error closed itself").to_have_count(2)
+    error = assertive.filter(has_text="It broke")
+    error.get_by_role("button", name="Close").click()
+    expect(assertive, "Close left the card up").to_have_text(["Take care"])
+
+    page.clock.resume()
+    for viewport in QA_VIEWPORTS:
+        width, height = viewport["width"], viewport["height"]
+        page.reload()
+        resize_viewport(page, viewport)
+        before = _box(everything)
+        everything.click()
+        expect(assertive, f"the cards at {width}").to_have_count(2)
+        card = _box(assertive.last)
+        assert card["y"] >= 0, f"above the window at {width}"
+        assert card["y"] + card["height"] == pytest.approx(height - _EDGE, abs=1), (
+            f"not at the bottom at {width}"
+        )
+        assert card["x"] + card["width"] == pytest.approx(width - _EDGE, abs=1), (
+            f"not at the right at {width}"
+        )
+        assert (card["x"] == pytest.approx(_EDGE, abs=1)) == (width < 640), (
+            f"the card spans a phone and no wider window, at {width}"
+        )
+        assert _box(everything) == before, f"the cards moved the page at {width}"
+        assert_no_horizontal_overflow(page)
