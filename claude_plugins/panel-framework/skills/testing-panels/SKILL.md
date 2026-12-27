@@ -159,6 +159,9 @@ committed.
   under `DEBUG` behind staff-only access, and it shows every component in every state. A new
   component gets an example there, and a flow that needs a component in a state opens it from that
   page instead of building a stub panel.
+- A reference page example that loads something gets it from the reference view
+  (`_example_response` in `panel_framework/reference.py`), because the test URLconf's catch-all
+  hides an address no host serves.
 
 ## Testing a slow navigation
 
