@@ -43,6 +43,18 @@ def _assert_hit_area(target: Locator, size: int) -> None:
     )
 
 
+def _place_on_page(target: Locator) -> list[float]:
+    """Where `target` is on the page, and its size. Scrolling does not change it."""
+    place: list[float] = target.evaluate(
+        """element => {
+            const box = element.getBoundingClientRect();
+            return [box.left + scrollX, box.top + scrollY, box.width, box.height]
+                .map((value) => Math.round(value * 10) / 10);
+        }"""
+    )
+    return place
+
+
 def _assert_opening_moves_nothing(page: Page, summary: Locator) -> None:
     """Opening the `<details>` menu of `summary` at each viewport leaves its
     button where it was, level with the buttons beside it, and shows every item
@@ -51,9 +63,9 @@ def _assert_opening_moves_nothing(page: Page, summary: Locator) -> None:
         resize_viewport(page, viewport)
         # Hovering scrolls the button into view and waits until it has settled.
         summary.hover()
-        closed = summary.bounding_box()
+        closed = _place_on_page(summary)
         summary.click()
-        assert summary.bounding_box() == closed, f"the button moved at {viewport}"
+        assert _place_on_page(summary) == closed, f"the button moved at {viewport}"
         assert summary.evaluate(
             """summary => {
                 const middle = (el) => {
