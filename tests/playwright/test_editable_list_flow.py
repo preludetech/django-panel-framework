@@ -187,10 +187,21 @@ def test_editable_list_reorder_flow(
     with page.expect_response(lambda r: r.request.method == "GET"):
         page.evaluate("htmx.trigger(document.body, 'entryChanged')")
     expect(panel.get_by_role("alert")).to_have_count(0)
+    fetches: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            fetches.append(request.url) if request.method == "GET" else None
+        ),
+    )
     refused.held[0][0].fulfill(status=422, body="")
     expect(panel.get_by_role("alert")).not_to_be_empty()
     shows("Bravo", "Alpha", "Charlie")
     expect(button("Reorder Bravo")).to_be_focused()
+    # A second fetch would queue behind the first and redraw over the message.
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(300)
+    assert len(fetches) == 1
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
