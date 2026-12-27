@@ -2579,9 +2579,16 @@ document.addEventListener("alpine:init", () => {
         },
         destroy() {
             this._reorderHandlers.forEach(([target, type, handler, options]) => {
+                // A refresh that replaced the region while a move was out leaves
+                // its listeners on the old one, where the answer still arrives.
+                if (target === this._reorderRegion && !target.isConnected) return;
                 target.removeEventListener(type, handler, options);
             });
             this._reorderHandlers = [];
+        },
+        // The region now on the page, or null once the reader has left it.
+        currentRegion() {
+            return document.getElementById(this._reorderRegion.id);
         },
         isMove(event) {
             const config = event.detail.requestConfig;
@@ -2605,10 +2612,12 @@ document.addEventListener("alpine:init", () => {
                     // A refresh replaced the region while the move was out, and
                     // drew the order from before it. The action's events went
                     // to the element that refresh removed, so nothing else
-                    // fetches the new order. With no region by that id, the
-                    // reader has left the page.
-                    const region = document.getElementById(this._reorderRegion.id);
-                    if (region && region !== this._reorderRegion) this.fetchRegion(region);
+                    // fetches the new order. A refused move has fetched it
+                    // already, and a second fetch would remove its message.
+                    const region = this.currentRegion();
+                    if (this._reorderSaved && region && region !== this._reorderRegion) {
+                        this.fetchRegion(region);
+                    }
                 },
                 // The htmx:sendError and htmx:timeout listeners report a move
                 // that gets no answer, so the rejection has nothing to add.
@@ -2632,7 +2641,8 @@ document.addEventListener("alpine:init", () => {
         // without a connection leaves it in place.
         failMove() {
             this._reorderRevert();
-            const region = this._reorderRegion;
+            const region = this.currentRegion();
+            if (!region) return;
             rememberReturnHandle(region.id, this._reorderRowId);
             const done = () => {
                 this.setSaving(false);
@@ -4087,8 +4097,7 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // Colour swatches (widgets/swatch_picker.html). Choosing a colour in the
-    // colour input picks Custom. That listener is on the input itself, so
-    // Custom is picked before the input's `change` bubbles to a live form.
+    // colour input picks Custom.
     Alpine.data("swatchPicker", () => ({
         _stopClearing: null,
         // A dialog's field refresh puts the chosen colour back before this
@@ -4102,9 +4111,20 @@ document.addEventListener("alpine:init", () => {
         destroy() {
             this._stopClearing?.();
         },
+        customRadio() {
+            return this.$root.querySelector('input[type="radio"][value="#custom"]');
+        },
         pickCustom() {
-            this.$root.querySelector('input[type="radio"][value="#custom"]').checked = true;
+            this.customRadio().checked = true;
             this.paintCustom();
+        },
+        // The change is reported from the radio, in place of the colour input's
+        // own: a dialog's refresh listens on the field's radios, and two
+        // changes would save a live form twice.
+        reportCustom(event) {
+            event.stopPropagation();
+            this.pickCustom();
+            sendChange(this.customRadio());
         },
         paintCustom() {
             const input = this.$root.querySelector('input[type="color"]');

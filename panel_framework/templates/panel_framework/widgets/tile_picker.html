@@ -4,6 +4,7 @@ Choices as a grid of tiles. Each tile is a button that says whether it is picked
 and drives the native input before it, which holds the value. The inputs show
 only with scripting off, where the buttons do nothing. tilePicker does the
 pressing; a required field is marked so that pressing the pick does not unpick it.
+Each button has an id, by which htmx gives it the focus back after a swap.
 {% endcomment %}
 {% if widget.optgroups %}
     {% panel_icon "check" "size-4" as tick %}
@@ -12,7 +13,7 @@ pressing; a required field is marked so that pressing the pick does not unpick i
             {% for option in options %}
                 <div class="flex min-w-0 flex-col items-start gap-1">
                     <input type="{{ option.type }}" class="hidden noscript:inline-block" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}" aria-label="{{ option.label }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
-                    <button type="button" class="relative flex w-full flex-1 cursor-pointer flex-col rounded-lg border-2 border-transparent p-1 text-left font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 noscript:aria-pressed:border-transparent noscript:aria-pressed:bg-transparent group" aria-pressed="{% if option.selected %}true{% else %}false{% endif %}" x-on:click="press"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.autofocus and forloop.first and forloop.parentloop.first %} autofocus{% endif %}>
+                    <button type="button"{% if option.attrs.id %} id="{{ option.attrs.id }}_tile"{% endif %} class="relative flex w-full flex-1 cursor-pointer flex-col rounded-lg border-2 border-transparent p-1 text-left font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 noscript:aria-pressed:border-transparent noscript:aria-pressed:bg-transparent group" aria-pressed="{% if option.selected %}true{% else %}false{% endif %}" x-on:click="press"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.autofocus and forloop.first and forloop.parentloop.first %} autofocus{% endif %}>
                         {% include "panel_framework/partials/tile.html" with tile=option.tile name=option.label only %}
                         <span class="absolute top-2.5 right-2.5 hidden size-6 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary group-aria-pressed:flex noscript:group-aria-pressed:hidden" aria-hidden="true">{{ tick }}</span>
                     </button>

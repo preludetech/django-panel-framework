@@ -179,6 +179,19 @@ def test_editable_list_reorder_flow(
     assert stored() == ["Bravo", "Alpha", "Charlie"]
     assert page.evaluate("window.pageLoadMarker") == "still here"
 
+    # The same when a refresh replaced the list while the move was out.
+    page.unroute(_MOVES)
+    refused = HeldRoutes(page, _MOVES)
+    button("Move Bravo down").click()
+    refused.wait_for_count(1)
+    with page.expect_response(lambda r: r.request.method == "GET"):
+        page.evaluate("htmx.trigger(document.body, 'entryChanged')")
+    expect(panel.get_by_role("alert")).to_have_count(0)
+    refused.held[0][0].fulfill(status=422, body="")
+    expect(panel.get_by_role("alert")).not_to_be_empty()
+    shows("Bravo", "Alpha", "Charlie")
+    expect(button("Reorder Bravo")).to_be_focused()
+
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)
         expect(button("Move Bravo down")).to_be_visible()

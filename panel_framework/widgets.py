@@ -172,23 +172,23 @@ class _TilePickerMixin(forms.widgets.ChoiceWidget):
         # a model field's default over the empty value.
         return False
 
-    def create_option(
-        self,
-        name: str,
-        value: object,
-        label: str,
-        selected: bool,
-        index: int,
-        subindex: int | None = None,
-        attrs: dict[str, object] | None = None,
-    ) -> dict[str, object]:
-        option = super().create_option(
-            name, value, label, selected, index, subindex, attrs
-        )
-        option["tile"] = self.get_tile(
-            value.instance if isinstance(value, ModelChoiceIteratorValue) else value
-        )
-        return option
+    def optgroups(
+        self, name: str, value: list[str], attrs: dict[str, object] | None = None
+    ) -> list[tuple[str | None, list[dict[str, object]], int | None]]:
+        groups = []
+        for group, options, index in super().optgroups(name, value, attrs):
+            # No blank tile: unpicking is how the field is emptied.
+            options = [option for option in options if option["value"] != ""]
+            for option in options:
+                choice = option["value"]
+                option["tile"] = self.get_tile(
+                    choice.instance
+                    if isinstance(choice, ModelChoiceIteratorValue)
+                    else choice
+                )
+            if options:
+                groups.append((group, options, index))
+        return groups
 
     def get_context(
         self, name: str, value: object, attrs: dict[str, object] | None

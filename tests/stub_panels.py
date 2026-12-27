@@ -1561,6 +1561,9 @@ class _StubCountForm(forms.Form):
     name = forms.CharField()
     note = forms.CharField(required=False, widget=CountedTextInput(limit=20))
     kind = forms.ChoiceField(choices=[("a", "Kind A"), ("b", "Kind B")], required=False)
+    colour = SwatchField(
+        [Swatch("ink", "Ink", "#1f2937")], allow_custom=True, required=False
+    )
 
 
 class StubCountAction(FormPanelAction):
@@ -1571,7 +1574,7 @@ class StubCountAction(FormPanelAction):
     action_name = "count"
     form_class = _StubCountForm
     form_title = "Count stubs"
-    refresh_on_change = ("name", "kind")
+    refresh_on_change = ("name", "kind", "colour")
     refresh_scope = "after_fields"
     after_fields_template = "panel_framework/test_after_fields.html"
 

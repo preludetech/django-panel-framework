@@ -23,7 +23,7 @@ there; a required field is marked so that pressing the pick does not clear it.
     {% endfor %}
     {% if widget.allow_custom %}
         <label class="m-0 flex w-14 cursor-pointer flex-col items-center gap-1 p-1 text-center"{% if widget.attrs.id %} for="{{ widget.attrs.id }}_custom"{% endif %}>
-            <input type="color" class="h-9 w-12 cursor-pointer p-1 focus:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_custom"{% endif %} name="{{ widget.custom_name }}" value="{{ widget.custom_colour }}" x-on:input="pickCustom" x-on:change="pickCustom"{% if widget.attrs.disabled %} disabled{% endif %}>
+            <input type="color" class="h-9 w-12 cursor-pointer p-1 focus:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_custom"{% endif %} name="{{ widget.custom_name }}" value="{{ widget.custom_colour }}" x-on:input="pickCustom" x-on:change="reportCustom"{% if widget.attrs.disabled %} disabled{% endif %}>
             <span class="text-xs font-normal text-muted">Custom colour</span>
         </label>
     {% endif %}

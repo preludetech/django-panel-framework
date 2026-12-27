@@ -110,7 +110,8 @@ def test_a_dialog_refresh_loses_nothing_the_user_does_meanwhile(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """With the refresh replacing the whole dialog: a submit still closes it,
-    typing survives, and changing a select raises no script error."""
+    typing survives, changing a select raises no script error, and a custom
+    colour refreshes once."""
     monkeypatch.setattr(StubCountAction, "refresh_scope", "dialog")
     stub = make_stub("Ada Lovelace")
 
@@ -147,6 +148,17 @@ def test_a_dialog_refresh_loses_nothing_the_user_does_meanwhile(
     page.evaluate("0")
     assert errors == []
     expect(modal.get_by_label("Kind")).to_be_focused()
+
+    # A colour chosen in the colour input refreshes, once, as a swatch does.
+    modal = _open_count_dialog(page, live_server, stub)
+    refreshes: list[str] = []
+    page.on("request", lambda request: refreshes.append(request.url))
+    page.evaluate("window.oldName = document.getElementById('id_name')")
+    modal.get_by_label("Name").fill("ada")
+    modal.get_by_label("Custom colour").fill("#1a2b3c")
+    page.wait_for_function("document.getElementById('id_name') !== window.oldName")
+    expect(modal.get_by_label("Custom colour")).to_have_value("#1a2b3c")
+    assert len([url for url in refreshes if "%231a2b3c" in url]) == 1
 
 
 def test_a_second_change_during_a_refresh_is_the_one_that_shows(

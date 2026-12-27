@@ -3,6 +3,7 @@ the hidden detail rows, the spanning cells and the card toggle."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import cast
 
 import lxml.html
@@ -1168,11 +1169,33 @@ class _SwitchOnlyTable(StubTileDataTable):
     def get_filters() -> list:
         return []
 
+    @staticmethod
+    def get_export_columns() -> list:
+        return []
+
 
 class _SwitchOnlyTablePanel(DataTablePanel):
     title = "Switch only"
     data_table = _SwitchOnlyTable
     table_key = "switchonly"
+
+
+class _TilesOnlyTable(_SwitchOnlyTable):
+    """Its toolbar has nothing but the Sort menu."""
+
+    layouts = ("tiles",)
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            replace(_SwitchOnlyTable.get_columns()[0], sortable=True, sort_field="name")
+        ]
+
+
+class _TilesOnlyTablePanel(DataTablePanel):
+    title = "Tiles only"
+    data_table = _TilesOnlyTable
+    table_key = "tilesonly"
 
 
 class _NarrowTileTable(StubTileDataTable):
@@ -1232,6 +1255,20 @@ def test_a_tile_table_with_narrow_cards_has_one_sort_menu_in_each_toolbar_row(
     document = _render(_NarrowTileTablePanel)
 
     assert len(document.cssselect("button[aria-label='Sort']")) == 2
+
+
+def test_a_tiles_only_table_with_nothing_else_in_its_toolbar_lays_out_the_sort_menu(
+    mock_site_context: Site,
+) -> None:
+    """Its Sort menu used to sit in a bare wrapper, against the panel's edge."""
+    make_stub(name="row-a")
+
+    toolbars = [
+        _render(panel_class).cssselect("[data-navigation-keep]")[0].get("class")
+        for panel_class in (_TilesOnlyTablePanel, _SwitchOnlyTablePanel)
+    ]
+
+    assert toolbars[0] == toolbars[1]
 
 
 def test_an_empty_tile_table_offers_the_way_back_from_a_search(

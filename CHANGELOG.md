@@ -53,7 +53,8 @@ requires_tailwind_rebuild: true
 
 - In a live form, a saved radio or checkbox group kept the error that an earlier 422 had drawn.
 - Saving an inline form whose first field is a radio or checkbox group dropped focus. It goes to the picked control, or the first one.
-- A table that refreshed while a move was saving kept showing the order from before the move.
+- A table that refreshed while a move was saving kept showing the order from before the move, and said nothing when that move was refused.
+- Unticking the last box of a checkbox group named in `refresh_on_change` put the dialog back to its initial values.
 
 Upgrade:
 
@@ -67,7 +68,7 @@ If you shadow one of these templates, copy the change across:
 - `partials/table_selection_bar.html`, for every table with bulk actions: the page tick box sits in a `<label>` that is its click target, and the wrapping group gains `max-md:gap-y-4.5`.
 - `cotton/data-table.html` draws the cards' "Select all on this page" with the new `partials/table_select_all.html`, which carries its larger click target. It draws `partials/table_tiles.html` when `table_layout` is `"tiles"`, takes `table_layout` and `layout_links`, and includes `partials/reorder_messages.html`.
 - `panels/_data_table_region_base.html` passes `table_layout` and `layout_links` to `c-data-table`. Without them the table has no tile layout and no switch.
-- `partials/table_toolbar.html` draws `partials/table_layout_switch.html` in its desktop and phone rows, and shows the Sort menu at every width in tile layout.
+- `partials/table_toolbar.html` draws `partials/table_layout_switch.html` in its desktop and phone rows, and shows the Sort menu at every width in tile layout. Its `layout` condition gives a tile table with nothing but that menu the padded row.
 - `cotton/panel-form-field.html` draws the `<fieldset>`, with `data-field-group="{{ field.auto_id }}"`, `aria-describedby` and `{% marked_legend_tag field %}` from `panel_tags`. The framework's scripts find a group's error and focus through `data-field-group`.
 - `partials/inline_record_form.html` sets `data-refocus-id` to `auto_id` when the first field is a group.
 - `cotton/panel-list-row.html` draws the `leading` slot, and with `sortable_key` the `data-sortable-item` and `data-sortable-label` attributes and `partials/sortable_dragging.html`. `cotton/panel-table-card.html` draws the `leading` slot. Without these a list loses its pictures and move controls.

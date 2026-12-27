@@ -721,8 +721,8 @@ class FormPanelAction(ModalPanelAction):
         return self.refresh_scope
 
     def get_form(self, ctx: PanelContext) -> forms.BaseForm:
-        """The form for this request. A GET that carries a refresh field
-        (see `get_refresh_fields`) renders the form bound to the query when the
+        """The form for this request. A GET that carries a refresh field, or
+        was made by one (see `get_refresh_fields`), renders the form bound to the query when the
         query is valid, so the dialog can react to the choice; a stale choice
         is not a submission and earns no error. A GET carries no files, so a
         file field's error does not count against the query. When the field
@@ -735,7 +735,13 @@ class FormPanelAction(ModalPanelAction):
         if ctx.request.method != "POST":
             queried = self.form_class(**{**kwargs, "data": ctx.request.GET})
             refresh_fields = self.get_refresh_fields(ctx, queried)
-            if any(name in ctx.request.GET for name in refresh_fields):
+            trigger = ctx.request.headers.get("HX-Trigger-Name", "")
+            # A cleared picker or checkbox group posts nothing, so its own
+            # refresh is known by the header alone.
+            if any(
+                name in ctx.request.GET or trigger in (name, queried.add_prefix(name))
+                for name in refresh_fields
+            ):
                 scope = self._request_refresh_scope(ctx, queried, refresh_fields)
                 if scope == "after_fields":
                     queried.errors.clear()

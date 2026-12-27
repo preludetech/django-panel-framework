@@ -907,6 +907,16 @@ def test_a_get_carrying_a_refresh_field_renders_the_form_bound_without_errors() 
     assert not form.errors
 
 
+def test_a_refresh_by_a_field_that_posts_nothing_keeps_the_typed_values() -> None:
+    """A cleared picker or checkbox group is not in the query. The dialog used to
+    go back to its initial values, so the pick could not be cleared."""
+    request = RequestFactory().get("/", {"name": "Ada"}, HTTP_HX_TRIGGER_NAME="colour")
+
+    form = StubPlainFormAction().get_form(_ctx(request))
+
+    assert form["name"].value() == "Ada"
+
+
 def test_a_get_carrying_a_refresh_field_with_an_invalid_query_renders_unbound() -> None:
     ctx = _ctx(RequestFactory().get("/", {"colour": "red"}))
 

@@ -158,7 +158,7 @@ matches the bar, so the table's top does not move when one replaces the other.
 A bulk table with no controls keeps that row height from lg for the same
 reason, and is nothing below lg.
 {% endcomment %}
-<c-panel-toolbar layout="{% if searchable or toolbar or exports or layout_links %}row{% elif bulk_actions %}reserve{% else %}none{% endif %}"
+<c-panel-toolbar layout="{% if searchable or toolbar or exports or layout_links or table_layout == 'tiles' and sortable_columns %}row{% elif bulk_actions %}reserve{% else %}none{% endif %}"
                  bound_class="{% if bulk_actions %}toolbarClass{% endif %}"
                  sheet_key="{% if toolbar %}{{ query.key }}-sheet{% endif %}"
                  mobile_rule="{% if not bulk_actions or not rows %}true{% endif %}"

@@ -28,7 +28,8 @@ def test_tile_picker_flow(
     mock_site_context: None,
 ) -> None:
     """Each pick and unpick saves once, in both modes, by keyboard and by mouse,
-    and the picks are there after a reload."""
+    the picks are there after a reload, and a pick keeps focus when the save is
+    refused for another field."""
     banner = make_stub_banner(position="top_left")
     harbour, ridge = make_stub("Harbour"), make_stub("Ridge")
     page.goto(
@@ -80,6 +81,19 @@ def test_tile_picker_flow(
     expect(other).to_have_attribute("aria-pressed", "false")
     expect(second).to_have_attribute("aria-pressed", "true")
     expect(first).to_have_attribute("aria-pressed", "false")
+
+    # A save refused for another field redraws the form, and focus stays put.
+    banner.position = ""
+    banner.save()
+    page.reload()
+    first.focus()
+    with page.expect_response("**/__actions/edit") as refused:
+        page.keyboard.press("Space")
+    assert refused.value.status == 422
+    expect(page.locator("#id_position_error")).to_be_visible()
+    expect(page.locator(".htmx-settling, .htmx-swapping")).to_have_count(0)
+    expect(first).to_have_attribute("aria-pressed", "true")
+    expect(first).to_be_focused()
 
     for viewport in QA_VIEWPORTS:
         resize_viewport(page, viewport)

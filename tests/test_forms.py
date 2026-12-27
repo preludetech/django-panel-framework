@@ -21,7 +21,7 @@ from panel_framework.forms import (
     marked_label,
 )
 from panel_framework.tiles import Tile
-from panel_framework.widgets import Swatch, TilePicker
+from panel_framework.widgets import GridPosition, Swatch, TilePicker
 from tests.helpers import make_stub, make_stub_banner
 from tests.stub_models import StubBanner, StubModel
 
@@ -357,6 +357,20 @@ def test_a_tile_picker_with_nothing_picked_clears_a_field_with_a_default() -> No
 
     assert form.is_valid()
     assert form.instance.badge_position == ""
+
+
+def test_a_tile_picker_leaves_out_the_blank_choice_of_a_model_field() -> None:
+    tiles = {value: Tile(f"/{value}.png") for value in GridPosition.values}
+
+    class _PositionForm(forms.ModelForm):
+        class Meta:
+            model = StubBanner
+            fields = ["position"]
+            widgets = {"position": TilePicker(get_tile=tiles.__getitem__)}
+
+    root = lxml.html.fromstring(str(_PositionForm()["position"]))
+
+    assert [box.get("value") for box in root.xpath("//input")] == GridPosition.values
 
 
 @pytest.mark.django_db
