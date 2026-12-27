@@ -4392,8 +4392,10 @@ document.addEventListener("htmx:afterSettle", (event) => {
 // overwritten by whichever swap ran next. The check runs in afterSwap, in the
 // same task as the swap, before any other response can move focus again. The
 // new region's table anchor, else its first heading (or its panel card's), else the page content
-// takes focus, so it is never lost, without scrolling to it: after a row is
-// deleted the anchor can be above the window. A host page with no #main-content
+// takes focus, so it is never lost. It is not scrolled to, since after a row is
+// deleted the anchor can be above the window, except when the reader clicked a
+// link inside the region (a page number, a sort): they are brought to the top
+// of what they asked for. A host page with no #main-content
 // leaves focus where the browser put it. A swap of #main-content itself is a page
 // navigation, and focus goes to #main-content as on any other navigation.
 document.addEventListener("htmx:beforeSwap", (event) => {
@@ -4409,6 +4411,14 @@ document.addEventListener("htmx:beforeSwap", (event) => {
             trigger &&
             trigger.isTrusted &&
             trigger.type === "submit" &&
+            target.contains(requestConfig.elt),
+    );
+    requestConfig.clickedLinkInTarget = Boolean(
+        target &&
+            trigger &&
+            trigger.isTrusted &&
+            trigger.type === "click" &&
+            requestConfig.elt.closest("a[href]") &&
             target.contains(requestConfig.elt),
     );
     requestConfig.focusWasInTarget =
@@ -4474,7 +4484,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
         if (fallback) fallback.setAttribute("tabindex", "-1");
     }
     const focusTo = fallback || document.getElementById("main-content");
-    if (focusTo) focusTo.focus({ preventScroll: true });
+    if (focusTo) focusTo.focus({ preventScroll: !requestConfig.clickedLinkInTarget });
 });
 
 // A focused search input survives its table region's swap (hx-preserve), but

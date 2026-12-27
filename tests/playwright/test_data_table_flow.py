@@ -508,10 +508,21 @@ def test_data_table_flow(
     page2_link = _page_link(page, 2)
     expect(page2_link).to_have_attribute("href", re.compile(r"stubs-sort=-name"))
     expect(page2_link).to_have_attribute("href", re.compile(r"stubs-page=2"))
+    # Paging from the foot of the table used to leave the window where it was,
+    # below the new rows. The spare height stops the shorter last page from
+    # bringing the table's top into view by shortening the document.
+    page.set_viewport_size({"width": QA_VIEWPORTS[2]["width"], "height": 400})
+    page.evaluate("document.body.style.paddingBottom = '2000px'")
+    anchor = page.locator("#stubs-table [data-table-anchor]")
+    page2_link.scroll_into_view_if_needed()
+    expect(anchor).not_to_be_in_viewport()
     page2_link.click()
     expect(page).to_have_url(re.compile(r"stubs-page=2"))
     expect(page).to_have_url(re.compile(r"stubs-sort=-name"))
+    expect(anchor).to_be_in_viewport()
     expect_no_nested_panel(page, name="")
+    page.evaluate("document.body.style.paddingBottom = ''")
+    page.set_viewport_size(QA_VIEWPORTS[2])
 
     # Back restores the sorted, unpaged table in the URL and the rows.
     page.go_back()
