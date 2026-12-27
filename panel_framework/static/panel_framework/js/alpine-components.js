@@ -152,12 +152,16 @@ function clearRequestError(area) {
 
 // A panel that refreshes itself on an event asks for its bare URL. The header
 // tells the server the request is such a refresh, so a table keeps the state
-// in the address bar instead of falling back to page 1 in default order. Only
-// the section's own request is marked, not a link inside it.
+// in the address bar instead of falling back to page 1 in default order, and
+// the answer leaves the address alone. Only the section's own request is
+// marked, not a link inside it. eventRefresh sends the header itself, because
+// its request comes from <body>.
+const EVENT_REFRESH_HEADERS = { "X-Panel-Event-Refresh": "true" };
+
 document.addEventListener("htmx:configRequest", (event) => {
     const { elt, headers } = event.detail;
     if (elt.hasAttribute("data-panel-event-refresh")) {
-        headers["X-Panel-Event-Refresh"] = "true";
+        Object.assign(headers, EVENT_REFRESH_HEADERS);
     }
 });
 
@@ -2425,7 +2429,11 @@ document.addEventListener("alpine:init", () => {
             const requestUrl = url
                 ? url + window.location.search
                 : window.location.pathname + window.location.search;
-            const options = { target, swap: swap || "outerHTML" };
+            const options = {
+                target,
+                swap: swap || "outerHTML",
+                headers: EVENT_REFRESH_HEADERS,
+            };
             if (select) options.select = select;
             const keys = openRowKeys(document.querySelector(target));
             htmx

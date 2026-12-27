@@ -25,6 +25,7 @@ from django.http import (
 )
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 
 from panel_framework.context import PanelContext
@@ -49,6 +50,7 @@ from panel_framework.views import (
 from tests.cotton_helpers import render_cotton
 from tests.helpers import make_stub, make_stub_sortable
 from tests.stub_panels import (
+    POLL_CONFIG,
     StubChildRowsDataTable,
     StubChildRowsTablePanel,
     StubCompactTablePanel,
@@ -413,6 +415,26 @@ def test_event_refresh_keeps_own_state_from_current_url(
         assert "b-page=2" in href
     (table_a,) = document.cssselect("#a-table")
     assert "row-00" not in table_a.text_content()
+
+
+def test_a_refresh_sent_from_another_address_leaves_history_alone(
+    mock_site_context: Site,
+) -> None:
+    """The reader may have gone elsewhere by the time a refresh is answered, so
+    it does not write its own page's address over theirs."""
+    another_page = reverse("panel_framework_test:framework", args=["stubs"])
+    request = make_request(
+        "stub-poll",
+        htmx=True,
+        hx_target="polled-table",
+        event_refresh=True,
+        current_url=f"http://testserver{another_page}",
+    )
+
+    response = call_view(request, "stub-poll", config=POLL_CONFIG)
+
+    assert response["HX-Replace-Url"] == "false"
+    assert "HX-Push-Url" not in response
 
 
 def test_reset_link_without_own_state_still_resets_the_table(

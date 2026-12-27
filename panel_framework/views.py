@@ -2083,12 +2083,9 @@ def _respond(
             {"panel": panel, "announcement": f"Showing {panel.title}"},
         )
     if hx_target == panel.region_id:
+        is_event_refresh = request.headers.get("X-Panel-Event-Refresh") == "true"
         if isinstance(panel, DataTablePanel):
-            _merge_current_url_state(
-                request,
-                panel,
-                keep_own_state=request.headers.get("X-Panel-Event-Refresh") == "true",
-            )
+            _merge_current_url_state(request, panel, keep_own_state=is_event_refresh)
         poll_response = _poll_response(request, panel)
         if poll_response is not None:
             return poll_response
@@ -2103,9 +2100,15 @@ def _respond(
         )
         history_url = _history_url(panel, request)
         is_search = request.headers.get("HX-Trigger") == f"{panel.table_key}-search"
-        if _is_current_url(request, history_url) or _is_action_url(request):
+        if (
+            is_event_refresh
+            or _is_current_url(request, history_url)
+            or _is_action_url(request)
+        ):
             # "false" skips htmx's history update, and with it the
-            # beforeHistorySave that closes an open modal or quick view.
+            # beforeHistorySave that closes an open modal or quick view. The
+            # user did not start a refresh and may have gone elsewhere since,
+            # so it never writes the address.
             response["HX-Replace-Url"] = "false"
         elif is_search or OLDEST_ENTRY_HEADER in request.headers:
             # A search as the reader types, and a request that continues an

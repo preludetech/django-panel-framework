@@ -32,6 +32,18 @@ _ERROR = "[data-navigation-error]"
 _PAST_THE_SEARCH_DELAY_MS = 600
 _WITHIN_THE_SEARCH_DELAY_MS = 100
 
+# Counts the table refreshes htmx has finished with. It writes the address before
+# it says so.
+_WATCH_TABLE_REFRESHES = """() => {
+    window.tableRefreshes = 0;
+    document.addEventListener("htmx:afterRequest", (event) => {
+        const { requestConfig, target } = event.detail;
+        if (requestConfig.verb === "get" && target.id === "stubs-table") {
+            window.tableRefreshes += 1;
+        }
+    });
+}"""
+
 # Records each follow-up htmx offers to send, and whether it was refused. The
 # listener is added after the package's, so its answer is already in.
 _WATCH_FOLLOW_UPS = """() => {
@@ -62,6 +74,16 @@ def _is_search(request: Request) -> bool:
     return request.method == "GET" and "-q=Row" in request.url
 
 
+def _is_history_restore(request: Request) -> bool:
+    return "hx-history-restore-request" in request.headers
+
+
+def _is_table_refresh(request: Request) -> bool:
+    return (
+        request.method == "GET" and request.headers.get("hx-target") == "stubs-table"
+    )
+
+
 def _pattern() -> str:
     return f"**{panel_path('framework', '')}**"
 
@@ -71,6 +93,25 @@ def _submit_new_stub(page: Page, name: str) -> None:
     dialog = page.locator("#app-modal")
     dialog.get_by_label("Name").fill(name)
     dialog.get_by_role("button", name="Add", exact=True).click()
+
+
+def _arrive_at_stubs_from_stub_base(
+    page: Page, live_server: pytest_django.live_server_helper.LiveServer
+) -> None:
+    """Open the stub list from a fresh load of another section, so Back has
+    somewhere to go, and mark what the list page shows."""
+    page.goto(live_server.url + panel_path("framework", "stub-base"))
+    page.get_by_role("navigation", name="Sections").get_by_role("link").first.click()
+    expect(page).to_have_url(live_server.url + panel_path("framework", "stubs"))
+    expect_settled(page)
+    page.locator("#main-content").evaluate(
+        "(element) => { element.dataset.shownBefore = ''; }"
+    )
+
+
+def _expect_earlier_page_landed(page: Page) -> None:
+    # Its content, not just its address.
+    expect(page.locator("#main-content[data-shown-before]")).to_have_count(0)
 
 
 def test_page_load_after_a_save_flow(
@@ -176,8 +217,7 @@ def test_save_the_user_has_navigated_away_from_flow(
         "(element) => { element.dataset.shownBefore = ''; }"
     )
     page.go_back()
-    # The earlier page has landed, not just its address.
-    expect(page.locator("#main-content[data-shown-before]")).to_have_count(0)
+    _expect_earlier_page_landed(page)
     expect(page).to_have_url(base_url)
     page.on("request", record_page_load)
     held.release_all_and_stop_holding()
@@ -261,3 +301,56 @@ def test_page_load_after_a_save_the_user_has_not_left_flow(
     held.release_all_and_stop_holding()
     expect_settled(page)
     expect_saved_page("a search sent again, landing late", "Searched meanwhile")
+
+
+def test_back_while_a_save_is_answered_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    sign_in_as_staff(page, live_server)
+    base_url = live_server.url + panel_path("framework", "stub-base")
+    heading = page.locator("#main-content h1")
+    page.goto(base_url)
+    base_heading = heading.inner_text()
+
+    # Back is pressed, then the save is answered and the list refreshes itself.
+    # The refresh and the earlier page are answered in either order.
+    for first_answered in ("refresh", "Back"):
+        _arrive_at_stubs_from_stub_base(page, live_server)
+        page.evaluate(_WATCH_TABLE_REFRESHES)
+        held = HeldRoutes(
+            page,
+            _pattern(),
+            only=lambda request: (
+                _is_save(request)
+                or _is_history_restore(request)
+                or _is_table_refresh(request)
+            ),
+        )
+        _submit_new_stub(page, f"Answered {first_answered} first")
+        held.wait_for_count(1)
+        page.go_back()
+        held.wait_for_count(2)
+        held.release(0)
+        held.wait_for_count(3)
+
+        if first_answered == "refresh":
+            held.release(2)
+            page.wait_for_function("window.tableRefreshes === 1")
+            held.release(1)
+            _expect_earlier_page_landed(page)
+        else:
+            held.release(1)
+            _expect_earlier_page_landed(page)
+            held.release(2)
+            page.wait_for_function("window.tableRefreshes === 1")
+
+        expect(page, first_answered).to_have_url(base_url)
+        expect(heading, first_answered).to_have_text(base_heading)
+        held.release_all_and_stop_holding()
+
+    page.reload()
+    expect(page).to_have_url(base_url)
+    expect(heading).to_have_text(base_heading)
