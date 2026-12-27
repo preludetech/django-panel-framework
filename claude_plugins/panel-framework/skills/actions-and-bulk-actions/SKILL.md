@@ -1,6 +1,6 @@
 ---
 name: actions-and-bulk-actions
-description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction, EditAction, ReorderRowAction and EditableListReorderAction; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, the action that saves a reordered row or editable-list entry, an add or edit form, a file upload, or when deciding which panel holds an action."
+description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction, EditAction, ReorderRowAction and EditableListReorderAction; success messages, and undo versus confirm; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, the action that saves a reordered row or editable-list entry, an add or edit form, a file upload, or when deciding which panel holds an action."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -49,20 +49,21 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
   `trigger_template_name` of your own draws as its button's `id`.
 
 `PostOnClickAction` is a row action with no dialog: `renders_in_footer = False`, no `template_name`
-(a GET answers 405). Override `perform(ctx) -> Model | None`; `handle_submit` calls it and answers
-with `success_events` for the row it returns. The permission seam applies as for any action, so a
-denied POST answers 403 and `perform` never runs. Its trigger is
-`<c-panel-button-table-cell url="{{ action_url }}" post="true" label="..." />`: small,
-`secondary`, `hx-post` to `url`, and no modal trigger. A 204 swaps nothing; a refusal
-(`refusal_response`, from an override of `handle_submit`) opens in the app modal. Pass the row's
-action URL: its query string carries the row parameter, which `get_row_object` reads on a POST
-when the body has none.
+(a GET answers 405). Override `perform(ctx) -> Model | None`; `handle_submit` runs it in a
+transaction and answers with `success_events` for the row it returns. Refuse by raising
+`ValidationError` there: nothing it wrote or queued is kept, and the app modal says why. The
+permission seam applies as for any action, so a denied POST answers 403 and `perform` never runs.
+Its trigger is `<c-panel-button-table-cell url="{{ action_url }}" post="true" label="..." />`:
+small, `secondary`, `hx-post` to `url`, and no modal trigger. It targets the app modal's body, so a
+403, 404 or 422 answer opens there, and a success swaps nothing into the page. Pass the row's action
+URL: its query string carries the row parameter, which `get_row_object` reads on a POST when the
+body has none.
 
 A panel-level `PostOnClickAction` (`renders_in_footer = True`, `renders_in_header = True` for the
-page header) has no row: its trigger is `partials/post_trigger.html`, a small button that posts
-to `action_url` and shows a refusal dialog in the app modal. Override `handle_submit` to answer
-with `refusal_response` or `changed_response`. A `PanelAction` that posts without a form names the
-same partial as its `trigger_template_name`.
+page header) has no row: its trigger is `partials/post_trigger.html`, a small button that posts to
+`action_url`. It overrides `perform` too, since a `handle_submit` of its own loses the success
+message and Undo. A `PanelAction` that posts without a form names the same partial as its
+`trigger_template_name`.
 
 `ReorderRowAction` saves one row move of a reorderable table
 (`panel-framework:tables-and-filters`). Override `perform(ctx, row, anchor, position)`.
@@ -74,6 +75,38 @@ same partial as its `trigger_template_name`.
 - Refuse a move by raising `ValidationError`. The answer is a bare 422, with no dialog and none of
   the error's text; the table puts the saved order back and says it was not saved.
 - `is_row_reorderable` is not checked on submit, so `perform` refuses a row that may not move.
+
+### Success messages and Undo
+
+An action queues a Django message and never builds a toast: the view shows it as a toast over htmx,
+and with JavaScript off it shows on the next page. `PostOnClickAction`, `ConfirmAction`, `EditAction`
+and any action listing `SuccessMessageMixin` take `success_message`, or override
+`get_success_message` to name the record (`DeleteAction` and `EditableListRemoveAction` name it by
+default). Word it in the past tense, naming the record, as one sentence: "Archived Ada Lovelace." A
+`ConfirmAction` subclass ends `handle_submit` with `return self.success_response(ctx, changed)`. An
+override of `success_response` that navigates instead calls `super()` first, to queue the message.
+
+A reversible change happens on click and offers Undo; a hard delete or a costly action confirms.
+Removing from a list offers Undo only where the host has a service that puts the thing back, so
+`EditableListRemoveAction`, which deletes the row, confirms. A change with Undo can also be reversed
+from the page (Restore, add it again), because the toast goes away (WCAG 2.2.1).
+
+Only a `PostOnClickAction` offers Undo:
+
+- Set `undo_action` to the `action_name` of an action listed beside it, and give the first action a
+  success message: Undo is a button on its toast, so a response that navigates has none.
+- The undo action is an ordinary action with its own permission, service call and history. Its
+  `get_row_queryset` includes the row in its changed state (the archived rows, for a restore): a
+  queryset of only the visible rows answers 404.
+- Any change to a watched record since the action, by anyone, refuses the undo.
+- Override `get_undo` to return a `panel_framework.undo.Undo` when the undo acts on another row or
+  none. `perform` reads what it is about to overwrite through `ctx.once`, and locks
+  (`select_for_update`) a watched record it does not write.
+- `Undo.data` is untrusted request input, since a POST can be made by hand: the undo action
+  validates it and narrows it to what the request may reach.
+
+`StubArchiveAction`, `StubMakePrimaryAction` and `StubRemoveEntryAction` in `tests/stub_panels.py`
+are the worked examples.
 
 ### The confirm dialog
 
@@ -146,11 +179,12 @@ as missing and apply only the rules above.
 parent instance. A subclass sets `derive_capability = False` to state its own `capability` (or
 `None`). The panel itself is in `panel-framework:defining-a-panel`.
 
-After an add, edit or remove, focus lands on a named element and a polite announcement is made in
-`#scope-announcer` (`pendingEntryAction` in `alpine-components.js`).
+After an add, edit or remove, focus lands on a named element (`pendingEntryAction` in
+`alpine-components.js`). An add or an edit is announced politely in `#scope-announcer`; a removal is
+announced by its toast.
 Add focuses the cap line when the add filled the list, else the new entry's Edit trigger ("Added
 <title>."). Edit focuses that entry's Edit trigger ("Saved <title>."). Remove focuses the next
-entry's Edit trigger, else the previous one's, else the Add trigger ("Removed <title>."). A dialog
+entry's Edit trigger, else the previous one's, else the Add trigger. A dialog
 closed without a change returns focus to its trigger.
 
 To let people order the entries, the panel's `reorder_action_class` names a subclass of
