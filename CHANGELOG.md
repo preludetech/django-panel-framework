@@ -7,6 +7,45 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.47.0] - 2026-12-27
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table-card.html
+  - cotton/panel-card.html
+  - panel_framework/partials/action_button.html
+  - panel_framework/partials/editable_list_add_trigger.html
+  - panel_framework/partials/modal_trigger.html
+  - panel_framework/partials/post_trigger.html
+  - panel_framework/reference/_examples.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `PanelAction.get_disabled_reason(ctx)`, default `""`, draws an action's trigger disabled with the reason beside it. Use it for an action that applies but cannot be used until something the person can change does. It changes only the trigger, so the submit still makes its own check. The framework's triggers in page headers, panel headers and panel footers draw the reason. Rows, menus and a `trigger_template_name` of your own do not.
+- `SectionConfigBase.menu_parent`, default `""`, names the section whose menu item stays marked on the pages of a section with `in_menu = False`. A name no section has raises `ImproperlyConfigured`.
+- `Column.has_value`, default `None`, takes a row and says whether it has a value for the column. When it answers `False`, the row's card leaves the column out and the table keeps the cell. A table's own `card_template_name` ignores it.
+
+### Changed
+
+- A scope switch from a section outside the menu lands on its `menu_parent`'s list when the menu shows the parent in the new scope. From a record's page, a toast says that the record is not in the new scope. Without a parent it still lands on the first section the menu shows.
+- An empty table does not offer a `creates_record` action that has a disabled reason.
+
+### Fixed
+
+- Back or Forward to a page that no longer exists, such as a deleted record's, shows "Page not found" inside the shell. It left the previous page on screen at the missing page's address. Every other request for that address is still a 404.
+- A panel card's header action shrinks and wraps on a phone. A long one scrolled the page sideways.
+
+If you shadow one of these templates, copy the change across:
+
+- The four trigger partials (`action_button.html`, `editable_list_add_trigger.html`, `modal_trigger.html` and `post_trigger.html`) include `partials/disabled_trigger.html` when there is a `disabled_reason`. Without it the trigger works as if there were no reason.
+- `cotton/data-table-card.html` asks `card_leaves_out`, not `column_has_no_badge`, whether to draw a labelled value.
+- `cotton/panel-card.html` gives the header action's wrapper `min-w-0` in place of `shrink-0`.
+
 ## [0.46.1] - 2026-12-26
 
 ```yaml
