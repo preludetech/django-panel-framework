@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
@@ -40,7 +41,21 @@ def drop_queued_since(request: HttpRequest, waiting_before: int) -> None:
     storage = _unread_storage(request)
     if storage is None or len(storage) <= waiting_before:
         return
-    _put_back(storage, list(storage)[:waiting_before])
+    # Django has no public way to take one back. Reading the storage would leave
+    # every message in it, for a page this request goes on to draw.
+    del storage._queued_messages[waiting_before - len(storage) :]
+
+
+@contextmanager
+def drop_queued_on_error(request: HttpRequest) -> Iterator[None]:
+    """Drop the messages the block queued when it raises, as its transaction
+    drops what it wrote."""
+    waiting_before = waiting_count(request)
+    try:
+        yield
+    except Exception:
+        drop_queued_since(request, waiting_before)
+        raise
 
 
 def queue_success(request: HttpRequest, text: str) -> None:
@@ -64,6 +79,12 @@ def offer_undo(request: HttpRequest, button: UndoButton) -> None:
     index = getattr(request, "panel_queued_success", None)
     if index is not None:
         request.panel_undo = (index, button)
+
+
+def offered_undo(request: HttpRequest) -> UndoButton | None:
+    """The button this request offers, if any."""
+    _, button = getattr(request, "panel_undo", None) or (None, None)
+    return button
 
 
 def withdraw_undo(request: HttpRequest) -> None:

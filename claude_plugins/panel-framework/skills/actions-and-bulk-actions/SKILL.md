@@ -99,6 +99,7 @@ Only a `PostOnClickAction` offers Undo:
   `get_row_queryset` includes the row in its changed state (the archived rows, for a restore): a
   queryset of only the visible rows answers 404.
 - Any change to a watched record since the action, by anyone, refuses the undo.
+- A `perform` that found nothing to change returns `None`, and its message has no Undo.
 - Override `get_undo` to return a `panel_framework.undo.Undo` when the undo acts on another row or
   none. `perform` reads what it is about to overwrite through `ctx.once`, and locks
   (`select_for_update`) a watched record it does not write.

@@ -35,11 +35,10 @@ from panel_framework.return_url import is_fragment_path, validated_return_url
 from panel_framework.row_keys import RowKey
 from panel_framework.toasts import (
     UndoButton,
-    drop_queued_since,
+    drop_queued_on_error,
     forget_queued_success,
     offer_undo,
     queue_success,
-    waiting_count,
 )
 from panel_framework.undo import UNDO_TOKEN_PARAM, Undo, undo_token
 from panel_framework.widgets import (
@@ -584,21 +583,20 @@ class PostOnClickAction(SuccessMessageMixin):
 
     def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
         """How this run is reversed, or None to offer no Undo. By default
-        `undo_action` acts on the changed row, or on the page's instance."""
-        if not self.undo_action:
+        `undo_action` acts on the changed row, or on the page's instance, and a
+        run that changed no row offers none."""
+        if not self.undo_action or changed is None:
             return None
         return Undo(row=None if changed == ctx.instance else changed)
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         # One transaction, so the token describes what this action left, and a
         # misdeclared undo keeps nothing.
-        waiting_before = waiting_count(ctx.request)
         try:
-            with transaction.atomic():
+            with drop_queued_on_error(ctx.request), transaction.atomic():
                 changed = self.perform(ctx)
                 button = self._undo_button(ctx, changed)
         except ValidationError as error:
-            drop_queued_since(ctx.request, waiting_before)
             return refusal_response(
                 ctx, title=self.label, message=" ".join(error.messages)
             )

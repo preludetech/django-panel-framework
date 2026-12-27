@@ -22,6 +22,7 @@ from tests.stub_panels import UNDO_CONFIG
 from tests.view_helpers import (
     URL_NAME,
     call_view,
+    card_message,
     post_with_messages,
     still_queued,
     toasts,
@@ -261,6 +262,68 @@ def test_a_refused_undo_drops_the_message_it_queued(archive: str, restore: str) 
     assert response.status_code == 422
     assert _is_archived(item)
     assert still_queued(request, response) == []
+
+
+@pytest.mark.parametrize("action", ["lock_missing", "restore_missing"])
+def test_work_undone_by_a_404_drops_the_message_it_queued(action: str) -> None:
+    item = _row()
+    data = {"sortable": str(item.pk)}
+    if action == "restore_missing":
+        data = _offered_undo(item)
+    path = _path(action)
+    request = post_with_messages(path, data=data)
+    messages.info(request, "From an earlier page")
+
+    response = call_view(request, path, UNDO_CONFIG)
+
+    assert response.status_code == 404
+    assert still_queued(request, response) == ["From an earlier page"]
+
+
+def test_a_refusal_drawn_over_the_page_shows_only_the_earlier_messages() -> None:
+    path = _path("lock")
+    data = {"sortable": str(_row().pk)}
+    request = post_with_messages(path, data=data, htmx=False)
+    messages.info(request, "From an earlier page")
+
+    response = call_view(request, path, UNDO_CONFIG)
+
+    page = lxml.html.fromstring(response.content.decode())
+    cards = page.cssselect("[id^=toast-region] > [data-toast-level]")
+    assert response.status_code == 422
+    assert [card_message(card) for card in cards] == ["From an earlier page"]
+
+
+def test_a_refused_undo_refreshes_every_record_it_watched() -> None:
+    item, other = _row(), make_stub()
+    values = _offered_undo(item, "archive_watching_two")
+    StubSortable.objects.filter(pk=item.pk).update(name="Pear")
+
+    _, response = _post("restore", values)
+
+    assert response["HX-Trigger"] == build_hx_trigger(
+        {"sortableChanged": [str(other.pk), str(item.pk)]}
+    )
+
+
+def test_an_action_that_changed_no_row_offers_no_undo() -> None:
+    _, response = _post("archive_nothing", {"sortable": str(_row().pk)})
+
+    assert response.status_code == 200
+    assert _undo_values(response) == []
+
+
+@pytest.mark.parametrize(("earlier", "offered"), [("Apple", 1), ("Not yours", 0)])
+def test_the_right_to_undo_is_asked_for_the_row_the_undo_acts_on(
+    earlier: str, offered: int
+) -> None:
+    _row(earlier, is_pinned=True)
+    new = _row("Banana")
+
+    _, response = _post("make_primary_owned", {"sortable": str(new.pk)})
+
+    assert toasts(response, "polite") == ["Banana is now primary."]
+    assert len(_undo_values(response)) == offered
 
 
 @pytest.mark.parametrize("action", ["archive_denied", "archive_hidden"])

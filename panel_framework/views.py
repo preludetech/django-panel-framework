@@ -7,6 +7,7 @@ import re
 import warnings
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import nullcontext
+from copy import copy
 from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol, cast
 from urllib.parse import urlsplit
@@ -111,8 +112,11 @@ from panel_framework.status_badge import StatusBadge
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
 from panel_framework.toasts import (
+    UndoButton,
     attach_queued_toasts,
+    drop_queued_on_error,
     drop_queued_since,
+    offered_undo,
     queue_success,
     waiting_count,
     withdraw_undo,
@@ -1489,16 +1493,30 @@ def _handle_action(
         if UNDO_TOKEN_PARAM in request.POST:
             return _run_undo(request, action, ctx)
         response = action.handle_submit(ctx)
-        if resolved.undo is not None and not _may_run(resolved.undo):
+        button = offered_undo(request)
+        if (
+            resolved.undo is not None
+            and button is not None
+            and not _may_press(button, resolved.undo)
+        ):
             withdraw_undo(request)
         return response
     return action.render_fragment(ctx)
 
 
-def _may_run(undo: _ResolvedAction) -> bool:
-    """Whether the user may run the undo action, so whether to offer it."""
+def _may_press(button: UndoButton, undo: _ResolvedAction) -> bool:
+    """Whether the user may run the undo action as `button` posts it, so whether
+    to offer it. The permission may depend on the row or the data it posts,
+    which are not those of the request being answered."""
+    request = copy(undo.ctx.request)
+    request.GET = QueryDict(urlsplit(button.url).query)
+    posted = QueryDict(mutable=True)
+    posted.update(button.values)
+    request.POST = posted
     try:
-        return cast(PanelAction, undo.action).has_permission(undo.ctx)
+        return cast(PanelAction, undo.action).has_permission(
+            replace(undo.ctx, request=request)
+        )
     except Http404:
         return False
 
@@ -1518,7 +1536,8 @@ def _run_undo(
         if refusal := token.refusal(records):
             return _undo_refused(ctx, action, token, records, refusal)
         before = waiting_count(request)
-        response = action.handle_submit(ctx)
+        with drop_queued_on_error(request):
+            response = action.handle_submit(ctx)
         if response.status_code >= 400:
             transaction.set_rollback(True)
             drop_queued_since(request, before)
@@ -1544,8 +1563,13 @@ def _undo_refused(
     response = refusal_response(
         ctx, title="Not undone", message=f'"{done}" was not undone: {reason}'
     )
-    left = next((record for record in records if record is not None), None)
-    response["HX-Trigger"] = build_hx_trigger(action.get_success_events(left))
+    # Any of the watched records may be the one that changed.
+    events = action.get_success_events(None)
+    for record in records:
+        if record is not None:
+            for name, ids in action.get_success_events(record).items():
+                events.setdefault(name, []).extend(ids)
+    response["HX-Trigger"] = build_hx_trigger(events)
     return response
 
 

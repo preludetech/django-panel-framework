@@ -35,7 +35,7 @@ requires_tailwind_rebuild: true
 - F8 moves focus to the toast's Undo button, or to its Close button when it has none. Escape inside a card closes it.
 - While a toast shows, the page has empty space at its foot as tall as the toasts, so what is at the end of a list can be scrolled clear of them.
 - A post-on-click or Undo request that gets a server error, times out or reaches no server shows the toast "Your changes could not be saved. Try again." The next successful post removes it.
-- A `PostOnClickAction` whose `perform` raises `ValidationError` is refused: nothing it wrote or queued is kept, and the dialog shows the error's messages.
+- A `PostOnClickAction` whose `perform` raises `ValidationError` is refused: nothing it wrote or queued is kept, and the dialog shows the error's messages. Any other error it raises drops what it queued too.
 - `<c-panel-close-button>` has a slot, drawn after its icon.
 - The reference page shows a toast at each level, and one with Undo.
 
@@ -46,7 +46,7 @@ requires_tailwind_rebuild: true
 - `DeleteAction` now says "Deleted <label>." and `EditableListRemoveAction` "Removed <title>.". Set `success_message`, or override `get_success_message`, to say something else.
 - **Breaking:** `success_message`, `get_success_message` and `success_response` are now the framework's names on `PostOnClickAction`, `ConfirmAction` and `EditAction` and their subclasses, and `undo_action` and `get_undo` on `PostOnClickAction`. Rename a host's own attribute or method that uses one of them for something else.
 - `PostOnClickAction.handle_submit` runs `perform` in a transaction and answers through `success_response`. An override of `handle_submit` gets no success message and no Undo from the framework.
-- A full page draws Django's messages as toast cards in the two toast regions, not as a list. A success or info message there goes away by itself, as does the notice after a scope switch.
+- A full page draws Django's messages as toast cards in the two toast regions, not as a list. A success or info message there goes away by itself, as does the notice after a scope switch. With JavaScript off, a message takes its own place at the top of the page and covers nothing.
 - A removal from an editable list is announced to screen readers by its toast. The script no longer announces "Removed <title>." as well.
 
 ### Fixed

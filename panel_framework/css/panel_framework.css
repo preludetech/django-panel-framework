@@ -74,6 +74,16 @@
             display: none !important;
         }
     }
+
+    /* A toast floats over the page and only script can close it, so with
+     * scripting off a message takes its own place at the top of the page.
+     * !important because the stack's own utilities would otherwise win. */
+    @media (scripting: none) {
+        [data-toast-stack]:has([data-toast-level]) {
+            position: static !important;
+            width: auto !important;
+        }
+    }
 }
 
 @layer components {

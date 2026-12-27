@@ -3841,6 +3841,48 @@ class StubArchiveOverriddenAction(StubArchiveChattyAction):
         return changed_response(self.get_success_events(changed))
 
 
+class StubArchiveNothingAction(StubArchiveAction):
+    """Finds nothing to change, so returns no row."""
+
+    action_name = "archive_nothing"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        return None
+
+
+class StubArchiveWatchingTwoAction(StubArchiveAction):
+    """Its Undo also watches a record of another model."""
+
+    action_name = "archive_watching_two"
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        other = cast(Model, _stub_model().objects.last())
+        return Undo(row=changed, unchanged=(other, cast(Model, changed)))
+
+
+class StubLockMissingAction(_StubSortableFlagAction):
+    """`perform` writes and queues a message, then finds a record gone."""
+
+    label = "Lock missing"
+    action_name = "lock_missing"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        self.set_archived(ctx, True)
+        messages.success(ctx.request, "From a lock that failed")
+        raise Http404
+
+
+class StubRestoreMissingAction(StubRestoreAction):
+    """Its own submit queues a message, then finds a record gone."""
+
+    action_name = "restore_missing"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        self.set_archived(ctx, False)
+        messages.success(ctx.request, "From a restore that failed")
+        raise Http404
+
+
 class StubMakePrimaryAction(PostOnClickAction):
     """Pins one sortable row and unpins the rest. It is its own undo, run on the
     row that was pinned before."""
@@ -3881,6 +3923,18 @@ class StubMakePrimaryAction(PostOnClickAction):
         if earlier is None:
             return None
         return Undo(row=earlier, unchanged=(earlier, cast(Model, changed)))
+
+
+class StubMakePrimaryOwnedAction(StubMakePrimaryAction):
+    """On a submit it asks for permission on the row it is posted for."""
+
+    action_name = "make_primary_owned"
+    undo_action = "make_primary_owned"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        if ctx.request.method != "POST":
+            return True
+        return str(self.get_row_object(ctx)) != "Not yours"
 
 
 def _reachable_parents() -> QuerySet:
@@ -3996,7 +4050,12 @@ class StubUndoConfig(RecordingCapabilityConfig, ListViewConfig):
             StubArchiveChattyAction(),
             StubArchiveOverriddenAction(),
             StubArchiveShadowingAction(),
+            StubArchiveNothingAction(),
+            StubArchiveWatchingTwoAction(),
+            StubLockMissingAction(),
+            StubRestoreMissingAction(),
             StubMakePrimaryAction(),
+            StubMakePrimaryOwnedAction(),
             StubRemoveEntryAction(),
             StubAddEntryBackAction(),
         ]

@@ -88,6 +88,16 @@ def test_toast_flow(
     error.get_by_role("button", name="Close").click()
     expect(assertive.locator("p"), "Close left the card up").to_have_text(["Take care"])
 
+    # A host may draw the toasts inside a component of its own.
+    page.evaluate("document.body.setAttribute('x-data', '{}')")
+    everything.click()
+    expect(polite).to_have_count(2)
+    page.mouse.move(0, 0)
+    page.clock.run_for(4000)
+    expect(polite, "two cards ran down one countdown").to_have_count(2)
+    page.clock.run_for(2500)
+    expect(polite, "the cards outstayed their time").to_have_count(0)
+
     page.clock.resume()
     for viewport in QA_VIEWPORTS:
         width, height = viewport["width"], viewport["height"]

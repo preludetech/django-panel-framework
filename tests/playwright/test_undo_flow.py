@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
 from django.contrib.sites.models import Site
 
@@ -102,6 +102,12 @@ def test_undo_flow(
     page.mouse.move(0, 0)
     page.clock.run_for(15000)
     expect(offered, "the card left while its Undo was out").to_have_count(1)
+    expect(
+        offered.get_by_role("button", name="Close"),
+        "Close would lose the answer to an Undo that is out",
+    ).to_be_disabled()
+    offered.dispatch_event("keydown", {"key": "Escape"})
+    expect(offered, "Escape closed a card whose Undo is out").to_have_count(1)
     archive_banana.click()
     expect(cards, "a new toast replaced a card whose Undo is out").to_have_count(2)
     held.release_all_and_stop_holding()
@@ -131,6 +137,35 @@ def test_undo_flow(
         assert card["x"] >= 0, f"the card leaves the window at {width}"
         assert card["x"] + card["width"] <= width, f"the card is too wide at {width}"
         assert_no_horizontal_overflow(page)
+
+
+def test_a_message_covers_nothing_without_javascript(
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    browser: Browser,
+) -> None:
+    """Nothing can close the card there, so it takes its own place in the page."""
+    make_stub_sortable("Apple", 1)
+    context = browser.new_context(java_script_enabled=False, viewport=QA_VIEWPORTS[0])
+    try:
+        page = context.new_page()
+        sign_in_as_staff(page, live_server)
+        page.goto(f"{live_server.url}{panel_path('undo', 'undo-stubs')}")
+        main = page.locator("#interface-main")
+        top = main.bounding_box()
+        with page.expect_navigation():
+            page.locator('[aria-label="Archive: Apple"]').locator(
+                "visible=true"
+            ).click()
+        card = page.locator("#toast-region-polite > [data-toast-level]").bounding_box()
+        moved = main.bounding_box()
+        assert top is not None
+        assert card is not None
+        assert moved is not None
+        assert card["y"] + card["height"] <= moved["y"], "the card covers the page"
+        assert top["y"] < moved["y"], "the card takes no space of its own"
+    finally:
+        context.close()
 
 
 def test_a_toast_is_used_from_the_keyboard(

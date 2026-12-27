@@ -1104,9 +1104,14 @@ function focusNearest(root, place) {
 
 document.addEventListener("alpine:init", () => {
     // A toast card (partials/toast_card.html). `running` and `requestClose`
-    // are the names its close button binds.
+    // are the names its close button binds. Every property is declared: one that
+    // is not lands on a component around the regions, shared by all the cards.
     Alpine.data("panelToast", () => ({
+        // True while the Undo request is out. Closing the card then would lose
+        // the answer: htmx reports it on the button.
         running: false,
+        _left: 0,
+        _timer: null,
         _handlers: [],
         init() {
             const card = this.$root;
@@ -1127,15 +1132,15 @@ document.addEventListener("alpine:init", () => {
             if (card.matches(PASSING_TOASTS)) {
                 this.replaceEarlier();
                 card.dataset.toastShown = "";
-                this.left = offersUndo ? TOAST_UNDO_SHOWN_MS : TOAST_SHOWN_MS;
-                this.timer = setInterval(() => this.tick(), TOAST_TICK_MS);
+                this._left = offersUndo ? TOAST_UNDO_SHOWN_MS : TOAST_SHOWN_MS;
+                this._timer = setInterval(() => this.tick(), TOAST_TICK_MS);
             }
             markToastKeyTarget();
         },
         destroy() {
             toastCards.delete(this.$root);
             markToastKeyTarget();
-            clearInterval(this.timer);
+            clearInterval(this._timer);
             this._handlers.forEach(([target, type, handler, options]) => {
                 target.removeEventListener(type, handler, options);
             });
@@ -1149,9 +1154,11 @@ document.addEventListener("alpine:init", () => {
             trackListener(this._handlers, this.$root, "htmx:beforeRequest", () => {
                 heldFocus = this.$root.contains(document.activeElement);
                 this.$root.dataset.toastUndoing = "";
+                this.running = true;
             });
             trackListener(this._handlers, this.$root, "htmx:afterRequest", (event) => {
                 delete this.$root.dataset.toastUndoing;
+                this.running = false;
                 if (event.detail.successful) removeToast(this.$root, heldFocus);
             });
         },
@@ -1172,8 +1179,8 @@ document.addEventListener("alpine:init", () => {
         },
         tick() {
             if (this.isPaused()) return;
-            this.left -= TOAST_TICK_MS;
-            if (this.left <= 0) this.requestClose();
+            this._left -= TOAST_TICK_MS;
+            if (this._left <= 0) this.requestClose();
         },
         // The time stands still while the reader is on the card, is away from
         // the window, cannot reach the card behind a modal dialog, or waits for
@@ -1190,6 +1197,7 @@ document.addEventListener("alpine:init", () => {
             );
         },
         requestClose() {
+            if (this.running) return;
             removeToast(this.$root);
         },
     }));
