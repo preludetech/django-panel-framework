@@ -230,6 +230,7 @@ class _EditorWidgetsStatesForm(forms.Form):
         _SWATCHES, label="Background colour", allow_custom=True, initial="#2e7391"
     )
     no_custom = SwatchField(_SWATCHES, label="Background colour", initial="sand")
+    unoffered = SwatchField(_SWATCHES, label="Background colour", initial="teal")
 
 
 class _EditorWidgetsRefusedForm(forms.Form):

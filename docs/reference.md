@@ -1062,7 +1062,8 @@ live one read it alike. The widgets are in [`panel_framework.widgets`](../panel_
 - `SliderInput` picks a number within a range. Give the field an initial value within that range:
   a slider cannot be empty, so the browser picks a position for a missing value.
 - `panel_framework.forms.SwatchField` picks one of a set of named colours (`Swatch`), drawn by
-  `SwatchPicker`, and with `allow_custom` any colour.
+  `SwatchPicker`, and with `allow_custom` any colour. When the form's initial value is no longer
+  offered, the picker shows it as an extra choice marked "No longer offered", and a save keeps it.
 - `PositionPicker` picks one of the nine places of `GridPosition`.
 - `SegmentedControl` picks one of a few choices shown side by side. It has no way to clear a pick
   unless the form adds a choice for that, worded other than Django's "---------", which is not

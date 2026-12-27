@@ -34,7 +34,7 @@ requires_tailwind_rebuild: true
 ### Added
 
 - Widgets in `panel_framework.widgets` for editor forms: `SliderInput`, `PositionPicker` (with `GridPosition`), `SegmentedControl`, `CountedTextInput` and `CountedTextarea`.
-- `panel_framework.forms.SwatchField` picks one of a set of named colours (`Swatch`), or with `allow_custom` any colour.
+- `panel_framework.forms.SwatchField` picks one of a set of named colours (`Swatch`), or with `allow_custom` any colour. A stored colour that is no longer offered stays a choice, so a save does not wipe it.
 - `panel_framework.forms.TileChoiceField` and `TileMultipleChoiceField` pick rows of a queryset from a grid of pictures. A subclass implements `get_tile(obj)`, which returns a `panel_framework.tiles.Tile`. `TilePicker` and `TileMultiplePicker` do the same for fixed choices.
 - `DataTable.layouts`, default `("table",)`, and `DataTable.get_tile(row)` draw a table as tiles. A table that lists both layouts has a switch. System check `panel_framework.E014` reports a table that tiles cannot draw.
 - `EditableListPanel.reorder_action_class`, a subclass of `EditableListReorderAction`, lets people put the entries in order, in the `"list"` layout only.

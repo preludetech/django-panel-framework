@@ -923,6 +923,15 @@ somewhere on the page to land.
             </c-panel-card>
         </div>
 
+        <div id="editor-widgets-swatches-unoffered">
+            <p class="text-sm text-muted">A stored colour that is no longer offered stays picked until another is chosen.</p>
+            <c-panel-card>
+                <form>
+                    <c-panel-form-field :field="editor_widgets_states.unoffered" />
+                </form>
+            </c-panel-card>
+        </div>
+
         <div id="editor-widgets-swatches-refused">
             <p class="text-sm text-muted">A colour that is not on offer is refused.</p>
             <c-panel-card>

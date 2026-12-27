@@ -246,6 +246,8 @@ class SwatchPicker(_ClearableRadioSelect):
     input posts under its own name and counts only while Custom is picked."""
 
     template_name = "panel_framework/widgets/swatch_picker.html"
+    #: The value the form started from, which `SwatchField` sets.
+    stored: str = ""
 
     def __init__(
         self,
@@ -257,6 +259,16 @@ class SwatchPicker(_ClearableRadioSelect):
         self.swatches = tuple(swatches)
         self.allow_custom = allow_custom
 
+    @property
+    def unoffered(self) -> str:
+        """The stored value when it is a choice no longer, else empty. It is
+        drawn after the swatches, or a save of the form would wipe it."""
+        if any(swatch.key == self.stored for swatch in self.swatches):
+            return ""
+        if self.allow_custom and self.stored.startswith("#"):
+            return ""
+        return self.stored
+
     def draws(self, option: dict[str, object]) -> bool:
         return True
 
@@ -264,6 +276,8 @@ class SwatchPicker(_ClearableRadioSelect):
         self, name: str, value: list[str], attrs: dict[str, object] | None = None
     ) -> list[tuple[str | None, list[dict[str, object]], int | None]]:
         choices = [(swatch.key, swatch.name) for swatch in self.swatches]
+        if self.unoffered:
+            choices.append((self.unoffered, self.unoffered))
         if self.allow_custom:
             choices.append((_CUSTOM_VALUE, "Custom"))
         self.choices = choices
@@ -282,9 +296,12 @@ class SwatchPicker(_ClearableRadioSelect):
         option = super().create_option(
             name, value, label, selected, index, subindex, attrs
         )
-        # None for Custom, whose colour is the colour input's.
+        option["is_custom"] = value == _CUSTOM_VALUE
+        option["is_unoffered"] = value == self.unoffered
+        # A value that is no swatch has a colour only when it is a hex itself.
         option["colour"] = next(
-            (swatch.colour for swatch in self.swatches if swatch.key == value), None
+            (swatch.colour for swatch in self.swatches if swatch.key == value),
+            value if HEX_COLOUR.fullmatch(value) else None,
         )
         return option
 

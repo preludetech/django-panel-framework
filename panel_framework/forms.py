@@ -197,7 +197,8 @@ class SearchChoiceField(forms.ModelChoiceField):
 class SwatchField(forms.CharField):
     """Picks one of `swatches`, cleaning to its key, or with `allow_custom` any
     colour, cleaning to a lowercase "#rrggbb". A form may set `swatches` on its
-    own instance of the field, since a palette can differ between scopes."""
+    own instance of the field, since a palette can differ between scopes. The
+    form's initial value stays a choice when it is no longer offered."""
 
     widget = SwatchPicker
     default_error_messages = {"invalid_choice": "Choose one of the colours."}
@@ -228,6 +229,8 @@ class SwatchField(forms.CharField):
             return value
         if any(swatch.key == value for swatch in self.swatches):
             return value
+        if value == self.widget.unoffered:
+            return value
         if self.allow_custom and HEX_COLOUR.fullmatch(value):
             return value.lower()
         raise ValidationError(
@@ -238,6 +241,7 @@ class SwatchField(forms.CharField):
         # The picker lets a pick be cleared only when the field is optional,
         # which a form may have changed since the field was built.
         self.widget.is_required = self.required
+        self.widget.stored = form.get_initial_for_field(self, field_name) or ""
         return super().get_bound_field(form, field_name)
 
 

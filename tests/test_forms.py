@@ -268,6 +268,39 @@ def test_swatches_set_on_one_form_leave_another_alone() -> None:
     assert [radio.data["value"] for radio in other["colour"]] == ["ink", "plum"]
 
 
+@pytest.mark.parametrize("stored", ["teal", "#a1b2c3"])
+def test_a_stored_colour_no_longer_offered_is_drawn_picked_and_saved_again(
+    stored: str,
+) -> None:
+    """Nothing was drawn picked, so the next save of any field wiped the colour."""
+    drawn = lxml.html.fromstring(str(_SwatchForm(initial={"colour": stored})["colour"]))
+
+    picked = drawn.xpath("//input[@checked]/@value")
+    assert picked == [stored]
+    saved = _SwatchForm({"colour": picked[0]}, initial={"colour": stored})
+    assert saved.is_valid()
+    assert saved.cleaned_data["colour"] == stored
+
+
+def test_a_colour_no_longer_offered_stays_on_show_when_another_is_picked() -> None:
+    form = _SwatchForm({"colour": "ink"}, initial={"colour": "teal"})
+
+    root = lxml.html.fromstring(str(form["colour"]))
+
+    assert root.xpath("//input/@value") == ["ink", "plum", "teal"]
+    assert root.xpath("//input[@checked]/@value") == ["ink"]
+
+
+def test_a_colour_no_longer_offered_is_refused_where_it_is_not_stored() -> None:
+    form = _SwatchForm({"colour": "teal"}, initial={"colour": "ink"})
+
+    assert form.has_error("colour", "invalid_choice")
+    assert lxml.html.fromstring(str(form["colour"])).xpath("//input/@value") == [
+        "ink",
+        "plum",
+    ]
+
+
 @pytest.mark.parametrize("required", [True, False])
 def test_a_swatch_picker_follows_the_required_a_form_sets(required: bool) -> None:
     form = _SwatchForm()
