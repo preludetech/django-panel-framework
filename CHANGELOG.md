@@ -7,6 +7,76 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/panel-button-table-cell.html
+  - cotton/panel-close-button.html
+  - panel_framework/navigation_response.html
+  - panel_framework/partials/post_menu_item.html
+  - panel_framework/partials/post_trigger.html
+  - panel_framework/partials/row_actions.html
+  - panel_framework/partials/toast.html
+  - panel_framework/partials/toast_card.html
+  - panel_framework/reference/_examples.html
+  - panel_framework/shell/toasts.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- Actions can say what they did. `PostOnClickAction`, `ConfirmAction` and `EditAction` take `success_message`, or `get_success_message(ctx, changed)` to name the record. A `ConfirmAction` subclass ends its `handle_submit` with `success_response(ctx, changed)`. Another action gets the same from `SuccessMessageMixin`. See [Success messages and Undo](docs/reference.md#success-messages-and-undo).
+- Undo for post-on-click actions. Set `PostOnClickAction.undo_action` to the `action_name` of an action listed beside it, and the toast has an Undo button for a user who may run that action. `get_undo(ctx, changed)` returns a `panel_framework.undo.Undo` when the undo acts on another row or none. An undo is refused, with a dialog saying why, when a watched record has changed or gone since.
+- The default toast is a styled card with an icon, the text, Undo when there is one, and a Close button. A success or info toast goes away after 6 seconds, or 10 with Undo, and a new one replaces the earlier one. Warnings and errors stay until closed. The time stands still while the pointer or focus is on the card, the window has no focus, a modal dialog is open or its Undo is running.
+- F8 moves focus to the toast's Undo button, or to its Close button when it has none. Escape inside a card closes it.
+- While a toast shows, the page has empty space at its foot as tall as the toasts, so what is at the end of a list can be scrolled clear of them.
+- A post-on-click or Undo request that gets a server error, times out or reaches no server shows the toast "Your changes could not be saved. Try again." The next successful post removes it.
+- A `PostOnClickAction` whose `perform` raises `ValidationError` is refused: nothing it wrote or queued is kept, and the dialog shows the error's messages.
+- `<c-panel-close-button>` has a slot, drawn after its icon.
+- The reference page shows a toast at each level, and one with Undo.
+
+### Changed
+
+- **Breaking:** messages queued with Django's `messages` during an htmx request are now added to its response as toasts, with no host middleware. A redirect, a refresh, an error response, a live form's save and a row move leave them queued. After an `HX-Location` response, the navigation it starts shows them.
+- **Breaking:** an htmx response that was a 204 and now carries a toast is a 200 with `HX-Reswap: none`. This covers a `DeleteAction` with no `success_url`, a confirmed `EditableListRemoveAction`, and any other action that answers 204 after queueing a message. A 204 with no message, or with `HX-Location`, `HX-Redirect` or `HX-Refresh`, is unchanged.
+- `DeleteAction` now says "Deleted <label>." and `EditableListRemoveAction` "Removed <title>.". Set `success_message`, or override `get_success_message`, to say something else.
+- **Breaking:** `success_message`, `get_success_message` and `success_response` are now the framework's names on `PostOnClickAction`, `ConfirmAction` and `EditAction` and their subclasses, and `undo_action` and `get_undo` on `PostOnClickAction`. Rename a host's own attribute or method that uses one of them for something else.
+- `PostOnClickAction.handle_submit` runs `perform` in a transaction and answers through `success_response`. An override of `handle_submit` gets no success message and no Undo from the framework.
+- A full page draws Django's messages as toast cards in the two toast regions, not as a list. A success or info message there goes away by itself, as does the notice after a scope switch.
+- A removal from an editable list is announced to screen readers by its toast. The script no longer announces "Removed <title>." as well.
+
+### Fixed
+
+- A button that posts on click keeps focus after its request, where focus dropped to the page.
+
+Upgrade:
+
+- A host with its own `panel_framework/partials/toast_card.html` draws the Undo button and the attributes and `<kbd>` elements listed in [Overriding toasts](panel_framework/CUSTOMISING.md#overriding-toasts), or removes the override. An old card shows the message with no Undo and never goes away by itself.
+- A host with its own `panel_framework/shell/toasts.html` adds `data-toast-stack` to the element around the two regions and adds the `<template data-post-failed>` card. Without them the page gets no space at its foot and a failed save shows nothing.
+- A host middleware that attaches queued messages to htmx responses is no longer needed. One that stays must skip a response with `HX-Location`, or the message is lost, and add nothing when the storage is already `used`.
+- An override of `success_response` accepts `changed: Model | None`.
+- An action that already queues its own message for a delete or a removal now shows two. Remove that message, or set it as `success_message`.
+- Update tests that expect a 204 from an action that now has a message.
+- If you override `c-panel-close-button`, draw `{{ slot }}` in it, or its "F8" hint is missing.
+- If you have your own Tailwind build, rebuild it.
+
+If you shadow one of these templates, copy the change across:
+
+- `cotton/panel-button-table-cell.html` adds `data-post-on-click` to the `post` button. The script finds a button that posts on click by it: without it a failed save shows no toast and focus is not put back.
+- `cotton/panel-close-button.html` draws the slot, and grows past its square when the slot is filled.
+- `panel_framework/navigation_response.html` passes `level="info"` to the toast.
+- `panel_framework/partials/post_menu_item.html` adds `data-post-on-click`.
+- `panel_framework/partials/post_trigger.html` adds `data-post-on-click`.
+- `panel_framework/partials/row_actions.html` adds `data-post-on-click` to a row button that posts.
+- `panel_framework/partials/toast.html` sends an error or warning to `#toast-region-assertive` and anything else to `#toast-region-polite`. An old copy announces errors politely.
+- `panel_framework/partials/toast_card.html` is the new card: see Upgrade above.
+- `panel_framework/reference/_examples.html` gains the toast examples.
+- `panel_framework/shell/toasts.html` floats the two regions at the foot of the page, draws a full page's messages in them and holds the failed-save `<template>`.
+
 ## [0.51.0] - 2026-12-28
 
 ```yaml
