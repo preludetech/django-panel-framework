@@ -17,7 +17,7 @@ the ``panel_framework`` app label, avoids that.
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar, Literal, cast, overload
@@ -29,8 +29,17 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db.models import Field, Model, QuerySet
-from django.http import HttpRequest, HttpResponse, QueryDict
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    HttpResponseRedirect,
+    JsonResponse,
+    QueryDict,
+    StreamingHttpResponse,
+)
 from django.shortcuts import get_object_or_404
+from django.template import engines
+from django.template.response import TemplateResponse
 from django.utils.datastructures import MultiValueDict
 from django.utils.text import slugify
 
@@ -51,6 +60,7 @@ from panel_framework.actions import (
     RefreshScope,
     ReorderRowAction,
     changed_response,
+    navigation_response,
     refusal_response,
 )
 from panel_framework.bulk_actions import (
@@ -2309,13 +2319,77 @@ class StubEveryLevelAction(StubSilentAction):
         return None
 
 
+def _header_response(name: str, value: str) -> HttpResponse:
+    response = HttpResponse(status=204)
+    response[name] = value
+    return response
+
+
+def _unrendered(request: HttpRequest, source: str) -> TemplateResponse:
+    return TemplateResponse(request, engines["django"].from_string(source))
+
+
+_ANSWERS: dict[str, Callable[[HttpRequest], HttpResponse | StreamingHttpResponse]] = {
+    "html": lambda request: HttpResponse("<p>Done</p>"),
+    "no_content": lambda request: _header_response("HX-Trigger", "done"),
+    "location": lambda request: navigation_response("/elsewhere"),
+    "redirect": lambda request: _header_response("HX-Redirect", "/elsewhere"),
+    "refresh": lambda request: _header_response("HX-Refresh", "true"),
+    "moved": lambda request: HttpResponseRedirect("/elsewhere"),
+    "stream": lambda request: StreamingHttpResponse(["<p>Done</p>"]),
+    "json": lambda request: JsonResponse({}),
+    "refused": lambda request: HttpResponse(status=422),
+    "failed": lambda request: HttpResponse(status=500),
+    "unrendered": lambda request: _unrendered(request, "<p>Done</p>"),
+    "lists_messages": lambda request: _unrendered(
+        request,
+        "<ul>{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>",
+    ),
+}
+
+
+class StubAnswerAction(StubSilentAction):
+    """Queues a message, then gives the kind of response the POST names."""
+
+    action_name = "answer"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        messages.success(ctx.request, "Answered")
+        return cast(HttpResponse, _ANSWERS[ctx.request.POST["answer"]](ctx.request))
+
+
+class StubNoisyReorderAction(ReorderRowAction):
+    """Accepts every move and queues a message about it."""
+
+    action_name = "move"
+    row_param = "item"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _stub_model().objects.all()
+
+    def perform(
+        self, ctx: PanelContext, row: Model, anchor: Model, position: str
+    ) -> Model | None:
+        messages.success(ctx.request, "Moved")
+        return None
+
+
 class StubToastPanel(Panel):
     """A panel whose actions queue messages."""
 
     title = "Toasts"
 
     def get_actions(self) -> list[PanelAction]:
-        return [StubAnnounceAction(), StubSilentAction(), StubEveryLevelAction()]
+        return [
+            StubAnnounceAction(),
+            StubSilentAction(),
+            StubEveryLevelAction(),
+            StubAnswerAction(),
+            StubNoisyReorderAction(),
+        ]
 
 
 class StubToastConfig(RecordingCapabilityConfig, BaseViewConfig):
@@ -2324,7 +2398,38 @@ class StubToastConfig(RecordingCapabilityConfig, BaseViewConfig):
     panel = StubToastPanel
 
 
-TOAST_CONFIG = [NavGroup("Toasts", [StubToastConfig])]
+class StubNoisyLiveAction(FormPanelAction):
+    """A live form's save that queues a message."""
+
+    action_name = "live_save"
+    renders_in_footer = False
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "stub-noisy-live-form"
+    form_class = forms.Form
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        messages.success(ctx.request, "Saved")
+        return HttpResponse(status=204)
+
+
+class StubNoisyLivePanel(FormPanel):
+    title = "Noisy live form"
+    live = True
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubNoisyLiveAction()]
+
+
+class StubNoisyLiveConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "toast-live-stubs"
+    menu_label = "Toast live stubs"
+    panel = StubNoisyLivePanel
+
+
+TOAST_CONFIG = [NavGroup("Toasts", [StubToastConfig, StubNoisyLiveConfig])]
 
 
 class StubDetailListDataTable(StubDataTable):

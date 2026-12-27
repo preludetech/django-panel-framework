@@ -44,6 +44,7 @@ from panel_framework.actions import (
     FormPanelAction,
     HelpAction,
     PanelAction,
+    ReorderRowAction,
     count_noun,
     count_phrase,
     denied_response,
@@ -83,6 +84,7 @@ from panel_framework.models import BulkActionRun, RunStatus, scope_lookup
 from panel_framework.panels import (
     OLDEST_ENTRY_HEADER,
     DataTablePanel,
+    FormPanel,
     Panel,
     TabSet,
     _check_sequence_table,
@@ -1420,8 +1422,23 @@ def _handle_action(
         return denied_response(ctx, action)
 
     if request.method in ("POST", "DELETE"):
+        if _keeps_messages(action, panel):
+            request.panel_keeps_messages = True
         return action.handle_submit(ctx)
     return action.render_fragment(ctx)
+
+
+def _keeps_messages(action: PanelAction, panel: Panel | None) -> bool:
+    """Whether the answer to `action` leaves queued messages for later: it moves
+    a row, or saves a live form."""
+    if isinstance(action, ReorderRowAction):
+        return True
+    return (
+        isinstance(panel, FormPanel)
+        and panel.live
+        and isinstance(action, FormPanelAction)
+        and action.is_inline
+    )
 
 
 def _is_htmx_fragment_request(request: HttpRequest, parts: list[str]) -> bool:

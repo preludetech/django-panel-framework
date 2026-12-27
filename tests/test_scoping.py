@@ -708,6 +708,7 @@ class TestSwitchThatCannotKeepItsPage:
         (toast,) = toasts(response, "polite")
         assert "Beta" in toast
         assert str(StubModel._meta.verbose_name) in toast
+        assert list(get_messages(response.wsgi_request)) == []
 
     def test_a_switch_on_a_childs_bare_url_lands_on_its_menu_parent_quietly(
         self,

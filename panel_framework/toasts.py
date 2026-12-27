@@ -5,13 +5,17 @@ from __future__ import annotations
 from typing import Literal
 
 from django.contrib import messages
-from django.contrib.messages.storage.base import BaseStorage
+from django.contrib.messages.storage.base import BaseStorage, Message
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
 from django.template.loader import render_to_string
+from django.template.response import SimpleTemplateResponse
 
-#: A response carrying one of these sends the browser elsewhere, so it has no
-#: page to put a toast on.
-_LEAVES_THE_PAGE = ("HX-Location", "HX-Redirect", "HX-Refresh")
+#: A response carrying one of these loads a whole page, which draws its own
+#: messages.
+_LOADS_A_PAGE = ("HX-Redirect", "HX-Refresh")
+
+#: The extra tag of a message held for the navigation an `HX-Location` starts.
+_AFTER_NAVIGATION = "after-navigation"
 
 
 def waiting_count(request: HttpRequest) -> int:
@@ -41,20 +45,41 @@ def attach_queued_toasts(
     waiting_before: int,
 ) -> HttpResponse | StreamingHttpResponse:
     """Append the messages queued since `waiting_before` was counted to an htmx
-    response, as out-of-band toasts. Earlier messages stay queued for the page
-    that asked for them."""
-    if not _can_carry_toasts(response):
+    response, as out-of-band toasts. A navigation of the main content also shows
+    the messages held for it. Every other message stays queued."""
+    # A live form's save and a row move are answered to scripts that drop or
+    # misread a 204 turned into a 200.
+    if getattr(request, "panel_keeps_messages", False):
         return response
-    storage = messages.get_messages(request)
-    if not isinstance(storage, BaseStorage) or storage.used:
+    if response.streaming or not 200 <= response.status_code < 300:
         return response
-    if len(storage) <= waiting_before:
+    if any(header in response for header in _LOADS_A_PAGE):
         return response
+    if "HX-Location" in response:
+        _hold_for_navigation(request, waiting_before)
+        return response
+    if not response.get("Content-Type", "").startswith("text/html"):
+        return response
+    navigating = request.headers.get("HX-Target") == "main-content"
+    storage = _unread_storage(request)
+    if storage is None or len(storage) <= (0 if navigating else waiting_before):
+        return response
+    if isinstance(response, SimpleTemplateResponse) and not response.is_rendered:
+        # Rendering replaces whatever was written before it, and the template
+        # may list the messages itself.
+        response.render()
+        if storage.used:
+            return response
+    shown: list[Message] = []
+    kept: list[Message] = []
     # Iterating marks the storage used, so nothing else shows these again.
-    waiting = list(storage)
-    for message in waiting[:waiting_before]:
-        storage.add(message.level, message.message, message.extra_tags)
-    for message in waiting[waiting_before:]:
+    for index, message in enumerate(storage):
+        held = navigating and _AFTER_NAVIGATION in (message.extra_tags or "").split()
+        (shown if held or index >= waiting_before else kept).append(message)
+    _put_back(storage, kept)
+    if not shown:
+        return response
+    for message in shown:
         response.write(
             render_to_string(
                 "panel_framework/partials/toast.html",
@@ -68,10 +93,32 @@ def attach_queued_toasts(
     return response
 
 
-def _can_carry_toasts(response: HttpResponse | StreamingHttpResponse) -> bool:
-    return (
-        not response.streaming
-        and 200 <= response.status_code < 300
-        and response.get("Content-Type", "").startswith("text/html")
-        and not any(header in response for header in _LEAVES_THE_PAGE)
-    )
+def _unread_storage(request: HttpRequest) -> BaseStorage | None:
+    """The request's message storage, unless something has already shown it."""
+    storage = messages.get_messages(request)
+    if not isinstance(storage, BaseStorage) or storage.used:
+        return None
+    return storage
+
+
+def _hold_for_navigation(request: HttpRequest, waiting_before: int) -> None:
+    """Tag the messages this request queued, for the navigation to show."""
+    storage = _unread_storage(request)
+    if storage is None or len(storage) <= waiting_before:
+        return
+    waiting = list(storage)
+    for message in waiting[waiting_before:]:
+        tags = (message.extra_tags, _AFTER_NAVIGATION)
+        message.extra_tags = " ".join(str(tag) for tag in tags if tag)
+    _put_back(storage, waiting)
+
+
+def _put_back(storage: BaseStorage, kept: list[Message]) -> None:
+    """Queue again messages that reading the storage took out."""
+    level = storage.level
+    # `add` drops a message below the storage's level, which the request may
+    # have raised since the message was queued.
+    storage.level = 0
+    for message in kept:
+        storage.add(message.level, message.message, message.extra_tags)
+    storage.level = level

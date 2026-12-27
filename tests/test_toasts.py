@@ -26,15 +26,36 @@ def _post(path: str, *, data: dict[str, str] | None = None) -> HttpRequest:
     return request
 
 
-def _still_queued(request: HttpRequest, response: HttpResponse) -> list[str]:
-    """What the next request finds waiting, once this response has gone out."""
+def _next_request(
+    request: HttpRequest, response: HttpResponse, **request_kwargs: object
+) -> HttpRequest:
+    """The request the browser makes once this response has gone out."""
     messages.get_messages(request).update(response)
-    next_request = make_request("toast-stubs")
+    next_request = make_request("toast-stubs", **request_kwargs)
     next_request.session = request.session
-    next_request.COOKIES = {
+    # A cookie the response does not set again is still in the browser.
+    next_request.COOKIES = request.COOKIES | {
         name: cookie.value for name, cookie in response.cookies.items()
     }
-    return [str(message) for message in FallbackStorage(next_request)]
+    next_request._messages = FallbackStorage(next_request)
+    return next_request
+
+
+def _still_queued(request: HttpRequest, response: HttpResponse) -> list[str]:
+    """What the next request finds waiting."""
+    waiting = messages.get_messages(_next_request(request, response))
+    return [str(message) for message in waiting]
+
+
+def _navigate(request: HttpRequest) -> HttpResponse:
+    return call_view(request, "toast-stubs", TOAST_CONFIG)
+
+
+def _waiting_details(
+    request: HttpRequest, response: HttpResponse
+) -> list[tuple[int, str, str]]:
+    waiting = messages.get_messages(_next_request(request, response))
+    return [(item.level, item.extra_tags, str(item)) for item in waiting]
 
 
 def test_a_post_on_click_message_comes_back_as_a_polite_toast() -> None:
@@ -127,3 +148,125 @@ def test_a_history_restore_gets_no_toast() -> None:
     assert [item.text_content() for item in page.cssselect("[role=status] li")] == [
         "Saved earlier"
     ]
+
+
+ANSWER = "toast-stubs/__actions/answer"
+
+
+@pytest.mark.parametrize(
+    ("answer", "status", "shown", "queued"),
+    [
+        ("html", 200, ["Answered"], []),
+        ("no_content", 200, ["Answered"], []),
+        ("unrendered", 200, ["Answered"], []),
+        ("lists_messages", 200, [], []),
+        ("location", 204, [], ["Answered"]),
+        ("redirect", 204, [], ["Answered"]),
+        ("refresh", 204, [], ["Answered"]),
+        ("moved", 302, [], ["Answered"]),
+        ("stream", 200, [], ["Answered"]),
+        ("json", 200, [], ["Answered"]),
+        ("refused", 422, [], ["Answered"]),
+        ("failed", 500, [], ["Answered"]),
+    ],
+)
+def test_each_kind_of_response_shows_or_keeps_the_message(
+    answer: str, status: int, shown: list[str], queued: list[str]
+) -> None:
+    request = _post(ANSWER, data={"answer": answer})
+
+    response = call_view(request, ANSWER, TOAST_CONFIG)
+
+    fragment = HttpResponse(b"".join(response))
+    assert response.status_code == status
+    assert toasts(fragment, "polite") == shown
+    assert _still_queued(request, response) == queued
+
+
+def test_a_204_that_takes_a_toast_keeps_its_other_headers() -> None:
+    request = _post(ANSWER, data={"answer": "no_content"})
+
+    response = call_view(request, ANSWER, TOAST_CONFIG)
+
+    assert response["HX-Reswap"] == "none"
+    assert response["HX-Trigger"] == "done"
+
+
+@pytest.mark.parametrize(
+    ("path", "data"),
+    [
+        ("toast-live-stubs/__actions/live_save", {"live": "1"}),
+        ("toast-stubs/__actions/move", {"position": "before"}),
+    ],
+    ids=["live form save", "row move"],
+)
+def test_a_204_whose_script_cannot_take_a_toast_keeps_the_message(
+    path: str, data: dict[str, str]
+) -> None:
+    row = make_stub(name="Moved row")
+    anchor = make_stub(name="Anchor row")
+    request = _post(path, data={**data, "item": str(row.pk), "anchor": str(anchor.pk)})
+
+    response = call_view(request, path, TOAST_CONFIG)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert len(_still_queued(request, response)) == 1
+
+
+@pytest.mark.parametrize("path", ["toast-stubs/__actions/silent", ANNOUNCE])
+def test_an_older_message_survives_another_request_with_its_level_and_tags(
+    path: str,
+) -> None:
+    """Also when the storage now records only levels above the message's."""
+    request = _post(path)
+    messages.info(request, "From an earlier page", extra_tags="mine")
+    messages.set_level(request, messages.SUCCESS)
+
+    response = call_view(request, path, TOAST_CONFIG)
+
+    assert _waiting_details(request, response) == [
+        (messages.INFO, "mine", "From an earlier page")
+    ]
+    assert messages.get_level(request) == messages.SUCCESS
+
+
+def test_the_navigation_after_an_hx_location_shows_its_message_once() -> None:
+    request = _post(ANSWER, data={"answer": "location"})
+    messages.info(request, "From an earlier page", extra_tags="mine")
+    response = call_view(request, ANSWER, TOAST_CONFIG)
+    navigation = _next_request(request, response, htmx=True, hx_target="main-content")
+
+    page = _navigate(navigation)
+
+    assert toasts(page, "polite") == ["Answered"]
+    assert _waiting_details(navigation, page) == [
+        (messages.INFO, "mine", "From an earlier page")
+    ]
+
+
+def test_only_a_navigation_shows_a_message_kept_for_it() -> None:
+    request = _post(ANSWER, data={"answer": "location"})
+    response = call_view(request, ANSWER, TOAST_CONFIG)
+    refresh = _next_request(request, response, htmx=True, hx_target="some-panel")
+
+    fragment = _navigate(refresh)
+
+    assert toasts(fragment, "polite") == []
+    assert _waiting_details(refresh, fragment) == [
+        (messages.SUCCESS, "after-navigation", "Answered")
+    ]
+
+
+def test_a_host_middleware_that_checks_used_adds_no_second_toast() -> None:
+    request = _post(ANNOUNCE)
+
+    def attach_unless_used(response: HttpResponse) -> HttpResponse:
+        storage = messages.get_messages(request)
+        if not storage.used:
+            response.write("".join(str(item) for item in storage))
+        return response
+
+    response = attach_unless_used(call_view(request, ANNOUNCE, TOAST_CONFIG))
+
+    assert response.content.decode().count("Announced") == 1
