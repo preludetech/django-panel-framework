@@ -7,6 +7,20 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [0.49.1] - 2026-12-27
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+changed_template_paths: []
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A click on a dropdown menu's button while the menu was still fading out did nothing: the menu opened and closed again in the same click. It now opens.
+
 ## [0.49.0] - 2026-12-27
 
 ```yaml
