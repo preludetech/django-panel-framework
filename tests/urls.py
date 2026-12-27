@@ -18,6 +18,7 @@ from django.urls import path, re_path
 from panel_framework.reference import component_reference
 from panel_framework.scoping import ScopeConfig
 from panel_framework.views import (
+    NavGroup,
     panel_framework_view,
     scope_create_view,
     scope_redirect_view,
@@ -26,7 +27,6 @@ from panel_framework.views import (
 from tests.stub_panels import (
     COUNTED_CONFIG,
     CREATING_CONFIG,
-    POLL_CONFIG,
     REORDER_CONFIG,
     ROW_ACTIONS_CONFIG,
     STREAM_CONFIG,
@@ -34,6 +34,8 @@ from tests.stub_panels import (
     TABBED_CONFIG,
     TOAST_CONFIG,
     UNDO_CONFIG,
+    StubBaseConfig,
+    StubPollConfig,
     creator_workspace_create_form,
     may_create_workspace,
     scoped_stub_config,
@@ -103,6 +105,10 @@ def _row_actions_view(
     )
 
 
+# A second section that does not poll, for a flow that leaves the polled one.
+_POLL_AND_UNPOLLED_CONFIG = [NavGroup("Poll", [StubPollConfig, StubBaseConfig])]
+
+
 def _poll_view(
     request: HttpRequest, path_string: str = ""
 ) -> HttpResponse | StreamingHttpResponse:
@@ -116,7 +122,7 @@ def _poll_view(
             return response
         return redirect("/test-panel/login/")
     return panel_framework_view(
-        config=POLL_CONFIG,
+        config=_POLL_AND_UNPOLLED_CONFIG,
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:poll",

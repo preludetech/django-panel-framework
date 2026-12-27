@@ -3013,6 +3013,9 @@ document.addEventListener("alpine:init", () => {
         // element after an in-place swap, which also drops a prompt that is
         // now stale; a new prompt is a new button in its slot.
         afterPoll(region, prompt, keys) {
+            // Back or a link can take the panel off the page while its poll is
+            // out. The region and slot are then gone, or a newer copy's.
+            if (!this.$root.isConnected) return;
             if (region.hasAttribute("data-entry-stream")) return;
             const swapped = this.region() !== region;
             if (swapped) {

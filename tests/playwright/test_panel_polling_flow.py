@@ -17,8 +17,8 @@ from playwright.sync_api import Locator, Page, Request, Route, expect
 from django.contrib.sites.models import Site
 
 from tests.helpers import make_stub
-from tests.playwright.helpers import HeldRoutes, sign_in_as_staff
-from tests.stub_panels import StubPollTablePanel
+from tests.playwright.helpers import HeldRoutes, panel_path, sign_in_as_staff
+from tests.stub_panels import StubPollConfig, StubPollTablePanel
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -210,6 +210,58 @@ def test_panel_polling_flow(
     _check_no_polls_while_a_dialog_is_open(page, polls)
     _check_one_announcement(page, live_server)
     _check_polling_stops_after_logout(page, polls)
+
+
+# Records when an htmx.ajax request settles. Added after the page's own load, so
+# it also sees the requests of a component that has since left the page.
+_COUNT_ANSWERS = """() => {
+    window.__answers = 0;
+    const ajax = htmx.ajax;
+    htmx.ajax = (...args) => {
+        const answer = ajax(...args);
+        const count = () => { window.__answers += 1; };
+        answer.then(count, count);
+        return answer;
+    };
+}"""
+
+
+def test_a_poll_answered_after_back_left_the_list_is_ignored_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    """It used to raise a script error: the list it was for was gone."""
+    make_stub(name="Row 1")
+    sign_in_as_staff(page, live_server)
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    earlier_url = live_server.url + panel_path("poll", "stub-base")
+    page.goto(earlier_url)
+    page.get_by_role("navigation", name="Sections").get_by_role(
+        "link", name=StubPollConfig.menu_label, exact=True
+    ).click()
+    expect(page.locator("#polled-table")).to_be_visible()
+    page.evaluate(_COUNT_ANSWERS)
+    held = HeldRoutes(
+        page,
+        f"**{_POLL_PATH}*",
+        only=lambda request: _POLL_HEADER in request.headers,
+    )
+    held.wait_for_count(1)
+    make_stub(name="Arrived by poll")
+    page.go_back()
+    expect(page.locator("#polled-table")).to_have_count(0)
+
+    held.release_all_and_stop_holding()
+
+    page.wait_for_function("window.__answers === 1")
+    # An error thrown while handling the answer is reported after that task.
+    page.evaluate("() => new Promise((done) => setTimeout(done, 0))")
+    assert errors == []
+    expect(page).to_have_url(earlier_url)
+    expect(page.locator("#polled-table")).to_have_count(0)
 
 
 def _silent_clip() -> bytes:
