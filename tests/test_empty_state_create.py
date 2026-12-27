@@ -16,6 +16,7 @@ from tests.stub_panels import (
     STUB_CONFIG,
     StubAddAction,
     StubCreatingTablePanel,
+    StubDisabledAddAction,
     StubForbiddenAddAction,
     StubImportAction,
     StubRowAddAction,
@@ -44,10 +45,19 @@ def _page(
         ([], type(None)),
         ([StubAddAction(), StubImportAction()], type(None)),
         ([StubForbiddenAddAction()], type(None)),
+        ([StubDisabledAddAction()], type(None)),
         ([StubRowAddAction()], type(None)),
         ([StubForbiddenAddAction(), StubAddAction()], StubAddAction),
     ],
-    ids=["one", "none", "two", "not-permitted", "row-action", "one-of-two-permitted"],
+    ids=[
+        "one",
+        "none",
+        "two",
+        "not-permitted",
+        "disabled",
+        "row-action",
+        "one-of-two-permitted",
+    ],
 )
 def test_create_action_is_the_only_one_that_adds_a_row(
     actions: list[PanelAction], offered: type[object]

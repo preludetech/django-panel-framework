@@ -225,9 +225,10 @@ An entry stream has its own paging and boxes (see "Entry streams").
   `hover:bg-transparent` so the empty state takes no row hover.
   The "nothing yet" state shows `empty_message`, and under it the table's create action when
   exactly one action has `creates_record`, counting those of the list page, tab or panel that the
-  viewer may use, row actions aside. The framework draws that button, so a table gets it by
-  setting `creates_record` on the action. "No results" states draw no create button, and an
-  `empty_state_template_name` replaces the whole state, button included.
+  viewer may use, row actions and those with a `get_disabled_reason` text aside. The framework draws
+  that button, so a table gets it by setting `creates_record` on the action. "No results" states
+  draw no create button, and an `empty_state_template_name` replaces the whole state, button
+  included.
   When a search or filter leaves no rows, the reset link reads "Clear filters" on a table that
   declares filters and "Clear search" on one that has only `search_fields`. The table's context
   carries `has_filters` for this, so a custom empty-state template reads it, never the request.

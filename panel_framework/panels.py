@@ -607,11 +607,14 @@ class DataTablePanel(Panel):
     def create_action(self) -> PanelAction | None:
         """The one action that adds a row to this table, for the empty state to
         offer. None when there are several, since the table cannot tell which
-        one the reader wants."""
+        one the reader wants. One with a disabled reason does not count: its own
+        trigger already shows the reason."""
         creating = [
             action
             for action in self.available_actions
-            if action.creates_record and action.renders_in_footer
+            if action.creates_record
+            and action.renders_in_footer
+            and not action.get_disabled_reason(self.ctx)
         ]
         return creating[0] if len(creating) == 1 else None
 

@@ -225,7 +225,8 @@ class PanelAction:
     renders_in_header: bool = False
     #: True for an action that adds a record to the table it sits with. While
     #: that table has nothing yet, its empty state offers the action too, when
-    #: it is the only one and `renders_in_footer` is True.
+    #: it is the only one, `renders_in_footer` is True and it has no disabled
+    #: reason.
     creates_record: bool = False
     #: The request parameter naming the row a row-scoped action acts on.
     row_param: str | None = None

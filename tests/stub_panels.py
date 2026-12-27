@@ -2778,6 +2778,13 @@ class StubForbiddenAddAction(StubAddAction):
         return False
 
 
+class StubDisabledAddAction(StubAddAction):
+    action_name = "disabled_add"
+
+    def get_disabled_reason(self, ctx: PanelContext) -> str:
+        return "Restore this list to add items."
+
+
 class StubRowAddAction(StubAddAction):
     action_name = "copy_item"
     renders_in_footer = False

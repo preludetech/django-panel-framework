@@ -119,7 +119,8 @@ refuses a hand-built request for it all the same.
 Hide with `is_offered` an action that does not apply. Use `get_disabled_reason(ctx)` when it
 applies but cannot be used until something the person can change does, and the reason says what.
 It changes only the trigger, so the submit makes the same check and refuses. Rows, menus and a
-`trigger_template_name` of your own do not get the reason from the framework.
+`trigger_template_name` of your own do not get the reason from the framework. An empty table does
+not offer an action while it has a reason, whatever its `creates_record`.
 
 A record that changed under the person, so the action no longer applies (someone else already made
 the change), is refused in the dialog: the row lookup still finds the record, and `handle_submit`

@@ -585,7 +585,8 @@ A table or entry stream with no rows says one of two things:
 The first also offers the table's create action in a small secondary button under the message,
 whatever the action's `variant`. It does so only when exactly one action that the request may use
 has `creates_record`, among the panel's own, or the list page's or tab's. Row actions do not count,
-and neither do the actions in an instance page's header. A table with its own
+and neither do the actions in an instance page's header or an action with a
+[disabled reason](#actions). A table with its own
 `empty_state_template_name` draws no button.
 
 ### Content above the table
