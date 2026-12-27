@@ -1,6 +1,8 @@
+{% load return_url_tags %}
 {% comment %}
-One row's buttons, then its menu when it has an item. A posting button carries
-the request attributes of a posting menu item, so a refusal shows in the modal.
+One row's buttons, then its menu when it has an item. A posting button submits
+and requests as a posting menu item does: a refusal shows in the modal, and
+without JavaScript it posts the form `form_id` names and comes back to the page.
 {% endcomment %}
 <c-data-table-actions>
     {% for button in buttons %}
@@ -9,7 +11,11 @@ the request attributes of a posting menu item, so a refusal shows in the modal.
         {% elif button.opens_dialog %}
             <c-panel-button-table-cell url="{{ button.action_url }}" label="{{ button.label }}" aria_label="{{ button.aria_label }}" />
         {% else %}
-            <c-panel-button-table-cell aria_label="{{ button.aria_label }}"
+            {% url_with_return_url button.action_url as post_url %}
+            <c-panel-button-table-cell type="submit"
+                                       form="{{ form_id }}"
+                                       formaction="{{ post_url }}"
+                                       aria_label="{{ button.aria_label }}"
                                        hx-post="{{ button.action_url }}"
                                        hx-target="#app-modal-body"
                                        hx-swap="innerHTML"

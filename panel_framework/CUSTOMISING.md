@@ -667,16 +667,16 @@ For what row actions are, see the `tables-and-filters` skill, "Row actions". An 
 these:
 
 - `cotton/data-table.html` declares `has_row_actions`, and with it draws the last column's header
-  and the hidden form `{{ region_id }}-post-form`, outside the bulk form. A menu item that posts
-  submits that form, which carries the CSRF token.
+  and the hidden form `{{ region_id }}-post-form`, outside the bulk form. A row button or menu
+  item that posts submits that form, which carries the CSRF token.
 - `panels/_data_table_region_base.html` passes `has_row_actions` on to `c-data-table`.
 - `partials/table_row.html` draws `row.actions_html` in that last column.
 - `cotton/data-table-card.html` draws `row.actions_html` in the item footer.
 
 The buttons and menu themselves are `partials/row_actions.html`. The menu items are
 `partials/modal_menu_item.html` and `partials/post_menu_item.html`. An override of the posting item
-keeps its `type="submit"`, `form`, `formaction` and `hx-*` attributes, so it posts with and without
-JavaScript.
+or of the posting button in `partials/row_actions.html` keeps its `type="submit"`, `form`,
+`formaction` and `hx-*` attributes, so it posts with and without JavaScript.
 
 ## Overriding an entry stream
 

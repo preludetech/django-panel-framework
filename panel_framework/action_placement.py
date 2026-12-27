@@ -101,8 +101,8 @@ def render_row_actions(
 ) -> SafeString:
     """The buttons and menu one row draws for those of `actions` that act on it
     and are offered for it, empty when there are none. `menu_key` names the
-    row's menu wherever the row is drawn. `form_id` is the form a menu item that
-    posts submits."""
+    row's menu wherever the row is drawn. `form_id` is the form a button or menu
+    item that posts submits."""
     offered = [
         action
         for action in actions
@@ -123,6 +123,7 @@ def render_row_actions(
         ),
         "menu_key": menu_key,
         "menu_label": f"More actions for {row_label}",
+        "form_id": form_id,
     }
     return render_to_string(
         "panel_framework/partials/row_actions.html", context, request=ctx.request

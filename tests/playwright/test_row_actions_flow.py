@@ -160,9 +160,12 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     expect(anchor).to_be_focused()
     assert page.evaluate("window.scrollY") == scrolled_to
 
+    sent = len(posts)
     page.get_by_role("button", name="Pin: Damson").click()
     expect(dialog).to_be_visible()
     expect(dialog.get_by_role("button", name="Close").last).to_be_focused()
+    # The button submits a form too, and htmx's request is the only one sent.
+    assert len(posts) == sent + 1
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
 
@@ -222,6 +225,11 @@ def test_a_row_menu_works_without_javascript(
         page.get_by_role("menuitem", name="Send to end: Apple").click()
         expect(rows.last).to_contain_text("Apple")
         expect(page).to_have_url(page_url)
+
+        with page.expect_navigation():
+            page.locator('tbody [aria-label="Pin: Banana"]').click()
+        expect(page).to_have_url(page_url)
+        assert StubSortable.objects.get(name="Banana").is_pinned
 
         _assert_opening_moves_nothing(
             page,

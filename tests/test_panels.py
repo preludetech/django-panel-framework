@@ -2074,6 +2074,48 @@ def test_a_post_item_submits_a_form_of_its_own_outside_the_bulk_form(
     assert form.xpath("ancestor::form") == []
 
 
+@pytest.mark.parametrize(
+    "panel_class", [StubRowBulkTablePanel, _table_with("edit_row", "pin_row")]
+)
+def test_a_post_button_on_a_row_submits_a_form_outside_the_bulk_form(
+    mock_site_context: Site,
+    panel_class: type[DataTablePanel],
+) -> None:
+    """A row button that posts was a `type="button"` with only htmx attributes,
+    so pressing it did nothing with JavaScript off."""
+    make_stub_sortable("Age", 1)
+
+    page = _row_actions_page(panel_class)
+
+    # The table row's and the card's.
+    buttons = page.xpath("//button[@aria-label='Pin: Age']")
+    assert len(buttons) == 2
+    assert {button.get("type") for button in buttons} == {"submit"}
+    assert all(button.get("formaction") for button in buttons)
+    [form_id] = {button.get("form") for button in buttons}
+    [form] = page.xpath("//form[@id=$form_id]", form_id=form_id)
+    assert form.get("method") == "post"
+    assert form.xpath("./input[@name='csrfmiddlewaretoken']")
+    assert form.xpath("ancestor::form") == []
+
+
+def test_a_plain_post_from_a_row_button_returns_to_the_page_it_was_on(
+    client: Client, mock_site_context: Site
+) -> None:
+    row = make_stub_sortable("Age", 1)
+    client.force_login(make_staff_user())
+    url = reverse("panel_framework_test:row-actions", kwargs={"path_string": "rows"})
+    page = lxml.html.fromstring(client.get(f"{url}?rowactions-page=1").content)
+    [button, _card] = page.xpath("//button[@aria-label='Pin: Age']")
+
+    response = client.post(button.get("formaction"))
+
+    assert response.status_code == 303
+    assert response["Location"] == f"{url}?rowactions-page=1"
+    row.refresh_from_db()
+    assert row.is_pinned
+
+
 @pytest.fixture
 def row_post(client: Client, mock_site_context: Site) -> tuple[StubSortable, str]:
     """A row, and the `formaction` of its "Send to end" item on a page that
