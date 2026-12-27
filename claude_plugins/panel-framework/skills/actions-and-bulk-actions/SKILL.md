@@ -1,6 +1,6 @@
 ---
 name: actions-and-bulk-actions
-description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction, EditAction and ReorderRowAction; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, the action that saves a reordered row, an add or edit form, a file upload, or when deciding which panel holds an action."
+description: "How django-panel-framework actions work and look: PanelAction, FormPanelAction, ConfirmAction, ReasonMixin, DeleteAction, CreateInstanceAction, EditAction, ReorderRowAction and EditableListReorderAction; the permission seam (permission_object, has_permission); bulk actions, BULK_BACKGROUND_THRESHOLD and the BulkActionRun scoping rule; trigger and button size, variant and placement; add and edit forms; file fields. Use when adding or changing an action, a bulk action, a button, a trigger, the action that saves a reordered row or editable-list entry, an add or edit form, a file upload, or when deciding which panel holds an action."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -148,9 +148,9 @@ closed without a change returns focus to its trigger.
 To let people order the entries, the panel's `reorder_action_class` names a subclass of
 `EditableListReorderAction`, which implements `perform(ctx, row, anchor, position)` as a
 `ReorderRowAction` does. It finds both entries in `get_entries()`, narrowed to the parent, and asks
-the `change` capability of the parent. Each entry then starts with a drag handle and up and down
-buttons; whoever may not run it sees a plain list. After a saved move, focus is on the moved
-entry's handle.
+the entry model's `change` capability of the parent instance. Each entry then starts with a drag
+handle and up and down buttons; whoever may not run it sees a plain list. After a saved move, focus
+is on the moved entry's handle.
 
 ## Bulk actions
 
