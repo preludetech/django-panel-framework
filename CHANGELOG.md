@@ -7,6 +7,21 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/entry_toggle.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Changed
+
+- "Show more" on an entry of an entry stream is muted text with a chevron that turns over while the entry is open, like `<c-panel-entry-disclosure>`. It was a `link` button. An override of `partials/entry_toggle.html` keeps working.
+
 ## [0.50.2] - 2026-12-27
 
 ```yaml

@@ -230,6 +230,7 @@ A button's size and variant follow from where it sits:
 | Table row, card | small | `secondary`, whatever the action's `variant`. A destructive action has no button on a table row: it is a menu item. An editable list entry's Remove is a `secondary` button |
 | Toolbar (Filter, Sort, Export), pager | small | `secondary` |
 | Selection bar | small | `ghost`, text only |
+| Top right of a stream entry: an on/off toggle, the entry's menu | small | `ghost`, icon only |
 | Text action in content ("Edit", "Change", "Clear all") | small | `link` |
 
 A hand-written button takes the wrapper for its place, which sets the size and the default variant,
@@ -256,7 +257,12 @@ small below it.
   slot of `<c-panel-list-row>` or `<c-panel-table-card>`, under the title and detail, left edge on
   the title's left edge, inside `<c-data-table-actions>`. Each button is as wide as its label; none
   stretches to fill the line or shares a line with the detail. The row's trailing slot holds a
-  badge, figure or progress bar, never the entry's buttons.
+  badge, figure, progress bar or on/off toggle, never the entry's other buttons.
+- A 3-dot or "More" menu holds two actions or more. When one action is left for it, draw that
+  action as a plain button in the menu's place, a destructive one included.
+- An on/off state of an entry, such as pinned, is one icon-only toggle at the entry's top right,
+  ahead of the entry's menu: the outline icon when off, the filled icon when on, with no badge
+  repeating it. Its `aria_label` and `title` say what pressing it does ("Pin", "Unpin").
 - A quick view trigger (`partials/quick_view_button.html`) sits directly after the name of the
   record it opens, at the left: the `trigger` slot of `<c-panel-list-row>` and
   `<c-panel-attention-row>`. It never sits at the row's far end. Its icon is centred on the name's

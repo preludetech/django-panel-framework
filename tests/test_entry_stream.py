@@ -144,6 +144,17 @@ def test_an_entry_toggle_is_named_with_the_entry_label(
     assert button.text_content().strip().endswith("message-0 at 09:00")
 
 
+def test_an_entry_toggle_ends_in_the_dropdown_chevron_like_a_disclosure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(1, more="The rest."))
+
+    [button] = _region().cssselect("button[data-entry-toggle]")
+
+    assert button.xpath(".//svg/@data-icon") == ["dropdown"]
+    assert "panel-btn" not in button.get("class").split()
+
+
 @pytest.mark.parametrize(
     ("page", "shown", "older_links"),
     [("2", 6, 1), ("99", 8, 0), ("first", 3, 1), ("-2", 3, 1)],

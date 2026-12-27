@@ -222,6 +222,12 @@ the rest of what an override keeps.
 - A menu opens over the page, with JavaScript and without: its button stays where it was, in line
   with the buttons beside it, and nothing around it moves.
 - Siblings sit apart through the container (`gap-*` or `space-*`); children carry no margins.
+- Every control (a button, a toggle, a menu's button, a standalone link) has breathing room: at
+  least 8px (`gap-2`) between it and whatever is above, below and beside it, text and other controls
+  alike. A column that holds a control is `gap-y-2` or more. `gap-y-1` is for lines of text alone.
+- A control that opens more content in place is muted small text ending in the dropdown chevron,
+  which turns over while the content is open, with no outline or fill: `<c-panel-entry-disclosure>`,
+  and `partials/entry_toggle.html` for "Show more".
 - A list value in a details panel sits flush with its label: the bullets line up with the label's
   first letter. Override the base `ul` margin (`ml-0`) and keep wrapped lines under the text. Its
   items sit close together: override the base list spacing (`space-y-1`, `py-0` on each item). The
@@ -241,6 +247,7 @@ the rest of what an override keeps.
 - Vertical space follows one scale, and the components own it:
   - 4px (`space-y-1`) inside one field: the items of one list value (8px, `space-y-2`, for rows
     that each carry a title, a muted line and a bar).
+  - 8px (`gap-y-2`) at least between a control and its neighbours.
   - 12px (`gap-y-3`, `mt-3`) between the fields of a card or an inline
     `<c-panel-definition-list>`, and between a card's title block and its fields.
   - 16px (`py-4`) above and below a card's content, with the list's rule between cards.

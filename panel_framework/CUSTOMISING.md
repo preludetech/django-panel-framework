@@ -743,7 +743,7 @@ The links:
   `hx-target` naming the region, `hx-swap="outerHTML"` and `hx-sync="this:drop"`.
 - The "Show more" button has `data-entry-toggle`, `aria-expanded="false"`,
   `x-on:click="toggleEntry"` and a `data-entry-toggle-label` element with `data-collapsed-text` and
-  `data-expanded-text`.
+  `data-expanded-text`. Its chevron turns over on `aria-expanded`.
 - The link to a target entry has `data-entry-target-link` and sits inside its `data-entry` element.
   Without the attribute it counts as an ordinary [navigation](#navigation-feedback): it gets no
   toast of its own, and Back does not return to the entry that held it.

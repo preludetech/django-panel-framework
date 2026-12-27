@@ -20,6 +20,12 @@ configuration decide.
   the last column, and buttons that sit together have a gap. A card shows each item's buttons
   under that item, never every item's buttons together under one label, with one rule the width
   of the card's content above the whole-row buttons.
+- Every control has at least 8px of clear space above, below and beside it. No button, toggle or
+  link touches the text or the control next to it.
+- A 3-dot or "More" menu, opened, holds two items or more.
+- A control that opens more content in place is muted text with a chevron that turns over, never an
+  outlined button.
+- An on/off toggle such as a pin is an icon at the entry's top right, filled when on.
 - A list of records the person acts on has each row's actions on that row's line, with no radio
   column.
 - A card template the host writes labels every value but the title with its column header, and
