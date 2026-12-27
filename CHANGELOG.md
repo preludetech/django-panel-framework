@@ -7,6 +7,76 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table-card.html
+  - cotton/data-table.html
+  - cotton/panel-form-field.html
+  - cotton/panel-list-row.html
+  - cotton/panel-table-card.html
+  - cotton/quick-view-trigger.html
+  - panel_framework/panels/_data_table_region_base.html
+  - panel_framework/panels/_editable_list_base.html
+  - panel_framework/partials/inline_record_form.html
+  - panel_framework/partials/sortable_handle.html
+  - panel_framework/partials/table_row.html
+  - panel_framework/partials/table_selection_bar.html
+  - panel_framework/partials/table_toolbar.html
+  - panel_framework/reference/_examples.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- Widgets in `panel_framework.widgets` for editor forms: `SliderInput`, `PositionPicker` (with `GridPosition`), `SegmentedControl`, `CountedTextInput` and `CountedTextarea`.
+- `panel_framework.forms.SwatchField` picks one of a set of named colours (`Swatch`), or with `allow_custom` any colour.
+- `panel_framework.forms.TileChoiceField` and `TileMultipleChoiceField` pick rows of a queryset from a grid of pictures. A subclass implements `get_tile(obj)`, which returns a `panel_framework.tiles.Tile`. `TilePicker` and `TileMultiplePicker` do the same for fixed choices.
+- `DataTable.layouts`, default `("table",)`, and `DataTable.get_tile(row)` draw a table as tiles. A table that lists both layouts has a switch. System check `panel_framework.E014` reports a table that tiles cannot draw.
+- `EditableListPanel.reorder_action_class`, a subclass of `EditableListReorderAction`, lets people put the entries in order, in the `"list"` layout only.
+- `EditableListSummary.image_url` draws a small picture before an entry's title.
+- `<c-panel-list-row>` and `<c-panel-table-card>` take a `leading` slot. `<c-panel-list-row>` also takes `sortable_key` and `sortable_label`.
+- `{% panel_icon %}`, from `component_tags`, draws an icon in a widget template, where `<c-...>` tags are not compiled. Pass it literal arguments only.
+
+### Changed
+
+- A field whose widget sets `use_fieldset`, such as radios, a checkbox group or a `MultiWidget`, is drawn by `<c-panel-form-field>` as a `<fieldset>` with its label as the `<legend>`. It was a `<label>` that pointed at nothing. The bulk picker is unchanged.
+- `layout` is a reserved filter key, beside `q`, `sort`, `page`, `export`, `children`, `all` and `entry`.
+- `image` is a required icon name.
+- "Select all on this page" and the selection bar's page tick box have larger click targets, and below `md` the bar's wrapped lines sit further apart.
+
+### Fixed
+
+- In a live form, a saved radio or checkbox group kept the error that an earlier 422 had drawn.
+- Saving an inline form whose first field is a radio or checkbox group dropped focus. It goes to the picked control, or the first one.
+- A table that refreshed while a move was saving kept showing the order from before the move.
+
+Upgrade:
+
+- Rename a table filter whose key is `layout`, or `panel_framework.E007` reports it.
+- If you override `c-panel-icon`, make it draw `image`. `manage.py check` reports a missing one as `panel_framework.W003`, or `E010` if drawing it raises.
+- Update tests and styles that look for a `<label>` on a radio or checkbox group.
+- If you have your own Tailwind build, rebuild it.
+
+If you shadow one of these templates, copy the change across:
+
+- `partials/table_selection_bar.html`, for every table with bulk actions: the page tick box sits in a `<label>` that is its click target, and the wrapping group gains `max-md:gap-y-4.5`.
+- `cotton/data-table.html` draws the cards' "Select all on this page" with the new `partials/table_select_all.html`, which carries its larger click target. It draws `partials/table_tiles.html` when `table_layout` is `"tiles"`, takes `table_layout` and `layout_links`, and includes `partials/reorder_messages.html`.
+- `panels/_data_table_region_base.html` passes `table_layout` and `layout_links` to `c-data-table`. Without them the table has no tile layout and no switch.
+- `partials/table_toolbar.html` draws `partials/table_layout_switch.html` in its desktop and phone rows, and shows the Sort menu at every width in tile layout.
+- `cotton/panel-form-field.html` draws the `<fieldset>`, with `data-field-group="{{ field.auto_id }}"`, `aria-describedby` and `{% marked_legend_tag field %}` from `panel_tags`. The framework's scripts find a group's error and focus through `data-field-group`.
+- `partials/inline_record_form.html` sets `data-refocus-id` to `auto_id` when the first field is a group.
+- `cotton/panel-list-row.html` draws the `leading` slot, and with `sortable_key` the `data-sortable-item` and `data-sortable-label` attributes and `partials/sortable_dragging.html`. `cotton/panel-table-card.html` draws the `leading` slot. Without these a list loses its pictures and move controls.
+- `panels/_editable_list_base.html` draws the pictures and, for a reorderable list, `data-reorder-region` on the panel, the `tableReorder` and `panelSortable` wrappers, the messages, the handles and the move buttons.
+- `partials/sortable_handle.html` takes `label` and falls back to `row.label`. An override that reads only `row.label` leaves an editable list's handles unnamed.
+- `cotton/data-table-card.html` and `partials/table_row.html` moved markup into `partials/sortable_dragging.html`, `sortable_move_buttons.html` and `row_checkbox.html`. A copy of the old markup still works.
+- `cotton/quick-view-trigger.html` adds `data-quick-view-trigger`, which tile layout uses to place the button on the picture.
+- `reference/_examples.html` gains the examples of the new controls.
+
 ## [0.49.1] - 2026-12-27
 
 ```yaml
