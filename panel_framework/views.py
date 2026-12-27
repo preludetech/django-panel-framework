@@ -1509,6 +1509,7 @@ def _may_press(button: UndoButton, undo: _ResolvedAction) -> bool:
     to offer it. The permission may depend on the row or the data it posts,
     which are not those of the request being answered."""
     request = copy(undo.ctx.request)
+    request.method = "POST"
     request.GET = QueryDict(urlsplit(button.url).query)
     posted = QueryDict(mutable=True)
     posted.update(button.values)

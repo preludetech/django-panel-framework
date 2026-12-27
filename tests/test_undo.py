@@ -8,6 +8,7 @@ import lxml.html
 import pytest
 
 from django.contrib import messages
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core import signing
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models
@@ -23,6 +24,7 @@ from tests.view_helpers import (
     URL_NAME,
     call_view,
     card_message,
+    make_request,
     post_with_messages,
     still_queued,
     toasts,
@@ -324,6 +326,21 @@ def test_the_right_to_undo_is_asked_for_the_row_the_undo_acts_on(
 
     assert toasts(response, "polite") == ["Banana is now primary."]
     assert len(_undo_values(response)) == offered
+
+
+def test_the_right_to_undo_is_asked_as_a_post_after_a_delete_request() -> None:
+    _row("Not yours", is_pinned=True)
+    path = _path("make_primary_owned")
+    request = make_request(
+        f"{path}?sortable={_row('Banana').pk}", method="delete", htmx=True
+    )
+    request.session = {}
+    request._messages = FallbackStorage(request)
+
+    response = call_view(request, path, UNDO_CONFIG)
+
+    assert toasts(response, "polite") == ["Banana is now primary."]
+    assert _undo_values(response) == []
 
 
 @pytest.mark.parametrize("action", ["archive_denied", "archive_hidden"])
