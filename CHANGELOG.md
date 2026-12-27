@@ -7,6 +7,23 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/reference/_examples.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- The reference page's PDF preview and lazy region load in every host.
+
+A host changes nothing.
+
 ## [0.50.1] - 2026-12-27
 
 ```yaml
