@@ -83,7 +83,7 @@ reports each one that is missing. `manage.py check` runs them. An id in
 | `panel_framework.E004` | error | a `DataTablePanel`, or a `ListViewConfig` that declares `list_view`, has no `table_key` |
 | `panel_framework.E005` | error | a `table_key` is not lowercase letters, digits and underscores |
 | `panel_framework.E006` | error | two descendant tables of one container share a `table_key` |
-| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export`, `children`, `all` |
+| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export`, `children`, `all`, `entry` |
 | `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
@@ -543,12 +543,12 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `get_queryset(request)` | the rows, scoped to what the request may see, with every relation a column reads already selected or prefetched |
 | `get_columns()` | the `Column`s, left to right |
 | `search_fields` | the fields the search box looks in |
-| `search_placeholder` | what the empty search box says it searches, `"Search..."` by default. An entry stream has no search box |
+| `search_placeholder` | what the empty search box says it searches, `"Search..."` by default. An entry stream has a search box only when it is [searchable](#entry-streams) |
 | `default_sort` | the `sort_field` the queryset's own ordering already applies |
 | `noun`, `noun_singular` | the words the caption, footer, selection bar and bulk dialogs use; empty means the model's verbose names |
 | `get_filters()` | the table's filters |
 | `get_request_columns(request)` | classmethod: the columns for this request. Override it when the columns depend on who is asking; it returns `get_columns()` by default. Sorting, the header, the card layout and the column span read it, while the startup checks read `get_columns()` |
-| `get_request_filters(request)` | classmethod: the filters for this request, `get_filters()` by default. Parsing, filtering, the chips and the toolbar read it, the startup checks read `get_filters()`. A key that is not lowercase letters, digits and underscores, or is `q`, `sort`, `page` or `export`, raises `ImproperlyConfigured` when the request reads it |
+| `get_request_filters(request)` | classmethod: the filters for this request, `get_filters()` by default. Parsing, filtering, the chips and the toolbar read it, the startup checks read `get_filters()`. A key that is not lowercase letters, digits and underscores, or is `q`, `sort`, `page`, `export`, `children`, `all` or `entry`, raises `ImproperlyConfigured` when the request reads it |
 | `get_export_columns()` | the export's columns; an empty list turns the export off |
 | `prepare_export_rows(request, rows)` | classmethod called once per export chunk, before that chunk's cells are read; set per-row attributes your export columns read, loading related data for the whole chunk instead of one query per row. Does nothing by default |
 | `get_row_label(row)` | the accessible name of the row's selection checkbox |
@@ -623,13 +623,14 @@ along with the table. The card is flush, so the template sets its own padding. W
 - In an opted-in table, a cell, card or note-row template shows content by its group's state with
   the `childRows` component's `whileClosed` and `whileOpen`, and opens the group with `openGroup`.
   `tests/templates/panel_framework/test_on_open_cell.html` shows the attributes each needs.
-- `children` and `all` are reserved filter keys, as `q`, `sort`, `page` and `export` are.
+- `children`, `all` and `entry` are reserved filter keys, as `q`, `sort`, `page` and `export` are.
 - A table whose rows are computed overrides `get_row_sequence(request)` to return a list of row
   objects. It pages, shows its empty state and may declare filters, and nothing more: no
   `search_fields`, sortable columns, export columns or bulk actions, and `noun` and
   `noun_singular` must be set. The panel class checks this when it is defined. A filter's `apply`
   is never called for it: `get_row_sequence` reads `self.table_query.filters` and returns only
-  the rows the selection keeps.
+  the rows the selection keeps. An entry stream may also have a search box
+  ([Entry streams](#entry-streams)).
 - A `ListViewConfig` lists rows from several models by setting `models` (a tuple of model
   classes) and overriding `get_row_sequence(request)` to return the merged rows. The table is a
   sequence table, so it has no search, sorting, export or bulk actions, and a `ListViewConfig`
@@ -668,8 +669,8 @@ override keeps.
 ### Entry streams
 
 `panel_framework.panels.EntryStreamPanel` shows computed rows as entries in time order, the oldest at
-the top, in a box that scrolls and opens at its end. Use it for a history read from the latest
-backwards, such as a conversation. Its `data_table` is a `panel_framework.tables.EntryStream`, which
+the top, in a box that scrolls and opens at its end, or at a target entry. Use it for a history read
+from the latest backwards, such as a conversation. Its `data_table` is a `panel_framework.tables.EntryStream`, which
 has no columns: one template draws each entry.
 
 ```python
@@ -697,6 +698,12 @@ class MessagesPanel(EntryStreamPanel):
   row. The sequence-table rules of
   [Row detail, child rows and computed rows](#row-detail-child-rows-and-computed-rows) apply, so
   filters are applied there.
+- For a search box, set `searchable = True` on the `EntryStream`, not `search_fields`.
+  `get_row_sequence` then narrows its rows by `self.table_query.search`, as it does by the filters.
+  A stream's "Clear all" clears the search and the filters.
+- When the filters depend on the panel's `instance`, override `get_table_filters()` on the panel.
+  `get_request_filters` only gets the request. The panel calls it once in a request. The startup
+  checks do not see these filters.
 - `get_entry_time` returns an aware datetime. A divider starts each day of the current time zone.
 - Each row needs a row key (`panel_framework.row_keys.row_key_of`): a model instance, or an object
   with a `pk`. The table's `get_row_label` names the entry for screen readers.
@@ -719,11 +726,30 @@ A stream departs from the table rules in three ways:
   "Showing the newest 20 of 80 messages" while older ones exist.
 - Every poll swaps in place, filtered or widened views included.
 
+The address can name a target entry by its row key, as `<table_key>-entry`, so `entry` is a
+reserved filter key. A new view then shows every entry down to the target and one page of older
+ones, and opens at it. To support this, override `get_row_position(row_key)` on the panel:
+
+- Return how many rows are newer than that one, counted in the order and under the search and
+  filters of `get_row_sequence`. The first row is 0.
+- Return `None` for a key the sequence does not hold, and the stream opens as it would with no
+  target. The key comes from the address, so it may be any text, or name a row the request may not
+  see.
+- Count without loading the rows.
+
+To link an entry to the whole stream opened at it, include the target link in the entry template.
+`text` is what the link reads. The link drops the search and every filter.
+
+```django
+{% include "panel_framework/partials/entry_target_link.html" with text="Show in stream" label=entry.label %}
+```
+
 A poll, a `refresh_events` refresh and "Load older" continue the view on screen. Each sends
 `X-Panel-Oldest-Entry`, which names the oldest entry showing and how many show. The server reads it
 to reach back that far, so entries that arrive never push one off the top; to add no history step;
-and to announce no result count. A page load or a filter change sends none and starts a new view,
-opened at its end. `EntryStreamPanel.continues_view` tells the two apart.
+and to announce no result count. A page load, a search or filter change and a target link send none
+and start a new view, opened at its end or at the target entry. `EntryStreamPanel.continues_view`
+tells the two apart.
 
 A reader at the end of the box stays there as entries arrive. One who has scrolled up keeps their
 place and gets a button labelled `poll_prompt_label`, except that a `refresh_events` refresh that
