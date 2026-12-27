@@ -1,4 +1,5 @@
-"""Browser flow for the default toast: when a card goes away, and where it sits.
+"""Browser flow for the default toast: when a card goes away, where it sits, and
+what a post that fails to save shows.
 
 The stub view needs no login of its own, but the shell's requests carry the
 signed-in staff user's session.
@@ -8,10 +9,11 @@ from __future__ import annotations
 
 import pytest
 import pytest_django.live_server_helper
-from playwright.sync_api import FloatRect, Locator, Page, expect
+from playwright.sync_api import FloatRect, Locator, Page, Route, expect
 
 from django.contrib.sites.models import Site
 
+from tests.helpers import make_stub_sortable
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
@@ -106,3 +108,60 @@ def test_toast_flow(
         )
         assert _box(everything) == before, f"the cards moved the page at {width}"
         assert_no_horizontal_overflow(page)
+
+    make_stub_sortable("Apple", 1)
+    make_stub_sortable("Banana", 2)
+    page.goto(f"{live_server.url}{panel_path('undo', 'undo-stubs')}")
+    _assert_failed_posts_say_so(page)
+
+
+def _assert_failed_posts_say_so(page: Page) -> None:
+    """A row's post button, then Undo, against a server that fails them."""
+    archive_apple = page.get_by_role("button", name="Archive: Apple")
+    archive_banana = page.get_by_role("button", name="Archive: Banana")
+    errors = page.locator('#toast-region-assertive > [data-toast-level="error"]')
+    offered = page.locator("#toast-region-polite > [data-toast-undo]")
+    undo = offered.get_by_role("button", name="Undo")
+
+    def server_error(route: Route) -> None:
+        route.fulfill(status=500)
+
+    page.route("**/__actions/archive?*", server_error, times=1)
+    archive_apple.click()
+    expect(errors).to_have_count(1)
+    expect(archive_apple, "focus did not return to the failed button").to_be_focused()
+
+    errors.evaluate("card => card.dataset.earlier = ''")
+    page.route("**/__actions/archive?*", lambda route: route.abort(), times=1)
+    archive_apple.click()
+    expect(
+        page.locator("[data-earlier]"), "the first failure's card stayed"
+    ).to_have_count(0)
+    expect(errors).to_have_count(1)
+
+    archive_apple.click()
+    expect(archive_apple).to_have_count(0)
+    expect(errors, "a successful post left the failure up").to_have_count(0)
+
+    page.route("**/__actions/restore", server_error, times=1)
+    undo.click()
+    expect(errors).to_have_count(1)
+    expect(offered, "a failed Undo lost its card").to_have_count(1)
+    undo.click()
+    expect(archive_apple, "Undo could not be pressed again").to_have_count(1)
+    expect(errors).to_have_count(0)
+
+    own_toast = (
+        '<div hx-swap-oob="beforeend:#toast-region-assertive">'
+        '<div data-toast-level="error" data-own-toast></div></div>'
+    )
+    page.route(
+        "**/__actions/archive?*",
+        lambda route: route.fulfill(
+            status=500, content_type="text/html", body=own_toast
+        ),
+        times=1,
+    )
+    archive_banana.click()
+    expect(page.locator("[data-own-toast]")).to_have_count(1)
+    expect(errors, "a second card beside the response's own").to_have_count(1)

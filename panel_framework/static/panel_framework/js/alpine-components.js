@@ -460,6 +460,45 @@ document.addEventListener("htmx:afterRequest", (event) => {
     if (document.activeElement === document.body) elt.focus({ preventScroll: true });
 });
 
+// Appends a copy of a toast <template> to the assertive region and returns the
+// copy's elements. Alpine starts any component on them once they are in the page.
+function showTemplateToast(template) {
+    const region = document.getElementById("toast-region-assertive");
+    if (!region || !template) return [];
+    const card = template.content.cloneNode(true);
+    const elements = Array.from(card.children);
+    region.append(card);
+    return elements;
+}
+
+// A post-on-click or Undo request that got a server error, timed out or reached
+// no server says so in a toast, one at a time, until a later post succeeds.
+let postFailedToast = [];
+function removePostFailedToast() {
+    postFailedToast.forEach((element) => element.remove());
+    postFailedToast = [];
+}
+function showPostFailedToast(event) {
+    const { xhr, requestConfig: config } = event.detail;
+    if (!config?.elt.matches("[data-post-on-click]")) return;
+    if (event.type === "htmx:responseError" && xhr.status < 500) return;
+    // The host, or the response's own toast, already says what happened.
+    if (config.panelErrorShown || (xhr?.responseText || "").includes(TOAST_MARKER)) return;
+    removePostFailedToast();
+    postFailedToast = showTemplateToast(
+        document.querySelector("template[data-post-failed]"));
+}
+for (const type of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
+    document.addEventListener(type, showPostFailedToast);
+}
+document.addEventListener("htmx:afterRequest", (event) => {
+    const { xhr, requestConfig } = event.detail;
+    // The status, not event.detail.successful: a refusal's 422 counts as that.
+    if (requestConfig?.verb === "post" && xhr.status >= 200 && xhr.status < 300) {
+        removePostFailedToast();
+    }
+});
+
 // htmx swaps no 4xx response by default. The panels answer a validation
 // error with a 422 form, and a role change or a vanished object with a 403 or
 // 404 fragment marked data-htmx-swap-error, and all three have to land in the
@@ -3340,15 +3379,9 @@ document.addEventListener("alpine:init", () => {
             this.stopResending();
             for (const template of this._toasts.keys()) this.removeOlderToast(template);
         },
-        // Alpine starts any component on the card once it is in the page.
         showOlderToast(selector) {
             this.removeOlderToast(selector);
-            const region = document.getElementById("toast-region-assertive");
-            const template = this.$root.querySelector(selector);
-            if (!region || !template) return;
-            const card = template.content.cloneNode(true);
-            this._toasts.set(selector, Array.from(card.children));
-            region.append(card);
+            this._toasts.set(selector, showTemplateToast(this.$root.querySelector(selector)));
         },
         removeOlderToast(selector) {
             this._toasts.get(selector)?.forEach((element) => element.remove());

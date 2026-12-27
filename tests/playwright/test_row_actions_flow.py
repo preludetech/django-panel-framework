@@ -146,6 +146,17 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     expect(page.locator('tbody [aria-label="Lock: Cherry"]')).to_have_count(0)
     expect(trigger).to_be_focused()
 
+    errors = page.locator('#toast-region-assertive > [data-toast-level="error"]')
+    page.route(
+        "**/__actions/send_row_to_end**",
+        lambda route: route.fulfill(status=500),
+        times=1,
+    )
+    page.get_by_role("button", name="More actions for Apple").click()
+    page.get_by_role("menuitem", name="Send to end: Apple").click()
+    expect(errors).to_have_count(1)
+    expect(page.get_by_role("button", name="More actions for Apple")).to_be_focused()
+
     posts: list[Request] = []
     page.on(
         "request",
@@ -154,6 +165,7 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     page.get_by_role("button", name="More actions for Apple").click()
     page.get_by_role("menuitem", name="Send to end: Apple").click()
     expect(rows.last).to_contain_text("Apple")
+    expect(errors, "a successful post left the failure up").to_have_count(0)
     expect(page.get_by_role("button", name="More actions for Apple")).to_be_focused()
     assert len(posts) == 1
 

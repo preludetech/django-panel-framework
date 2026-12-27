@@ -3795,8 +3795,6 @@ class StubArchiveRefusingAction(StubArchiveAction):
 
 
 class StubLockAction(_StubSortableFlagAction):
-    """`perform` writes and queues a message, then refuses."""
-
     label = "Lock"
     action_name = "lock"
 

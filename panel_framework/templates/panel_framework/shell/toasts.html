@@ -5,6 +5,9 @@ fragment that appends to one of the two regions, and a full-page response draws
 Django's messages there with the same card: the outcome of a request made with
 scripting off (the bulk action that ran, the form that saved).
 
+The template holds the card the script copies into the assertive region when a
+post-on-click or Undo request fails to save. A shell without it shows none.
+
 The regions float over the foot of the page, so a toast moves nothing, and
 clicks pass through them where there is no card. `status` and `alert` imply
 aria-atomic, which would read every card again on each arrival.
@@ -24,4 +27,7 @@ aria-atomic, which would read every card again on each arrival.
             {% endwith %}
         {% endfor %}
     </div>
+    <template data-post-failed>
+        {% include "panel_framework/partials/toast_card.html" with message="Your changes could not be saved. Try again." level="error" %}
+    </template>
 </div>

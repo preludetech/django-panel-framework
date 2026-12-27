@@ -270,4 +270,9 @@ def test_a_full_page_draws_a_card_for_each_message_in_the_region_for_its_level()
         (card.get("data-toast-level"), card.text_content().strip())
         for card in page.cssselect("#toast-region-assertive > [data-toast-level]")
     ] == [("warning", "Take care"), ("error", "It broke")]
-    assert len(page.cssselect("[data-toast-level] [x-cloak] button[aria-label]")) == 4
+    assert len(page.cssselect("[role] > [data-toast-level] [x-cloak] button")) == 4
+    # The card the script copies when a post fails to save.
+    assert (
+        len(page.cssselect('template[data-post-failed] > [data-toast-level="error"]'))
+        == 1
+    )
