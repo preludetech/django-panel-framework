@@ -56,9 +56,19 @@ def test_undo_flow(
     offered = page.locator("#toast-region-polite > [data-toast-undo]")
     undo = offered.get_by_role("button", name="Undo")
     dialog = page.locator("#app-modal")
+    lock_apple = page.get_by_role("button", name="Lock: Apple")
+
+    lock_apple.click()
+    expect(dialog.get_by_role("heading", name="Lock")).to_be_visible()
+    dialog.get_by_role("button", name="Close").last.click()
+    expect(dialog).to_be_hidden()
+    expect(lock_apple, "focus did not return to the refused button").to_be_focused()
 
     archive_apple.click()
     expect(archive_apple).to_have_count(0)
+    expect(
+        page.locator("[data-table-anchor]"), "focus was lost with the row"
+    ).to_be_focused()
     undo.click()
     expect(archive_apple, "Undo did not bring the row back").to_have_count(1)
     expect(cards, "the answered card stayed").to_have_text(["Undone."])

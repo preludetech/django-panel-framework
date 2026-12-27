@@ -35,9 +35,11 @@ from panel_framework.return_url import is_fragment_path, validated_return_url
 from panel_framework.row_keys import RowKey
 from panel_framework.toasts import (
     UndoButton,
+    drop_queued_since,
     forget_queued_success,
     offer_undo,
     queue_success,
+    waiting_count,
 )
 from panel_framework.undo import UNDO_TOKEN_PARAM, Undo, undo_token
 from panel_framework.widgets import (
@@ -556,7 +558,8 @@ class PostOnClickAction(SuccessMessageMixin):
     """A row action with no dialog: its row button posts straight to the action.
 
     `perform` does the work and returns the changed row, so `success_events`
-    fire for it. The trigger renders as `<c-panel-button-table-cell post>`,
+    fire for it. Raising `ValidationError` there refuses the action: nothing it
+    wrote or queued is kept, and the modal says why. The trigger renders as `<c-panel-button-table-cell post>`,
     which posts to the row URL (its query string names the row through
     `row_param`) and shows a refusal in the modal. There is no template,
     so a GET answers 405.
@@ -589,9 +592,16 @@ class PostOnClickAction(SuccessMessageMixin):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         # One transaction, so the token describes what this action left, and a
         # misdeclared undo keeps nothing.
-        with transaction.atomic():
-            changed = self.perform(ctx)
-            button = self._undo_button(ctx, changed)
+        waiting_before = waiting_count(ctx.request)
+        try:
+            with transaction.atomic():
+                changed = self.perform(ctx)
+                button = self._undo_button(ctx, changed)
+        except ValidationError as error:
+            drop_queued_since(ctx.request, waiting_before)
+            return refusal_response(
+                ctx, title=self.label, message=" ".join(error.messages)
+            )
         forget_queued_success(ctx.request)
         response = self.success_response(ctx, changed)
         if button is not None:

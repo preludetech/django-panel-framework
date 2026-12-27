@@ -445,6 +445,21 @@ document.addEventListener("htmx:confirm", (event) => {
     );
 });
 
+// A button that posts on click is disabled while its request runs, which drops
+// focus to <body>. It takes focus back once htmx has enabled it again, unless
+// something else holds focus by then, so a refresh that follows finds focus
+// where the reader left it.
+document.addEventListener("htmx:beforeRequest", (event) => {
+    const { elt, requestConfig } = event.detail;
+    requestConfig.postButtonHeldFocus =
+        elt === document.activeElement && elt.matches("[data-post-on-click]");
+});
+document.addEventListener("htmx:afterRequest", (event) => {
+    const { elt, requestConfig } = event.detail;
+    if (!requestConfig?.postButtonHeldFocus) return;
+    if (document.activeElement === document.body) elt.focus({ preventScroll: true });
+});
+
 // htmx swaps no 4xx response by default. The panels answer a validation
 // error with a 422 form, and a role change or a vanished object with a 403 or
 // 404 fragment marked data-htmx-swap-error, and all three have to land in the

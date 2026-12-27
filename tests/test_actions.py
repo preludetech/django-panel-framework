@@ -12,10 +12,15 @@ import lxml.html
 import pytest
 
 from django import forms
+from django.contrib import messages
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sites.models import Site
-from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.core.exceptions import (
+    ImproperlyConfigured,
+    PermissionDenied,
+    ValidationError,
+)
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
@@ -83,7 +88,14 @@ from tests.stub_panels import (
     StubReadOnlyAction,
     StubReorderAction,
 )
-from tests.view_helpers import call_view, fetch, make_request, toasts
+from tests.view_helpers import (
+    call_view,
+    fetch,
+    make_request,
+    post_with_messages,
+    still_queued,
+    toasts,
+)
 
 # -- Shared test form ---------------------------------------------------
 
@@ -3782,6 +3794,36 @@ def test_a_post_on_click_action_fires_its_events_on_post(
     assert isinstance(response, HttpResponse)
     assert response.status_code == 204
     assert json.loads(response["HX-Trigger"])["itemChanged"] == {"ids": [str(item.pk)]}
+
+
+class _RefusingPostOnClickAction(_StubPostOnClickAction):
+    def perform(self, ctx: PanelContext) -> Model | None:
+        make_stub(name="half-done")
+        messages.success(ctx.request, "Stopped")
+        raise ValidationError(["It is running.", "It is locked."])
+
+
+@pytest.mark.django_db
+def test_a_refused_post_on_click_action_says_why_and_keeps_nothing(
+    mock_site_context: Site,
+) -> None:
+    item = make_stub(name="post-on-click-refused")
+    request = post_with_messages("items", htmx=True)
+    messages.info(request, "From an earlier page")
+    resolved = _ResolvedAction(
+        _RefusingPostOnClickAction(), _ctx(request, item, "/items")
+    )
+
+    response = _handle_action(request, resolved)
+
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == 422
+    dialog = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    text = " ".join(dialog.text_content().split())
+    assert "Stop" in text
+    assert "It is running. It is locked." in text
+    assert not type(item).objects.filter(name="half-done").exists()
+    assert still_queued(request, response) == ["From an earlier page"]
 
 
 @pytest.mark.django_db

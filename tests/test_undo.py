@@ -19,7 +19,13 @@ from panel_framework.undo import UNDO_TOKEN_PARAM, read_undo_token, undo_token
 from tests.helpers import make_stub, make_stub_entry, make_stub_sortable
 from tests.stub_models import StubEntry, StubModel, StubSortable
 from tests.stub_panels import UNDO_CONFIG
-from tests.view_helpers import URL_NAME, call_view, post_with_messages, toasts
+from tests.view_helpers import (
+    URL_NAME,
+    call_view,
+    post_with_messages,
+    still_queued,
+    toasts,
+)
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
@@ -159,6 +165,7 @@ def test_a_post_on_click_message_offers_to_post_the_undo_action() -> None:
         URL_NAME, kwargs={"path_string": _path("restore")}
     )
     assert button.get("hx-target") == "#app-modal-body"
+    assert button.get("data-post-on-click") is not None
     values = json.loads(button.get("hx-vals"))
     assert values["sortable"] == str(item.pk)
     assert read_undo_token(values[UNDO_TOKEN_PARAM]).message == "Archived Apple."
@@ -236,6 +243,24 @@ def test_an_undo_the_action_refuses_keeps_nothing_it_wrote() -> None:
 
     assert response.status_code == 422
     assert _is_archived(item)
+
+
+@pytest.mark.parametrize(
+    ("archive", "restore"),
+    [
+        ("archive_refusing", "restore_refusing"),
+        ("archive_invalid", "restore_invalid"),
+    ],
+)
+def test_a_refused_undo_drops_the_message_it_queued(archive: str, restore: str) -> None:
+    item = _row()
+    values = _offered_undo(item, archive)
+
+    request, response = _post(restore, values)
+
+    assert response.status_code == 422
+    assert _is_archived(item)
+    assert still_queued(request, response) == []
 
 
 @pytest.mark.parametrize("action", ["archive_denied", "archive_hidden"])

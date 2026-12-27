@@ -13,6 +13,8 @@ Attributes:
            to the post opens in the app modal; a 204 swaps nothing. The
            row parameter the action reads is in `url`'s query string, which
            the action accepts on a POST.
+           The button is disabled while its request runs, so a second press
+           cannot run the action twice.
   label    The trigger's text, with `url`. Without `url` the default slot is
            the button's content.
   variant  "secondary" (default); "link" for a text action.
@@ -21,4 +23,4 @@ Every other attribute (type, href, aria_label, icon_left, hx-*, data-*) reaches
 the button unchanged. There is no `size`: the place decides it.
 {% endcomment %}
 
-{% if url and post %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" hx-post="{{ url }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" :attrs="attrs">{{ label }}</c-panel-button>{% elif url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}
+{% if url and post %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" hx-post="{{ url }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this" data-post-on-click :attrs="attrs">{{ label }}</c-panel-button>{% elif url %}<c-modal-trigger url="{{ url }}" label="{{ label }}" variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs" />{% else %}<c-panel-button variant="{{ variant }}" size="small" class="{{ class }}" :attrs="attrs">{{ slot }}</c-panel-button>{% endif %}

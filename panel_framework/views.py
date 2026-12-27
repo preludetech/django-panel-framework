@@ -112,6 +112,7 @@ from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
 from panel_framework.toasts import (
     attach_queued_toasts,
+    drop_queued_since,
     queue_success,
     waiting_count,
     withdraw_undo,
@@ -1520,6 +1521,7 @@ def _run_undo(
         response = action.handle_submit(ctx)
         if response.status_code >= 400:
             transaction.set_rollback(True)
+            drop_queued_since(request, before)
     if response.status_code < 400 and waiting_count(request) == before:
         queue_success(request, "Undone.")
     return response

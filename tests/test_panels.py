@@ -2117,6 +2117,8 @@ def test_a_row_draws_two_buttons_then_its_menu_with_destructive_items_last(
     on_the_button = [pin.get(name) for name in request_attributes]
     assert on_the_button == [send_to_end.get(name) for name in request_attributes]
     assert None not in on_the_button
+    assert pin.get("data-post-on-click") is not None
+    assert send_to_end.get("data-post-on-click") is not None
 
 
 def test_every_row_control_names_its_row(mock_site_context: Site) -> None:

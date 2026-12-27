@@ -12,32 +12,18 @@ from django.http import HttpRequest, HttpResponse
 from panel_framework.events import build_hx_trigger
 from tests.helpers import make_stub
 from tests.stub_panels import TOAST_CONFIG
-from tests.view_helpers import call_view, make_request, post_with_messages, toasts
+from tests.view_helpers import (
+    call_view,
+    make_request,
+    next_request,
+    post_with_messages,
+    still_queued,
+    toasts,
+)
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
 ANNOUNCE = "toast-stubs/__actions/announce"
-
-
-def _next_request(
-    request: HttpRequest, response: HttpResponse, **request_kwargs: object
-) -> HttpRequest:
-    """The request the browser makes once this response has gone out."""
-    messages.get_messages(request).update(response)
-    next_request = make_request("toast-stubs", **request_kwargs)
-    next_request.session = request.session
-    # A cookie the response does not set again is still in the browser.
-    next_request.COOKIES = request.COOKIES | {
-        name: cookie.value for name, cookie in response.cookies.items()
-    }
-    next_request._messages = FallbackStorage(next_request)
-    return next_request
-
-
-def _still_queued(request: HttpRequest, response: HttpResponse) -> list[str]:
-    """What the next request finds waiting."""
-    waiting = messages.get_messages(_next_request(request, response))
-    return [str(message) for message in waiting]
 
 
 def _navigate(request: HttpRequest) -> HttpResponse:
@@ -47,7 +33,7 @@ def _navigate(request: HttpRequest) -> HttpResponse:
 def _waiting_details(
     request: HttpRequest, response: HttpResponse
 ) -> list[tuple[int, str, str]]:
-    waiting = messages.get_messages(_next_request(request, response))
+    waiting = messages.get_messages(next_request(request, response))
     return [(item.level, item.extra_tags, str(item)) for item in waiting]
 
 
@@ -63,7 +49,7 @@ def test_a_post_on_click_message_comes_back_as_a_polite_toast() -> None:
     )
     assert toasts(response, "polite") == ["Announced"]
     assert toasts(response, "assertive") == []
-    assert _still_queued(request, response) == []
+    assert still_queued(request, response) == []
 
 
 def test_an_edit_message_comes_back_as_a_polite_toast() -> None:
@@ -113,7 +99,7 @@ def test_a_message_already_waiting_stays_queued() -> None:
     response = call_view(request, ANNOUNCE, TOAST_CONFIG)
 
     assert toasts(response, "polite") == ["Announced"]
-    assert _still_queued(request, response) == ["From an earlier page"]
+    assert still_queued(request, response) == ["From an earlier page"]
 
 
 def test_an_action_runs_without_the_messages_framework() -> None:
@@ -171,7 +157,7 @@ def test_each_kind_of_response_shows_or_keeps_the_message(
     fragment = HttpResponse(b"".join(response))
     assert response.status_code == status
     assert toasts(fragment, "polite") == shown
-    assert _still_queued(request, response) == queued
+    assert still_queued(request, response) == queued
 
 
 def test_a_204_takes_a_toast_and_keeps_its_other_headers() -> None:
@@ -183,7 +169,7 @@ def test_a_204_takes_a_toast_and_keeps_its_other_headers() -> None:
     assert response["HX-Reswap"] == "none"
     assert response["HX-Trigger"] == "done"
     assert toasts(response, "polite") == ["Answered"]
-    assert _still_queued(request, response) == []
+    assert still_queued(request, response) == []
 
 
 @pytest.mark.parametrize(
@@ -207,7 +193,7 @@ def test_a_204_whose_script_cannot_take_a_toast_keeps_the_message(
 
     assert response.status_code == 204
     assert response.content == b""
-    assert len(_still_queued(request, response)) == 1
+    assert len(still_queued(request, response)) == 1
 
 
 @pytest.mark.parametrize("path", ["toast-stubs/__actions/silent", ANNOUNCE])
@@ -231,7 +217,7 @@ def test_the_navigation_after_an_hx_location_shows_its_message_once() -> None:
     request = post_with_messages(ANSWER, data={"answer": "location"})
     messages.info(request, "From an earlier page", extra_tags="mine")
     response = call_view(request, ANSWER, TOAST_CONFIG)
-    navigation = _next_request(request, response, htmx=True, hx_target="main-content")
+    navigation = next_request(request, response, htmx=True, hx_target="main-content")
 
     page = _navigate(navigation)
 
@@ -244,7 +230,7 @@ def test_the_navigation_after_an_hx_location_shows_its_message_once() -> None:
 def test_only_a_navigation_shows_a_message_kept_for_it() -> None:
     request = post_with_messages(ANSWER, data={"answer": "location"})
     response = call_view(request, ANSWER, TOAST_CONFIG)
-    refresh = _next_request(request, response, htmx=True, hx_target="some-panel")
+    refresh = next_request(request, response, htmx=True, hx_target="some-panel")
 
     fragment = _navigate(refresh)
 

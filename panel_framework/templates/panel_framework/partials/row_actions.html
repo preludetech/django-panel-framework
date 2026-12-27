@@ -19,7 +19,8 @@ without JavaScript it posts the form `form_id` names and comes back to the page.
                                        hx-post="{{ button.action_url }}"
                                        hx-target="#app-modal-body"
                                        hx-swap="innerHTML"
-                                       hx-disabled-elt="this">{{ button.label }}</c-panel-button-table-cell>
+                                       hx-disabled-elt="this"
+                                       data-post-on-click>{{ button.label }}</c-panel-button-table-cell>
         {% endif %}
     {% endfor %}
     {% if menu_items or destructive_items %}

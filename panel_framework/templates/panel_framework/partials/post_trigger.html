@@ -10,4 +10,5 @@ message dialog, which lands in the shared modal like any other dialog's fragment
                 hx-post="{{ action_url }}"
                 hx-target="#app-modal-body"
                 hx-swap="innerHTML"
-                hx-disabled-elt="this">{{ label }}</c-panel-button>{% endif %}
+                hx-disabled-elt="this"
+                data-post-on-click>{{ label }}</c-panel-button>{% endif %}

@@ -3770,6 +3770,7 @@ class StubRestoreRefusingAction(StubRestoreAction):
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         self.set_archived(ctx, False)
+        messages.warning(ctx.request, "From a refused restore")
         return refusal_response(ctx, title="Can't restore", message="It is locked.")
 
 
@@ -3791,6 +3792,34 @@ class StubArchiveHiddenAction(StubArchiveAction):
 class StubArchiveRefusingAction(StubArchiveAction):
     action_name = "archive_refusing"
     undo_action = "restore_refusing"
+
+
+class StubLockAction(_StubSortableFlagAction):
+    """`perform` writes and queues a message, then refuses."""
+
+    label = "Lock"
+    action_name = "lock"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        self.set_archived(ctx, True)
+        messages.success(ctx.request, "From a refused lock")
+        raise ValidationError("It is locked.")
+
+
+class StubRestoreInvalidAction(StubRestoreAction):
+    """`perform` writes and queues a message, then refuses."""
+
+    action_name = "restore_invalid"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        super().perform(ctx)
+        messages.success(ctx.request, "From a refused restore")
+        raise ValidationError("It is locked.")
+
+
+class StubArchiveInvalidAction(StubArchiveAction):
+    action_name = "archive_invalid"
+    undo_action = "restore_invalid"
 
 
 class StubArchiveChattyAction(StubArchiveAction):
@@ -3930,7 +3959,7 @@ class StubArchiveShadowingAction(StubArchiveAction):
 
 
 class StubUndoDataTable(DataTable):
-    row_actions = ("archive",)
+    row_actions = ("archive", "lock")
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:
@@ -3963,6 +3992,9 @@ class StubUndoConfig(RecordingCapabilityConfig, ListViewConfig):
             StubRestoreHiddenAction(),
             StubArchiveRefusingAction(),
             StubRestoreRefusingAction(),
+            StubLockAction(),
+            StubArchiveInvalidAction(),
+            StubRestoreInvalidAction(),
             StubArchiveChattyAction(),
             StubArchiveOverriddenAction(),
             StubArchiveShadowingAction(),

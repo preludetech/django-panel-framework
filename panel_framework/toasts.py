@@ -34,6 +34,15 @@ def waiting_count(request: HttpRequest) -> int:
     return len(messages.get_messages(request))
 
 
+def drop_queued_since(request: HttpRequest, waiting_before: int) -> None:
+    """Take out the messages queued since `waiting_before` was counted, for work
+    that was rolled back: they would report something that did not happen."""
+    storage = _unread_storage(request)
+    if storage is None or len(storage) <= waiting_before:
+        return
+    _put_back(storage, list(storage)[:waiting_before])
+
+
 def queue_success(request: HttpRequest, text: str) -> None:
     # A host without the messages framework still runs its actions, and shows no toast.
     before = waiting_count(request)

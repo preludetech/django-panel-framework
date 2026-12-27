@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import lxml.html
 
+from django.contrib import messages
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
@@ -81,6 +82,27 @@ def post_with_messages(
     request.session = {}
     request._messages = FallbackStorage(request)
     return request
+
+
+def next_request(
+    request: HttpRequest, response: HttpResponse, **request_kwargs: object
+) -> HttpRequest:
+    """The request the browser makes once this response has gone out."""
+    messages.get_messages(request).update(response)
+    following = make_request("toast-stubs", **request_kwargs)
+    following.session = request.session
+    # A cookie the response does not set again is still in the browser.
+    following.COOKIES = request.COOKIES | {
+        name: cookie.value for name, cookie in response.cookies.items()
+    }
+    following._messages = FallbackStorage(following)
+    return following
+
+
+def still_queued(request: HttpRequest, response: HttpResponse) -> list[str]:
+    """What the next request finds waiting."""
+    waiting = messages.get_messages(next_request(request, response))
+    return [str(message) for message in waiting]
 
 
 def fetch(

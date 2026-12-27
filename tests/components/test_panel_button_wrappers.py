@@ -122,6 +122,7 @@ def test_a_table_cell_button_with_post_posts_to_its_url() -> None:
     assert button.get("hx-target") == "#app-modal-body"
     assert button.get("hx-swap") == "innerHTML"
     assert button.get("hx-disabled-elt") == "this"
+    assert button.get("data-post-on-click") is not None
     assert button.get("data-variant") == "secondary"
 
 
