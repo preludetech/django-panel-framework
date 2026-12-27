@@ -2102,13 +2102,14 @@ def _respond(
         is_search = request.headers.get("HX-Trigger") == f"{panel.table_key}-search"
         if (
             is_event_refresh
+            or POLL_MARKER_HEADER in request.headers
             or _is_current_url(request, history_url)
             or _is_action_url(request)
         ):
             # "false" skips htmx's history update, and with it the
             # beforeHistorySave that closes an open modal or quick view. The
-            # user did not start a refresh and may have gone elsewhere since,
-            # so it never writes the address.
+            # user did not start a refresh or a poll and may have gone
+            # elsewhere since, so neither writes the address.
             response["HX-Replace-Url"] = "false"
         elif is_search or OLDEST_ENTRY_HEADER in request.headers:
             # A search as the reader types, and a request that continues an

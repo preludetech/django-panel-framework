@@ -417,17 +417,23 @@ def test_event_refresh_keeps_own_state_from_current_url(
     assert "row-00" not in table_a.text_content()
 
 
-def test_a_refresh_sent_from_another_address_leaves_history_alone(
-    mock_site_context: Site,
+@pytest.mark.parametrize(
+    ("event_refresh", "poll_marker"),
+    [(True, None), (False, "old")],
+    ids=["event-refresh", "poll"],
+)
+def test_an_event_refresh_or_poll_sent_from_another_address_leaves_history_alone(
+    mock_site_context: Site, event_refresh: bool, poll_marker: str | None
 ) -> None:
-    """The reader may have gone elsewhere by the time a refresh is answered, so
-    it does not write its own page's address over theirs."""
+    """The reader may have gone elsewhere by the time either is answered, so it
+    does not write its own page's address over theirs."""
     another_page = reverse("panel_framework_test:framework", args=["stubs"])
     request = make_request(
         "stub-poll",
         htmx=True,
         hx_target="polled-table",
-        event_refresh=True,
+        event_refresh=event_refresh,
+        poll_marker=poll_marker,
         current_url=f"http://testserver{another_page}",
     )
 

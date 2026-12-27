@@ -154,8 +154,8 @@ function clearRequestError(area) {
 // tells the server the request is such a refresh, so a table keeps the state
 // in the address bar instead of falling back to page 1 in default order, and
 // the answer leaves the address alone. Only the section's own request is
-// marked, not a link inside it. eventRefresh sends the header itself, because
-// its request comes from <body>.
+// marked, not a link inside it. eventRefresh and tableReorder send the header
+// themselves, because their requests come from <body>.
 const EVENT_REFRESH_HEADERS = { "X-Panel-Event-Refresh": "true" };
 
 document.addEventListener("htmx:configRequest", (event) => {
@@ -2888,7 +2888,11 @@ document.addEventListener("alpine:init", () => {
         },
         fetchRegion(region) {
             const url = this._root.dataset.reorderRefreshUrl + window.location.search;
-            return htmx.ajax("GET", url, { target: region, swap: "outerHTML" });
+            return htmx.ajax("GET", url, {
+                target: region,
+                swap: "outerHTML",
+                headers: EVENT_REFRESH_HEADERS,
+            });
         },
         setSaving(saving) {
             // The engine roots are the elements that say what a handle is.

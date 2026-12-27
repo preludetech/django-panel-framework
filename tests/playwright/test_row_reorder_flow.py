@@ -522,8 +522,11 @@ def test_a_moved_row_keeps_its_new_place(
     for status, body in _FAILURES:
         page.route(_MOVES, partial(_fail, status=status, body=body))
         _drag(page, "Alpha", onto="Charlie", half="upper")
-        with page.expect_response(_answers_a_refresh):
+        with page.expect_response(_answers_a_refresh) as refresh:
             page.mouse.up()
+        assert refresh.value.request.headers.get("x-panel-event-refresh") == "true", (
+            f"{status}: the refresh says the user did not start it"
+        )
         expect(message, f"{status}: the message shows").to_have_count(1)
         expect(_rows(page), f"{status}: the order is back").to_have_text(saved)
         expect(busy, f"{status}: the table is unlocked").to_have_count(0)

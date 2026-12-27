@@ -504,6 +504,19 @@ def test_a_continuing_request_for_another_address_replaces_it() -> None:
     assert "HX-Push-Url" not in response
 
 
+def test_a_poll_sent_from_another_address_leaves_history_alone() -> None:
+    another_page = reverse("panel_framework_test:framework", args=["stubs"])
+
+    response = _continuing_response(
+        _oldest_header(5),
+        current_url=f"http://testserver{another_page}",
+        poll_marker="old",
+    )
+
+    assert response["HX-Replace-Url"] == "false"
+    assert "HX-Push-Url" not in response
+
+
 def test_a_continuing_request_for_the_same_address_leaves_history_alone() -> None:
     response = _continuing_response(
         _oldest_header(5), current_url=f"http://testserver{_stream_url()}"
