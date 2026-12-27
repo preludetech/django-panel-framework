@@ -385,6 +385,11 @@ def test_view_whose_header_method_filters_its_actions_is_judged_by_them(
 
             def get_header_actions(self) -> list[PanelAction]:
                 return [a for a in self.get_actions() if a.renders_in_header]
+
+
+        class BareHeaderView(FilteringView):
+            def get_header_actions(self) -> list[PanelAction]:
+                return []
         """,
     )
 
@@ -392,6 +397,8 @@ def test_view_whose_header_method_filters_its_actions_is_judged_by_them(
 
     assert len(problems) == 1
     assert "Import, New" in problems[0].message
+    # A header that draws nothing is not judged by what it leaves out.
+    assert conventions.crowded_headers([pages.BareHeaderView]) == []
 
 
 def test_actions_member_that_is_not_a_plain_function_does_not_crash(

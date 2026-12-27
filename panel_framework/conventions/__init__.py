@@ -162,6 +162,16 @@ def _own_method(
     return None
 
 
+def _only_filters_actions(function: FunctionNode, namespace: dict[str, object]) -> bool:
+    """Whether a `get_header_actions` names no action and calls the method that
+    does, so that it draws some of what `get_actions` offers."""
+    return not named_actions(function, namespace) and any(
+        isinstance(node, ast.Attribute)
+        and node.attr in ("get_actions", "get_header_actions")
+        for node in ast.walk(function)
+    )
+
+
 def _draws_as_primary_button(action: type[PanelAction]) -> bool:
     return (
         action.variant == "primary"
@@ -198,9 +208,7 @@ def crowded_headers(owners: Iterable[type]) -> list[Problem]:
         modules.add(owner.__module__)
         if issubclass(owner, InstanceView):
             method = _own_method(owner, "get_header_actions")
-            # One that names no action, such as a filter over `get_actions`,
-            # draws what `get_actions` offers.
-            if method is None or not named_actions(method[1], method[2]):
+            if method is None or _only_filters_actions(method[1], method[2]):
                 method = _own_method(owner, "get_actions")
         else:
             method = _own_method(owner, "get_actions")
