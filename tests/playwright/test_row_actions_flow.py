@@ -126,7 +126,11 @@ def test_a_row_menu_is_used_by_keyboard_and_its_items_open_and_post(
     expect(menu).to_be_hidden()
     expect(trigger).to_be_focused()
 
+    # A click on the button of a menu that is still fading out opens it again.
     trigger.click()
+    expect(items.first).to_be_visible()
+    trigger.dblclick()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
     menu.get_by_role("menuitem", name="Lock: Cherry").click()
     dialog = page.locator("#app-modal")
     expect(dialog).to_be_visible()

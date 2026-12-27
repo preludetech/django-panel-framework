@@ -4064,7 +4064,12 @@ document.addEventListener("alpine:init", () => {
             this.open = true;
             this.focusInitialItem();
         },
-        close() {
+        // Also the panel's click-away handler. A click on the menu's button is
+        // left to toggle: Alpine counts the panel as shown until its leave
+        // transition ends, so a click that reopens the menu before then would
+        // reach here too and close it again.
+        close(event) {
+            if (event && this.$refs.menuButton?.contains(event.target)) return;
             this.open = false;
         },
         // A scroll event is delivered a frame after the scroll itself, so a
