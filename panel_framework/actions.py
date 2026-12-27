@@ -946,7 +946,7 @@ class FormPanelAction(ModalPanelAction):
                 refresh_labels=self.refresh_labels,
             ),
             "hidden_fields": self.get_hidden_fields(ctx),
-            "notice": self.get_notice(ctx, form),
+            "form_notice": self.get_notice(ctx, form),
             "form_id": self.inline_form_id,
             # The action has no link to its panel on a POST, so a live form
             # says so itself, and its 422 re-renders as the live form.

@@ -268,6 +268,9 @@ small below it.
   badge, figure, progress bar or on/off toggle, never the entry's other buttons.
 - A 3-dot or "More" menu holds two actions or more. When one action is left for it, draw that
   action as a plain button in the menu's place, a destructive one included.
+- A template that draws its own menu of actions, such as a stream entry's, uses
+  `<c-panel-action-menu menu_key="…" aria_label="…">` with the items in its slot, so the menu also
+  opens without JavaScript. The slot is drawn twice: its items carry no `id`.
 - An on/off state of an entry, such as pinned, is one icon-only toggle at the entry's top right,
   ahead of the entry's menu: the outline icon when off, the filled icon when on, with no badge
   repeating it. Its `aria_label` and `title` say what pressing it does ("Pin", "Unpin").

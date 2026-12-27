@@ -13,6 +13,7 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 requires_migrations: false
 requires_template_review: true
 changed_template_paths:
+  - cotton/panel-action-menu.html
   - cotton/panel-dropdown-menu.html
   - panel_framework/modal/form.html
   - panel_framework/partials/entry_toggle.html
@@ -24,7 +25,8 @@ requires_tailwind_rebuild: true
 ### Added
 
 - `PanelAction.trigger_id`, default `""`, is the `id` of the action's button, drawn by `{% render_action %}` and by page and panel headers. `{% render_action %}`'s `trigger_id` argument wins over it, and `trigger_id=""` draws none.
-- `FormPanelAction.get_notice(ctx, form)`, default `""`, returns a sentence that a form dialog shows above its fields. Errors and a status message take its place.
+- `FormPanelAction.get_notice(ctx, form)`, default `""`, returns a sentence that a form dialog shows above its fields. Errors and a status message take its place. The dialog's context holds it as `form_notice`.
+- `<c-panel-action-menu>` takes menu items in its default slot, for a template that draws its own menu. They also show in the menu that opens without JavaScript.
 
 ### Changed
 
@@ -32,13 +34,14 @@ requires_tailwind_rebuild: true
 
 ### Fixed
 
-- A dropdown menu stayed open, away from its button, when a box around the button scrolled, such as an entry stream's. It now closes.
-- An entry stream moved the focus to its box when a swap renamed the focused control. A control with an `id` now keeps the focus, found by that `id`.
+- A dropdown menu stayed open, away from its button, when a box around the button scrolled, such as an entry stream's. It now closes. A menu laid out in flow, such as the scope switcher in the phone navigation sheet, stays open.
+- An entry stream moved the focus to its box when a swap renamed the focused control. A control with an `id` now keeps the focus, found by that `id`. When it comes back disabled or hidden, the box takes the focus.
 
 If you shadow one of these templates, copy the change across:
 
+- `cotton/panel-action-menu.html` draws `{{ slot }}` in both copies of the menu. Without it, items written in the slot do not show.
 - `cotton/panel-dropdown-menu.html` listens with `x-on:scroll.window.capture`. Without `.capture` a box's scroll does not close the menu.
-- `panel_framework/modal/form.html` draws `notice`. Without it `get_notice` shows nothing.
+- `panel_framework/modal/form.html` draws `form_notice`. Without it `get_notice` shows nothing.
 - `panel_framework/partials/table_empty.html` passes `trigger_id=""` to `{% render_action %}`. Without it, an empty table repeats the `id` of an action that sets `trigger_id`.
 
 ## [0.50.2] - 2026-12-27

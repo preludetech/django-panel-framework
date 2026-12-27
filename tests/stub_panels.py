@@ -3282,6 +3282,7 @@ class StubStreamRow:
     #: The label of the entry's button, whose id stays when the label changes;
     #: "" when it has none.
     action: str = ""
+    action_disabled: bool = False
     #: Whether the entry has a menu.
     menu: bool = False
 

@@ -138,6 +138,25 @@ def test_scope_switcher_create_flow(
     page.keyboard.press("ArrowDown")
     expect(page.get_by_role("menuitem", name="Create workspace")).to_be_focused()
 
+    # In the sheet the menu is part of what scrolls, so a scroll leaves it open.
+    if viewport["width"] < _DOCKED_MIN_WIDTH:
+        moved = trigger.evaluate(
+            """button => {
+                const box = button.closest('.side-panel-body');
+                box.style.maxHeight = '80px';
+                const before = box.scrollTop;
+                box.scrollTop = before > 0 ? 0 : 40;
+                const moved = box.scrollTop !== before;
+                return new Promise(done => requestAnimationFrame(
+                    () => requestAnimationFrame(() => done(moved))
+                ));
+            }"""
+        )
+        assert moved, "the sheet had nothing to scroll"
+        expect(trigger, "a scroll of the sheet closed the menu").to_have_attribute(
+            "aria-expanded", "true"
+        )
+
 
 @pytest.mark.parametrize(
     "viewport",

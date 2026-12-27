@@ -13,7 +13,7 @@
 {% if object.linked and any_filter_set or object.linked and query.search %}
     {% include "panel_framework/partials/entry_target_link.html" with text="Show in stream" label=entry.label %}
 {% endif %}
-{% if object.action %}<button type="button" id="stream-action-{{ object.pk }}">{{ object.action }}</button>{% endif %}
+{% if object.action %}<button type="button" id="stream-action-{{ object.pk }}"{% if object.action_disabled %} disabled{% endif %}>{{ object.action }}</button>{% endif %}
 {% if object.menu %}
     <c-panel-dropdown-menu aria_label="Entry menu"><c-panel-button dropdown="true">Copy</c-panel-button></c-panel-dropdown-menu>
 {% endif %}

@@ -858,6 +858,18 @@ def test_a_refresh_goes_to_the_end_only_for_a_new_entry(
     expect(button).to_have_text("Unpin")
     expect(button, "the renamed button lost the focus").to_be_focused()
 
+    # A disabled button cannot hold the focus, so the box takes it.
+    _set_rows(
+        monkeypatch,
+        [
+            replace(row, action="Sent", action_disabled=True) if row.pk == 7 else row
+            for row in rows(10)
+        ],
+    )
+    _refresh(page)
+    expect(button).to_be_disabled()
+    expect(_box(page), "the focus was dropped").to_be_focused()
+
 
 def test_an_entrys_menu_closes_when_a_box_around_it_scrolls(
     page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch

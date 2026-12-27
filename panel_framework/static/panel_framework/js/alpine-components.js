@@ -3656,12 +3656,15 @@ document.addEventListener("alpine:init", () => {
                       ),
                   ]
                 : [];
+            const box = region.querySelector("[data-entry-stream-box]");
             // The id comes first: it stays when a control is renamed.
             const target =
                 (focus.id && controls.find((control) => control.id === focus.id)) ||
                 controls.find((control) => this.signature(control) === focus.signature) ||
-                region.querySelector("[data-entry-stream-box]");
+                box;
             target?.focus({ preventScroll: true });
+            // A control that came back disabled or hidden refuses the focus.
+            if (document.activeElement !== target) box?.focus({ preventScroll: true });
         },
         // Focus goes to the entry that was the oldest one, and the status line
         // says how many now come before it.
@@ -4345,11 +4348,13 @@ document.addEventListener("alpine:init", () => {
         // trigger the browser scrolled into view for the click would close
         // the menu it had just opened. Only a scroll that moves the page, or
         // a box around the button, away from where it was at open closes the
-        // menu. The menu's own panel is not around the button.
+        // menu. The menu's own panel is not around the button. A panel laid out
+        // in flow scrolls with its button, so a box never parts the two.
         closeOnScroll(event) {
             const moved =
                 event.target instanceof Element
-                    ? this.boxesAtOpen.some(
+                    ? getComputedStyle(this.$refs.menuPanel).position === "fixed" &&
+                      this.boxesAtOpen.some(
                           ({ box, top, left }) =>
                               box === event.target &&
                               (box.scrollTop !== top || box.scrollLeft !== left),
