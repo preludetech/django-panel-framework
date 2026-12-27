@@ -83,12 +83,13 @@ reports each one that is missing. `manage.py check` runs them. An id in
 | `panel_framework.E004` | error | a `DataTablePanel`, or a `ListViewConfig` that declares `list_view`, has no `table_key` |
 | `panel_framework.E005` | error | a `table_key` is not lowercase letters, digits and underscores |
 | `panel_framework.E006` | error | two descendant tables of one container share a `table_key` |
-| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export`, `children`, `all`, `entry` |
+| `panel_framework.E007` | error | a filter key is not lowercase letters, digits and underscores, or is one of `q`, `sort`, `page`, `export`, `children`, `all`, `entry`, `layout` |
 | `panel_framework.E008` | error | a table's `default_sort` names a field no sortable column sorts by |
 | `panel_framework.E009` | error | an `EditableListPanel` has no `ModelForm` as its `form_class`, a `parent_field` that is not a foreign key on that form's model or that the form lists, a `max_entries` that is not `None` or a positive integer, no `refresh_events`, or a `layout` other than `list` or `table` |
 | `panel_framework.E010` | error | `c-panel-icon` raises when it draws a name in `REQUIRED_ICON_NAMES` |
 | `panel_framework.E012` | error | a panel's or a list section's `poll_seconds` is not `None` or a positive integer |
 | `panel_framework.E013` | error | a table with `reorder_action` has a sortable column, a `default_sort` or `has_child_rows` |
+| `panel_framework.E014` | error | a table's `layouts` is empty or names a layout other than `table` and `tiles`; or it lists `tiles` and does not override `get_tile`, has a primary column that is not a link, sets `reorder_action` or `has_child_rows`, or overrides `get_row_template_name` |
 | `panel_framework.W001` | warning | the task backend is an immediate or dummy backend and `DEBUG` is off |
 | `panel_framework.W002` | warning | `settings.SITE_ID` is set, the resolver is still the default, and the database holds more than one `Site` |
 | `panel_framework.W003` | warning | `c-panel-icon` draws nothing for a name in `REQUIRED_ICON_NAMES` |
@@ -556,7 +557,7 @@ number is the constant `panel_framework.tables.FILTER_SEARCH_THRESHOLD`, not a s
 | `noun`, `noun_singular` | the words the caption, footer, selection bar and bulk dialogs use; empty means the model's verbose names |
 | `get_filters()` | the table's filters |
 | `get_request_columns(request)` | classmethod: the columns for this request. Override it when the columns depend on who is asking; it returns `get_columns()` by default. Sorting, the header, the card layout and the column span read it, while the startup checks read `get_columns()` |
-| `get_request_filters(request)` | classmethod: the filters for this request, `get_filters()` by default. Parsing, filtering, the chips and the toolbar read it, the startup checks read `get_filters()`. A key that is not lowercase letters, digits and underscores, or is `q`, `sort`, `page`, `export`, `children`, `all` or `entry`, raises `ImproperlyConfigured` when the request reads it |
+| `get_request_filters(request)` | classmethod: the filters for this request, `get_filters()` by default. Parsing, filtering, the chips and the toolbar read it, the startup checks read `get_filters()`. A key that is not lowercase letters, digits and underscores, or is one `panel_framework.E007` reserves, raises `ImproperlyConfigured` when the request reads it |
 | `get_export_columns()` | the export's columns; an empty list turns the export off |
 | `prepare_export_rows(request, rows)` | classmethod called once per export chunk, before that chunk's cells are read; set per-row attributes your export columns read, loading related data for the whole chunk instead of one query per row. Does nothing by default |
 | `get_row_label(row)` | the accessible name of the row's selection checkbox |
@@ -673,6 +674,17 @@ is loaded and drawn at once.
 
 `panel_framework/CUSTOMISING.md` ("Overriding a reorderable table or list") lists the hooks a template
 override keeps.
+
+### Tile layout
+
+`DataTable.layouts` and `DataTable.get_tile`, in `panel_framework.tables`, draw a table's rows as a
+grid of pictures, each a [`Tile`](../panel_framework/tiles.py) named by the primary column, whose
+link opens the record. A fresh visit shows the first layout listed. Listing both adds a switch, whose choice
+travels in the query string as `<key>-layout`.
+
+A tile draws no other column, no row buttons and no row detail, so list `"table"` too when people
+need any of those. Every column still supplies sorting. `panel_framework.E014`
+([System checks](#system-checks)) reports a table that tiles cannot draw.
 
 ### Entry streams
 
@@ -1040,6 +1052,42 @@ submits the old row. A term shorter than `min_term_length` sends no request.
 
 The list overlays the page. Inside a `<dialog>`, whose scrolling body would clip it, it takes space
 in the flow instead: the dialog grows while the list is open, and the body scrolls to show it.
+
+### Sliders, swatches, grid positions, segments and counted text
+
+These are for editor forms. Each submits through native inputs, so a dialog, a `FormPanel` and a
+live one read it alike. The widgets are in [`panel_framework.widgets`](../panel_framework/widgets.py).
+
+- `SliderInput` picks a number within a range. Give the field an initial value within that range:
+  a slider cannot be empty, so the browser picks a position for a missing value.
+- `panel_framework.forms.SwatchField` picks one of a set of named colours (`Swatch`), drawn by
+  `SwatchPicker`, and with `allow_custom` any colour.
+- `PositionPicker` picks one of the nine places of `GridPosition`.
+- `SegmentedControl` picks one of a few choices shown side by side. It has no way to clear a pick
+  unless the form adds a choice for that, worded other than Django's "---------", which is not
+  drawn.
+- `CountedTextInput` and `CountedTextarea` warn past a soft `limit` that does not stop a save. The
+  column must hold longer text, such as a `TextField`, and a form field that sets `max_length`
+  keeps Django's hard stop.
+
+On an optional field, pressing the picked choice of a position picker or swatch picker again clears
+it, which needs JavaScript. `PositionPicker` takes `required` from the field as the field was
+built, so a form that changes a field's `required` in `__init__` sets `widget.is_required` to match.
+`SwatchField` and the tile fields carry the change over themselves.
+
+### Picking by picture (tile picker)
+
+`panel_framework.forms.TileChoiceField` and `TileMultipleChoiceField` pick rows of a queryset from a
+grid of pictures, such as images. A subclass implements `get_tile(obj)`, which returns a
+[`Tile`](../panel_framework/tiles.py), and `label_from_instance` names it. The grid shows every row
+of the queryset, with no search or paging, so keep it for a short set and use
+[`SearchChoiceField`](#picking-a-row-by-searching) for a long one. For fixed choices that are not
+rows, the widgets `TilePicker` and `TileMultiplePicker` in `panel_framework.widgets` take
+`get_tile`.
+
+The picker does not add images, so a form whose picker can be empty says in `empty_message` where
+to add them. Unpicking the tile is the only way to empty an optional `TileChoiceField`, and it needs
+JavaScript. Picking does not: with scripting off the native inputs show.
 
 ### Bulk actions
 
