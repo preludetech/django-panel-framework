@@ -3285,6 +3285,8 @@ class StubStreamRow:
     action_disabled: bool = False
     #: Whether the entry has a menu.
     menu: bool = False
+    #: Whether the entry has an action menu, which also opens without JavaScript.
+    action_menu: bool = False
 
 
 def make_stream_rows(

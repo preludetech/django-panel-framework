@@ -3662,6 +3662,9 @@ document.addEventListener("alpine:init", () => {
                 (focus.id && controls.find((control) => control.id === focus.id)) ||
                 controls.find((control) => this.signature(control) === focus.signature) ||
                 box;
+            // Alpine has not reached the new region yet, and a cloaked control,
+            // such as an action menu's button, cannot take the focus.
+            target?.closest("[x-cloak]")?.removeAttribute("x-cloak");
             target?.focus({ preventScroll: true });
             // A control that came back disabled or hidden refuses the focus.
             if (document.activeElement !== target) box?.focus({ preventScroll: true });

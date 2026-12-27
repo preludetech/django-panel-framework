@@ -813,7 +813,7 @@ def test_a_refresh_goes_to_the_end_only_for_a_new_entry(
     def rows(count: int) -> list[StubStreamRow]:
         made = make_stream_rows(count, _LONG_TEXT)
         made[6] = replace(made[6], text=_SHORT, more=_FULL)
-        made[7] = replace(made[7], action="Pin")
+        made[7] = replace(made[7], action="Pin", action_menu=True)
         return made
 
     _set_rows(monkeypatch, rows(8))
@@ -857,6 +857,14 @@ def test_a_refresh_goes_to_the_end_only_for_a_new_entry(
     _refresh(page)
     expect(button).to_have_text("Unpin")
     expect(button, "the renamed button lost the focus").to_be_focused()
+
+    menu_button = page.get_by_role("button", name="Entry actions")
+    menu_button.focus()
+    _set_rows(monkeypatch, rows(10))
+    _refresh(page)
+    expect(button).to_have_text("Pin")
+    expect(menu_button, "the menu's button lost the focus").to_be_focused()
+    button.focus()
 
     # A disabled button cannot hold the focus, so the box takes it.
     _set_rows(

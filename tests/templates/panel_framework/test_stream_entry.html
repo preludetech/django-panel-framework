@@ -17,5 +17,8 @@
 {% if object.menu %}
     <c-panel-dropdown-menu aria_label="Entry menu"><c-panel-button dropdown="true">Copy</c-panel-button></c-panel-dropdown-menu>
 {% endif %}
+{% if object.action_menu %}
+    <c-panel-action-menu menu_key="entry-{{ object.pk }}" aria_label="Entry actions"><c-panel-button dropdown="true">Copy</c-panel-button></c-panel-action-menu>
+{% endif %}
 {% comment %}The box has a fixed height, so the image moves nothing when it arrives.{% endcomment %}
 {% if object.image %}<div style="height: 10rem"><img src="{{ object.image }}" alt="Stub" style="height: 100%"></div>{% endif %}
