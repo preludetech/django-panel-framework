@@ -468,6 +468,16 @@ const toastOrigins = new WeakMap();
 // it is still in the page.
 const returnRegions = new WeakMap();
 
+// The cards float over the foot of the page. While any is up, the page ends in
+// empty space as tall as their stack, so what is at its end can be scrolled
+// clear of them. Watching the stack's size follows every card that comes, goes
+// or wraps onto more lines.
+const toastStackSize = new ResizeObserver(() => {
+    const shown = Array.from(toastCards).find((card) => card.isConnected);
+    const stack = shown?.closest("[data-toast-stack]");
+    document.body.style.paddingBottom = stack ? `${stack.offsetHeight}px` : "";
+});
+
 // Marks the control F8 reaches: the Undo of the newest card that has one, else
 // the Close of the newest card.
 function markToastKeyTarget() {
@@ -1101,6 +1111,8 @@ document.addEventListener("alpine:init", () => {
         init() {
             const card = this.$root;
             toastCards.add(card);
+            const stack = card.closest("[data-toast-stack]");
+            if (stack) toastStackSize.observe(stack);
             trackListener(this._handlers, card, "focusin", (event) =>
                 noteToastOrigin(card, event.relatedTarget));
             // Escape closes the card, and no dialog or sheet hears it.

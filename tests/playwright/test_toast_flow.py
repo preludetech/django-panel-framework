@@ -28,6 +28,7 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 # From the card's edge to the window's: the region's padding.
 _EDGE = 16
+_PAGE_HEIGHT = "() => document.documentElement.scrollHeight"
 
 
 def _box(locator: Locator) -> FloatRect:
@@ -92,6 +93,8 @@ def test_toast_flow(
         width, height = viewport["width"], viewport["height"]
         page.reload()
         resize_viewport(page, viewport)
+        _make_page_tall(page)
+        page_height = page.evaluate(_PAGE_HEIGHT)
         before = _box(everything)
         everything.click()
         expect(assertive, f"the cards at {width}").to_have_count(2)
@@ -108,11 +111,50 @@ def test_toast_flow(
         )
         assert _box(everything) == before, f"the cards moved the page at {width}"
         assert_no_horizontal_overflow(page)
+        _assert_page_scrolls_clear_of_cards(page)
+        _close_cards(page)
+        page.wait_for_function(f"({_PAGE_HEIGHT})() === {page_height}", timeout=5000)
+        page.evaluate("window.scrollTo(0, 0)")
 
     make_stub_sortable("Apple", 1)
     make_stub_sortable("Banana", 2)
     page.goto(f"{live_server.url}{panel_path('undo', 'undo-stubs')}")
     _assert_failed_posts_say_so(page)
+
+
+def _make_page_tall(page: Page) -> None:
+    """End the page's content well below the window, as a long list does."""
+    page.locator("#interface-main").evaluate(
+        """main => {
+            const tail = document.createElement("div");
+            tail.dataset.pageTail = "";
+            tail.style.height = "150vh";
+            main.append(tail);
+        }"""
+    )
+
+
+def _assert_page_scrolls_clear_of_cards(page: Page) -> None:
+    """Scrolled to its end, the page's content stops above the topmost card."""
+    page.wait_for_function(
+        """() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const tail = document.querySelector("[data-page-tail]");
+            const card = document.querySelector("[id^=toast-region] > [data-toast-level]");
+            return tail.getBoundingClientRect().bottom <= card.getBoundingClientRect().top;
+        }""",
+        timeout=5000,
+    )
+
+
+def _close_cards(page: Page) -> None:
+    """Close every card, the last one with Escape."""
+    cards = page.locator("[id^=toast-region] > [data-toast-level]")
+    for left in range(cards.count() - 1, 0, -1):
+        cards.first.get_by_role("button", name="Close").click()
+        expect(cards).to_have_count(left)
+    cards.get_by_role("button", name="Close").press("Escape")
+    expect(cards).to_have_count(0)
 
 
 def _assert_failed_posts_say_so(page: Page) -> None:

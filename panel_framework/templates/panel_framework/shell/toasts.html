@@ -9,10 +9,12 @@ The template holds the card the script copies into the assertive region when a
 post-on-click or Undo request fails to save. A shell without it shows none.
 
 The regions float over the foot of the page, so a toast moves nothing, and
-clicks pass through them where there is no card. `status` and `alert` imply
+clicks pass through them where there is no card. While a card is up, the script
+ends the page in empty space as tall as their stack (data-toast-stack), so the
+end of a long list can be scrolled clear of them. `status` and `alert` imply
 aria-atomic, which would read every card again on each arrival.
 {% endcomment %}
-<div class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:left-auto sm:w-96 sm:max-w-full">
+<div data-toast-stack class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:left-auto sm:w-96 sm:max-w-full">
     <div id="toast-region-polite" role="status" aria-live="polite" aria-atomic="false" class="flex flex-col gap-2">
         {% for message in messages %}
             {% with level=message.level|toast_level %}
