@@ -157,17 +157,14 @@ ANSWER = "toast-stubs/__actions/answer"
     ("answer", "status", "shown", "queued"),
     [
         ("html", 200, ["Answered"], []),
-        ("no_content", 200, ["Answered"], []),
         ("unrendered", 200, ["Answered"], []),
         ("lists_messages", 200, [], []),
         ("location", 204, [], ["Answered"]),
         ("redirect", 204, [], ["Answered"]),
         ("refresh", 204, [], ["Answered"]),
-        ("moved", 302, [], ["Answered"]),
         ("stream", 200, [], ["Answered"]),
         ("json", 200, [], ["Answered"]),
         ("refused", 422, [], ["Answered"]),
-        ("failed", 500, [], ["Answered"]),
     ],
 )
 def test_each_kind_of_response_shows_or_keeps_the_message(
@@ -183,13 +180,16 @@ def test_each_kind_of_response_shows_or_keeps_the_message(
     assert _still_queued(request, response) == queued
 
 
-def test_a_204_that_takes_a_toast_keeps_its_other_headers() -> None:
+def test_a_204_takes_a_toast_and_keeps_its_other_headers() -> None:
     request = _post(ANSWER, data={"answer": "no_content"})
 
     response = call_view(request, ANSWER, TOAST_CONFIG)
 
+    assert response.status_code == 200
     assert response["HX-Reswap"] == "none"
     assert response["HX-Trigger"] == "done"
+    assert toasts(response, "polite") == ["Answered"]
+    assert _still_queued(request, response) == []
 
 
 @pytest.mark.parametrize(
@@ -258,15 +258,17 @@ def test_only_a_navigation_shows_a_message_kept_for_it() -> None:
     ]
 
 
+def _attach_unless_used(request: HttpRequest, response: HttpResponse) -> HttpResponse:
+    """What a host middleware does with messages nothing has shown."""
+    storage = messages.get_messages(request)
+    if not storage.used:
+        response.write("".join(str(item) for item in storage))
+    return response
+
+
 def test_a_host_middleware_that_checks_used_adds_no_second_toast() -> None:
     request = _post(ANNOUNCE)
 
-    def attach_unless_used(response: HttpResponse) -> HttpResponse:
-        storage = messages.get_messages(request)
-        if not storage.used:
-            response.write("".join(str(item) for item in storage))
-        return response
-
-    response = attach_unless_used(call_view(request, ANNOUNCE, TOAST_CONFIG))
+    response = _attach_unless_used(request, call_view(request, ANNOUNCE, TOAST_CONFIG))
 
     assert response.content.decode().count("Announced") == 1

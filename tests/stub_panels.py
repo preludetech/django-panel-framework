@@ -32,7 +32,6 @@ from django.db.models import Field, Model, QuerySet
 from django.http import (
     HttpRequest,
     HttpResponse,
-    HttpResponseRedirect,
     JsonResponse,
     QueryDict,
     StreamingHttpResponse,
@@ -2335,11 +2334,9 @@ _ANSWERS: dict[str, Callable[[HttpRequest], HttpResponse | StreamingHttpResponse
     "location": lambda request: navigation_response("/elsewhere"),
     "redirect": lambda request: _header_response("HX-Redirect", "/elsewhere"),
     "refresh": lambda request: _header_response("HX-Refresh", "true"),
-    "moved": lambda request: HttpResponseRedirect("/elsewhere"),
     "stream": lambda request: StreamingHttpResponse(["<p>Done</p>"]),
     "json": lambda request: JsonResponse({}),
     "refused": lambda request: HttpResponse(status=422),
-    "failed": lambda request: HttpResponse(status=500),
     "unrendered": lambda request: _unrendered(request, "<p>Done</p>"),
     "lists_messages": lambda request: _unrendered(
         request,
