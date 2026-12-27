@@ -13,6 +13,7 @@ import pytest_django.live_server_helper
 from playwright.sync_api import Locator, Page, ViewportSize, expect
 
 from django.contrib.sites.models import Site
+from django.urls import reverse
 
 from tests.helpers import make_stub
 from tests.playwright.assertions import expect_settled
@@ -290,7 +291,7 @@ def test_sheet_stays_open_across_a_count_poll_flow(
     sheet.stubs.focus()
 
     for _ in range(2):
-        with page.expect_response("**/test-panel/counted-count/"):
+        with page.expect_response(f"**{reverse('panel_framework_test:counted_count')}"):
             pass
 
     expect(sheet.dialog, "a count poll leaves the sheet open").to_be_visible()
