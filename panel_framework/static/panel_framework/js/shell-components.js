@@ -409,6 +409,20 @@ function abortTargetLinks(area, kept = null) {
         .forEach((link) => htmx.trigger(link, "htmx:abort"));
 }
 
+// Whether the user has acted on `area` since the action behind `navigation`,
+// so that its answer would land on something they asked for later. A page load
+// after a save is also out of date once a later navigation has landed: the user
+// has left the page the save was made on.
+function isOutdated(navigation, area) {
+    return (
+        (navigation.afterSave && navigation.actionAt < lastNavigationAt) ||
+        navigationsOver(area).some((other) => other.actionAt > navigation.actionAt) ||
+        targetLinksInFlight(area).some(
+            (link) => targetLinkClicks.get(link) > navigation.actionAt,
+        )
+    );
+}
+
 // htmx:confirm is the one event that carries what started the request. The
 // `etc` object it hands over is the one htmx:beforeSend gets.
 document.addEventListener("htmx:confirm", (event) => {
@@ -445,19 +459,8 @@ document.addEventListener("htmx:confirm", (event) => {
     const inFlight = [...navigations];
     // The last action wins, so a request for an earlier one is dropped. A
     // repeat is dropped here, before htmx queues it to send after the first.
-    // The page load after a save is also dropped when the later navigation has
-    // already landed: the user has left the page the save was made on.
     const repeated = inFlight.some((other) => repeats(navigation, other));
-    const dropped =
-        repeated ||
-        targetLinksInFlight(target).some(
-            (link) => targetLinkClicks.get(link) > navigation.actionAt,
-        ) ||
-        (afterSave && navigation.actionAt < lastNavigationAt) ||
-        inFlight.some(
-            (other) =>
-                other.actionAt > navigation.actionAt && overlaps(target, other.detail.target),
-        );
+    const dropped = repeated || isOutdated(navigation, target);
     if (dropped) {
         event.preventDefault();
         // No request goes out to close a sheet the repeat was made in, or to
@@ -475,6 +478,14 @@ document.addEventListener("htmx:confirm", (event) => {
         htmxInternals().getInternalData(elt).xhr = null;
     }
     etc.panelNavigation = navigation;
+});
+
+// The page load after a save comes from <body>, as a table's refresh does, so
+// htmx may hold it back until the refresh ends. The user can leave in that time.
+document.addEventListener("htmx:beforeRequest", (event) => {
+    const { etc, target } = event.detail;
+    const navigation = etc?.panelNavigation;
+    if (navigation?.afterSave && isOutdated(navigation, target)) event.preventDefault();
 });
 
 // Nothing shows before the request is really sent, so a click cancelled at

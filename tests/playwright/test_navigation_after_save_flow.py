@@ -4,6 +4,8 @@ user has gone somewhere else since."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Page, Request, expect
@@ -59,6 +61,19 @@ _WATCH_FOLLOW_UPS = """() => {
     });
 }"""
 
+# Records whether each page load htmx is about to send was refused. htmx sends it
+# from <body>. The listener is added after the package's, so its answer is
+# already in.
+_WATCH_PAGE_LOAD_SENDS = """() => {
+    window.pageLoadsRefused = [];
+    document.addEventListener("htmx:beforeRequest", (event) => {
+        const { elt, target } = event.detail;
+        if (elt === document.body && target.id === "main-content") {
+            window.pageLoadsRefused.push(event.defaultPrevented);
+        }
+    });
+}"""
+
 
 def _is_page_load(request: Request) -> bool:
     return (
@@ -79,9 +94,16 @@ def _is_history_restore(request: Request) -> bool:
 
 
 def _is_table_refresh(request: Request) -> bool:
-    return (
-        request.method == "GET" and request.headers.get("hx-target") == "stubs-table"
-    )
+    return request.method == "GET" and request.headers.get("hx-target") == "stubs-table"
+
+
+def _page_load_recorder(page_loads: list[str]) -> Callable[[Request], None]:
+    def record_page_load(request: Request) -> None:
+        # Back loads its page too, and says so.
+        if _is_page_load(request) and not _is_history_restore(request):
+            page_loads.append(request.url)
+
+    return record_page_load
 
 
 def _pattern() -> str:
@@ -171,13 +193,7 @@ def test_save_the_user_has_navigated_away_from_flow(
     base_url = live_server.url + panel_path("framework", "stub-base")
     sections = page.get_by_role("navigation", name="Sections")
     page_loads: list[str] = []
-
-    def record_page_load(request: Request) -> None:
-        # Back loads its page too, and says so.
-        if _is_page_load(request) and "hx-history-restore-request" not in (
-            request.headers
-        ):
-            page_loads.append(request.url)
+    record_page_load = _page_load_recorder(page_loads)
 
     def expect_follow_up_refused(step: str, url: str) -> None:
         page.wait_for_function("window.followUpsRefused.length === 1")
@@ -312,6 +328,21 @@ def test_back_while_a_save_is_answered_flow(
     sign_in_as_staff(page, live_server)
     base_url = live_server.url + panel_path("framework", "stub-base")
     heading = page.locator("#main-content h1")
+
+    # The user stays: the page load waits behind the list's refresh, then opens
+    # the saved record.
+    page.goto(live_server.url + panel_path("framework", "stubs"))
+    held = HeldRoutes(page, _pattern(), only=_is_table_refresh)
+    _submit_new_stub(page, "Stayed")
+    held.wait_for_count(1)
+    held.release(0)
+    expect(page.locator("#instance-title")).to_have_text("Stayed")
+    stayed = StubModel.objects.get(name="Stayed")
+    expect(page).to_have_url(
+        live_server.url + panel_path("framework", f"stubs/{stayed.pk}")
+    )
+    held.release_all_and_stop_holding()
+
     page.goto(base_url)
     base_heading = heading.inner_text()
 
@@ -350,6 +381,28 @@ def test_back_while_a_save_is_answered_flow(
         expect(page, first_answered).to_have_url(base_url)
         expect(heading, first_answered).to_have_text(base_heading)
         held.release_all_and_stop_holding()
+
+    # Back is pressed after the save is answered, while the page load waits
+    # behind the list's refresh.
+    _arrive_at_stubs_from_stub_base(page, live_server)
+    page.evaluate(_WATCH_PAGE_LOAD_SENDS)
+    held = HeldRoutes(page, _pattern(), only=_is_table_refresh)
+    _submit_new_stub(page, "Left while waiting")
+    held.wait_for_count(1)
+    page.go_back()
+    _expect_earlier_page_landed(page)
+    page_loads: list[str] = []
+    page.on("request", _page_load_recorder(page_loads))
+    held.release(0)
+    page.wait_for_function("window.pageLoadsRefused.length === 1")
+    assert page.evaluate("window.pageLoadsRefused") == [True]
+    expect_settled(page)
+    assert page_loads == []
+    expect(page).to_have_url(base_url)
+    expect(heading).to_have_text(base_heading)
+    expect(page.locator(NAVIGATION_LOADING)).to_have_count(0)
+    expect(page.locator(_ERROR)).to_have_count(0)
+    held.release_all_and_stop_holding()
 
     page.reload()
     expect(page).to_have_url(base_url)
