@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import pytest_django.live_server_helper
 from playwright.sync_api import Page, Route, expect
@@ -14,7 +16,8 @@ from tests.playwright.helpers import sign_in_as_staff
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
-_PDF_ADDRESS = "**/test-panel/files/sample.pdf"
+_PDF_URL = "/test-panel/components/?example=sample-pdf"
+_PDF_ADDRESS = re.compile(re.escape(_PDF_URL) + "$")
 _FRAME_PAGE = "<!doctype html><title>PDF viewer</title><p>Stubbed viewer</p>"
 _VIEWER_FORCED = (
     "Object.defineProperty(navigator, 'pdfViewerEnabled', "
@@ -64,9 +67,7 @@ def test_images_and_a_pdf_are_shown_in_place_or_say_they_cannot_be(
     expect(broken.get_by_role("link", name="Open in new tab")).to_be_hidden()
 
     pdf = page.locator('#file-preview-default [data-example="pdf"]')
-    expect(pdf.locator("iframe")).to_have_attribute(
-        "src", "/test-panel/files/sample.pdf"
-    )
+    expect(pdf.locator("iframe")).to_have_attribute("src", _PDF_URL)
     expect(pdf.frame_locator("iframe").get_by_text("Stubbed viewer")).to_be_visible()
     expect(pdf.get_by_test_id("preview-failed")).to_be_hidden()
 
@@ -152,7 +153,7 @@ def test_a_pdf_frame_shrinks_to_keep_the_dialog_controls_in_view(
         for name in (_SHORT_NAME, _LONG_NAME):
             page.set_viewport_size({"width": 1366, "height": 768})
             _open_preview_dialog(page, name, in_region=in_region)
-            expect(frame).to_have_attribute("src", "/test-panel/files/sample.pdf")
+            expect(frame).to_have_attribute("src", _PDF_URL)
             for width, height in _DIALOG_SIZES:
                 case = (
                     f"{width}x{height}, {len(name)}-character name, "
@@ -176,7 +177,7 @@ def test_a_pdf_frame_shrinks_to_keep_the_dialog_controls_in_view(
         # Too short for a readable frame: it keeps its minimum and the body scrolls.
         page.set_viewport_size({"width": 1280, "height": 360})
         _open_preview_dialog(page, _SHORT_NAME, in_region=in_region)
-        expect(frame).to_have_attribute("src", "/test-panel/files/sample.pdf")
+        expect(frame).to_have_attribute("src", _PDF_URL)
         expect(frame).to_have_css("height", "192px")
         link.scroll_into_view_if_needed()
         expect(link).to_be_in_viewport(ratio=1)

@@ -301,6 +301,11 @@ def test_every_address_on_the_page_is_served_in_a_host(
     client: Client, settings: SettingsWrapper, mock_site_context: object
 ) -> None:
     settings.ROOT_URLCONF = "tests.host_urls"
+    # Its default of DENY is what a host has, and it would stop the PDF frame.
+    settings.MIDDLEWARE = [
+        *settings.MIDDLEWARE,
+        "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    ]
     client.force_login(make_staff_user())
     page_url = reverse("panel_framework:component_reference")
 
@@ -319,8 +324,7 @@ def test_every_address_on_the_page_is_served_in_a_host(
     }
     # The missing picture is an example of a file that cannot load.
     assert {a: s for a, s in got.items() if s != 200} == {
-        "/test-panel/missing-image.png": 404,
-        "/test-panel/files/sample.pdf": 404,
+        "/test-panel/missing-image.png": 404
     }
     assert posted
     assert {a: s for a, s in posted.items() if s == 404} == {}
@@ -330,6 +334,13 @@ def test_every_address_on_the_page_is_served_in_a_host(
     assert lxml.html.fromstring(lazy.content.decode()).xpath(
         'descendant-or-self::*[@id="lazy-region-content"]'
     )
+
+    (pdf_address,) = main.xpath('.//*[@data-example="pdf"]//iframe/@data-src')
+    pdf = client.get(urljoin(page_url, pdf_address))
+    assert pdf["Content-Type"] == "application/pdf"
+    assert pdf["Content-Disposition"].startswith("inline")
+    assert pdf["X-Frame-Options"] == "SAMEORIGIN"
+    assert pdf.content.startswith(b"%PDF-")
 
 
 def test_an_unknown_example_value_leaves_the_answer_as_it_was(
@@ -343,6 +354,17 @@ def test_an_unknown_example_value_leaves_the_answer_as_it_was(
     assert lxml.html.fromstring(response.content.decode()).xpath(
         'descendant-or-self::*[@id="data-table-free-input-filters-region"]'
     )
+
+
+def test_a_post_with_an_example_value_is_answered_as_the_page(
+    client: Client, mock_site_context: object
+) -> None:
+    client.force_login(make_staff_user())
+    page_url = reverse("panel_framework_test:component_reference")
+
+    response = client.post(f"{page_url}?example=sample-pdf")
+
+    assert response["Content-Type"].startswith("text/html")
 
 
 ROLE_BY_TONE = {"info": None, "warning": None, "error": "alert", "success": "status"}

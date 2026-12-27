@@ -1281,6 +1281,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
     return {
         **EXAMPLE_CONTEXT,
         "lazy_content_url": f"{request.path}?example=lazy-content",
+        "sample_pdf_url": f"{request.path}?example=sample-pdf",
         "editable_lists": editable_lists,
         "header_actions": [
             _ExampleAddAction(),
@@ -1327,12 +1328,44 @@ def example_context(request: HttpRequest) -> dict[str, object]:
     }
 
 
+# The numbers in the xref table are the byte offsets of the objects above it.
+_SAMPLE_PDF = (
+    b"%PDF-1.4\n"
+    b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+    b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+    b"4 0 obj\n<< /Length 52 >>\nstream\n"
+    b"BT /F1 24 Tf 72 740 Td (This is a sample PDF.) Tj ET\n"
+    b"endstream\nendobj\n"
+    b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+    b"xref\n0 6\n"
+    b"0000000000 65535 f \n"
+    b"0000000009 00000 n \n"
+    b"0000000058 00000 n \n"
+    b"0000000115 00000 n \n"
+    b"0000000241 00000 n \n"
+    b"0000000343 00000 n \n"
+    b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n413\n%%EOF\n"
+)
+
+
 def _example_response(request: HttpRequest) -> HttpResponse | None:
     """What an example on the page loads, or None for any other request."""
     if request.method != "GET":
         return None
     if request.GET.get("example") == "lazy-content":
         return render(request, "panel_framework/reference/_lazy_region_content.html")
+    if request.GET.get("example") == "sample-pdf":
+        return HttpResponse(
+            _SAMPLE_PDF,
+            content_type="application/pdf",
+            headers={
+                "Content-Disposition": 'inline; filename="sample.pdf"',
+                # Django's default, DENY, would stop the page from framing it.
+                "X-Frame-Options": "SAMEORIGIN",
+            },
+        )
     return None
 
 
