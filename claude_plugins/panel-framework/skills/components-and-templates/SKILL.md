@@ -1,6 +1,6 @@
 ---
 name: components-and-templates
-description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), callouts by place (which callout a message takes, and its tone, title, action and length), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder). Use when adding or restyling a template, overriding a framework template, choosing a component for a control, adding or rewording a callout, warning, error or notice, making a list draggable, writing a navigation link, or when a framework class or stylesheet change is not showing."
+description: "How django-panel-framework's cotton components, template tags and Alpine components are inventoried and overridden: the panel-* primitives, the template path override, controls are components (links, buttons, people), callouts by place (which callout a message takes, and its tone, title, action and length), padding, gaps and phone rules, the stylesheet build (npm run panel_framework_css) and the package-owned Alpine components no other skill covers (panelDropdownMenu, sidePanel, refreshTimer, eventRefresh, panelPoller, refocusAfterRequest, tabStrip, liveForm, filePreview, lazyRegion, panelSortable, tableReorder), and which form control to use (slider, colour swatches, position picker, segmented control, counted text, tile picker). Use when adding or restyling a template, overriding a framework template, choosing a component or form field widget for a control, adding or rewording a callout, warning, error or notice, making a list draggable, writing a navigation link, or when a framework class or stylesheet change is not showing."
 allowed-tools: Read, Grep, Glob, Skill
 ---
 
@@ -139,6 +139,25 @@ blank, going by `required`, so a label's own text leaves it out.
   group `{% marked_legend_tag field %}` and those attributes, and one of
   `partials/bulk_picker.html` keeps `{% marked_label field %}`. Python that words a label itself
   calls `panel_framework.forms.marked_label(bound_field)`.
+
+## Form controls
+
+Choose the control by what the user picks or types. The widgets are in `panel_framework.widgets`,
+and the fields in `panel_framework.forms`.
+
+- A number within a range: `SliderInput`.
+- A colour from a named set, or with `allow_custom` any colour: `SwatchField`.
+- One of nine places in a 3x3 grid: `PositionPicker`.
+- One of a few choices, all on show: `SegmentedControl`.
+- Text with a length to aim for, which still saves when over it: `CountedTextInput` or
+  `CountedTextarea`. For a hard stop, set `max_length`.
+- Rows of a short queryset, told apart by picture: `TileChoiceField` or `TileMultipleChoiceField`.
+  Fixed choices that are not rows take `TilePicker` or `TileMultiplePicker`. A long queryset takes
+  `SearchChoiceField`.
+
+Before using one, read "Sliders, swatches, grid positions, segments and counted text" or "Picking
+by picture (tile picker)" in the framework's `docs/reference.md` (`panel-framework:panel-framework`
+says where to read it). A form that skips those rules can render and still misbehave.
 
 ## Callouts by place
 
@@ -289,6 +308,12 @@ mounts each:
   (pk to the hidden input, which fires `change`; label to the text box), Esc and an outside click close, and typing clears
   the pk, with the `change` for a dropped pick sent when the text box is left. Reads `data-min-term-length` from its root. Mounted by
   `panel_framework/widgets/search_choice_input.html`.
+- `sliderValue`, `countedText`, `positionPicker`, `swatchPicker` and `tilePicker`: the behaviour of
+  the controls in "Form controls". Each is mounted by its template in
+  `panel_framework/widgets/`. Django's form renderer draws those templates and does not process
+  `<c-...>` tags, so an override uses none. Under Django's default `FORM_RENDERER` it does not read
+  the template `DIRS` either, so the override sits in an app listed before `panel_framework`. A
+  script that sets a control's value fires a bubbling `change`, which is what a live form saves on.
 - `panelTimeSince`: rewords the time since a moment every half minute while the page stays open,
   counting on from the seconds the server rendered in `data-seconds`, so the words stay true on a
   page that is not re-rendered. Mounted by `cotton/panel-time-since.html`, used as
