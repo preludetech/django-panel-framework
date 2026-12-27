@@ -48,7 +48,14 @@ from tests.urls import (
     workspace_scope_activating,
     workspace_scope_without_create,
 )
-from tests.view_helpers import call_view, fetch, fetch_scoped, make_request
+from tests.view_helpers import (
+    call_view,
+    fetch,
+    fetch_scoped,
+    make_request,
+    oob_texts,
+    toasts,
+)
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
@@ -659,7 +666,7 @@ class TestSwitchThatCannotKeepItsPage:
             SCOPED_URL_NAME,
             kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
         )
-        (toast,) = _toasts(response, "polite")
+        (toast,) = toasts(response, "polite")
         assert "Beta" in toast
         assert str(StubModel._meta.verbose_name) in toast
         assert list(get_messages(response.wsgi_request)) == []
@@ -698,7 +705,7 @@ class TestSwitchThatCannotKeepItsPage:
             SCOPED_URL_NAME,
             kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
         )
-        (toast,) = _toasts(response, "polite")
+        (toast,) = toasts(response, "polite")
         assert "Beta" in toast
         assert str(StubModel._meta.verbose_name) in toast
 
@@ -719,7 +726,7 @@ class TestSwitchThatCannotKeepItsPage:
             SCOPED_URL_NAME,
             kwargs={"workspace_slug": "beta", "path_string": "scoped-stubs"},
         )
-        assert _toasts(response, "polite") == []
+        assert toasts(response, "polite") == []
 
     def test_a_switch_whose_menu_parent_is_hidden_lands_on_the_first_section(
         self,
@@ -733,7 +740,7 @@ class TestSwitchThatCannotKeepItsPage:
         assert response["HX-Push-Url"] == reverse(
             SCOPED_URL_NAME, kwargs={"workspace_slug": "beta", "path_string": "stubs"}
         )
-        assert _toasts(response, "polite") == []
+        assert toasts(response, "polite") == []
 
     def test_a_forged_switch_header_on_a_missing_section_is_a_404(self) -> None:
         user, _ = _user_with("Acme", "Beta")
@@ -754,21 +761,9 @@ class TestSwitchThatCannotKeepItsPage:
         assert response.status_code == 404
 
 
-def _oob_texts(response: HttpResponse, swap: str) -> list[str]:
-    """The text of each out-of-band fragment the response swaps in that way."""
-    fragment = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    carriers = fragment.cssselect(f'[hx-swap-oob="{swap}"]')
-    return [carrier.text_content().strip() for carrier in carriers]
-
-
-def _toasts(response: HttpResponse, region: str) -> list[str]:
-    """The text of each toast the response appends to a region."""
-    return _oob_texts(response, f"beforeend:#toast-region-{region}")
-
-
 def _announcements(response: HttpResponse) -> list[str]:
     """The text of each announcement the response puts in the live region."""
-    return _oob_texts(response, "innerHTML:#scope-announcer")
+    return oob_texts(response, "innerHTML:#scope-announcer")
 
 
 class TestScopeRoot:

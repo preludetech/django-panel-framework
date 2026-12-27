@@ -12,8 +12,7 @@ from django.http import HttpRequest, HttpResponse
 from panel_framework.events import build_hx_trigger
 from tests.helpers import make_stub
 from tests.stub_panels import TOAST_CONFIG
-from tests.test_scoping import _toasts
-from tests.view_helpers import call_view, make_request
+from tests.view_helpers import call_view, make_request, toasts
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
@@ -48,8 +47,8 @@ def test_a_post_on_click_message_comes_back_as_a_polite_toast() -> None:
     assert response["HX-Trigger"] == build_hx_trigger(
         {"announced": []}, close_modal=True
     )
-    assert _toasts(response, "polite") == ["Announced"]
-    assert _toasts(response, "assertive") == []
+    assert toasts(response, "polite") == ["Announced"]
+    assert toasts(response, "assertive") == []
     assert _still_queued(request, response) == []
 
 
@@ -65,7 +64,7 @@ def test_an_edit_message_comes_back_as_a_polite_toast() -> None:
     assert response["HX-Trigger"] == build_hx_trigger(
         {"itemChanged": [str(item.pk)]}, close_modal=True, title="New Name"
     )
-    assert _toasts(response, "polite") == ["Stub renamed"]
+    assert toasts(response, "polite") == ["Stub renamed"]
 
 
 def test_an_action_with_no_message_still_answers_204() -> None:
@@ -89,8 +88,8 @@ def test_each_level_reaches_its_region_whatever_the_host_names_it(settings) -> N
 
     response = call_view(_post(path), path, TOAST_CONFIG)
 
-    assert _toasts(response, "polite") == ["For information", "It worked"]
-    assert _toasts(response, "assertive") == ["Take care", "It broke"]
+    assert toasts(response, "polite") == ["For information", "It worked"]
+    assert toasts(response, "assertive") == ["Take care", "It broke"]
 
 
 def test_a_message_already_waiting_stays_queued() -> None:
@@ -99,7 +98,7 @@ def test_a_message_already_waiting_stays_queued() -> None:
 
     response = call_view(request, ANNOUNCE, TOAST_CONFIG)
 
-    assert _toasts(response, "polite") == ["Announced"]
+    assert toasts(response, "polite") == ["Announced"]
     assert _still_queued(request, response) == ["From an earlier page"]
 
 

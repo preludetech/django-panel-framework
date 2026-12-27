@@ -1,6 +1,9 @@
-"""Calling panel_framework_view the way the stub URLconf does."""
+"""Calling panel_framework_view the way the stub URLconf does, and reading the
+response."""
 
 from __future__ import annotations
+
+import lxml.html
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
@@ -115,3 +118,15 @@ def bind_table_panel(panel_class: type[DataTablePanel]) -> DataTablePanel:
             page_url="/p",
         )
     )
+
+
+def oob_texts(response: HttpResponse, swap: str) -> list[str]:
+    """The text of each out-of-band fragment the response swaps in that way."""
+    fragment = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    carriers = fragment.cssselect(f'[hx-swap-oob="{swap}"]')
+    return [carrier.text_content().strip() for carrier in carriers]
+
+
+def toasts(response: HttpResponse, region: str) -> list[str]:
+    """The text of each toast the response appends to a region."""
+    return oob_texts(response, f"beforeend:#toast-region-{region}")
