@@ -594,8 +594,9 @@ For what each shows, see [Empty states](../docs/reference.md#empty-states),
 
 - `partials/table_empty.html`, or an empty-state template that prints `empty_message` or
   `empty_no_results`: either can be blank, so it words its own fallback. To offer the create button,
-  draw `{% render_action panel.create_action panel.ctx variant="secondary" %}` when
-  `panel.create_action` is set, with no `trigger_id`: a table draws this state twice.
+  draw `{% render_action panel.create_action panel.ctx variant="secondary" trigger_id="" %}` when
+  `panel.create_action` is set. A table draws this state twice, and without `trigger_id=""` both
+  buttons take the action's own `trigger_id`.
 - `cotton/panel-form-field.html` and `partials/bulk_picker.html` draw the "(optional)" marker with
   `{% marked_label_tag field %}` and `{% marked_label field %}`, from `panel_tags`.
 - `cotton/panel-form-field.html` draws a field whose `use_fieldset` is true as a `<fieldset>` with

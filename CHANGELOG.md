@@ -33,6 +33,7 @@ requires_tailwind_rebuild: true
 ### Fixed
 
 - A dropdown menu stayed open, away from its button, when a box around the button scrolled, such as an entry stream's. It now closes.
+- An entry stream moved the focus to its box when a swap renamed the focused control. A control with an `id` now keeps the focus, found by that `id`.
 
 If you shadow one of these templates, copy the change across:
 
