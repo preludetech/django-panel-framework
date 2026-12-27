@@ -155,6 +155,17 @@ def test_exit_code_is_zero_when_only_the_passing_consumer_is_run(tmp_path, monke
     assert main([str(good)], run_failing(bad)) == 0
 
 
-def test_missing_consumer_list_is_an_error(tmp_path, monkeypatch):
+def test_missing_consumer_list_skips_the_suites(tmp_path, monkeypatch):
+    calls: list[str] = []
     monkeypatch.setattr(suites, "CONSUMER_LIST", tmp_path / "absent.txt")
+
+    assert main([], runner_for(0, calls)) == 0
+    assert calls == []
+
+
+def test_consumer_list_naming_no_consumer_is_an_error(tmp_path, monkeypatch):
+    listing = tmp_path / "consumers.txt"
+    listing.write_text("# nothing listed\n")
+    monkeypatch.setattr(suites, "CONSUMER_LIST", listing)
+
     assert main([], runner_for(0)) == 1

@@ -3,6 +3,8 @@
 Usage: `uv run python scripts/run_consumer_suites.py [consumer-path]`.
 
 Consumers are listed one path per line in `consumers.local.txt` at the repository root.
+With no such file the suites are skipped and the exit code is 0. A list that exists must name
+at least one consumer, and every consumer it names must pass.
 Each consumer's `.claude/panel-framework/config.md` names its `Test command`. That command
 is trusted as the committed config of a checkout the developer chose to list, and runs
 through `bash -c`. Nothing is written inside a consumer.
@@ -116,11 +118,15 @@ def check_consumer(consumer: Path, run: Runner = run_in_consumer) -> Result:
 def main(argv: list[str], run: Runner = run_in_consumer) -> int:
     if argv:
         consumers = [Path(argv[0])]
-    elif CONSUMER_LIST.is_file():
+    # A dangling symlink is a broken list, not an absent one: reading it fails.
+    elif CONSUMER_LIST.exists(follow_symlinks=False):
         consumers = read_consumers(CONSUMER_LIST.read_text())
+        if not consumers:
+            print(f"consumer list names no consumer: {CONSUMER_LIST}")  # noqa: T201
+            return 1
     else:
-        print(f"consumer list missing: {CONSUMER_LIST}")  # noqa: T201
-        return 1
+        print(f"SKIPPED consumer suites: no {CONSUMER_LIST.name}")  # noqa: T201
+        return 0
 
     failed = False
     for consumer in consumers:

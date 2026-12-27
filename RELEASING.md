@@ -20,7 +20,9 @@ never rewritten.
 9. Check the release: `uv run python -m tests.check_release_tag v<version>` prints nothing.
 10. Run the consumer suites: `uv run python scripts/run_consumer_suites.py` exits 0. Each
     consumer listed in `consumers.local.txt` runs its own `Test command` against this working
-    copy.
+    copy. When that file does not exist, the script says the suites were skipped and exits 0: say
+    in the release report that they were skipped, and go on to the tag. When the file exists, it
+    must name at least one consumer and every suite must pass.
 11. Tag the commit `v<version>`, then push `main` and the tag.
 
 A host then pins the tag: see `DEVELOPING_WITH_A_HOST.md`.
