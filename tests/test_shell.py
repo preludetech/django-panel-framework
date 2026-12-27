@@ -43,6 +43,9 @@ def test_the_default_shell_gives_a_page_what_it_relies_on(
     (assertive,) = page.cssselect("#toast-region-assertive")
     assert (polite.get("role"), polite.get("aria-live")) == ("status", "polite")
     assert (assertive.get("role"), assertive.get("aria-live")) == ("alert", "assertive")
+    # Both roles imply atomic, which would read every card on each arrival.
+    assert polite.get("aria-atomic") == "false"
+    assert assertive.get("aria-atomic") == "false"
     assert page.cssselect("#interface-main #toast-region-polite") == []
     assert page.cssselect("#interface-main #toast-region-assertive") == []
 

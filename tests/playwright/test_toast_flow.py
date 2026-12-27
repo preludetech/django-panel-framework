@@ -21,6 +21,7 @@ from tests.playwright.helpers import (
     stop_clock,
 )
 
+# The live server reads on its own connection, so it only sees committed rows.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 # From the card's edge to the window's: the region's padding.

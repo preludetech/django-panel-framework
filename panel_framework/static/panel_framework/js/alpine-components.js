@@ -208,8 +208,6 @@ const LIVE_SAVED_TEXT = "Saved";
 const LIVE_INVALID_TEXT = "Not saved. Fix the highlighted field.";
 const LIVE_FAILED_TEXT = "Not saved. Check your connection.";
 const LIVE_LEAVE_TEXT = "Your last change was not saved. Leave anyway?";
-// The units and wording of panel_framework/time_since.py, which renders the
-// first text: a change to either is made in both.
 // How long a success or info toast stays, and how often its time is counted
 // down. A warning or an error stays until it is closed.
 const TOAST_SHOWN_MS = 6000;
@@ -220,6 +218,8 @@ const PASSING_TOASTS =
 // already replaced the earlier ones.
 let toastArrivalStarted = false;
 
+// The units and wording of panel_framework/time_since.py, which renders the
+// first text: a change to either is made in both.
 const TIME_SINCE_UNITS = [
     [365 * 86400, "year", "years"],
     [30 * 86400, "month", "months"],
@@ -958,15 +958,6 @@ function focusNearest(root, place) {
 }
 
 document.addEventListener("alpine:init", () => {
-    // The one shared modal <dialog> (partials/modal_host.html) every panel
-    // action's fragment loads into. It sits inside sidePanel's x-data scope
-    // (both modal_host and quick_view_host are nested in the wrapper
-    // _base_interface.html opens for the sidebar), so every property here
-    // is prefixed to avoid a name a nested Alpine scope falls through to:
-    // assigning a property an ancestor scope already owns (e.g. a bare
-    // "dialog" or "body", which sidePanel and other components also use)
-    // overwrites the ancestor's own property instead of shadowing it
-    // locally, silently corrupting that component's state.
     // A toast card (partials/toast_card.html). `running` and `requestClose`
     // are the names its close button binds.
     Alpine.data("panelToast", () => ({
@@ -1015,6 +1006,15 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // The one shared modal <dialog> (partials/modal_host.html) every panel
+    // action's fragment loads into. It sits inside sidePanel's x-data scope
+    // (both modal_host and quick_view_host are nested in the wrapper
+    // _base_interface.html opens for the sidebar), so every property here
+    // is prefixed to avoid a name a nested Alpine scope falls through to:
+    // assigning a property an ancestor scope already owns (e.g. a bare
+    // "dialog" or "body", which sidePanel and other components also use)
+    // overwrites the ancestor's own property instead of shadowing it
+    // locally, silently corrupting that component's state.
     Alpine.data("appModal", () => ({
         _trigger: null,
         _handlers: [],

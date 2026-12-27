@@ -17,7 +17,7 @@ aria-atomic, which would read every card again on each arrival.
             {% endwith %}
         {% endfor %}
     </div>
-    <div id="toast-region-assertive" role="alert" aria-live="assertive" class="flex flex-col gap-2">
+    <div id="toast-region-assertive" role="alert" aria-live="assertive" aria-atomic="false" class="flex flex-col gap-2">
         {% for message in messages %}
             {% with level=message.level|toast_level %}
                 {% if level == "warning" or level == "error" %}{% include "panel_framework/partials/toast_card.html" %}{% endif %}
