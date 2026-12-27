@@ -7,6 +7,67 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - cotton/data-table.html
+  - cotton/panel-filter-toggle.html
+  - panel_framework/panels/_data_table_region_base.html
+  - panel_framework/panels/_entry_stream_base.html
+  - panel_framework/panels/_entry_stream_region_base.html
+  - panel_framework/partials/entry_target_link.html
+  - panel_framework/partials/filter_free_input.html
+  - panel_framework/partials/table_empty.html
+  - panel_framework/partials/table_toolbar.html
+  - panel_framework/reference/_examples.html
+  - panel_framework/reference/_stream_entry.html
+requires_settings_change: false
+requires_tailwind_rebuild: true
+```
+
+### Added
+
+- `EntryStream.searchable`, default `False`, shows the search box in an entry stream's toolbar. `search_fields` is still refused on a sequence, so the panel narrows its own rows by `self.table_query.search`. The box keeps what is being typed through polls, refreshes and "Load older". A filter change, a clear, a link to a target entry, Back and Forward set it to the search in the address.
+- An entry stream can open at a target entry, named in the address by its row key as `<table>-entry`. `EntryStreamPanel.get_row_position(row_key)` returns how many rows are newer than that one, or `None`, the default. The stream then shows every entry down to the target and one page of older ones, scrolls to it, outlines it and gives it focus. Other links and forms the framework builds for the stream drop it from the address.
+- `panel_framework/partials/entry_target_link.html` is the link to a target entry. Include it in your entry template with `text`, what the link reads, and `label=entry.label`. It clears the search and filters. It shows progress and ignores a second click, and a toast says when it fails. Back returns to the address it was followed from, with the followed link in view and in focus.
+- `DataTablePanel.get_table_filters()` returns the panel's filters. Override it when they depend on the panel's `instance`. It is called once in a request.
+- `DataTable.clears_search`, default `False` and `True` on `EntryStream`, makes "Clear all", the phone sheet's "Reset" and the empty state's button clear the search as well as the filters.
+
+### Changed
+
+- **Breaking:** `DataTable.parse_query`, `filter_queryset` and `get_context` take a new `filters` argument, and `DataTablePanel` passes it on every call. An override with the old signature raises `TypeError`. There is no deprecation period.
+- **Breaking:** `entry` is now a reserved filter key. `manage.py check` reports `panel_framework.E007` for a table that declares it in its own filters. A filter with that key from `get_request_filters` or `get_table_filters` raises `ImproperlyConfigured` when the table is requested.
+- On every entry stream, "Clear all" also shows at phone width, beside the applied filters. The empty state's button reads "Clear all", not "Clear filters". On a searchable stream, "Clear all" shows when only a search is set. Data tables keep their old behaviour.
+- A date range filter's chip writes its dates as "1 Mar 2026 to 31 Mar 2026". The address still holds ISO dates.
+
+### Fixed
+
+- A range filter with From later or larger than To vanished without a word. It is now refused before it is sent, and the To field says "To must be after From." for dates or "To must be greater than From." for numbers. A reversed range typed into the address is still ignored.
+- A date range in a toolbar popover cut its dates short. From now sits above To.
+- A toolbar filter's popover, and "Add filter", could cross the right edge of the window. Both now stay inside it.
+
+Upgrade:
+
+- Add `filters: list[TableFilter] | None = None` to each override of `parse_query` and `filter_queryset`, add the same keyword to each override of `get_context`, and pass it to `super()`. An override that reads filters itself uses `filters` when it is not `None`.
+- Rename any filter keyed `entry`, with any link that sets it.
+- Update tests that look for "Clear filters" on an entry stream, or for ISO dates in a date range chip.
+- If you have your own Tailwind build, rebuild it.
+
+If you shadow one of these templates, copy the change across:
+
+- `partials/filter_free_input.html` **must** be updated. Each range needs its `data-range-error` element, with the `id` and `entry.filter.range_error`. Without it, typing in a range filter raises a script error and the values are not sent. Also copy the one-column layout for a date range outside the sheet.
+- `panels/_data_table_region_base.html` passes `clears_search` and `can_clear` to `c-data-table`, or no table draws "Clear all".
+- `cotton/data-table.html` declares `clears_search` and `can_clear`, both `""`.
+- `partials/table_toolbar.html` draws "Clear all" when `can_clear`, and again in the `mobile` slot when `clears_search and can_clear`.
+- `partials/table_empty.html` labels its button "Clear all" when `clears_search`.
+- `cotton/panel-filter-toggle.html` adds `x-data="filterPopover"`, `x-on:toggle.capture="place"` and `x-on:resize.window="place"` to both popover `<details>`.
+- `panels/_entry_stream_region_base.html` adds `data-entry-target` and the outline classes to the `<article>` when `entry.is_target`.
+- `panels/_entry_stream_base.html` adds the `<template data-entry-stream-target-failed>` toast, or a failed link to a target entry shows no toast.
+- `reference/_examples.html` adds `hx-disable` to the entry stream example. `reference/_stream_entry.html` includes the target link.
+
 ## [0.48.0] - 2026-12-27
 
 ```yaml
