@@ -75,8 +75,20 @@ def resize_viewport(page: Page, viewport: ViewportSize) -> None:
     change event that fires after the resize returns, and docking moves the
     content sideways. Measuring before that handler runs reads the old layout
     for some elements and the new one for others.
+
+    With JavaScript off, a panel that undocks stays above the content until its
+    transition ends. Nothing on such a page can wait for that, so the transition
+    is finished here.
     """
     page.set_viewport_size(viewport)
+    page.evaluate(
+        """() => {
+            if (window.Alpine) return;
+            for (const animation of document.getAnimations()) {
+                if (animation instanceof CSSTransition) animation.finish();
+            }
+        }"""
+    )
     page.wait_for_function(
         """() => {
             const nav = document.querySelector("dialog[data-shell-navigation]");
