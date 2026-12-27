@@ -682,14 +682,16 @@ or of the posting button in `partials/row_actions.html` keeps its `type="submit"
 
 For what an entry stream is, see "Entry streams" in `docs/reference.md`. An override of
 `panels/_entry_stream_base.html`, `panels/_entry_stream_region_base.html`,
-`partials/load_older.html` or `partials/entry_toggle.html` keeps these hooks, which the
-`entryStream` Alpine component and its styles depend on.
+`partials/load_older.html`, `partials/entry_toggle.html` or `partials/entry_target_link.html` keeps
+these hooks, which the `entryStream` Alpine component, `shell-components.js` and the styles depend
+on.
 
 Around the region, in the part that is never swapped:
 
 - `x-data="entryStream"`, with `data-noun`, `data-noun-singular` and `data-new-label`.
 - The `role="status"` element marked `data-entry-stream-status`.
-- A `<template data-entry-stream-older-failed>` holding the error toast.
+- A `<template data-entry-stream-older-failed>` and a `<template data-entry-stream-target-failed>`,
+  each holding an error toast. Without one, a failure of its link shows no toast.
 - `data-entry-stream-embedded` on the `x-data` element is for a stream shown as an example inside a
   longer page: the box and the page's scroll are then left alone.
 
@@ -699,9 +701,15 @@ The region:
   `data-poll-marker`. It has no `data-table-region`, so the table scripts leave it alone.
 - One `<template data-entry-stream-filter>` per toolbar filter, whose `data-text` is what that
   filter's button reads, so focus returns to it after a change.
+- The include of `partials/table_toolbar.html`, which draws the search box. An override of that
+  partial keeps the search form's `id`, ending in `-search`, or a poll or a late answer can lose
+  what was typed. It keeps `hx-preserve` on the `type="search"` input, or a swap replaces the box
+  while the user types.
 - The box, `data-entry-stream-box`, is a `flex-col-reverse` scroller around one child, which opens
   it at its end. It has `tabindex="0"` and `x-on:scroll="onScroll"`.
 - Each entry is a `data-entry` element with `id="{{ entry.id }}"` and `tabindex="-1"`.
+- The entry with `entry.is_target` also has `data-entry-target` and a visible outline. Without the
+  attribute the stream opens at its end, not at that entry.
 - The new entries button has `data-entry-stream-new`, `x-show="hasNew"`, `x-cloak` and
   `x-on:click="goToEnd"`.
 
@@ -712,6 +720,13 @@ The links:
 - The "Show more" button has `data-entry-toggle`, `aria-expanded="false"`,
   `x-on:click="toggleEntry"` and a `data-entry-toggle-label` element with `data-collapsed-text` and
   `data-expanded-text`.
+- The link to a target entry has `data-entry-target-link` and sits inside its `data-entry` element.
+  Without the attribute it counts as an ordinary [navigation](#navigation-feedback): it gets no
+  toast of its own, and Back does not return to the entry that held it.
+- `partials/entry_target_link.html` also keeps an `href` that works without JavaScript, built from
+  `entry.target_changes`, `hx-target` naming the region, `hx-swap="outerHTML"`,
+  `hx-sync="this:drop"` and `label` in the link's accessible name. It shows its own loading label
+  while it has the `htmx-request` class, because the framework draws no pending state on it.
 
 ## Reference page
 
