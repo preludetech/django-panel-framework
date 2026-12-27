@@ -3055,6 +3055,8 @@ class StubStreamRow:
     image: str = ""
     #: What the entry's disclosure holds; "" when it has none.
     details: str = ""
+    #: Whether a narrowed stream offers the link to this entry.
+    linked: bool = True
 
 
 def make_stream_rows(

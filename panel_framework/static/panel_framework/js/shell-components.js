@@ -394,12 +394,19 @@ function endNavigation(navigation) {
     }
 }
 
+// When each link to a target entry was last clicked.
+const targetLinkClicks = new WeakMap();
+
+function targetLinksInFlight(area) {
+    return [...area.querySelectorAll("[data-entry-target-link].htmx-request")];
+}
+
 // Drops the requests of the links to a target entry under `area`, but for the
 // one `kept` sent.
 function abortTargetLinks(area, kept = null) {
-    area.querySelectorAll("[data-entry-target-link].htmx-request").forEach((link) => {
-        if (link !== kept) htmx.trigger(link, "htmx:abort");
-    });
+    targetLinksInFlight(area)
+        .filter((link) => link !== kept)
+        .forEach((link) => htmx.trigger(link, "htmx:abort"));
 }
 
 // htmx:confirm is the one event that carries what started the request. The
@@ -443,6 +450,9 @@ document.addEventListener("htmx:confirm", (event) => {
     const repeated = inFlight.some((other) => repeats(navigation, other));
     const dropped =
         repeated ||
+        targetLinksInFlight(target).some(
+            (link) => targetLinkClicks.get(link) > navigation.actionAt,
+        ) ||
         (afterSave && navigation.actionAt < lastNavigationAt) ||
         inFlight.some(
             (other) =>
@@ -450,10 +460,10 @@ document.addEventListener("htmx:confirm", (event) => {
         );
     if (dropped) {
         event.preventDefault();
-        // No request goes out to close a sheet the repeat was made in.
-        if (repeated) {
-            elt.dispatchEvent(new CustomEvent("panel-navigation-repeat", { bubbles: true }));
-        }
+        // No request goes out to close a sheet the repeat was made in, or to
+        // tell an entry stream that a search it waits for is over.
+        const type = repeated ? "panel-navigation-repeat" : "panel-navigation-dropped";
+        elt.dispatchEvent(new CustomEvent(type, { bubbles: true }));
         return;
     }
     // A form sent again with other values replaces its own request, as does
@@ -470,14 +480,20 @@ document.addEventListener("htmx:confirm", (event) => {
 // Nothing shows before the request is really sent, so a click cancelled at
 // htmx:beforeRequest shows nothing.
 document.addEventListener("htmx:beforeSend", (event) => {
-    const { elt, target, etc } = event.detail;
+    const { elt, target, etc, requestConfig } = event.detail;
     const navigation = etc?.panelNavigation;
     const toTarget = elt.hasAttribute("data-entry-target-link");
     // The link to a target entry shows its own progress, so it is no
-    // navigation, but the last click still wins. A search or filter on its way
-    // would land after it and replace the entry, and a link on its way would
-    // push its address over a view asked for since.
-    if (toTarget) abortNavigations(navigationsOver(target));
+    // navigation, but the last click still wins. A search, a filter or "Load
+    // older" on its way would replace the region the link's answer is for, and a
+    // link on its way would push its address over a view asked for since.
+    if (toTarget) {
+        targetLinkClicks.set(elt, requestConfig.triggeringEvent?.timeStamp ?? performance.now());
+        abortNavigations(navigationsOver(target));
+        target
+            .querySelectorAll("[data-entry-stream-older].htmx-request")
+            .forEach((older) => htmx.trigger(older, "htmx:abort"));
+    }
     if (toTarget || navigation || elt.hasAttribute("data-entry-stream-older")) {
         if (target) abortTargetLinks(target, elt);
     }

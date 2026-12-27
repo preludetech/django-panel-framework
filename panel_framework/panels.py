@@ -652,11 +652,20 @@ class DataTablePanel(Panel):
         return self.get_table_filters()
 
     @cached_property
+    def _filters_argument(self) -> dict[str, list[TableFilter]]:
+        """The `filters` keyword for the table's methods, given only by a panel
+        with filters of its own. For any other panel the table asks itself, so
+        a table that overrides those methods without the keyword still works."""
+        if type(self).get_table_filters is DataTablePanel.get_table_filters:
+            return {}
+        return {"filters": self._table_filters}
+
+    @cached_property
     def table_query(self) -> TableQuery:
         """This table's own state from the request: page, search, sort and
         each filter's validated values."""
         return self.data_table.parse_query(
-            self.request, self.table_key, self._table_filters
+            self.request, self.table_key, **self._filters_argument
         )
 
     @cached_property
@@ -787,11 +796,11 @@ class DataTablePanel(Panel):
             self.table_query
             if request is self.request
             else self.data_table.parse_query(
-                request, self.table_key, self._table_filters
+                request, self.table_key, **self._filters_argument
             )
         )
         return query, self.data_table.filter_queryset(
-            request, rows, query, self._table_filters
+            request, rows, query, **self._filters_argument
         )
 
     def table_refresh_events(self) -> tuple[str, ...]:
@@ -900,7 +909,7 @@ class DataTablePanel(Panel):
                 region_id=self.region_id,
                 page_obj=self._page_obj,
                 open_groups=self.open_groups,
-                filters=self._table_filters,
+                **self._filters_argument,
             )
         )
         # Checked before the permission filter, so a misconfigured table
@@ -1183,9 +1192,7 @@ class EntryStreamPanel(DataTablePanel):
             new_day=new_day,
             is_target=key == self._target_key
             and (self.continues_view or self._target_position is not None),
-            target_changes=self.table_query.target_changes(
-                key, [table_filter.key for table_filter in self._table_filters]
-            ),
+            target_changes=self.table_query.target_changes(key, self._table_filters),
         )
 
     def _entries(self) -> list[StreamEntry]:

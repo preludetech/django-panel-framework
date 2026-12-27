@@ -170,13 +170,19 @@ class TableQuery:
         changes[self.param("page")] = None
         return self._without_target(changes)
 
-    def target_changes(self, row_key: str, filter_keys: list[str]) -> dict[str, object]:
+    def target_changes(
+        self, row_key: str, filters: list[TableFilter]
+    ) -> dict[str, object]:
         """The `{% querystring %}` changes that open the whole list at the row
-        `row_key` names: no search, sort, page or filter."""
-        names = ["q", "sort", "page", *filter_keys]
-        changes: dict[str, object] = {self.param(name): None for name in names}
-        changes[self.param("entry")] = row_key
-        return changes
+        `row_key` names: no search, sort or page, and no filter but a defaulted
+        one, which is widened to all of its choices because dropping it would
+        bring its default back."""
+        names = ["q", "sort", *(table_filter.key for table_filter in filters)]
+        return {
+            **{self.param(name): None for name in names},
+            **self.show_all_changes(filters),
+            self.param("entry"): row_key,
+        }
 
     def _without_target(self, changes: dict[str, object]) -> dict[str, object]:
         """`changes` and the dropping of the target entry, which only the link
@@ -534,12 +540,19 @@ class DataTable:
         """
 
     @classmethod
-    def applied_filter_text(cls, request: HttpRequest, query: TableQuery) -> list[str]:
+    def applied_filter_text(
+        cls,
+        request: HttpRequest,
+        query: TableQuery,
+        filters: list[TableFilter] | None = None,
+    ) -> list[str]:
         """The chip text of every filter the query applies, in toolbar order:
-        what a person sees narrowing the table, in the words the toolbar uses."""
+        what a person sees narrowing the table, in the words the toolbar uses.
+        `filters` is the list `query` was parsed with, None meaning the table's
+        own."""
         entries = (
             _toolbar_entry(request, query, table_filter)
-            for table_filter in cls._request_filters(request)
+            for table_filter in cls._request_filters(request, filters)
         )
         return [str(entry["chip_text"]) for entry in entries if entry["values"]]
 

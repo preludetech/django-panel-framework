@@ -203,3 +203,23 @@ def test_the_first_of_two_reversed_ranges_in_the_phone_sheet_takes_the_focus(
     _expect_refused(pages)
     _expect_refused(published)
     expect(pages.get_by_label("To")).to_be_focused()
+
+
+def test_a_range_applies_from_a_template_with_no_place_for_the_error(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    """A host's own copy of the filter's template may predate the message."""
+    sign_in_as_staff(page, live_server)
+    page.set_viewport_size(QA_VIEWPORTS[2])
+    page.goto(f"{live_server.url}/test-panel/components/")
+    pages, submit = _open_range(page, QA_VIEWPORTS[2], "Pages")
+    pages.locator("[data-range-error]").evaluate("message => message.remove()")
+
+    _fill_range(pages, ("18", "30"))
+    submit.click()
+
+    chip = page.locator(_REGION).get_by_text("Pages: 18 to 30").filter(visible=True)
+    expect(chip.first).to_be_visible()

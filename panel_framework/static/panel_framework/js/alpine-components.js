@@ -2029,11 +2029,13 @@ document.addEventListener("alpine:init", () => {
             const refuse = (event) => {
                 const from = this.$root.querySelector('[data-range-input="from"]');
                 const to = this.$root.querySelector('[data-range-input="to"]');
-                if (!(from.valueAsNumber > to.valueAsNumber)) return;
+                const message = this.$root.querySelector("[data-range-error]");
+                // A host's older copy of the template has no message, and a
+                // refusal that says nothing would look like a dead button.
+                if (!message || !(from.valueAsNumber > to.valueAsNumber)) return;
                 const isFirst = !event.defaultPrevented;
                 event.preventDefault();
                 event.stopPropagation();
-                const message = this.$root.querySelector("[data-range-error]");
                 message.hidden = false;
                 to.setAttribute("aria-invalid", "true");
                 to.setAttribute("aria-describedby", message.id);
@@ -2051,7 +2053,8 @@ document.addEventListener("alpine:init", () => {
 
         sync() {
             const to = this.$root.querySelector('[data-range-input="to"]');
-            this.$root.querySelector("[data-range-error]").hidden = true;
+            const message = this.$root.querySelector("[data-range-error]");
+            if (message) message.hidden = true;
             to.removeAttribute("aria-invalid");
             to.removeAttribute("aria-describedby");
             ["from", "to"].forEach((side) => {
@@ -3162,7 +3165,9 @@ document.addEventListener("alpine:init", () => {
             const left = restoring ? this.leftEntry() : null;
             const target = this.$root.querySelector("[data-entry-target]");
             if (left) {
-                this.showTarget(left, left.querySelector("[data-entry-target-link]"));
+                // The entry may no longer offer the link.
+                const link = left.querySelector("[data-entry-target-link]");
+                this.showTarget(left, link || left);
             } else if (target) this.showTarget(target);
             else this.showEnd();
         },
@@ -3357,7 +3362,8 @@ document.addEventListener("alpine:init", () => {
         resendAfter(running, section) {
             this.stopResending();
             this._resend = (event) => {
-                if (event.detail.requestConfig?.elt !== running) return;
+                const ended = event.detail?.requestConfig?.elt || event.target;
+                if (ended !== running) return;
                 this.stopResending();
                 htmx.ajax("GET", section.getAttribute("hx-get"), {
                     source: section,
@@ -3366,10 +3372,12 @@ document.addEventListener("alpine:init", () => {
                 });
             };
             this.$root.addEventListener("htmx:afterRequest", this._resend);
+            this.$root.addEventListener("panel-navigation-dropped", this._resend);
         },
         stopResending() {
             if (this._resend) {
                 this.$root.removeEventListener("htmx:afterRequest", this._resend);
+                this.$root.removeEventListener("panel-navigation-dropped", this._resend);
             }
             this._resend = null;
         },
@@ -4688,27 +4696,54 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 // An entry stream's "Load older" replaces the form too, and what it last sent
 // is the search in the address.
 const lastTyping = new WeakMap();
+
+// The text whose search came to nothing, by search box: its request failed or
+// was aborted, or gave way to a later action. The box still holds the text, but
+// nothing more will be sent for it until someone types.
+const endedSearches = new WeakMap();
+
+function searchInput(form) {
+    return form.querySelector("input[type='search']");
+}
+
 document.addEventListener("input", (event) => {
     if (event.target.matches("form[id$='-search'] input[type='search']")) {
         lastTyping.set(event.target, event);
+        endedSearches.delete(event.target);
     }
+});
+
+document.addEventListener("htmx:afterRequest", (event) => {
+    const { requestConfig, successful } = event.detail;
+    const form = requestConfig?.elt;
+    if (successful || !form?.matches("form[id$='-search']")) return;
+    const input = searchInput(form);
+    // What was sent, as the box may hold more by now, with its own search to come.
+    if (input) endedSearches.set(input, requestConfig.parameters[input.name]);
+});
+
+document.addEventListener("panel-navigation-dropped", (event) => {
+    if (!event.target.matches("form[id$='-search']")) return;
+    const input = searchInput(event.target);
+    if (input) endedSearches.set(input, input.value);
 });
 
 function searchInAddress(name) {
     return (new URLSearchParams(window.location.search).get(name) || "").trim();
 }
 
-// The search form in an entry stream's region whose box holds a search the
-// address does not, or null.
+// The search form in an entry stream's region whose box holds a search still to
+// be sent or answered, or null.
 function unsentSearchForm(region) {
     const input = region.querySelector("form[id$='-search'] input[type='search']");
-    return input && input.value.trim() !== searchInAddress(input.name) ? input.form : null;
+    if (!input || input.value.trim() === searchInAddress(input.name)) return null;
+    return endedSearches.get(input) === input.value ? null : input.form;
 }
 
 function sendSearch(form) {
     htmx
         .ajax("GET", form.getAttribute("hx-get"), {
-            event: lastTyping.get(form.querySelector("input[type='search']")),
+            event: lastTyping.get(searchInput(form)),
             source: form,
         })
         // The navigation's own error message says the search failed.

@@ -702,8 +702,9 @@ class MessagesPanel(EntryStreamPanel):
   `get_row_sequence` then narrows its rows by `self.table_query.search`, as it does by the filters.
   A stream's "Clear all" clears the search and the filters.
 - When the filters depend on the panel's `instance`, override `get_table_filters()` on the panel.
-  `get_request_filters` only gets the request. The panel calls it once in a request. The startup
-  checks do not see these filters.
+  `get_request_filters` only gets the request. The panel calls it once in a request, and
+  passes the list to the table's methods as `filters`, so an override of `parse_query`,
+  `filter_queryset` or `get_context` takes that argument. The startup checks do not see these filters.
 - `get_entry_time` returns an aware datetime. A divider starts each day of the current time zone.
 - Each row needs a row key (`panel_framework.row_keys.row_key_of`): a model instance, or an object
   with a `pk`. The table's `get_row_label` names the entry for screen readers.
@@ -738,7 +739,8 @@ ones, and opens at it. To support this, override `get_row_position(row_key)` on 
 - Count without loading the rows.
 
 To link an entry to the whole stream opened at it, include the target link in the entry template.
-`text` is what the link reads. The link drops the search and every filter.
+`text` is what the link reads. The link drops the search and every filter, and sets a filter with a
+`default` to all of its choices.
 
 ```django
 {% include "panel_framework/partials/entry_target_link.html" with text="Show in stream" label=entry.label %}

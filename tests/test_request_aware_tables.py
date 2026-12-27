@@ -8,6 +8,8 @@ from typing import cast
 import pytest
 
 from django.core.exceptions import ImproperlyConfigured
+from django.core.paginator import Page
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.test import RequestFactory
 
@@ -274,6 +276,81 @@ def test_a_panel_filter_is_built_from_its_record(
     assert entries["own"]["values"] == selected
     assert [row["object"].name for row in context["rows"]] == shown  # type: ignore[attr-defined]
     assert len(panel.calls) == 1
+
+
+def test_a_panel_filter_is_listed_in_the_applied_filter_text() -> None:
+    panel = _record_panel(**{"stub-own": "a"})
+
+    text = StubDataTable.applied_filter_text(
+        panel.request, panel.table_query, panel.get_table_filters()
+    )
+
+    assert text == ["Own kind: Mine"]
+
+
+class _OldSignaturesTable(StubDataTable):
+    """Overrides written before the table methods took `filters`."""
+
+    @classmethod
+    def parse_query(cls, request: HttpRequest, key: str) -> TableQuery:  # type: ignore[override]
+        return super().parse_query(request, key)
+
+    @classmethod
+    def filter_queryset(  # type: ignore[override]
+        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+    ) -> QuerySet:
+        return super().filter_queryset(request, queryset, query)
+
+    @classmethod
+    def get_context(  # type: ignore[override]
+        cls,
+        request: HttpRequest,
+        query: TableQuery,
+        queryset: QuerySet,
+        *,
+        base_url: str,
+        page_url: str,
+        region_id: str,
+        page_obj: Page | None = None,
+        open_groups: frozenset[str] | None = frozenset(),
+    ) -> dict[str, object]:
+        return super().get_context(
+            request,
+            query,
+            queryset,
+            base_url=base_url,
+            page_url=page_url,
+            region_id=region_id,
+            page_obj=page_obj,
+            open_groups=open_groups,
+        )
+
+
+class _OldSignaturesPanel(StubDataTablePanel):
+    data_table = _OldSignaturesTable
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        return []
+
+
+@pytest.mark.django_db
+def test_a_panel_with_no_filters_of_its_own_passes_none_to_its_table() -> None:
+    make_stub(name="first", kind="a")
+    make_stub(name="second", kind="b")
+    panel = _OldSignaturesPanel(
+        PanelContext(
+            request=_request(**{"stub-kind": "a"}),
+            instance=None,
+            base_url="/p",
+            name="",
+            config=SectionConfigBase,
+            page_url="/p",
+        )
+    )
+
+    context = panel.get_context_data()
+
+    assert [row["object"].name for row in context["rows"]] == ["first"]  # type: ignore[attr-defined]
 
 
 @pytest.mark.parametrize("bad_key", ["page", "Bad Key!"])

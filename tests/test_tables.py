@@ -2722,10 +2722,21 @@ def test_every_change_of_a_query_drops_the_target_entry(
 def test_a_link_to_a_target_entry_drops_the_rest_of_the_query() -> None:
     query = TableQuery(key="stub", search="x", sort="name", page="3")
 
-    assert query.target_changes("7", ["kind"]) == {
+    assert query.target_changes("7", StubDataTable.get_filters()) == {
         "stub-q": None,
         "stub-sort": None,
         "stub-page": None,
         "stub-kind": None,
+        "stub-active": None,
         "stub-entry": "7",
     }
+
+
+def test_a_link_to_a_target_entry_widens_a_defaulted_filter() -> None:
+    """Dropped, the filter would return to its default and could hide the entry."""
+    request = RequestFactory().get("/", {"stub-kind": "b"})
+    query = _DefaultedFilterTable.parse_query(request, "stub")
+
+    changes = query.target_changes("7", _DefaultedFilterTable.get_filters())
+
+    assert changes["stub-kind"] == ["a", "b"]

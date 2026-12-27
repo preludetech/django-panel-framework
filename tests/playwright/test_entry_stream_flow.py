@@ -1152,6 +1152,32 @@ def test_the_search_box_holds_the_right_text_and_clear_all_empties_it(
         expect(clear, size).to_have_count(0)
 
 
+@pytest.mark.usefixtures("polled", "refreshed")
+def test_a_stream_keeps_updating_after_its_search_failed(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The unsearched text left in the box used to hold back every update."""
+    resize_viewport(page, _DESKTOP)
+    page.goto(stream_url)
+    searches = HeldRoutes(page, "**/stub-stream**", only=_is_search)
+    _type_more(page, "hel")
+    searches.wait_for_count(1)
+
+    searches.fail(0)
+
+    _set_rows(monkeypatch, make_stream_rows(9))
+    expect(_entry(page, 8), "a poll").to_be_attached(timeout=_POLL_WAIT_MS)
+    expect(_search_box(page)).to_have_value("hel")
+    _set_rows(monkeypatch, make_stream_rows(10))
+    _refresh(page)
+    expect(_entry(page, 9), "a refresh").to_be_attached()
+
+    # One more letter is a new search.
+    searches.release_all_and_stop_holding()
+    _type_more(page, "l")
+    _expect_searched(page, "hell", "a search after the failed one")
+
+
 # Long enough that a target view, a page past its entry, overflows the box.
 _MEDIUM = "A sentence that fills the line. " * 8
 _TARGET = 14
@@ -1313,6 +1339,73 @@ def test_a_filter_in_flight_gives_way_to_a_link_to_a_target_entry(
     expect(_entry(page, 19)).to_have_attribute("data-entry-target", "")
 
 
+def test_load_older_in_flight_gives_way_to_a_link_to_a_target_entry(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    page.goto(f"{stream_url}?stream-q=sentence")
+    older = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_older)
+    _older_link(page).click()
+    older.wait_for_count(1)
+    targets = HeldRoutes(page, "**/stub-stream**", fetch=True, only=_is_target)
+
+    with page.expect_event("requestfailed", _is_older):
+        _target_link(page, 19).click()
+    targets.wait_for_count(1)
+    targets.release(0)
+
+    expect(_entry(page, 19)).to_be_focused()
+    expect(page).to_have_url(f"{stream_url}?stream-entry=19")
+    expect(page.locator("#toast-region-assertive > *")).to_have_count(0)
+
+
+@pytest.mark.usefixtures("polled")
+def test_a_search_typed_before_a_link_to_a_target_entry_gives_way_to_it(
+    page: Page, stream_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    resize_viewport(page, _DESKTOP)
+    # A stopped clock holds the search's delay until after the click.
+    page.clock.install()
+    page.goto(f"{stream_url}?stream-q=sentenc")
+    stop_clock(page)
+    # The stopped clock stamps an event when it is first read, not when it fires,
+    # so each is read as it fires.
+    page.evaluate(
+        "['input', 'click'].forEach((type) => document.addEventListener("
+        "type, (event) => event.timeStamp, true))"
+    )
+    targets = HeldRoutes(page, "**/stub-stream**", only=_is_target)
+    searches: list[Request] = []
+    page.on("request", lambda r: searches.append(r) if _is_search(r) else None)
+
+    _type_more(page, "e")
+    page.clock.run_for(50)
+    _target_link(page, 19).click()
+    targets.wait_for_count(1)
+    page.clock.run_for(400)
+    targets.fail(0)
+
+    # The search that gave way holds back no update once the link has failed.
+    expect(page.locator("#toast-region-assertive > *")).to_have_count(1)
+    _set_rows(monkeypatch, make_stream_rows(21, _MEDIUM))
+    page.clock.run_for(2200)
+    expect(_entry(page, 20)).to_be_attached()
+
+    _type_more(page, "x")
+    page.clock.run_for(50)
+    _target_link(page, 19).click()
+    targets.wait_for_count(2)
+    page.clock.run_for(400)
+    targets.release(1)
+
+    expect(_entry(page, 19)).to_be_focused()
+    expect(page).to_have_url(f"{stream_url}?stream-entry=19")
+    expect(_search_box(page)).to_have_value("")
+    assert searches == []
+
+
 @pytest.mark.parametrize(
     ("act", "address"),
     [
@@ -1426,6 +1519,21 @@ def test_back_from_a_target_entry_returns_to_the_link_that_was_followed(
     page.go_back()
     expect(page, "back to a tall entry").to_have_url(results)
     _expect_the_followed_link_in_sight(page, "back to a tall entry")
+
+    # An entry that no longer offers the link takes the focus itself.
+    page.go_forward()
+    expect(entry).to_be_focused()
+    rows = make_stream_rows(20, _MEDIUM)
+    rows[_FOLLOWED] = replace(rows[_FOLLOWED], linked=False)
+    _set_rows(monkeypatch, rows)
+    # htmx itself would give a focused entry its focus back.
+    entry.blur()
+    page.go_back()
+    expect(page, "back to an entry with no link").to_have_url(results)
+    expect(page.locator("[data-entry-target]")).to_have_count(0)
+    expect(entry, "back to an entry with no link").to_be_focused()
+    _set_rows(monkeypatch, make_stream_rows(20, _MEDIUM))
+    page.goto(results)
 
     # A browser that refuses to store still follows the link.
     page.evaluate(
