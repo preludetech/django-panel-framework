@@ -1202,11 +1202,12 @@ class EditAction(SuccessMessageMixin, FormPanelAction):
         return self.capability or _model_capability(self._instance, "change")
 
 
-class ConfirmAction(ModalPanelAction):
+class ConfirmAction(SuccessMessageMixin, ModalPanelAction):
     """An action that asks for one decision in a dialog before it runs.
 
     The dialog is `modal/confirm.html`: a title, a body, hidden fields and one
-    confirm button. A subclass's template extends it and fills `body`.
+    confirm button. A subclass's template extends it and fills `body`. Its
+    `handle_submit` ends with `success_response`, which says what was done.
     """
 
     template_name = "panel_framework/modal/confirm.html"
@@ -1275,6 +1276,13 @@ class DeleteAction(ConfirmAction):
     def __init__(self, success_url: str = "", success_events: tuple[str, ...] = ()):
         self.success_url = success_url
         self.success_events = success_events
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        """`success_message`, else the deleted record by the name its section
+        gives it."""
+        if self.success_message or changed is None:
+            return self.success_message
+        return f"Deleted {ctx.config.get_instance_label(changed)}."
 
     def get_cascade_summary(self, instance: Model) -> list[str]:
         """Use Django's Collector to show what will be cascade-deleted.
@@ -1387,8 +1395,9 @@ class DeleteAction(ConfirmAction):
         if instance is None:
             return HttpResponse(status=400)
         # Read before delete(): Django sets the pk to None once the row is
-        # gone, and the event still needs to name what was deleted.
+        # gone, and the event and the message still need to name what was deleted.
         events = self.get_success_events(instance)
+        message = self.get_success_message(ctx, instance)
         try:
             with transaction.atomic():
                 refusal = self.before_delete(ctx, instance)
@@ -1405,6 +1414,8 @@ class DeleteAction(ConfirmAction):
                 self.get_blocked_reason(instance, error),
                 _protected_dependents(error),
             )
+        if message:
+            queue_success(ctx.request, message)
         if not self.success_url:
             response = HttpResponse(status=204)
             response["HX-Trigger"] = build_hx_trigger(events, close_modal=True)
@@ -1653,6 +1664,12 @@ class EditableListRemoveAction(_EditableListEntryAction, ConfirmAction):
     confirm_variant = "error"
     loading_text = "Removing…"
 
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        """`success_message`, else the removed entry by its title in the list."""
+        if self.success_message or changed is None:
+            return self.success_message
+        return f"Removed {self.panel.get_summary(changed).title}."
+
     def get_title(self, ctx: PanelContext) -> str:
         return f"Remove {self.panel.get_noun()}"
 
@@ -1663,6 +1680,7 @@ class EditableListRemoveAction(_EditableListEntryAction, ConfirmAction):
         entry = self.get_row_object(ctx)
         # Read before delete(): Django clears the pk once the row is gone.
         events = self.get_success_events(entry)
+        message = self.get_success_message(ctx, entry)
         try:
             with transaction.atomic():
                 entry.delete()
@@ -1674,4 +1692,6 @@ class EditableListRemoveAction(_EditableListEntryAction, ConfirmAction):
                 f"{join_prose(_protected_dependents(error))}.",
                 title=self.get_title(ctx),
             )
+        if message:
+            queue_success(ctx.request, message)
         return changed_response(events)

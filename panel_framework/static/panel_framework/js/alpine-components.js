@@ -4673,9 +4673,9 @@ document.addEventListener("htmx:afterSettle", (event) => {
 
 // An editable list's add, edit and remove open the shared dialog from a
 // trigger inside the list. The removed entry is gone from the refreshed list,
-// so its title and the entry to focus next can only be read from its trigger
-// before the dialog opens; that, with how the dialog ended, is kept here until
-// the list has refreshed.
+// so the entry to focus next can only be read from its trigger before the
+// dialog opens; that, with how the dialog ended, is kept here until the list
+// has refreshed.
 let pendingEntryAction = null;
 
 // Numbers every submit from the dialog, so a list refresh can be matched to
@@ -4742,7 +4742,6 @@ document.addEventListener("htmx:beforeRequest", (event) => {
         trigger: elt,
         action: elt.dataset.editableListAction,
         panelId: panel ? panel.id : "",
-        title: elt.dataset.entryTitle || "",
         focusAfterRemove: elt.dataset.focusAfterRemove || "",
         submitSeq: 0,
         confirmedSeq: 0,
@@ -4856,8 +4855,9 @@ function finishEntryAction() {
 }
 
 // After a confirmed change the list refreshes; mark the element that takes
-// focus and announce the change. This runs before the generic focus fallback
-// below, which focuses the marked element once the old trigger is gone.
+// focus and announce an add or a save (a removal's toast announces itself).
+// This runs before the generic focus fallback below, which focuses the marked
+// element once the old trigger is gone.
 document.addEventListener("htmx:afterSwap", (event) => {
     const { target, requestConfig } = event.detail;
     if (!pendingEntryAction || !pendingEntryAction.confirmed) return;
@@ -4877,12 +4877,11 @@ document.addEventListener("htmx:afterSwap", (event) => {
         }
         return;
     }
-    const { action, title, focusAfterRemove, entryPk: pk } = pendingEntryAction;
+    const { action, focusAfterRemove, entryPk: pk } = pendingEntryAction;
     let focusTarget = null;
     let message = "";
     if (action === "remove_entry") {
         focusTarget = entryFocusTarget(panel, focusAfterRemove) || visibleAddTrigger(panel);
-        message = "Removed " + title + ".";
     } else if (action === "add_entry") {
         focusTarget =
             (panel && panel.querySelector("[data-editable-list-cap]")) ||
@@ -4894,7 +4893,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
         message = "Saved " + entryTitle(panel, pk) + ".";
     }
     if (focusTarget) focusTarget.setAttribute("data-focus-target", "");
-    announceToScope(message);
+    if (message) announceToScope(message);
     pendingEntryAction.refreshedTarget = focusTarget;
 });
 

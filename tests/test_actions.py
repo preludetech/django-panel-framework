@@ -83,7 +83,7 @@ from tests.stub_panels import (
     StubReadOnlyAction,
     StubReorderAction,
 )
-from tests.view_helpers import fetch
+from tests.view_helpers import call_view, fetch, make_request, toasts
 
 # -- Shared test form ---------------------------------------------------
 
@@ -1187,6 +1187,33 @@ def test_a_plain_inline_edit_post_redirects_with_the_message_queued(
     assert [str(m) for m in get_messages(request)] == ["Name saved"]
 
 
+class _ArchivingConfirm(ConfirmAction):
+    success_message = "Archived."
+    success_events = ("itemChanged",)
+
+    def __init__(self, item: Model) -> None:
+        self.item = item
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        return self.success_response(ctx, self.item)
+
+
+@pytest.mark.django_db
+def test_a_confirm_that_ends_in_success_response_queues_its_message(
+    mock_site_context: Site,
+) -> None:
+    item = make_stub()
+    request = _edit_post({})
+
+    response = _ArchivingConfirm(item).handle_submit(_ctx(request))
+
+    assert response.status_code == 204
+    assert response["HX-Trigger"] == build_hx_trigger(
+        {"itemChanged": [str(item.pk)]}, close_modal=True
+    )
+    assert [str(m) for m in get_messages(request)] == ["Archived."]
+
+
 class _LabelledConfig(RecordingCapabilityConfig):
     """A section whose instances are named by something other than str()."""
 
@@ -1418,10 +1445,14 @@ def test_delete_action_handle_submit_deletes_and_redirects(
 
     request = RequestFactory().delete("/")
     request.user = make_staff_user()
+    request.session = {}
+    request._messages = FallbackStorage(request)
+    ctx = replace(_ctx(request, item), config=_LabelledConfig)
 
-    response = action.handle_submit(_ctx(request, item))
+    response = action.handle_submit(ctx)
 
     assert response.status_code == 204
+    assert [str(m) for m in get_messages(request)] == ["Deleted Item to-delete."]
     assert response["HX-Trigger"] == build_hx_trigger({}, close_modal=True)
     assert json.loads(response["HX-Location"]) == {
         "path": "/items",
@@ -1439,13 +1470,17 @@ def test_delete_action_without_a_success_url_sends_its_events_and_stays_put(
     item = make_stub(name="to-delete-in-place")
     item_pk = item.pk
     action = DeleteAction(success_events=("itemChanged",))
+    action.success_message = "Gone for good."
 
     request = RequestFactory().delete("/")
     request.user = make_staff_user()
+    request.session = {}
+    request._messages = FallbackStorage(request)
 
     response = action.handle_submit(_ctx(request, item))
 
     assert response.status_code == 204
+    assert [str(m) for m in get_messages(request)] == ["Gone for good."]
     assert response["HX-Trigger"] == build_hx_trigger(
         {"itemChanged": [str(item_pk)]}, close_modal=True
     )
@@ -1603,12 +1638,15 @@ def test_delete_action_handle_submit_refuses_a_protected_instance(
 
     request = RequestFactory().delete("/")
     request.user = make_staff_user()
+    request.session = {}
+    request._messages = FallbackStorage(request)
 
     response = action.handle_submit(_ctx(request, item))
     assert response.status_code == 422
     document = lxml.html.fromstring(response.content.decode())
     assert document.cssselect("[data-error-summary]")
     assert StubModel.objects.filter(pk=item.pk).exists()
+    assert list(get_messages(request)) == []
 
 
 @pytest.mark.django_db
@@ -3298,6 +3336,16 @@ def _remove_path(parent: StubModel) -> str:
     return f"stubs/{parent.pk}/__tabs/entries/__actions/remove_entry"
 
 
+def _remove_post(parent: StubModel, entry: Model) -> HttpRequest:
+    """A remove confirmed over htmx, by a request that can hold messages."""
+    request = make_request(
+        _remove_path(parent), method="post", data={"entry": str(entry.pk)}, htmx=True
+    )
+    request.session = {}
+    request._messages = FallbackStorage(request)
+    return request
+
+
 @pytest.mark.django_db
 def test_a_remove_dialog_names_the_entry(
     mock_site_context: Site,
@@ -3315,18 +3363,18 @@ def test_a_remove_dialog_names_the_entry(
 
 
 @pytest.mark.django_db
-def test_a_remove_post_deletes_the_entry_and_fires_entry_changed_with_its_pk(
+def test_a_remove_post_deletes_the_entry_and_says_so_with_an_entry_changed_event(
     mock_site_context: Site,
 ) -> None:
     parent = make_stub()
     entry = make_stub_entry(parent, "Alpha")
     pk = entry.pk
 
-    response = fetch(
-        _remove_path(parent), method="post", data={"entry": str(pk)}, htmx=True
-    )
+    response = call_view(_remove_post(parent, entry), _remove_path(parent))
 
-    assert response.status_code == 204
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert toasts(response, "polite") == ["Removed Alpha."]
     assert response["HX-Trigger"] == build_hx_trigger(
         {"entryChanged": [str(pk)]}, close_modal=True
     )
@@ -3363,13 +3411,11 @@ def test_removing_a_protected_entry_answers_422_with_the_refusal_and_keeps_it(
     parent = make_stub()
     entry = make_stub_entry(parent, "Alpha")
     make_stub_entry_protected_child(entry)
+    request = _remove_post(parent, entry)
 
-    response = fetch(
-        _remove_path(parent),
-        method="post",
-        data={"entry": str(entry.pk)},
-        htmx=True,
-    )
+    response = call_view(request, _remove_path(parent))
+
+    assert list(get_messages(request)) == []
 
     assert response.status_code == 422
     document = lxml.html.fromstring(response.content.decode())

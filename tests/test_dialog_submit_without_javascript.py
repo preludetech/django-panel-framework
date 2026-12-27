@@ -12,6 +12,8 @@ import lxml.html
 import pytest
 
 from django import forms
+from django.contrib import messages
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sites.models import Site
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse
@@ -290,6 +292,35 @@ def test_a_plain_post_runs_the_action_once(mock_site_context: Site) -> None:
     _archive()
 
     assert _ArchiveAction.runs == [1]
+
+
+def test_a_plain_posts_success_message_shows_on_the_page_it_redirects_to(
+    mock_site_context: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(_ArchiveAction, "success_message", "Archived Alpha.")
+    _respond_with(monkeypatch, lambda ctx: _ArchiveAction().success_response(ctx, None))
+    row = make_stub(name="Alpha", kind="a")
+    post = make_request(
+        ARCHIVE_PATH,
+        method="post",
+        data={"item": str(row.pk), "confirmed": "1", "next": RETURN_URL},
+    )
+    post.session = {}
+    post._messages = FallbackStorage(post)
+
+    redirect = call_view(post, ARCHIVE_PATH, config=CONFIG)
+    messages.get_messages(post).update(redirect)
+    landing = make_request("submit-stubs")
+    landing.session = post.session
+    landing.COOKIES = {name: cookie.value for name, cookie in redirect.cookies.items()}
+    landing._messages = FallbackStorage(landing)
+    page = _document(call_view(landing, "submit-stubs", config=CONFIG))
+
+    assert redirect["Location"] == RETURN_URL
+    assert [
+        card.text_content().strip()
+        for card in page.cssselect("#toast-region-polite [data-toast-level]")
+    ] == ["Archived Alpha."]
 
 
 def test_an_htmx_post_gets_the_response_unchanged(mock_site_context: Site) -> None:

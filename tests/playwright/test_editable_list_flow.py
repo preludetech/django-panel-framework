@@ -216,6 +216,7 @@ def _check_add_edit_remove_without_a_page_load(
     modal = page.locator("#app-modal")
     panel = page.locator("[data-panel='entries']")
     announcer = page.locator("#scope-announcer")
+    removal = page.locator("#toast-region-polite [data-toast-level]")
 
     page.goto(
         f"{live_server.url}/test-panel/framework/stubs/{parent.pk}/__tabs/entries"
@@ -272,14 +273,14 @@ def _check_add_edit_remove_without_a_page_load(
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("Cora")).to_have_count(0)
     expect(panel.get_by_role("link", name="Edit Dina")).to_be_focused()
-    expect(announcer).to_have_text("Removed Cora.")
+    expect(removal).to_contain_text("Removed Cora.")
 
     # Removing the last entry focuses the previous one's Edit trigger.
     panel.get_by_role("link", name="Remove Dina").click()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
     expect(panel.get_by_role("link", name="Edit Beta, first note")).to_be_focused()
-    expect(announcer).to_have_text("Removed Dina.")
+    expect(removal).to_contain_text("Removed Dina.")
 
     # Removing the only entry focuses the empty state's Add trigger.
     panel.get_by_role("link", name="Remove Beta, first note").click()
@@ -288,7 +289,7 @@ def _check_add_edit_remove_without_a_page_load(
     expect(modal).to_be_hidden()
     expect(panel.get_by_text("No entries yet.")).to_be_visible()
     expect(panel.get_by_role("link", name="Add stub entry")).to_be_focused()
-    expect(announcer).to_have_text("Removed Beta.")
+    expect(removal).to_contain_text("Removed Beta.")
 
     # An entry deleted behind the page's back is reported as unavailable.
     panel.get_by_role("link", name="Add stub entry").click()
@@ -388,6 +389,7 @@ def _check_entry_without_an_edit_trigger(
     modal = page.locator("#app-modal")
     panel = page.locator("[data-panel='entries_no_edit']")
     announcer = page.locator("#scope-announcer")
+    removal = page.locator("#toast-region-polite [data-toast-level]")
     page.goto(
         f"{live_server.url}/test-panel/framework/stubs/{parent.pk}/__tabs/entries_no_edit"
     )
@@ -405,7 +407,7 @@ def _check_entry_without_an_edit_trigger(
     panel.get_by_role("link", name="Remove Alpha").click()
     modal.get_by_role("button", name="Remove", exact=True).click()
     expect(modal).to_be_hidden()
-    expect(announcer).to_have_text("Removed Alpha.")
+    expect(removal).to_contain_text("Removed Alpha.")
     expect(panel.get_by_role("link", name="Remove Beta")).to_be_focused()
 
 
