@@ -96,12 +96,25 @@ def _check_in_place_swap_keeps_an_open_row_detail(page: Page) -> None:
     ).to_be_visible()
 
 
+def _card_top_below(page: Page, above: Locator, edge: str) -> float:
+    """How far the polled card starts below the top or bottom edge of `above`."""
+    card = page.locator('section[x-data="panelPoller"] > [data-panel-box]')
+    card_box, box = card.bounding_box(), above.bounding_box()
+    assert card_box is not None
+    assert box is not None
+    return card_box["y"] - box["y"] - (box["height"] if edge == "bottom" else 0)
+
+
 def _check_prompt_on_page_two_and_under_a_filter(
     page: Page, live_server: pytest_django.live_server_helper.LiveServer
 ) -> None:
     prompt = page.get_by_role("button", name=StubPollTablePanel.poll_prompt_label)
+    panel = page.locator('section[x-data="panelPoller"]')
     page.get_by_role("link", name="2", exact=True).first.click()
     expect(page).to_have_url(f"{live_server.url}{_POLL_PATH}?polled-page=2")
+    assert _card_top_below(page, panel, "top") == 0, (
+        "check 2: an empty prompt moves the card"
+    )
 
     make_stub(name="Second page trigger")
 
@@ -112,12 +125,18 @@ def _check_prompt_on_page_two_and_under_a_filter(
         _row(page, "Second page trigger"),
         "check 2: page two is not swapped under the reader",
     ).to_have_count(0)
+    assert _card_top_below(page, prompt, "bottom") > 0, (
+        "check 2: the prompt touches the card"
+    )
     prompt.click()
     expect(
         _row(page, "Second page trigger"),
         "check 2: the prompt loads the first page",
     ).to_be_visible()
     expect(prompt, "check 2: the prompt goes once clicked").to_have_count(0)
+    assert _card_top_below(page, panel, "top") == 0, (
+        "check 2: a used prompt moves the card"
+    )
 
     _open(page, live_server, "?polled-kind=b")
     make_stub(name="Filtered trigger", kind="b")
