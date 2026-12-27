@@ -3451,19 +3451,26 @@ document.addEventListener("alpine:init", () => {
             return element.textContent.replace(/\s+/g, " ").trim();
         },
         // Focus goes to the button of the filter just used, which on a phone is
-        // the one that opens the filter sheet.
+        // the one that opens the filter sheet. A filter that has gone back
+        // inside a closed disclosure, as under "Add filter", is reached from
+        // that disclosure's button. Its own summary still reports client rects
+        // there but cannot take the focus.
         focusAfterFilter(region, key) {
             const shown = (element) => element.getClientRects().length > 0;
+            const onScreen = (summary) =>
+                summary
+                    .closest("details:not([open]) > :not(summary)")
+                    ?.parentElement.querySelector(":scope > summary") ?? summary;
             const filter = Array.from(
                 region.querySelectorAll("[data-entry-stream-filter]"),
             ).find((template) => template.dataset.entryStreamFilter === key);
             let target =
                 Array.from(region.querySelectorAll(".table-sheet-trigger")).find(shown) ||
                 (filter &&
-                    Array.from(region.querySelectorAll("summary")).find(
-                        (summary) =>
-                            shown(summary) && this.plainText(summary) === filter.dataset.text,
-                    )) ||
+                    Array.from(region.querySelectorAll("summary"))
+                        .filter((summary) => this.plainText(summary) === filter.dataset.text)
+                        .map(onScreen)
+                        .find(shown)) ||
                 region.querySelector("[data-entry-stream-box]");
             if (!target) {
                 region.setAttribute("tabindex", "-1");

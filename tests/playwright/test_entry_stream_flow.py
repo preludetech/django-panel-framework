@@ -911,6 +911,10 @@ def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     rows = make_stream_rows(8, _LONG_TEXT)
     rows[6] = replace(rows[6], more=_FULL)
     _set_rows(monkeypatch, rows)
+    # A second filter, which the toolbar keeps under "Add filter" until used.
+    filters = StubEntryStream.get_filters()
+    filters.append(ChoiceFilter("sender", "Sender", choices=[("x", "Sender X")]))
+    monkeypatch.setattr(StubEntryStream, "get_filters", lambda: filters)
     resize_viewport(page, _DESKTOP)
     page.goto(stream_url)
     _toggle(_entry(page, 6)).click()
@@ -935,6 +939,16 @@ def test_filtering_shows_the_end_and_keeps_focus_on_the_filter(
     clear.click()
     _expect_a_new_view(page, 7, "the filters cleared")
     expect(_box(page), "the filters cleared").to_be_focused()
+
+    add_filter = page.locator("#stream-table").get_by_test_id("add-filter")
+    add_button = add_filter.locator(":scope > summary")
+    add_button.click()
+    add_filter.locator("summary", has_text="Sender").click()
+    add_filter.get_by_text("Sender X", exact=True).click()
+    expect(page).to_have_url(re.compile("stream-sender=x"))
+    page.get_by_role("link", name="Remove Sender filter").press("Enter")
+    expect(page).not_to_have_url(re.compile("stream-sender"))
+    expect(add_button, "a filter removed back under Add filter").to_be_focused()
 
     resize_viewport(page, _PHONE)
     _filter_from_the_sheet(page, "Side A", "stream-side=a")
