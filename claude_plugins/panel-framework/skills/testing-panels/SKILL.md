@@ -105,6 +105,18 @@ whose manager call does not name a site.
 - A last test asserts a `Site` has no `bulkactionrun_set` reverse accessor, so a read through the
   site cannot skip the scoping.
 
+## Testing a toast
+
+- A POST that queues a message needs a session and message storage, and answers 200 with
+  `HX-Reswap: none` where it would answer 204. `post_with_messages` and `toasts` in
+  `tests/view_helpers.py` build the one and read the other (`tests/test_toasts.py`).
+- A card's text includes its buttons' "F8" key and, with Undo, "Press F8 to undo.", so read the
+  message from the card's `<p>`.
+- The reference page's cards are still examples that no button or timer drives. A flow that needs a
+  live toast uses a stub panel (`tests/playwright/test_toast_flow.py`, `test_undo_flow.py`).
+- Test a card's timer on Playwright's clock: `page.clock.install()`, then stop it. htmx finishes
+  starting on a timer, so after a reload under the stopped clock run it on briefly before a click.
+
 ## Testing a live form
 
 `tests/playwright/test_live_form_flow.py` is the pattern for a live `FormPanel`. The stub editor tab

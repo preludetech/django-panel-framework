@@ -74,8 +74,8 @@ want to change:
 | `styles.html` | the link to the compiled stylesheet |
 | `scripts.html` | htmx, its configuration and the framework's Alpine components |
 | `alpine.html` | Alpine's CSP build |
-| `toasts.html` | the two toast regions and Django's `messages` |
-| `partials/toast_card.html` | one toast card, from `message` and `level` (`info` or `error`): in `panel_framework/partials/`, not `shell/` |
+| `toasts.html` | the two toast regions, Django's `messages` and the card for a failed save: see [Overriding toasts](#overriding-toasts) |
+| `partials/toast_card.html` | one toast card: in `panel_framework/partials/`, not `shell/`. See [Overriding toasts](#overriding-toasts) |
 | `navigation.html` | the navigation `<dialog>` |
 | `sidebar.html` | what the navigation holds: by default, the menu alone, with the scope switcher above it in a scoped interface |
 | `overlays.html` | the quick view, the modal dialog, the screen-reader announcer and the [navigation feedback](#navigation-feedback) markup |
@@ -245,9 +245,10 @@ TEMPLATES = [
 
 `shell/base.html` extends `PANEL_FRAMEWORK_SHELL_PARENT` and fills `document_body` with the
 `sidePanel` wrapper, the navigation, `<main id="interface-main">` and the overlays. Your template
-keeps its own `<head>`, assets, toasts, header and footer. The package's `styles`, `scripts` and
+keeps its own `<head>`, assets, header and footer. The package's `styles`, `scripts` and
 `messages` blocks live in `shell/document.html` and don't render, so load htmx, Alpine's CSP
-build, the stylesheet and `panel_framework/js/shell-components.js` yourself.
+build, the stylesheet and `panel_framework/js/shell-components.js` yourself, and include
+`panel_framework/shell/toasts.html` for the toasts.
 
 `{% extends %}` can't read a Django setting, so the processor puts the path in the context as
 `panel_framework_shell_parent`. A render without a request, or a backend without the processor,
@@ -585,6 +586,38 @@ What an override changes:
   a field. Restyle that one through the [colour roles](#colours) or override `panel-callout-text`.
 - An override of one of the other three takes the props and hooks in its row above.
 
+
+## Overriding toasts
+
+The framework shows the Django messages an action queues as toasts, with no host code: see
+[Success messages and Undo](../docs/reference.md#success-messages-and-undo).
+
+A template of yours in place of `shell/toasts.html` keeps:
+
+- `#toast-region-polite` and `#toast-region-assertive`, each with `aria-atomic="false"`, or every
+  card is read again when one arrives.
+- `data-toast-stack` on the element around the two regions. Without it the page gets no space at its
+  foot, and a card can cover what is at the end of a list.
+- `<template data-post-failed>`, holding an error card. Without it a post-on-click or Undo request
+  that fails to save shows no toast.
+
+`partials/toast_card.html` draws every toast, the failure toasts included. It takes `message`,
+`level` (`success`, `info`, `warning` or `error`) and, when it offers Undo, `undo_url` and
+`undo_values` (a JSON object). Override it, not `partials/toast.html`, to change how a toast looks.
+An override keeps:
+
+- On the root, `data-toast-level="{{ level }}"`, `data-toast-undo` when `undo_url` is passed, and
+  `x-data="panelToast"`. When `still` is set, as on the reference page, `x-ignore` takes the place
+  of `x-data`.
+- The Undo button, with `data-post-on-click` and the `hx-*` attributes the framework's card gives
+  it.
+- A Close button inside a `data-toast-close` element, which is `x-cloak` unless `still`.
+  `c-panel-close-button` is one.
+- A `<kbd aria-hidden="true">F8</kbd>` inside each of those buttons, which the stylesheet shows on
+  the one F8 reaches. `c-panel-close-button` takes it in its slot, so an override of that component
+  draws `{{ slot }}`.
+- The screen-reader text "Press F8 to undo." on a card with Undo.
+- No `role`: the region announces the card.
 
 ## Overriding empty states, form fields and blocked deletes
 

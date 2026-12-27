@@ -72,9 +72,12 @@ template never includes a host component or template: it draws every control wit
 - A page whose forms must keep what the user typed puts `data-htmx-no-reload` in `wrapper_attrs`:
   inside it an unmarked 403 or 404 does not reload the page.
 
-A toast's card is `partials/toast_card.html`, drawn from `message` and `level` (`info` or `error`).
-Override it, not `partials/toast.html`, to restyle a toast: the error toast of a failed "Load older"
-is drawn from it too.
+The framework shows the Django messages an action queues as toasts
+(`panel-framework:actions-and-bulk-actions`, "Success messages and Undo"). A toast's card is
+`partials/toast_card.html`, drawn from `message`, `level` (`success`, `info`, `warning` or `error`)
+and, when it offers Undo, `undo_url` and `undo_values`. Override it, not `partials/toast.html`, to
+restyle a toast: the failure toasts, such as a failed "Load older", are drawn from it too. An
+override keeps the hooks in `panel_framework/CUSTOMISING.md`, "Overriding toasts".
 
 ## Controls are components
 
@@ -303,8 +306,8 @@ The framework registers its components in `panel_framework/js/alpine-components.
 `panel_framework/js/shell-components.js`. The CSP build of Alpine runs no inline expression, so a
 handler is a method name (`x-on:click="toggle"`), and every name a template binds is declared by
 its component. Components owned by another skill: `rowDetail`, `childRows`, `tableSelection`,
-`filterSearch`, `entryStream` and the `bulkRuns` store are in `panel-framework:tables-and-filters`; `appModal` and
-`quickView` are in `panel-framework:dialogs-and-quick-view`. The rest, with the template that
+`filterSearch`, `entryStream` and the `bulkRuns` store are in `panel-framework:tables-and-filters`; `appModal`,
+`panelToast` and `quickView` are in `panel-framework:dialogs-and-quick-view`. The rest, with the template that
 mounts each:
 
 - `panelDropdownMenu`: opens, closes and positions a dropdown menu, moves focus into it on a

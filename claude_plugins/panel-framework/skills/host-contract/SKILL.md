@@ -62,6 +62,18 @@ each build and imports the file it writes; that file also imports the shell's si
 (`panel-framework:components-and-templates`). Any change to the framework's own CSS sources or
 template classes needs `npm run panel_framework_css` in the package, or its tests fail.
 
+## Messages and toasts
+
+Actions report through Django's `messages`, so the host installs that framework with its middleware,
+and lists its context processor for the messages a full page draws. The framework attaches queued
+messages to htmx responses itself, so the host writes no middleware for that. For one it already
+has, see "Success messages and Undo" in `docs/reference.md` (`panel-framework:panel-framework` says
+where to read it).
+
+A host's own shell includes `shell/toasts.html`. One that writes its own instead needs its
+`<template data-post-failed>`, without which a post that fails to save shows nothing, and the other
+hooks in `panel_framework/CUSTOMISING.md`, "Overriding toasts".
+
 ## Scripts
 
 The host's base template loads, in this order:
