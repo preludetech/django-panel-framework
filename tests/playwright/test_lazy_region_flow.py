@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -14,7 +15,8 @@ from tests.playwright.helpers import HeldRoutes, sign_in_as_staff
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
-_CONTENT_ADDRESS = "**/test-panel/lazy-content/"
+# A regex, because "?" has a special meaning in some versions of Playwright's globs.
+_CONTENT_ADDRESS = re.compile(r"/test-panel/components/\?example=lazy-content$")
 
 
 def _open_reference(
@@ -38,10 +40,9 @@ def test_a_region_shows_a_busy_skeleton_then_swaps_in_its_content(
     expect(region).to_have_attribute("aria-busy", "true")
 
     held.wait_for_count(1)
-    route, _ = held.held[0]
-    route.fulfill(content_type="text/html", body="<p>The content</p>")
+    held.release(0)
 
-    expect(region.get_by_text("The content")).to_be_visible()
+    expect(region.locator("#lazy-region-content")).to_be_visible()
     expect(region).to_have_attribute("aria-busy", "false")
     expect(region.locator("[data-skeleton-line]")).to_have_count(0)
 

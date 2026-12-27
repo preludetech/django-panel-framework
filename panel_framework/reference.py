@@ -1280,6 +1280,7 @@ def example_context(request: HttpRequest) -> dict[str, object]:
     }
     return {
         **EXAMPLE_CONTEXT,
+        "lazy_content_url": f"{request.path}?example=lazy-content",
         "editable_lists": editable_lists,
         "header_actions": [
             _ExampleAddAction(),
@@ -1326,6 +1327,15 @@ def example_context(request: HttpRequest) -> dict[str, object]:
     }
 
 
+def _example_response(request: HttpRequest) -> HttpResponse | None:
+    """What an example on the page loads, or None for any other request."""
+    if request.method != "GET":
+        return None
+    if request.GET.get("example") == "lazy-content":
+        return render(request, "panel_framework/reference/_lazy_region_content.html")
+    return None
+
+
 @staff_member_required
 def component_reference(
     request: HttpRequest,
@@ -1340,6 +1350,10 @@ def component_reference(
     # A bulk form alone posts a selection mode: the tile layout example's.
     if request.method == "POST" and "mode" in request.POST:
         return HttpResponse(status=204)
+    # Ahead of the HX-Request answer below, which takes any other htmx GET.
+    example = _example_response(request)
+    if example is not None:
+        return example
     if _is_after_fields_request(request):
         action = _AfterFieldsExampleAction()
         ctx = _reference_context(request)

@@ -2,9 +2,9 @@
 
 `component_reference` is a plain `staff_member_required` view, so most tests
 run against the isolated test URLconf at `/test-panel/components/`
-(`tests/urls.py`, `tests/root_urls.py`). One test exercises the real
-`config.urls` include under `settings.DEBUG`, since that is the route a
-developer actually uses.
+(`tests/urls.py`, `tests/root_urls.py`). That URLconf answers every unknown
+address with 200, so one test mounts the page the way a host does, with
+`tests/host_urls.py`.
 """
 
 from __future__ import annotations
@@ -12,9 +12,11 @@ from __future__ import annotations
 import re
 from collections import Counter
 from html.parser import HTMLParser
+from urllib.parse import urljoin
 
 import lxml.html
 import pytest
+from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.auth import get_user_model
 from django.http import HttpRequest, HttpResponse
@@ -283,6 +285,64 @@ def test_every_component_has_at_least_one_example_id(
     html = client.get("/test-panel/components/").content.decode()
 
     assert [name for name in COMPONENT_NAMES if f'id="{name}-' not in html] == []
+
+
+def _addresses(main: lxml.html.HtmlElement, *attributes: str) -> set[str]:
+    """The addresses those attributes hold, without fragments and data URLs."""
+    return {
+        element.get(attribute)
+        for attribute in attributes
+        for element in main.xpath(f".//*[@{attribute}]")
+        if not element.get(attribute).startswith(("#", "data:"))
+    }
+
+
+def test_every_address_on_the_page_is_served_in_a_host(
+    client: Client, settings: SettingsWrapper, mock_site_context: object
+) -> None:
+    settings.ROOT_URLCONF = "tests.host_urls"
+    client.force_login(make_staff_user())
+    page_url = reverse("panel_framework:component_reference")
+
+    page = client.get(page_url)
+
+    main = lxml.html.fromstring(page.content.decode()).get_element_by_id(
+        "interface-main"
+    )
+    got = {
+        address: client.get(urljoin(page_url, address)).status_code
+        for address in _addresses(main, "src", "data-src", "href", "hx-get")
+    }
+    posted = {
+        address: client.post(urljoin(page_url, address)).status_code
+        for address in _addresses(main, "hx-post", "action")
+    }
+    # The missing picture is an example of a file that cannot load.
+    assert {a: s for a, s in got.items() if s != 200} == {
+        "/test-panel/missing-image.png": 404,
+        "/test-panel/files/sample.pdf": 404,
+    }
+    assert posted
+    assert {a: s for a, s in posted.items() if s == 404} == {}
+
+    (lazy_address,) = main.xpath('.//*[@id="lazy-region-default"]//@hx-get')
+    lazy = client.get(urljoin(page_url, lazy_address), headers={"HX-Request": "true"})
+    assert lxml.html.fromstring(lazy.content.decode()).xpath(
+        'descendant-or-self::*[@id="lazy-region-content"]'
+    )
+
+
+def test_an_unknown_example_value_leaves_the_answer_as_it_was(
+    client: Client, mock_site_context: object
+) -> None:
+    client.force_login(make_staff_user())
+    page_url = reverse("panel_framework_test:component_reference")
+
+    response = client.get(f"{page_url}?example=unknown", headers={"HX-Request": "true"})
+
+    assert lxml.html.fromstring(response.content.decode()).xpath(
+        'descendant-or-self::*[@id="data-table-free-input-filters-region"]'
+    )
 
 
 ROLE_BY_TONE = {"info": None, "warning": None, "error": "alert", "success": "status"}

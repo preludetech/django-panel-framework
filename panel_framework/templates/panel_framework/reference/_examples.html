@@ -567,7 +567,7 @@ somewhere on the page to land.
 
         <div id="lazy-region-default" class="space-y-3">
             <p class="text-sm text-muted">A region that shows a skeleton, then fetches its content from <code>url</code> as soon as it loads. Without JavaScript it shows a link to <code>link_url</code>.</p>
-            <c-panel-lazy-region url="/test-panel/lazy-content/" link_url="/test-panel/lazy-content/" link_label="Open the content" />
+            <c-panel-lazy-region :url="lazy_content_url" :link_url="lazy_content_url" link_label="Open the content" />
         </div>
 
         <div id="heading-default">

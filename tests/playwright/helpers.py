@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -117,7 +118,7 @@ class HeldRoutes:
     def __init__(
         self,
         page: Page,
-        pattern: str,
+        pattern: str | re.Pattern[str],
         *,
         fetch: bool = False,
         only: Callable[[Request], bool] | None = None,
