@@ -1081,10 +1081,9 @@ def _edit_post(post: dict[str, str], *, htmx: bool = True) -> HttpRequest:
 
 
 @pytest.mark.django_db
-def test_an_inline_edit_answers_200_that_swaps_nothing_and_queues_its_message(
+def test_an_inline_edit_queues_its_message_and_leaves_the_status_to_the_view(
     mock_site_context: Site,
 ) -> None:
-    """htmx drops a 204's body, so the toast needs a 200; the form stays put."""
     item = make_stub(name="Old Name")
     action = _InlineEditAction(
         form_class=_StubModelForm,
@@ -1096,8 +1095,8 @@ def test_an_inline_edit_answers_200_that_swaps_nothing_and_queues_its_message(
 
     response = action.handle_submit(_ctx(request, item))
 
-    assert response.status_code == 200
-    assert response["HX-Reswap"] == "none"
+    assert response.status_code == 204
+    assert "HX-Reswap" not in response
     assert response["HX-Trigger"] == build_hx_trigger(
         {"itemChanged": [str(item.pk)]}, close_modal=False, title="New Name"
     )
@@ -1105,7 +1104,7 @@ def test_an_inline_edit_answers_200_that_swaps_nothing_and_queues_its_message(
 
 
 @pytest.mark.django_db
-def test_a_dialog_edit_with_a_success_message_answers_200_and_closes_the_dialog(
+def test_a_dialog_edit_queues_its_message_and_closes_the_dialog(
     mock_site_context: Site,
 ) -> None:
     item = make_stub(name="Old Name")
@@ -1117,10 +1116,40 @@ def test_a_dialog_edit_with_a_success_message_answers_200_and_closes_the_dialog(
 
     response = action.handle_submit(_ctx(request, item))
 
-    assert response.status_code == 200
-    assert response["HX-Reswap"] == "none"
+    assert response.status_code == 204
     assert json.loads(response["HX-Trigger"])["closeModal"] == {}
     assert [str(m) for m in get_messages(request)] == ["Saved"]
+
+
+class _NamingPostAction(PostOnClickAction):
+    """Says which record it changed."""
+
+    success_events = ("itemChanged",)
+
+    def __init__(self, item: Model) -> None:
+        self.item = item
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        return self.item
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        return f"Archived {changed.name}."
+
+
+@pytest.mark.django_db
+def test_a_post_on_click_action_queues_a_message_naming_the_changed_record(
+    mock_site_context: Site,
+) -> None:
+    item = make_stub(name="Ada")
+    request = _edit_post({})
+
+    response = _NamingPostAction(item).handle_submit(_ctx(request))
+
+    assert response.status_code == 204
+    assert response["HX-Trigger"] == build_hx_trigger(
+        {"itemChanged": [str(item.pk)]}, close_modal=True
+    )
+    assert [str(m) for m in get_messages(request)] == ["Archived Ada."]
 
 
 @pytest.mark.django_db

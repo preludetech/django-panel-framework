@@ -104,6 +104,7 @@ from panel_framework.sites import resolve_site
 from panel_framework.status_badge import StatusBadge
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
+from panel_framework.toasts import attach_queued_toasts, waiting_count
 
 __all__ = [
     "BaseViewConfig",
@@ -2117,6 +2118,29 @@ def panel_framework_view(
     The full-page template renders the view with
     `{% include main_template_name with main=main breadcrumbs=breadcrumbs request=request only %}`.
     """
+    # A history restore is htmx asking for a full page, which draws its own
+    # messages.
+    takes_toasts = request.headers.get(
+        "HX-Request"
+    ) == "true" and not _is_history_restore(request)
+    waiting_before = waiting_count(request) if takes_toasts else 0
+    response = _dispatch(
+        config, request, path_string, template_name, url_name, scope_config
+    )
+    if takes_toasts:
+        return attach_queued_toasts(request, response, waiting_before)
+    return response
+
+
+def _dispatch(
+    config: list[NavGroup],
+    request: HttpRequest,
+    path_string: str,
+    template_name: str,
+    url_name: str,
+    scope_config: ScopeConfig | None,
+) -> HttpResponse | StreamingHttpResponse:
+    """The request inside its scope, when the interface has one."""
     if scope_config is None:
         return _panel_view(config, request, path_string, template_name, url_name)
     slug = request.resolver_match.kwargs[scope_config.url_kwarg]

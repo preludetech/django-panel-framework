@@ -1,3 +1,4 @@
-{% comment %}A toast an htmx response carries: appended out of band to the polite
-toast region (shell/toasts.html), drawn by partials/toast_card.html.{% endcomment %}
-<div hx-swap-oob="beforeend:#toast-region-polite">{% include "panel_framework/partials/toast_card.html" with level="info" %}</div>
+{% comment %}A toast an htmx response carries: appended out of band to a toast
+region (shell/toasts.html), drawn by partials/toast_card.html. An error or a
+warning goes to the assertive region, anything else to the polite one.{% endcomment %}
+<div hx-swap-oob="beforeend:#toast-region-{% if level == 'error' or level == 'warning' %}assertive{% else %}polite{% endif %}">{% include "panel_framework/partials/toast_card.html" %}</div>

@@ -33,6 +33,7 @@ from panel_framework.shell_notices import (
 )
 from panel_framework.time_since import seconds_since as _seconds_since
 from panel_framework.time_since import time_since_text as _time_since_text
+from panel_framework.toasts import toast_level
 
 register = template.Library()
 
@@ -50,6 +51,9 @@ def tone(value: str) -> str:
     back to `muted` along with anything else unrecognised.
     """
     return value if value in TONES else "muted"
+
+
+register.filter("toast_level", toast_level)
 
 
 @register.filter

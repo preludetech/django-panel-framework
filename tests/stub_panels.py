@@ -2080,12 +2080,6 @@ class StubRetitleAction(EditAction):
     def has_permission(self, ctx: PanelContext) -> bool:
         return True
 
-    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
-        # A host that shows toasts attaches them to the response out of band.
-        response = super().form_valid(ctx, form)
-        response.write('<div hx-swap-oob="beforeend:body"><p>Stub renamed</p></div>')
-        return response
-
 
 class StubTitleActionInstanceView(StubInstanceView):
     """A stub page whose name is edited from beside the title, which has a badge."""
@@ -2274,6 +2268,63 @@ class StubRefusedPostAction(PostOnClickAction):
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         return refusal_response(ctx, title="Can't stop", message="It is running.")
+
+
+class StubAnnounceAction(PostOnClickAction):
+    """Posts on click and says that it did."""
+
+    label = "Announce"
+    action_name = "announce"
+    success_message = "Announced"
+    success_events = ("announced",)
+    renders_in_footer = True
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        return None
+
+
+class StubSilentAction(StubAnnounceAction):
+    """Posts on click with no message of its own."""
+
+    action_name = "silent"
+    success_message = ""
+
+
+class StubEveryLevelAction(StubSilentAction):
+    """Queues one message at each level."""
+
+    action_name = "every_level"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        for level, text in (
+            (messages.INFO, "For information"),
+            (messages.SUCCESS, "It worked"),
+            (messages.WARNING, "Take care"),
+            (messages.ERROR, "It broke"),
+        ):
+            messages.add_message(ctx.request, level, text)
+        return None
+
+
+class StubToastPanel(Panel):
+    """A panel whose actions queue messages."""
+
+    title = "Toasts"
+
+    def get_actions(self) -> list[PanelAction]:
+        return [StubAnnounceAction(), StubSilentAction(), StubEveryLevelAction()]
+
+
+class StubToastConfig(RecordingCapabilityConfig, BaseViewConfig):
+    url_name = "toast-stubs"
+    menu_label = "Toast stubs"
+    panel = StubToastPanel
+
+
+TOAST_CONFIG = [NavGroup("Toasts", [StubToastConfig])]
 
 
 class StubDetailListDataTable(StubDataTable):

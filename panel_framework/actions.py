@@ -33,6 +33,7 @@ from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
 from panel_framework.return_url import is_fragment_path, validated_return_url
 from panel_framework.row_keys import RowKey
+from panel_framework.toasts import queue_success
 from panel_framework.widgets import (
     SEARCH_SUFFIX,
     PanelClearableFileInput,
@@ -62,6 +63,7 @@ __all__ = [
     "ReasonMixin",
     "RefreshScope",
     "ReorderRowAction",
+    "SuccessMessageMixin",
     "changed_response",
     "count_noun",
     "count_phrase",
@@ -522,7 +524,29 @@ def denied_response(ctx: PanelContext, action: PanelAction) -> HttpResponse:
     )
 
 
-class PostOnClickAction(PanelAction):
+class SuccessMessageMixin(PanelAction):
+    """An action that can say what it did. The message is queued with Django's
+    messages framework, and the view shows it as a toast over htmx."""
+
+    #: Empty queues none.
+    success_message: str = ""
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        """The message for this run. Override to name the record."""
+        return self.success_message
+
+    def success_response(
+        self, ctx: PanelContext, changed: Model | None
+    ) -> HttpResponse:
+        """Queues the message, then closes the dialog, fires the success events
+        and swaps nothing."""
+        message = self.get_success_message(ctx, changed)
+        if message:
+            queue_success(ctx.request, message)
+        return changed_response(self.get_success_events(changed))
+
+
+class PostOnClickAction(SuccessMessageMixin):
     """A row action with no dialog: its row button posts straight to the action.
 
     `perform` does the work and returns the changed row, so `success_events`
@@ -545,8 +569,7 @@ class PostOnClickAction(PanelAction):
         raise NotImplementedError
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        instance = self.perform(ctx)
-        return changed_response(self.get_success_events(instance))
+        return self.success_response(ctx, self.perform(ctx))
 
 
 class ReorderRowAction(PanelAction):
@@ -1123,16 +1146,12 @@ class CreateInstanceAction(FormPanelAction):
         return response
 
 
-class EditAction(FormPanelAction):
+class EditAction(SuccessMessageMixin, FormPanelAction):
     label = "Edit"
     action_name = "edit"
     submit_buttons: list[dict[str, str]] = [
         {"label": "Save", "variant": "primary"},
     ]
-    #: Queued as a success message when the form saves; empty queues none.
-    #: Over htmx it shows as a toast only where the host attaches queued
-    #: messages to the response, as an out-of-band fragment in a toast region.
-    success_message: str = ""
 
     def __init__(
         self,
@@ -1164,15 +1183,10 @@ class EditAction(FormPanelAction):
         model_form = cast(forms.ModelForm, form)
         model_form.save()
         instance = self.event_instance(model_form)
+        message = self.get_success_message(ctx, instance)
+        if message:
+            queue_success(ctx.request, message)
         response = HttpResponse(status=204)
-        if self.success_message:
-            messages.success(ctx.request, self.success_message)
-            # htmx drops a 204's body, and the toast rides in the body. The
-            # 200 swaps nothing: a dialog closes on closeModal, and a form in
-            # a panel stays put while the panel's refresh event shows the
-            # saved values.
-            response.status_code = 200
-            response["HX-Reswap"] = "none"
         # The page heading is named by the section, not by str(instance), so
         # the title a save sends back has to come from the same place.
         response["HX-Trigger"] = build_hx_trigger(
