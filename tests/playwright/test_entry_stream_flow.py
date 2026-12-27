@@ -1395,7 +1395,9 @@ def test_back_from_a_target_entry_returns_to_the_link_that_was_followed(
     page.go_forward()
     expect(page, "forward").to_have_url(target)
     expect(_entry(page, _FOLLOWED), "forward").to_be_focused()
-    expect(_entry(page, _FOLLOWED), "forward").to_have_attribute("data-entry-target", "")
+    expect(_entry(page, _FOLLOWED), "forward").to_have_attribute(
+        "data-entry-target", ""
+    )
 
     page.reload()
     expect(_entry(page, _FOLLOWED), "reloaded").to_be_focused()
