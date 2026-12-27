@@ -15,8 +15,15 @@ from panel_framework.conventions.source import is_host_path
 
 __all__ = ["Button", "Cell", "host_templates", "read_cell"]
 
+# Template code. It stops at its first closing mark, so a tag that never closes
+# cannot be split up in exponentially many ways.
+_CODE = r"\{%(?:(?!%\}).)*%\}|\{\{(?:(?!\}\}).)*\}\}"
+# A quoted value. Quotes inside template code do not end it.
+_QUOTED = "|".join(
+    rf"{quote}(?:[^{quote}{{]|{_CODE}|(?!{_CODE})\{{)*{quote}" for quote in "\"'"
+)
 # The inside of a tag. A `>` in a quoted value or in template code does not end it.
-_TAG_BODY = r"""(?:\{%.*?%\}|\{\{.*?\}\}|"[^"]*"|'[^']*'|\{(?![%{])|[^>"'{])*"""
+_TAG_BODY = rf"""(?:{_CODE}|{_QUOTED}|\{{(?![%{{])|[^>"'{{])*"""
 
 _COMMENTS = re.compile(
     r"\{%\s*comment\b.*?\{%\s*endcomment\s*%\}|\{#[^\n]*?#\}|<!--.*?-->", re.DOTALL

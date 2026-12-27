@@ -114,6 +114,31 @@ def test_cell_with_two_buttons_on_either_side_of_an_if_is_not_reported(
     assert conventions.crowded_cells([template]) == []
 
 
+@pytest.mark.parametrize(
+    "attribute",
+    [
+        'aria-label="{% trans "Don\'t send" %}"',
+        "aria-label='{{ label|default:'Say \"no' }}'",
+    ],
+)
+def test_quotes_in_template_code_do_not_end_the_attribute_value(
+    attribute: str,
+) -> None:
+    """An apostrophe in a translated label used to hide the button after it."""
+    cell = conventions.read_cell(
+        f"""\
+        <c-data-table-actions>
+          <c-panel-button {attribute} />
+          <c-panel-button label="Edit" />
+          <c-panel-button label="Copy" />
+        </c-data-table-actions>
+        """
+    )
+
+    assert cell is not None
+    assert cell.most_shown == 3
+
+
 ROW_ACTIONS = """\
     from panel_framework.actions import ConfirmAction, PanelAction
 
