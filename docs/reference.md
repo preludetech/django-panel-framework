@@ -837,6 +837,8 @@ classes are in `panel_framework.actions`: `PanelAction`, `FormPanelAction`, `Con
 | `menu_item_template_name` | the template that draws it in a menu, when the framework's does not fit |
 | `is_offered_for_row(ctx, row)` | whether a row in `row_actions` draws it, `True` by default; it only hides the control |
 | `submit_buttons` | a form's buttons |
+| `trigger_id` | the button's `id`, for an action whose button renders once on a page; row buttons, menu items, title actions and an editable list's Add trigger do not take it |
+| `get_notice(ctx, form)` | on a `FormPanelAction`, an informing sentence above a dialog's fields; errors and a status message take its place, and `""` (default) draws none |
 | `row_param` | the parameter a row-scoped action reads |
 | `get_row(ctx)` | the row `row_param` names, from `find_row`, once per request |
 | `find_row(ctx, key)` | the row `key` names: by default looked up in `get_row_queryset(ctx)` (404 when absent) |
@@ -851,8 +853,9 @@ triggers the framework draws, and a row's trigger adds the row's label to it; a 
 writes passes its own `aria_label`.
 
 A `trigger_template_name` of your own draws its button with the `variant`, `aria_label` and
-`trigger_id` of its context: `{% render_action %}` sets the last two, the `id` htmx returns focus to
-after a swap, and replaces `variant` for a title action. A `get_trigger_context` override builds on
+`trigger_id` of its context: `{% render_action %}` sets the last two and replaces `variant` for a
+title action. `trigger_id`, the `id` htmx returns focus to after a swap, is the tag's argument, or
+the action's `trigger_id` when the argument is left out; a header's buttons get the action's too. A `get_trigger_context` override builds on
 `super()`'s. On a row, `get_row_trigger_context` adds the row's `action_url` and `aria_label`.
 
 An action with its own `trigger_template_name` that can reach a menu sets
@@ -1379,7 +1382,7 @@ that names an unregistered `x-data` stays inert.
 
 | Component | What it does | Mounted by |
 | --- | --- | --- |
-| `panelDropdownMenu` | opens, closes and positions a dropdown menu; closes on Esc, outside click and scroll | `cotton/panel-dropdown-menu.html` |
+| `panelDropdownMenu` | opens, closes and positions a dropdown menu; closes on Esc, outside click and a scroll of the page or of a box around its button | `cotton/panel-dropdown-menu.html` |
 | `sidePanel` | owns the navigation dialog, its toggle and the mobile sheet; declares `running` as false | `panel_framework/shell/base.html`, and `cotton/panel-toolbar.html` when `sheet_key` is set |
 | `refreshTimer` | polls its own `hx-get` every `data-poll-seconds` while the tab is visible; stops, without navigating the tab, when the session has ended (a 401, an `HX-Redirect` or a redirect to another path) | the menu count in `panel_framework/partials/sidebar_nav.html` |
 | `panelPoller` | polls a panel's region every `data-poll-seconds` while the tab is visible, with the marker it last saw; swaps the region in place, or fills the prompt slot, keeps open row details open, and waits while audio or video plays in the region | `panel_framework/panels/_panel_base.html`, when `poll_seconds` is set |

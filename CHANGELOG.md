@@ -13,14 +13,32 @@ Each entry opens with a flag block that says what the upgrade asks of a host.
 requires_migrations: false
 requires_template_review: true
 changed_template_paths:
+  - cotton/panel-dropdown-menu.html
+  - panel_framework/modal/form.html
   - panel_framework/partials/entry_toggle.html
+  - panel_framework/partials/table_empty.html
 requires_settings_change: false
 requires_tailwind_rebuild: true
 ```
 
+### Added
+
+- `PanelAction.trigger_id`, default `""`, is the `id` of the action's button, drawn by `{% render_action %}` and by page and panel headers. `{% render_action %}`'s `trigger_id` argument wins over it, and `trigger_id=""` draws none.
+- `FormPanelAction.get_notice(ctx, form)`, default `""`, returns a sentence that a form dialog shows above its fields. Errors and a status message take its place.
+
 ### Changed
 
 - "Show more" on an entry of an entry stream is muted text with a chevron that turns over while the entry is open, like `<c-panel-entry-disclosure>`. It was a `link` button. An override of `partials/entry_toggle.html` keeps working.
+
+### Fixed
+
+- A dropdown menu stayed open, away from its button, when a box around the button scrolled, such as an entry stream's. It now closes.
+
+If you shadow one of these templates, copy the change across:
+
+- `cotton/panel-dropdown-menu.html` listens with `x-on:scroll.window.capture`. Without `.capture` a box's scroll does not close the menu.
+- `panel_framework/modal/form.html` draws `notice`. Without it `get_notice` shows nothing.
+- `panel_framework/partials/table_empty.html` passes `trigger_id=""` to `{% render_action %}`. Without it, an empty table repeats the `id` of an action that sets `trigger_id`.
 
 ## [0.50.2] - 2026-12-27
 

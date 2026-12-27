@@ -91,8 +91,8 @@ rule that no two buttons in a row share a bare verb.
   `partials/navigation_feedback.html`.
 - A dialog shows one form callout at a time, first in its body, above any picker or fields. The
   most severe wins, in this order: request error, refusal, a delete's blocked reason, error
-  summary, disabled reason, a bulk confirm's `notice`, success (`status_message`). Errors under
-  fields stay alongside it.
+  summary, disabled reason, a bulk confirm's `notice`, success (`status_message`), a form dialog's
+  notice (`FormPanelAction.get_notice`). Errors under fields stay alongside it.
 - The server chooses among all but the request error. When a request fails, the script hides the
   other form callouts in the dialog body, a host's included, and shows them again before the next
   request. A host's callout in a dialog's `body` block or `after_fields_template` is otherwise the

@@ -39,6 +39,14 @@ the dialog an action opens and the quick view are in `panel-framework:dialogs-an
 - The form hooks take `ctx`. The action's URL is `action_url` in every fragment. A GET to an
   action with no `template_name` answers 405. `CreateInstanceAction`'s form never takes the page's
   instance.
+- `FormPanelAction.get_notice(ctx, form)` returns a sentence the user should know before submitting,
+  drawn above a dialog's fields; `""`, the default, draws none. Errors and a status message take its
+  place (`panel-framework:dialogs-and-quick-view`, "Notices"). A form in a panel draws none.
+- `trigger_id` is the `id` of the action's button, for code that names it, such as a
+  `data-refocus-id`. Set it only on an action whose button renders once on a page. Row buttons, menu
+  items, title actions (their id is `title-action-<action_name>`) and an editable list's Add trigger
+  do not take it. `{% render_action %}` and a header put it in the trigger's context, which a
+  `trigger_template_name` of your own draws as its button's `id`.
 
 `PostOnClickAction` is a row action with no dialog: `renders_in_footer = False`, no `template_name`
 (a GET answers 405). Override `perform(ctx) -> Model | None`; `handle_submit` calls it and answers

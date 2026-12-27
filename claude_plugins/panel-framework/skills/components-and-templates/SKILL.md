@@ -308,8 +308,9 @@ its component. Components owned by another skill: `rowDetail`, `childRows`, `tab
 mounts each:
 
 - `panelDropdownMenu`: opens, closes and positions a dropdown menu, moves focus into it on a
-  keyboard open and closes on Esc, outside click and window scroll. Mounted by
-  `cotton/panel-dropdown-menu.html`.
+  keyboard open and closes on Esc, outside click and a scroll of the page or of a box around its
+  button. Mounted by `cotton/panel-dropdown-menu.html`. A box's scroll does not bubble, so an
+  override keeps `x-on:scroll.window.capture="closeOnScroll"` on the menu's panel.
 - `searchChoice`: the keyboard combobox of `SearchChoiceField`: Up and Down move
   `aria-activedescendant` through the options htmx swaps into the listbox, Enter or a click picks
   (pk to the hidden input, which fires `change`; label to the text box), Esc and an outside click close, and typing clears
