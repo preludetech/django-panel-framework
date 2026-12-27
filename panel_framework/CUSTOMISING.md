@@ -108,6 +108,10 @@ An override of one of those trigger partials, or of `partials/editable_list_add_
 draws `disabled_reason` itself, for example by keeping the include of
 `partials/disabled_trigger.html`. Without it the trigger works as if there were no reason.
 
+An override of `cotton/panel-list-row.html` or `cotton/panel-table-card.html` draws the `leading`
+slot, ahead of the title or main value. Without it an editable list loses its pictures, and a
+reorderable one its handles and arrow buttons.
+
 Context the shell reads, all optional:
 
 - `site_name`, from a context processor of yours. The document title ends with it.
@@ -425,6 +429,11 @@ You change the icons by template path:
 name that raises is error `panel_framework.E010`. A name that renders nothing is warning
 `panel_framework.W003`.
 
+A widget template of your own cannot use `<c-...>` tags, because Django's default form renderer
+does not compile them. Draw an icon there with `{% panel_icon %}`, from
+[`component_tags`](templatetags/component_tags.py), and pass it literal arguments only: they go
+into template source.
+
 
 ## Primitives
 
@@ -642,7 +651,8 @@ The containers:
 
 - The region is the `[data-table-region]` element of a table, or the `[data-reorder-region]`
   element of another list, such as an editable list's panel `<section>`. It has an id.
-- `x-data="tableReorder"` sits inside the region, around the table and the card list, or the list, with `data-reorder-url`, `data-reorder-row-param`, `data-reorder-anchor-param` and
+- `x-data="tableReorder"` sits inside the region, around the table and the card list, or the
+  list, with `data-reorder-url`, `data-reorder-row-param`, `data-reorder-anchor-param` and
   `data-reorder-refresh-url`.
 - The table and the card list each sit in their own `x-data="panelSortable"` element, which is
   `relative` and carries `data-item-selector`, `data-handle-selector` and `data-key-attribute`.
