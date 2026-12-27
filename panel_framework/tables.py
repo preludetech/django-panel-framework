@@ -175,8 +175,9 @@ class TableQuery:
     ) -> dict[str, object]:
         """The `{% querystring %}` changes that open the whole list at the row
         `row_key` names: no search, sort or page, and no filter but a defaulted
-        one, which is widened to all of its choices because dropping it would
-        bring its default back."""
+        one, which is set to all of its choices because dropping it would bring
+        its default back. A defaulted filter that takes one value, or has no
+        choices, cannot be widened and keeps narrowing the list."""
         names = ["q", "sort", *(table_filter.key for table_filter in filters)]
         return {
             **{self.param(name): None for name in names},

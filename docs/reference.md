@@ -739,8 +739,9 @@ ones, and opens at it. To support this, override `get_row_position(row_key)` on 
 - Count without loading the rows.
 
 To link an entry to the whole stream opened at it, include the target link in the entry template.
-`text` is what the link reads. The link drops the search and every filter, and sets a filter with a
-`default` to all of its choices.
+`text` is what the link reads. The link drops the search and every filter, and sets a
+multiple-choice filter with a `default` to all of its choices. Any other filter with a `default` goes
+back to it, and the stream opens at its end when that hides the entry.
 
 ```django
 {% include "panel_framework/partials/entry_target_link.html" with text="Show in stream" label=entry.label %}

@@ -4699,7 +4699,7 @@ const lastTyping = new WeakMap();
 
 // The text whose search came to nothing, by search box: its request failed or
 // was aborted, or gave way to a later action. The box still holds the text, but
-// nothing more will be sent for it until someone types.
+// nothing more will be sent for it until someone changes it.
 const endedSearches = new WeakMap();
 
 function searchInput(form) {
@@ -4709,7 +4709,10 @@ function searchInput(form) {
 document.addEventListener("input", (event) => {
     if (event.target.matches("form[id$='-search'] input[type='search']")) {
         lastTyping.set(event.target, event);
-        endedSearches.delete(event.target);
+        // htmx sends nothing for a box whose text is what it was.
+        if (endedSearches.get(event.target) !== event.target.value) {
+            endedSearches.delete(event.target);
+        }
     }
 });
 

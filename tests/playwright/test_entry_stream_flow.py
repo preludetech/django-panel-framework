@@ -1164,6 +1164,9 @@ def test_a_stream_keeps_updating_after_its_search_failed(
     searches.wait_for_count(1)
 
     searches.fail(0)
+    expect(page.locator("[data-navigation-error]")).to_have_count(1)
+    # The same text put in again is no change, so it sends no search.
+    _search_box(page).fill("hel")
 
     _set_rows(monkeypatch, make_stream_rows(9))
     expect(_entry(page, 8), "a poll").to_be_attached(timeout=_POLL_WAIT_MS)
