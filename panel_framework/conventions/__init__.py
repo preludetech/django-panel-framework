@@ -11,6 +11,7 @@ import inspect
 import sys
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import partialmethod
 from pathlib import Path
 
 from django.apps import apps
@@ -140,15 +141,22 @@ def _own_method(
     cls: type, name: str
 ) -> tuple[Path, FunctionNode, dict[str, object]] | None:
     """The host's definition of `cls.name`, with the file and module namespace
-    it sits in, or None when the class gets it from the framework."""
+    it sits in. None when the class gets it from the framework, or there is no
+    `def` to read."""
     for klass in cls.__mro__:
         if name not in vars(klass):
             continue
         if klass.__module__.startswith("panel_framework."):
             return None
-        # A classmethod or a cached function wraps the one that has the source.
+        # A partialmethod, a classmethod or a cached function wraps the one that
+        # has the source.
         member = vars(klass)[name]
+        if isinstance(member, partialmethod):
+            member = member.func
         function = inspect.unwrap(getattr(member, "__func__", member))
+        # A callable object or a builtin has no Python source of its own.
+        if not inspect.isfunction(function):
+            return None
         found = function_node(function)
         return None if found is None else (*found, function.__globals__)
     return None
@@ -189,9 +197,11 @@ def crowded_headers(owners: Iterable[type]) -> list[Problem]:
     for owner in owners:
         modules.add(owner.__module__)
         if issubclass(owner, InstanceView):
-            method = _own_method(owner, "get_header_actions") or _own_method(
-                owner, "get_actions"
-            )
+            method = _own_method(owner, "get_header_actions")
+            # One that names no action, such as a filter over `get_actions`,
+            # draws what `get_actions` offers.
+            if method is None or not named_actions(method[1], method[2]):
+                method = _own_method(owner, "get_actions")
         else:
             method = _own_method(owner, "get_actions")
         if method is None:

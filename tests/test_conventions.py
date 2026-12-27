@@ -360,6 +360,81 @@ def test_header_with_two_primary_actions_is_reported_at_its_function(
     assert "Import, New" in problems[3].message
 
 
+def test_view_whose_header_method_filters_its_actions_is_judged_by_them(
+    load_module: LoadModule,
+) -> None:
+    """A `get_header_actions` that only filtered `get_actions` hid both."""
+    pages = load_module(
+        "filtered.py",
+        """\
+        from panel_framework.actions import PanelAction
+        from panel_framework.views import InstanceView
+
+
+        class New(PanelAction):
+            variant = "primary"
+
+
+        class Import(PanelAction):
+            variant = "primary"
+
+
+        class FilteringView(InstanceView):
+            def get_actions(self) -> list[PanelAction]:
+                return [New(), Import()]
+
+            def get_header_actions(self) -> list[PanelAction]:
+                return [a for a in self.get_actions() if a.renders_in_header]
+        """,
+    )
+
+    problems = conventions.crowded_headers([pages.FilteringView])
+
+    assert len(problems) == 1
+    assert "Import, New" in problems[0].message
+
+
+def test_actions_member_that_is_not_a_plain_function_does_not_crash(
+    load_module: LoadModule,
+) -> None:
+    """A `partialmethod` ended the whole command with an AttributeError."""
+    pages = load_module(
+        "wrapped.py",
+        """\
+        from functools import partial, partialmethod
+
+        from panel_framework.actions import PanelAction
+        from panel_framework.panels import Panel
+
+
+        class New(PanelAction):
+            renders_in_header = True
+            variant = "primary"
+
+
+        class Import(PanelAction):
+            renders_in_header = True
+            variant = "primary"
+
+
+        def build(panel: Panel, extra: bool) -> list[PanelAction]:
+            return [New(), Import()]
+
+
+        class WrappingPanel(Panel):
+            get_actions = partialmethod(build, extra=True)
+
+
+        class OpaquePanel(Panel):
+            get_actions = partial(list)
+        """,
+    )
+
+    problems = conventions.crowded_headers([pages.WrappingPanel, pages.OpaquePanel])
+
+    assert [problem.message.split()[0] for problem in problems] == ["build"]
+
+
 def test_error_confirm_that_never_declares_destructive_is_reported(
     load_module: LoadModule,
 ) -> None:
