@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _START_PATH = "/test-panel/workspaces/acme/stubs/"
 # The navigation sheet docks from Tailwind's `lg` breakpoint; below it the
-# switcher sits inside a sheet that closes when a request goes out.
+# switcher sits inside a sheet that closes when a tap in it sends a request.
 _DOCKED_MIN_WIDTH = 1024
 
 
@@ -107,6 +107,7 @@ def test_scope_switcher_create_flow(
     if viewport["width"] >= _DOCKED_MIN_WIDTH:
         expect(page.get_by_role("button", name="Switch workspace")).to_be_focused()
     else:
+        expect(page.locator("dialog[data-shell-navigation]")).to_be_hidden()
         expect(page.get_by_role("button", name="Open navigation panel")).to_be_focused()
 
     # Reopening inside the menu's 75ms leave transition leaves it hidden; a

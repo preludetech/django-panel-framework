@@ -781,7 +781,9 @@ document.addEventListener("alpine:init", () => {
             // pushes) or collapsing htmx's push into a replace (which discards
             // the entry htmx just anchored its snapshot to) both end with Back
             // showing a URL the content no longer matches.
-            this.dialog.addEventListener("htmx:beforeRequest", () => {
+            this.dialog.addEventListener("htmx:beforeRequest", (event) => {
+                // A menu count polls from inside the sheet with no tap.
+                if (!event.detail.requestConfig.triggeringEvent?.isTrusted) return;
                 if (!this.isMobile || !this.dialog.open) return;
                 this._closingForHtmxNav = true;
                 this.close();

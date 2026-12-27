@@ -272,3 +272,35 @@ def test_idle_and_widened_sheet_flow(
     expect(page).to_have_url(stub_base_url)
     expect_settled(page)
     expect(sheet.dialog).to_be_visible()
+
+
+def test_sheet_stays_open_across_a_count_poll_flow(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    live_server_site: Site,
+    mock_site_context: Site,
+) -> None:
+    sign_in_as_staff(page, live_server)
+    page.set_viewport_size(_PHONE)
+    page.add_init_script(_WATCH_HISTORY)
+    page.goto(live_server.url + panel_path("counted", "stub-counted"))
+    url = page.url
+    sheet = _Sheet(page)
+    sheet.open()
+    sheet.stubs.focus()
+
+    for _ in range(2):
+        with page.expect_response("**/test-panel/counted-count/"):
+            pass
+
+    expect(sheet.dialog, "a count poll leaves the sheet open").to_be_visible()
+    expect(sheet.stubs, "and focus where it was").to_be_focused()
+    assert page.evaluate("window.backs") == 0
+
+    page.go_back()
+    expect(sheet.dialog, "one Back closes the sheet").to_be_hidden()
+    sheet.expect_popped(1)
+    expect(page).to_have_url(url)
+
+    sheet.open()
+    sheet.tap(sheet.stubs)
