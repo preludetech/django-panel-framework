@@ -30,6 +30,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db.models import Field, Model, QuerySet
 from django.http import (
+    Http404,
     HttpRequest,
     HttpResponse,
     JsonResponse,
@@ -101,6 +102,7 @@ from panel_framework.row_keys import row_key_of
 from panel_framework.scoping import ScopeDenied
 from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
 from panel_framework.tiles import Tile
+from panel_framework.undo import Undo
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
@@ -3690,3 +3692,247 @@ CREATING_CONFIG = [
         ],
     )
 ]
+
+
+class _StubSortableFlagAction(PostOnClickAction):
+    """Archives or restores the sortable row it is posted for."""
+
+    row_param = "sortable"
+    success_events = ("sortableChanged",)
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _sortable_model().objects.all()
+
+    def set_archived(self, ctx: PanelContext, archived: bool) -> Model:
+        row = self.get_row_object(ctx)
+        row.is_archived = archived
+        row.save(update_fields=["is_archived"])
+        return row
+
+
+class StubArchiveAction(_StubSortableFlagAction):
+    label = "Archive"
+    action_name = "archive"
+    undo_action = "restore"
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _sortables()
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        return f"Archived {changed}."
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        return self.set_archived(ctx, True)
+
+
+class StubRestoreAction(_StubSortableFlagAction):
+    """It declares an undo action itself, which a restore run as an undo does
+    not offer."""
+
+    label = "Restore"
+    action_name = "restore"
+    undo_action = "archive"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        return self.set_archived(ctx, False)
+
+
+class StubRestoreAnnouncedAction(StubRestoreAction):
+    action_name = "restore_announced"
+    success_message = "Restored"
+
+
+class StubRestoreDeniedAction(StubRestoreAction):
+    action_name = "restore_denied"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return False
+
+
+class StubRestoreHiddenAction(StubRestoreAction):
+    """On a submit its permission check finds no row to ask about."""
+
+    action_name = "restore_hidden"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        if ctx.request.method == "POST":
+            raise Http404
+        return True
+
+
+class StubRestoreRefusingAction(StubRestoreAction):
+    """Writes, then refuses."""
+
+    action_name = "restore_refusing"
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        self.set_archived(ctx, False)
+        return refusal_response(ctx, title="Can't restore", message="It is locked.")
+
+
+class StubArchiveAnnouncedAction(StubArchiveAction):
+    action_name = "archive_announced"
+    undo_action = "restore_announced"
+
+
+class StubArchiveDeniedAction(StubArchiveAction):
+    action_name = "archive_denied"
+    undo_action = "restore_denied"
+
+
+class StubArchiveHiddenAction(StubArchiveAction):
+    action_name = "archive_hidden"
+    undo_action = "restore_hidden"
+
+
+class StubArchiveRefusingAction(StubArchiveAction):
+    action_name = "archive_refusing"
+    undo_action = "restore_refusing"
+
+
+class StubArchiveChattyAction(StubArchiveAction):
+    """`perform` queues a message of its own."""
+
+    action_name = "archive_chatty"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        messages.warning(ctx.request, "From perform")
+        return super().perform(ctx)
+
+
+class StubArchiveOverriddenAction(StubArchiveChattyAction):
+    """Its `success_response` queues no message."""
+
+    action_name = "archive_overridden"
+
+    def success_response(
+        self, ctx: PanelContext, changed: Model | None
+    ) -> HttpResponse:
+        return changed_response(self.get_success_events(changed))
+
+
+class StubUndoDataTable(DataTable):
+    row_actions = ("archive",)
+
+    @staticmethod
+    def get_queryset(request: HttpRequest) -> QuerySet:
+        return _sortables()
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return StubSortableDataTable.get_columns()
+
+
+class StubUndoConfig(RecordingCapabilityConfig, ListViewConfig):
+    """A list whose Archive offers Undo."""
+
+    url_name = "undo-stubs"
+    menu_label = "Undo stubs"
+    list_view = StubUndoDataTable
+    table_key = "undostubs"
+    refresh_events = ("sortableChanged",)
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return [
+            StubArchiveAction(),
+            StubRestoreAction(),
+            StubArchiveAnnouncedAction(),
+            StubRestoreAnnouncedAction(),
+            StubArchiveDeniedAction(),
+            StubRestoreDeniedAction(),
+            StubArchiveHiddenAction(),
+            StubRestoreHiddenAction(),
+            StubArchiveRefusingAction(),
+            StubRestoreRefusingAction(),
+            StubArchiveChattyAction(),
+            StubArchiveOverriddenAction(),
+        ]
+
+
+class StubArchiveUnlistedAction(StubArchiveAction):
+    action_name = "archive_unlisted"
+    undo_action = "nowhere"
+
+
+class StubArchiveBulkUndoAction(StubArchiveAction):
+    action_name = "archive_bulk"
+    undo_action = "stub_bulk"
+
+
+class StubRestoreOtherParamAction(StubRestoreAction):
+    action_name = "restore_other"
+    row_param = "other"
+
+
+class StubArchiveClashingAction(StubArchiveAction):
+    action_name = "archive_clashing"
+    undo_action = "restore_other"
+
+
+class StubArchiveUnsaidAction(StubArchiveAction):
+    action_name = "archive_unsaid"
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        return ""
+
+
+class StubArchiveUnwatchedAction(StubArchiveAction):
+    """An Undo naming no row, on a list, which has no instance either."""
+
+    action_name = "archive_unwatched"
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        return Undo()
+
+
+class StubArchiveVanishingAction(StubArchiveAction):
+    """An Undo watching a row that `perform` deleted."""
+
+    action_name = "archive_vanishing"
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        row = self.get_row_object(ctx)
+        row.delete()
+        return row
+
+
+class StubArchiveUntargetedAction(StubArchiveAction):
+    """It gives an Undo and names no undo action."""
+
+    action_name = "archive_untargeted"
+    undo_action = ""
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        return Undo(row=changed)
+
+
+class StubMisdeclaredUndoConfig(RecordingCapabilityConfig, ListViewConfig):
+    url_name = "misdeclared-undo-stubs"
+    menu_label = "Misdeclared undo stubs"
+    list_view = StubUndoDataTable
+    table_key = "misdeclaredundostubs"
+
+    @classmethod
+    def get_actions(cls, request: HttpRequest) -> list[PanelAction]:
+        return [
+            StubRestoreAction(),
+            StubRestoreOtherParamAction(),
+            StubArchiveUnlistedAction(),
+            StubArchiveBulkUndoAction(),
+            StubArchiveClashingAction(),
+            StubArchiveUnsaidAction(),
+            StubArchiveUnwatchedAction(),
+            StubArchiveVanishingAction(),
+            StubArchiveUntargetedAction(),
+        ]
+
+    @classmethod
+    def get_bulk_actions(cls, request: HttpRequest) -> list[BulkAction]:
+        return [StubBulkAction()]
+
+
+UNDO_CONFIG = [NavGroup("Undo", [StubUndoConfig, StubMisdeclaredUndoConfig])]

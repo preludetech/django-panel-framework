@@ -6,6 +6,7 @@ from __future__ import annotations
 import lxml.html
 
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
@@ -70,6 +71,16 @@ def call_view(
         path_string=path_string,
         url_name=url_name,
     )
+
+
+def post_with_messages(
+    path: str, *, data: dict[str, str] | None = None, htmx: bool = True
+) -> HttpRequest:
+    """A POST with a session and the messages framework."""
+    request = make_request(path, method="post", data=data, htmx=htmx)
+    request.session = {}
+    request._messages = FallbackStorage(request)
+    return request
 
 
 def fetch(

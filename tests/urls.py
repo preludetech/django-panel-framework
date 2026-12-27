@@ -33,6 +33,7 @@ from tests.stub_panels import (
     STUB_CONFIG,
     TABBED_CONFIG,
     TOAST_CONFIG,
+    UNDO_CONFIG,
     creator_workspace_create_form,
     may_create_workspace,
     scoped_stub_config,
@@ -145,6 +146,18 @@ def _toast_view(
         request=request,
         path_string=path_string,
         url_name="panel_framework_test:toast",
+    )
+
+
+def _undo_view(
+    request: HttpRequest, path_string: str = ""
+) -> HttpResponse | StreamingHttpResponse:
+    """The lists whose actions offer Undo."""
+    return panel_framework_view(
+        config=UNDO_CONFIG,
+        request=request,
+        path_string=path_string,
+        url_name="panel_framework_test:undo",
     )
 
 
@@ -417,6 +430,7 @@ urlpatterns = [
     ),
     re_path(r"^stream/(?P<path_string>.*)$", _stream_view, name="stream"),
     re_path(r"^toast/(?P<path_string>.*)$", _toast_view, name="toast"),
+    re_path(r"^undo/(?P<path_string>.*)$", _undo_view, name="undo"),
     re_path(r"^counted/(?P<path_string>.*)$", _counted_view, name="counted"),
     path("counted-count/", _count_view, name="counted_count"),
     re_path(

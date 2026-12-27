@@ -208,9 +208,10 @@ const LIVE_SAVED_TEXT = "Saved";
 const LIVE_INVALID_TEXT = "Not saved. Fix the highlighted field.";
 const LIVE_FAILED_TEXT = "Not saved. Check your connection.";
 const LIVE_LEAVE_TEXT = "Your last change was not saved. Leave anyway?";
-// How long a success or info toast stays, and how often its time is counted
-// down. A warning or an error stays until it is closed.
+// How long a success or info toast stays, longer when it offers Undo, and how
+// often its time is counted down. A warning or an error stays until it is closed.
 const TOAST_SHOWN_MS = 6000;
+const TOAST_UNDO_SHOWN_MS = 10000;
 const TOAST_TICK_MS = 250;
 const PASSING_TOASTS =
     '[data-toast-level="success"], [data-toast-level="info"]';
@@ -962,18 +963,37 @@ document.addEventListener("alpine:init", () => {
     // are the names its close button binds.
     Alpine.data("panelToast", () => ({
         running: false,
+        _handlers: [],
         init() {
+            const offersUndo = this.$root.hasAttribute("data-toast-undo");
+            if (offersUndo) this.watchUndo();
             if (!this.$root.matches(PASSING_TOASTS)) return;
             this.replaceEarlier();
             this.$root.dataset.toastShown = "";
-            this.left = TOAST_SHOWN_MS;
+            this.left = offersUndo ? TOAST_UNDO_SHOWN_MS : TOAST_SHOWN_MS;
             this.timer = setInterval(() => this.tick(), TOAST_TICK_MS);
         },
         destroy() {
             clearInterval(this.timer);
+            this._handlers.forEach(([target, type, handler, options]) => {
+                target.removeEventListener(type, handler, options);
+            });
+        },
+        // Marks the card while its Undo request is out. A request that was
+        // answered, with the undo done or refused, takes the card with it; one
+        // that failed leaves it, so Undo can be pressed again.
+        watchUndo() {
+            trackListener(this._handlers, this.$root, "htmx:beforeRequest", () => {
+                this.$root.dataset.toastUndoing = "";
+            });
+            trackListener(this._handlers, this.$root, "htmx:afterRequest", (event) => {
+                delete this.$root.dataset.toastUndoing;
+                if (event.detail.successful) this.$root.remove();
+            });
         },
         // Removes the success and info cards of earlier arrivals. A card is
-        // marked as it starts, so the others of this arrival are left alone.
+        // marked as it starts, so the others of this arrival are left alone, and
+        // one whose Undo is out waits for its answer.
         replaceEarlier() {
             if (toastArrivalStarted) return;
             toastArrivalStarted = true;
@@ -981,7 +1001,9 @@ document.addEventListener("alpine:init", () => {
                 toastArrivalStarted = false;
             });
             for (const card of document.querySelectorAll(PASSING_TOASTS)) {
-                if (card.hasAttribute("data-toast-shown")) card.remove();
+                if (card.matches("[data-toast-shown]:not([data-toast-undoing])")) {
+                    card.remove();
+                }
             }
         },
         tick() {
@@ -990,15 +1012,17 @@ document.addEventListener("alpine:init", () => {
             if (this.left <= 0) this.requestClose();
         },
         // The time stands still while the reader is on the card, is away from
-        // the window, or cannot reach the card behind a modal dialog. A tap
-        // leaves a touch screen hovering, so only a pointer that hovers counts.
+        // the window, cannot reach the card behind a modal dialog, or waits for
+        // its Undo request. A tap leaves a touch screen hovering, so only a
+        // pointer that hovers counts.
         isPaused() {
             return (
                 (window.matchMedia("(hover: hover)").matches &&
                     this.$root.matches(":hover")) ||
                 this.$root.contains(document.activeElement) ||
                 !document.hasFocus() ||
-                document.querySelector("dialog:modal") !== null
+                document.querySelector("dialog:modal") !== null ||
+                this.$root.hasAttribute("data-toast-undoing")
             );
         },
         requestClose() {

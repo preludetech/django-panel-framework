@@ -190,7 +190,7 @@ def test_reference_has_each_example() -> None:
     assert [name for name in example_ids if f'id="{name}"' not in html] == []
 
 
-def test_reference_shows_a_still_toast_card_at_each_level() -> None:
+def test_reference_shows_a_still_toast_card_at_each_level_and_one_with_undo() -> None:
     """A still card has no component to time it out, and its button is off."""
     (fieldset,) = _reference_document().xpath(
         '//div[@id="toasts-levels"]//fieldset[@disabled]'
@@ -202,7 +202,9 @@ def test_reference_shows_a_still_toast_card_at_each_level() -> None:
         "info",
         "warning",
         "error",
+        "success",
     ]
+    assert len(fieldset.cssselect("[data-toast-undo] [hx-post]")) == 1
     assert fieldset.cssselect("[x-data], [x-cloak]") == []
 
 

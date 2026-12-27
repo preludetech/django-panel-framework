@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Literal
 
 from django.contrib import messages
@@ -18,6 +21,14 @@ _LOADS_A_PAGE = ("HX-Redirect", "HX-Refresh")
 _AFTER_NAVIGATION = "after-navigation"
 
 
+@dataclass(frozen=True)
+class UndoButton:
+    """What a toast's Undo button posts, and where."""
+
+    url: str
+    values: Mapping[str, str]
+
+
 def waiting_count(request: HttpRequest) -> int:
     """How many messages wait on the request. Counting does not mark them read."""
     return len(messages.get_messages(request))
@@ -25,7 +36,29 @@ def waiting_count(request: HttpRequest) -> int:
 
 def queue_success(request: HttpRequest, text: str) -> None:
     # A host without the messages framework still runs its actions, and shows no toast.
+    before = waiting_count(request)
     messages.success(request, text, fail_silently=True)
+    # The host's `MESSAGE_LEVEL` can drop a message, which then has no index.
+    if waiting_count(request) > before:
+        request.panel_queued_success = before
+
+
+def forget_queued_success(request: HttpRequest) -> None:
+    """Drop the note of an earlier `queue_success`, so `offer_undo` can only
+    reach a message queued after this."""
+    request.panel_queued_success = None
+
+
+def offer_undo(request: HttpRequest, button: UndoButton) -> None:
+    """Put `button` on the toast of the message `queue_success` last queued. The
+    offer lasts for this request: a message shown later has no button."""
+    index = getattr(request, "panel_queued_success", None)
+    if index is not None:
+        request.panel_undo = (index, button)
+
+
+def withdraw_undo(request: HttpRequest) -> None:
+    request.panel_undo = None
 
 
 def toast_level(level: int) -> Literal["success", "info", "warning", "error"]:
@@ -70,22 +103,25 @@ def attach_queued_toasts(
         response.render()
         if storage.used:
             return response
-    shown: list[Message] = []
+    shown: list[tuple[int, Message]] = []
     kept: list[Message] = []
     # Iterating marks the storage used, so nothing else shows these again.
     for index, message in enumerate(storage):
         held = navigating and _AFTER_NAVIGATION in (message.extra_tags or "").split()
-        (shown if held or index >= waiting_before else kept).append(message)
+        if held or index >= waiting_before:
+            shown.append((index, message))
+        else:
+            kept.append(message)
     _put_back(storage, kept)
     if not shown:
         return response
-    for message in shown:
-        response.write(
-            render_to_string(
-                "panel_framework/partials/toast.html",
-                {"message": message.message, "level": toast_level(message.level)},
-            )
-        )
+    undo_index, button = getattr(request, "panel_undo", None) or (None, None)
+    for index, message in shown:
+        context = {"message": message.message, "level": toast_level(message.level)}
+        if index == undo_index:
+            context["undo_url"] = button.url
+            context["undo_values"] = json.dumps(dict(button.values))
+        response.write(render_to_string("panel_framework/partials/toast.html", context))
     if response.status_code == 204:
         # htmx drops a 204's body. The 200 swaps nothing.
         response.status_code = 200

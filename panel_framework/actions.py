@@ -33,7 +33,13 @@ from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm, SearchChoiceField
 from panel_framework.return_url import is_fragment_path, validated_return_url
 from panel_framework.row_keys import RowKey
-from panel_framework.toasts import queue_success
+from panel_framework.toasts import (
+    UndoButton,
+    forget_queued_success,
+    offer_undo,
+    queue_success,
+)
+from panel_framework.undo import UNDO_TOKEN_PARAM, Undo, undo_token
 from panel_framework.widgets import (
     SEARCH_SUFFIX,
     PanelClearableFileInput,
@@ -555,6 +561,9 @@ class PostOnClickAction(SuccessMessageMixin):
     `row_param`) and shows a refusal in the modal. There is no template,
     so a GET answers 405.
 
+    Set `undo_action` to the `action_name` of an action listed beside this one
+    and the message offers Undo, which posts to that action.
+
     A panel-level one (`renders_in_footer` True, with `renders_in_header`
     for the page header) renders `post_trigger.html` instead: a button that
     posts to the action and shows a refusal in the modal.
@@ -563,13 +572,53 @@ class PostOnClickAction(SuccessMessageMixin):
     renders_in_footer = False
     template_name = None
     trigger_template_name = _POST_TRIGGER_TEMPLATE
+    #: Empty offers no Undo.
+    undo_action: str = ""
 
     def perform(self, ctx: PanelContext) -> Model | None:
         """Do the action's work and return the row it changed, if any."""
         raise NotImplementedError
 
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        """How this run is reversed, or None to offer no Undo. By default
+        `undo_action` acts on the changed row, or on the page's instance."""
+        if not self.undo_action:
+            return None
+        return Undo(row=None if changed == ctx.instance else changed)
+
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        return self.success_response(ctx, self.perform(ctx))
+        # One transaction, so the token describes what this action left, and a
+        # misdeclared undo keeps nothing.
+        with transaction.atomic():
+            changed = self.perform(ctx)
+            button = self._undo_button(ctx, changed)
+        forget_queued_success(ctx.request)
+        response = self.success_response(ctx, changed)
+        if button is not None:
+            offer_undo(ctx.request, button)
+        return response
+
+    def _undo_button(
+        self, ctx: PanelContext, changed: Model | None
+    ) -> UndoButton | None:
+        # An undo is not itself undone.
+        if UNDO_TOKEN_PARAM in ctx.request.POST:
+            return None
+        undo = self.get_undo(ctx, changed)
+        if undo is None:
+            return None
+        message = self.get_success_message(ctx, changed)
+        target = ctx.undo_target
+        watched = undo.row if undo.row is not None else ctx.instance
+        if not message or target is None or watched is None:
+            raise ImproperlyConfigured(
+                f"{type(self).__name__} gives an Undo, which needs a success "
+                "message, an undo_action, and a row or a page instance to watch."
+            )
+        values = {UNDO_TOKEN_PARAM: undo_token(message, (watched,))}
+        if undo.row is not None and target.row_param is not None:
+            values[target.row_param] = target.row_value(undo.row)
+        return UndoButton(target.url, values)
 
 
 class ReorderRowAction(PanelAction):

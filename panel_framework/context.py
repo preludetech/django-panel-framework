@@ -10,6 +10,7 @@ from django.db.models import Model
 from django.http import HttpRequest
 
 from panel_framework.sections import SectionConfigBase
+from panel_framework.undo import UndoTarget
 
 __all__ = [
     "PanelContext",
@@ -45,6 +46,9 @@ class PanelContext:
     # The value picked from the dialog's reason choices (not its label); empty
     # for an action that offers none.
     reason_choice: str = ""
+    # Where the running action's Undo button posts; None for an action that
+    # names no undo action.
+    undo_target: UndoTarget | None = None
     # What `once` has loaded during this request. A context built with
     # `dataclasses.replace` shares it, so a key names everything its value
     # depends on.

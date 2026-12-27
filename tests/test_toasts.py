@@ -12,18 +12,11 @@ from django.http import HttpRequest, HttpResponse
 from panel_framework.events import build_hx_trigger
 from tests.helpers import make_stub
 from tests.stub_panels import TOAST_CONFIG
-from tests.view_helpers import call_view, make_request, toasts
+from tests.view_helpers import call_view, make_request, post_with_messages, toasts
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
 ANNOUNCE = "toast-stubs/__actions/announce"
-
-
-def _post(path: str, *, data: dict[str, str] | None = None) -> HttpRequest:
-    request = make_request(path, method="post", data=data, htmx=True)
-    request.session = {}
-    request._messages = FallbackStorage(request)
-    return request
 
 
 def _next_request(
@@ -59,7 +52,7 @@ def _waiting_details(
 
 
 def test_a_post_on_click_message_comes_back_as_a_polite_toast() -> None:
-    request = _post(ANNOUNCE)
+    request = post_with_messages(ANNOUNCE)
 
     response = call_view(request, ANNOUNCE, TOAST_CONFIG)
 
@@ -76,7 +69,7 @@ def test_a_post_on_click_message_comes_back_as_a_polite_toast() -> None:
 def test_an_edit_message_comes_back_as_a_polite_toast() -> None:
     item = make_stub(name="Old Name")
     path = f"title-stubs/{item.pk}/__actions/retitle"
-    request = _post(path, data={"name": "New Name"})
+    request = post_with_messages(path, data={"name": "New Name"})
 
     response = call_view(request, path)
 
@@ -91,7 +84,7 @@ def test_an_edit_message_comes_back_as_a_polite_toast() -> None:
 def test_an_action_with_no_message_still_answers_204() -> None:
     path = "toast-stubs/__actions/silent"
 
-    response = call_view(_post(path), path, TOAST_CONFIG)
+    response = call_view(post_with_messages(path), path, TOAST_CONFIG)
 
     assert response.status_code == 204
     assert "HX-Reswap" not in response
@@ -107,14 +100,14 @@ def test_each_level_reaches_its_region_whatever_the_host_names_it(settings) -> N
     }
     path = "toast-stubs/__actions/every_level"
 
-    response = call_view(_post(path), path, TOAST_CONFIG)
+    response = call_view(post_with_messages(path), path, TOAST_CONFIG)
 
     assert toasts(response, "polite") == ["For information", "It worked"]
     assert toasts(response, "assertive") == ["Take care", "It broke"]
 
 
 def test_a_message_already_waiting_stays_queued() -> None:
-    request = _post(ANNOUNCE)
+    request = post_with_messages(ANNOUNCE)
     messages.info(request, "From an earlier page")
 
     response = call_view(request, ANNOUNCE, TOAST_CONFIG)
@@ -171,7 +164,7 @@ ANSWER = "toast-stubs/__actions/answer"
 def test_each_kind_of_response_shows_or_keeps_the_message(
     answer: str, status: int, shown: list[str], queued: list[str]
 ) -> None:
-    request = _post(ANSWER, data={"answer": answer})
+    request = post_with_messages(ANSWER, data={"answer": answer})
 
     response = call_view(request, ANSWER, TOAST_CONFIG)
 
@@ -182,7 +175,7 @@ def test_each_kind_of_response_shows_or_keeps_the_message(
 
 
 def test_a_204_takes_a_toast_and_keeps_its_other_headers() -> None:
-    request = _post(ANSWER, data={"answer": "no_content"})
+    request = post_with_messages(ANSWER, data={"answer": "no_content"})
 
     response = call_view(request, ANSWER, TOAST_CONFIG)
 
@@ -206,7 +199,9 @@ def test_a_204_whose_script_cannot_take_a_toast_keeps_the_message(
 ) -> None:
     row = make_stub(name="Moved row")
     anchor = make_stub(name="Anchor row")
-    request = _post(path, data={**data, "item": str(row.pk), "anchor": str(anchor.pk)})
+    request = post_with_messages(
+        path, data={**data, "item": str(row.pk), "anchor": str(anchor.pk)}
+    )
 
     response = call_view(request, path, TOAST_CONFIG)
 
@@ -220,7 +215,7 @@ def test_an_older_message_survives_another_request_with_its_level_and_tags(
     path: str,
 ) -> None:
     """Also when the storage now records only levels above the message's."""
-    request = _post(path)
+    request = post_with_messages(path)
     messages.info(request, "From an earlier page", extra_tags="mine")
     messages.set_level(request, messages.SUCCESS)
 
@@ -233,7 +228,7 @@ def test_an_older_message_survives_another_request_with_its_level_and_tags(
 
 
 def test_the_navigation_after_an_hx_location_shows_its_message_once() -> None:
-    request = _post(ANSWER, data={"answer": "location"})
+    request = post_with_messages(ANSWER, data={"answer": "location"})
     messages.info(request, "From an earlier page", extra_tags="mine")
     response = call_view(request, ANSWER, TOAST_CONFIG)
     navigation = _next_request(request, response, htmx=True, hx_target="main-content")
@@ -247,7 +242,7 @@ def test_the_navigation_after_an_hx_location_shows_its_message_once() -> None:
 
 
 def test_only_a_navigation_shows_a_message_kept_for_it() -> None:
-    request = _post(ANSWER, data={"answer": "location"})
+    request = post_with_messages(ANSWER, data={"answer": "location"})
     response = call_view(request, ANSWER, TOAST_CONFIG)
     refresh = _next_request(request, response, htmx=True, hx_target="some-panel")
 
@@ -268,7 +263,7 @@ def _attach_unless_used(request: HttpRequest, response: HttpResponse) -> HttpRes
 
 
 def test_a_host_middleware_that_checks_used_adds_no_second_toast() -> None:
-    request = _post(ANNOUNCE)
+    request = post_with_messages(ANNOUNCE)
 
     response = _attach_unless_used(request, call_view(request, ANNOUNCE, TOAST_CONFIG))
 

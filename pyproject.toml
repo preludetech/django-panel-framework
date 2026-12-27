@@ -49,7 +49,7 @@ order = [
         "app_settings", "callouts", "csv_safety", "deprecation", "editable_list", "errors",
         "events", "field_display", "filters", "initials", "quick_view", "return_url",
         "row_keys", "sections", "status_badge", "subclasses", "templatetags.component_tags",
-        "templatetags.data_table_tags", "time_since", "toasts", "widgets",
+        "templatetags.data_table_tags", "time_since", "toasts", "undo", "widgets",
     ],
     ["config", "context", "forms", "scoping", "templatetags.return_url_tags"],
     ["actions", "context_processors", "shell_notices", "sites", "tables"],

@@ -7,8 +7,8 @@ import re
 import warnings
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass, field
-from typing import Protocol
+from dataclasses import dataclass, field, replace
+from typing import Literal, Protocol, cast
 from urllib.parse import urlsplit
 
 from django import forms
@@ -18,12 +18,14 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from django.core.signing import BadSignature
 from django.db import IntegrityError, transaction
 from django.db.models import Model, QuerySet
 from django.http import (
     Http404,
     HttpRequest,
     HttpResponse,
+    HttpResponseBadRequest,
     HttpResponseNotAllowed,
     HttpResponseRedirect,
     QueryDict,
@@ -44,12 +46,14 @@ from panel_framework.actions import (
     FormPanelAction,
     HelpAction,
     PanelAction,
+    PostOnClickAction,
     ReorderRowAction,
     count_noun,
     count_phrase,
     denied_response,
     form_fragment_context,
     navigation_response,
+    refusal_response,
 )
 from panel_framework.bulk_actions import (
     NO_SITE_ERROR,
@@ -106,7 +110,18 @@ from panel_framework.sites import resolve_site
 from panel_framework.status_badge import StatusBadge
 from panel_framework.tables import DataTable
 from panel_framework.templatetags.panel_tags import TONES
-from panel_framework.toasts import attach_queued_toasts, waiting_count
+from panel_framework.toasts import (
+    attach_queued_toasts,
+    queue_success,
+    waiting_count,
+    withdraw_undo,
+)
+from panel_framework.undo import (
+    UNDO_TOKEN_PARAM,
+    UndoTarget,
+    UndoToken,
+    read_undo_token,
+)
 
 __all__ = [
     "BaseViewConfig",
@@ -613,6 +628,8 @@ def first_visible_section(
 class _ResolvedAction:
     action: PanelAction | BulkAction
     ctx: PanelContext
+    #: The action that reverses `action`, when it names one and this is a submit.
+    undo: _ResolvedAction | None = None
 
 
 @dataclass(frozen=True)
@@ -645,6 +662,50 @@ def _find_action[T: _NamedAction](actions: list[T], name: str) -> T | None:
 
 
 def _resolve_action(
+    request: HttpRequest,
+    section: SectionConfig,
+    instance_view: InstanceView | None,
+    root: Panel,
+    current: Panel,
+    name: str,
+) -> _ResolvedAction:
+    """The action `name` addresses. For a submit of one that names an undo
+    action, that action too, checked before anything is written."""
+
+    def find(action_name: str) -> _ResolvedAction:
+        return _find_addressed_action(
+            request, section, instance_view, root, current, action_name
+        )
+
+    resolved = find(name)
+    action = resolved.action
+    if not (
+        request.method in ("POST", "DELETE")
+        and isinstance(action, PostOnClickAction)
+        and action.undo_action
+    ):
+        return resolved
+    declared = f"{type(action).__name__}.undo_action is {action.undo_action!r}"
+    try:
+        undo = find(action.undo_action)
+    except Http404 as err:
+        raise ImproperlyConfigured(
+            f"{declared}, which is not listed beside it."
+        ) from err
+    if isinstance(undo.action, BulkAction):
+        raise ImproperlyConfigured(f"{declared}, which is a BulkAction.")
+    row_params = {action.row_param, undo.action.row_param} - {None}
+    if len(row_params) > 1:
+        raise ImproperlyConfigured(f"{declared}, whose row_param differs from its own.")
+    target = UndoTarget(
+        url=undo.action.get_action_url(undo.ctx),
+        row_param=undo.action.row_param,
+        row_value=undo.action.get_row_value,
+    )
+    return _ResolvedAction(action, replace(resolved.ctx, undo_target=target), undo)
+
+
+def _find_addressed_action(
     request: HttpRequest,
     section: SectionConfig,
     instance_view: InstanceView | None,
@@ -1424,8 +1485,66 @@ def _handle_action(
     if request.method in ("POST", "DELETE"):
         if _keeps_messages(action, panel):
             request.panel_keeps_messages = True
-        return action.handle_submit(ctx)
+        if UNDO_TOKEN_PARAM in request.POST:
+            return _run_undo(request, action, ctx)
+        response = action.handle_submit(ctx)
+        if resolved.undo is not None and not _may_run(resolved.undo):
+            withdraw_undo(request)
+        return response
     return action.render_fragment(ctx)
+
+
+def _may_run(undo: _ResolvedAction) -> bool:
+    """Whether the user may run the undo action, so whether to offer it."""
+    try:
+        return cast(PanelAction, undo.action).has_permission(undo.ctx)
+    except Http404:
+        return False
+
+
+def _run_undo(
+    request: HttpRequest, action: PanelAction, ctx: PanelContext
+) -> HttpResponse:
+    """Submit the undo action, unless what the token watches has changed."""
+    try:
+        token = read_undo_token(request.POST[UNDO_TOKEN_PARAM])
+    except BadSignature:
+        return HttpResponseBadRequest()
+    # The locks are held until the action has written, so nothing changes
+    # between the comparison and the write.
+    with transaction.atomic():
+        records = token.lock()
+        if refusal := token.refusal(records):
+            return _undo_refused(ctx, action, token, records, refusal)
+        before = waiting_count(request)
+        response = action.handle_submit(ctx)
+        if response.status_code >= 400:
+            transaction.set_rollback(True)
+    if response.status_code < 400 and waiting_count(request) == before:
+        queue_success(request, "Undone.")
+    return response
+
+
+def _undo_refused(
+    ctx: PanelContext,
+    action: PanelAction,
+    token: UndoToken,
+    records: list[Model | None],
+    refusal: Literal["changed", "gone"],
+) -> HttpResponse:
+    """A dialog saying why nothing was undone, with the events that make the
+    page behind it show the record as it now stands."""
+    reason = {
+        "changed": "the record has changed since. Check it and make the change there.",
+        "gone": "the record no longer exists.",
+    }[refusal]
+    done = token.message.removesuffix(".")
+    response = refusal_response(
+        ctx, title="Not undone", message=f'"{done}" was not undone: {reason}'
+    )
+    left = next((record for record in records if record is not None), None)
+    response["HX-Trigger"] = build_hx_trigger(action.get_success_events(left))
+    return response
 
 
 def _keeps_messages(action: PanelAction, panel: Panel | None) -> bool:
