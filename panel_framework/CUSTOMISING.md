@@ -434,6 +434,9 @@ does not compile them. Draw an icon there with `{% panel_icon %}`, from
 [`component_tags`](templatetags/component_tags.py), and pass it literal arguments only: they go
 into template source.
 
+The same renderer does not read your project's `DIRS`. To override one of the framework's
+`panel_framework/widgets/` templates, put yours in an app listed before `panel_framework`.
+
 
 ## Primitives
 
