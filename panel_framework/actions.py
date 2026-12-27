@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import ClassVar, Literal, Protocol, cast
+from typing import Literal, Protocol, cast
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from django import forms
@@ -213,8 +213,6 @@ class PanelAction:
     #: The action removes, disconnects or revokes something. On a row or in a header
     #: it is always in the menu, whatever `show` says. Never read from a variant.
     destructive: bool = False
-    #: Its control opens a dialog. False: the control posts.
-    opens_dialog: ClassVar[bool] = False
     #: The trigger's `aria-label`, for a label that does not say what it acts
     #: on. It starts with the visible label, so the name still matches what is
     #: on screen. Empty gives the button none.
@@ -325,6 +323,12 @@ class PanelAction:
         if self.row_model:
             return str(RowKey.of(cast(Model, row)))
         return str(cast(_Row, row).pk)
+
+    @property
+    def opens_dialog(self) -> bool:
+        """Its control opens a dialog. False: the control posts. A subclass may
+        set it as a class attribute."""
+        return self.trigger_template_name == _MODAL_TRIGGER_TEMPLATE
 
     def get_capability(self, ctx: PanelContext) -> str | None:
         return self.capability

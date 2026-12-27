@@ -3,10 +3,21 @@ last."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Literal
 
-from panel_framework.action_placement import PlacedActions, place_actions
+import pytest
+
+from django.test import RequestFactory
+
+from panel_framework.action_placement import (
+    PlacedActions,
+    place_actions,
+    render_row_actions,
+)
 from panel_framework.actions import PanelAction
+from panel_framework.context import PanelContext
+from panel_framework.views import SectionConfigBase
 
 
 def _action(
@@ -42,3 +53,40 @@ def test_no_limit_keeps_every_always_action_a_button() -> None:
     placed = place_actions(actions)
 
     assert placed == PlacedActions(buttons=actions, menu=[], destructive=[])
+
+
+class _DialogTriggerAction(PanelAction):
+    """Opens a dialog by naming the framework's dialog trigger, without
+    subclassing ModalPanelAction."""
+
+    label = "Archive"
+    action_name = "archive"
+    row_param = "pk"
+    trigger_template_name = "panel_framework/partials/modal_trigger.html"
+
+
+@pytest.mark.django_db
+def test_the_dialog_trigger_opens_a_dialog_from_a_row_button_and_menu_item() -> None:
+    """Both used to post at once, running the action with no confirmation."""
+    in_menu = _DialogTriggerAction()
+    in_menu.show = "menu"
+    ctx = PanelContext(
+        request=RequestFactory().get("/"),
+        instance=None,
+        base_url="/things",
+        name="things",
+        config=SectionConfigBase,
+    )
+
+    html = render_row_actions(
+        ctx,
+        [_DialogTriggerAction(), in_menu],
+        SimpleNamespace(pk=1),
+        "Thing",
+        "thing-1",
+        "post-form",
+    )
+
+    assert "hx-post" not in html
+    # The button, the menu item, and the menu item's copy for no JavaScript.
+    assert html.count('aria-haspopup="dialog"') == 3
