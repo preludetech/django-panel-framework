@@ -609,13 +609,16 @@ class PostOnClickAction(SuccessMessageMixin):
             return None
         message = self.get_success_message(ctx, changed)
         target = ctx.undo_target
-        watched = undo.row if undo.row is not None else ctx.instance
-        if not message or target is None or watched is None:
+        watched = undo.unchanged
+        if watched is None:
+            default = undo.row if undo.row is not None else ctx.instance
+            watched = () if default is None else (default,)
+        if not message or target is None or not watched:
             raise ImproperlyConfigured(
                 f"{type(self).__name__} gives an Undo, which needs a success "
-                "message, an undo_action, and a row or a page instance to watch."
+                "message, an undo_action, and a record to watch."
             )
-        values = {UNDO_TOKEN_PARAM: undo_token(message, (watched,))}
+        values = {**undo.data, UNDO_TOKEN_PARAM: undo_token(message, watched)}
         if undo.row is not None and target.row_param is not None:
             values[target.row_param] = target.row_value(undo.row)
         return UndoButton(target.url, values)

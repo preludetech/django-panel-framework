@@ -4,8 +4,8 @@ since the action it reverses."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Literal, cast
 
 from django.apps import apps
@@ -37,6 +37,15 @@ class Undo:
 
     #: The row the undo action acts on; None for an action on the page's own instance.
     row: Model | None = None
+    #: The records that must not have changed since. None means the row, or the
+    #: page's instance. An action locks, in `perform`, a record named here that
+    #: it does not write.
+    unchanged: tuple[Model, ...] | None = None
+    #: Extra parameters the button posts to the undo action. They are request
+    #: input: a POST can be made by hand with no token, so the undo action checks
+    #: them as it checks any POST. The token and the row value are added after
+    #: them, so no key here replaces either.
+    data: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

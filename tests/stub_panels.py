@@ -102,7 +102,7 @@ from panel_framework.row_keys import row_key_of
 from panel_framework.scoping import ScopeDenied
 from panel_framework.tables import Column, DataTable, EntryStream, ExportColumn
 from panel_framework.tiles import Tile
-from panel_framework.undo import Undo
+from panel_framework.undo import UNDO_TOKEN_PARAM, Undo
 from panel_framework.views import (
     BaseViewConfig,
     InstanceView,
@@ -3814,6 +3814,121 @@ class StubArchiveOverriddenAction(StubArchiveChattyAction):
         return changed_response(self.get_success_events(changed))
 
 
+class StubMakePrimaryAction(PostOnClickAction):
+    """Pins one sortable row and unpins the rest. It is its own undo, run on the
+    row that was pinned before."""
+
+    label = "Make primary"
+    action_name = "make_primary"
+    row_param = "sortable"
+    success_events = ("sortableChanged",)
+    undo_action = "make_primary"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _sortables()
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        return f"{changed} is now primary."
+
+    def earlier_primary(self, ctx: PanelContext, row: Model) -> Model | None:
+        """The row pinned before this run: the first ask, made before the write,
+        is the one that reads it."""
+        return ctx.once(
+            (type(self), "earlier"),
+            lambda: _sortables().filter(is_pinned=True).exclude(pk=row.pk).first(),
+        )
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        row = self.get_row_object(ctx)
+        self.earlier_primary(ctx, row)
+        _sortables().filter(is_pinned=True).update(is_pinned=False)
+        row.is_pinned = True
+        row.save(update_fields=["is_pinned"])
+        return row
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        earlier = self.earlier_primary(ctx, cast(Model, changed))
+        if earlier is None:
+            return None
+        return Undo(row=earlier, unchanged=(earlier, cast(Model, changed)))
+
+
+def _reachable_parents() -> QuerySet:
+    return _stub_model().objects.filter(is_active=True)
+
+
+class StubRemoveEntryAction(PostOnClickAction):
+    """Deletes an entry, so its undo has no row to act on and adds it back."""
+
+    label = "Remove"
+    action_name = "remove_entry"
+    row_param = "entry"
+    success_events = ("stubEntriesChanged",)
+    undo_action = "add_entry_back"
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet:
+        return _stub_entry_model().objects.filter(parent__in=_reachable_parents())
+
+    def get_success_message(self, ctx: PanelContext, changed: Model | None) -> str:
+        return f"Removed {self.get_row_object(ctx)}."
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        entry = self.get_row_object(ctx)
+        # The undo watches the parent, which this does not write.
+        parent = _reachable_parents().select_for_update().get(pk=entry.parent_id)
+        entry.delete()
+        return parent
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        parent = cast(Model, changed)
+        entry = self.get_row_object(ctx)
+        return Undo(
+            unchanged=(parent,),
+            data={
+                "parent": str(parent.pk),
+                "title": entry.title,
+                "detail": entry.detail,
+            },
+        )
+
+
+class StubAddEntryBackAction(PostOnClickAction):
+    label = "Add back"
+    action_name = "add_entry_back"
+    success_events = ("stubEntriesChanged",)
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def perform(self, ctx: PanelContext) -> Model | None:
+        class EntryForm(forms.Form):
+            parent = forms.ModelChoiceField(queryset=_reachable_parents())
+            title = forms.CharField(max_length=120)
+            detail = forms.CharField(max_length=120, required=False)
+
+        form = EntryForm(ctx.request.POST)
+        if not form.is_valid():
+            raise Http404
+        _stub_entry_model().objects.create(**form.cleaned_data)
+        return form.cleaned_data["parent"]
+
+
+class StubArchiveShadowingAction(StubArchiveAction):
+    """Its Undo's data uses the names of the token and the row."""
+
+    action_name = "archive_shadowing"
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        data = {UNDO_TOKEN_PARAM: "forged", "sortable": "0", "note": "kept"}
+        return Undo(row=changed, data=data)
+
+
 class StubUndoDataTable(DataTable):
     row_actions = ("archive",)
 
@@ -3850,6 +3965,10 @@ class StubUndoConfig(RecordingCapabilityConfig, ListViewConfig):
             StubRestoreRefusingAction(),
             StubArchiveChattyAction(),
             StubArchiveOverriddenAction(),
+            StubArchiveShadowingAction(),
+            StubMakePrimaryAction(),
+            StubRemoveEntryAction(),
+            StubAddEntryBackAction(),
         ]
 
 
@@ -3889,6 +4008,15 @@ class StubArchiveUnwatchedAction(StubArchiveAction):
         return Undo()
 
 
+class StubArchiveWatchingNothingAction(StubArchiveAction):
+    """An Undo naming a row and leaving nothing to watch."""
+
+    action_name = "archive_watching_nothing"
+
+    def get_undo(self, ctx: PanelContext, changed: Model | None) -> Undo | None:
+        return Undo(row=changed, unchanged=())
+
+
 class StubArchiveVanishingAction(StubArchiveAction):
     """An Undo watching a row that `perform` deleted."""
 
@@ -3926,6 +4054,7 @@ class StubMisdeclaredUndoConfig(RecordingCapabilityConfig, ListViewConfig):
             StubArchiveClashingAction(),
             StubArchiveUnsaidAction(),
             StubArchiveUnwatchedAction(),
+            StubArchiveWatchingNothingAction(),
             StubArchiveVanishingAction(),
             StubArchiveUntargetedAction(),
         ]

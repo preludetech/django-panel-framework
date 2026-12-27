@@ -16,8 +16,8 @@ from django.urls import reverse
 
 from panel_framework.events import build_hx_trigger
 from panel_framework.undo import UNDO_TOKEN_PARAM, read_undo_token, undo_token
-from tests.helpers import make_stub_sortable
-from tests.stub_models import StubSortable
+from tests.helpers import make_stub, make_stub_entry, make_stub_sortable
+from tests.stub_models import StubEntry, StubModel, StubSortable
 from tests.stub_panels import UNDO_CONFIG
 from tests.view_helpers import URL_NAME, call_view, post_with_messages, toasts
 
@@ -84,6 +84,14 @@ def test_a_record_the_default_manager_hides_is_still_found(
     assert _refusal(token) is None
 
 
+def test_records_are_locked_in_one_order_however_they_are_given() -> None:
+    first, second = _row("Apple"), _row("Banana")
+
+    token = undo_token("Swapped.", [second, first])
+
+    assert read_undo_token(token).lock() == [first, second]
+
+
 def test_a_tampered_token_is_not_read() -> None:
     token = undo_token("Archived Apple.", [_row()])
 
@@ -122,7 +130,7 @@ def _undo_values(response: HttpResponse) -> list[dict[str, str]]:
     ]
 
 
-def _archived(item: StubSortable, action: str = "archive") -> dict[str, str]:
+def _offered_undo(item: StubSortable, action: str = "archive") -> dict[str, str]:
     """Run `action` on `item`, and give what its Undo button posts."""
     _, response = _post(action, {"sortable": str(item.pk)})
     (values,) = _undo_values(response)
@@ -158,7 +166,7 @@ def test_a_post_on_click_message_offers_to_post_the_undo_action() -> None:
 
 def test_undo_reverses_through_the_undo_action_and_offers_no_undo() -> None:
     item = _row()
-    values = _archived(item)
+    values = _offered_undo(item)
 
     _, response = _post("restore", values)
 
@@ -169,7 +177,7 @@ def test_undo_reverses_through_the_undo_action_and_offers_no_undo() -> None:
 
 
 def test_an_undo_actions_own_message_shows_in_place_of_the_default() -> None:
-    values = _archived(_row(), "archive_announced")
+    values = _offered_undo(_row(), "archive_announced")
 
     _, response = _post("restore_announced", values)
 
@@ -179,7 +187,7 @@ def test_an_undo_actions_own_message_shows_in_place_of_the_default() -> None:
 
 def test_a_change_in_between_refuses_the_undo_and_is_kept() -> None:
     item = _row()
-    values = _archived(item)
+    values = _offered_undo(item)
     StubSortable.objects.filter(pk=item.pk).update(name="Pear")
 
     _, response = _post("restore", values)
@@ -197,7 +205,7 @@ def test_a_change_in_between_refuses_the_undo_and_is_kept() -> None:
 
 def test_a_deleted_record_refuses_the_undo_in_its_own_words() -> None:
     item = _row()
-    values = _archived(item)
+    values = _offered_undo(item)
     item.delete()
 
     _, response = _post("restore", values)
@@ -211,7 +219,7 @@ def test_a_deleted_record_refuses_the_undo_in_its_own_words() -> None:
 
 def test_a_tampered_token_runs_nothing() -> None:
     item = _row()
-    values = _archived(item)
+    values = _offered_undo(item)
     values[UNDO_TOKEN_PARAM] += "x"
 
     _, response = _post("restore", values)
@@ -222,7 +230,7 @@ def test_a_tampered_token_runs_nothing() -> None:
 
 def test_an_undo_the_action_refuses_keeps_nothing_it_wrote() -> None:
     item = _row()
-    values = _archived(item, "archive_refusing")
+    values = _offered_undo(item, "archive_refusing")
 
     _, response = _post("restore_refusing", values)
 
@@ -242,7 +250,7 @@ def test_the_message_has_no_undo_without_the_right_to_undo(action: str) -> None:
 
 def test_a_hand_made_undo_without_permission_is_forbidden() -> None:
     item = _row()
-    values = _archived(item)
+    values = _offered_undo(item)
 
     _, response = _post("restore_denied", values)
 
@@ -300,6 +308,7 @@ def test_without_htmx_the_message_waits_and_has_no_undo() -> None:
         "archive_clashing",
         "archive_unsaid",
         "archive_unwatched",
+        "archive_watching_nothing",
         "archive_vanishing",
         "archive_untargeted",
     ],
@@ -313,3 +322,99 @@ def test_a_misdeclared_undo_raises_and_writes_nothing(action: str) -> None:
         call_view(request, path, UNDO_CONFIG)
 
     assert not _is_archived(item)
+
+
+def test_an_undos_data_replaces_neither_the_token_nor_the_row() -> None:
+    item = _row()
+
+    values = _offered_undo(item, "archive_shadowing")
+
+    assert values["sortable"] == str(item.pk)
+    assert read_undo_token(values[UNDO_TOKEN_PARAM]).message == "Archived Apple."
+    assert values["note"] == "kept"
+
+
+def _primary_rows() -> tuple[StubSortable, StubSortable]:
+    """The primary row, and another."""
+    return _row("Apple", is_pinned=True), _row("Banana")
+
+
+def _primary_pks() -> list[int]:
+    return list(
+        StubSortable.objects.filter(is_pinned=True).values_list("pk", flat=True)
+    )
+
+
+def test_undoing_make_primary_returns_the_earlier_row() -> None:
+    earlier, new = _primary_rows()
+    values = _offered_undo(new, "make_primary")
+
+    _, response = _post("make_primary", values)
+
+    assert values["sortable"] == str(earlier.pk)
+    assert _primary_pks() == [earlier.pk]
+    assert _undo_values(response) == []
+
+
+@pytest.mark.parametrize("changed", [0, 1], ids=["earlier", "new"])
+def test_a_change_to_either_row_refuses_undoing_make_primary(changed: int) -> None:
+    rows = _primary_rows()
+    values = _offered_undo(rows[1], "make_primary")
+    StubSortable.objects.filter(pk=rows[changed].pk).update(name="Pear")
+
+    _, response = _post("make_primary", values)
+
+    assert response.status_code == 422
+    assert _primary_pks() == [rows[1].pk]
+
+
+def test_making_the_first_primary_offers_no_undo() -> None:
+    item = _row()
+
+    _, response = _post("make_primary", {"sortable": str(item.pk)})
+
+    assert toasts(response, "polite") == ["Apple is now primary."]
+    assert _undo_values(response) == []
+
+
+def _entries(parent: StubModel) -> list[tuple[str, str]]:
+    return list(StubEntry.objects.filter(parent=parent).values_list("title", "detail"))
+
+
+def _removed_entry(parent: StubModel) -> dict[str, str]:
+    """Remove an entry of `parent`, and give what its Undo button posts."""
+    entry = make_stub_entry(parent, "Milk", "2 litres")
+    _, response = _post("remove_entry", {"entry": str(entry.pk)})
+    (values,) = _undo_values(response)
+    return values
+
+
+def test_undoing_a_removal_adds_the_entry_back() -> None:
+    parent = make_stub()
+    values = _removed_entry(parent)
+
+    _, response = _post("add_entry_back", values)
+
+    assert response.status_code == 200
+    assert _entries(parent) == [("Milk", "2 litres")]
+
+
+def test_a_change_to_the_parent_refuses_undoing_a_removal() -> None:
+    parent = make_stub()
+    values = _removed_entry(parent)
+    StubModel.objects.filter(pk=parent.pk).update(kind="b")
+
+    _, response = _post("add_entry_back", values)
+
+    assert response.status_code == 422
+    assert _entries(parent) == []
+
+
+def test_a_hand_made_add_back_cannot_reach_a_hidden_parent() -> None:
+    parent = make_stub(is_active=False)
+    data = {"parent": str(parent.pk), "title": "Milk"}
+
+    _, response = _post("add_entry_back", data)
+
+    assert response.status_code == 404
+    assert _entries(parent) == []
