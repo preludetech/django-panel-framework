@@ -437,12 +437,9 @@ class RenamePanel(FormPanel):
 `submit_label` defaults to "Save". A `FormPanel` whose request has no such action raises
 `ImproperlyConfigured`, so hide the panel from a request that may not use its form.
 
-An `EditAction` saves a model form this way too. Set `success_message` to have a save queue it
-with Django's `messages`. The save then answers 200 with `HX-Reswap: none` rather than 204, because
-htmx drops a 204's body. A form in a panel stays where it is, and a dialog closes. Over htmx the
-message shows as a toast only where the host's middleware adds queued messages to the response, as
-an out-of-band fragment appended to a toast region. With JavaScript off it shows on the page the
-save redirects to.
+An `EditAction` saves a model form this way too. Set `success_message` to have a save say what it
+did ([Success messages and Undo](#success-messages-and-undo)). A form in a panel stays where it is,
+and a dialog closes.
 
 #### Live mode
 
@@ -892,15 +889,19 @@ class SwapAction(FormPanelAction):
 Read such a row with `get_row`, not `get_row_object`.
 
 `PostOnClickAction` is a row action with no dialog. Set `row_param`, `get_row_queryset` and
-`success_events`, and override `perform(ctx)`, which returns the changed row; the action answers with `success_events` and has no template, so a GET is 405. Its
-trigger is `<c-panel-button-table-cell url="..." post="true" label="..." />`, with the row's
-`row_action_url`: it posts on click, and the row parameter travels in the URL's query string,
-which `get_row_object` reads on a POST. A 204 swaps nothing. A refusal (`refusal_response`, from
-an override of `handle_submit`) opens in the app modal.
+`success_events`, and override `perform(ctx)`, which runs in a transaction and returns the changed
+row; the action answers with `success_events` and has no template, so a GET is 405. Its trigger is
+`<c-panel-button-table-cell url="..." post="true" label="..." />`, with the row's `row_action_url`:
+it posts on click, and the row parameter travels in the URL's query string, which `get_row_object`
+reads on a POST. A success swaps nothing. To refuse, raise `ValidationError` in `perform`: nothing
+it wrote or queued is kept, and the app modal says why. A 403 or 404 opens there too. A server
+error, a timeout or no connection shows an error toast, which the next successful post removes; a
+shell without the `<template>` in `panel_framework/shell/toasts.html` shows none.
 
 A panel-level `PostOnClickAction` (`renders_in_footer = True`, plus `renders_in_header = True` for
 the page header) renders `panel_framework/partials/post_trigger.html`: a small button that posts
-to the action's URL and shows a refusal dialog in the app modal. A `PanelAction` that posts
+to the action's URL and shows a refusal dialog in the app modal. It overrides `perform` too,
+because a `handle_submit` of its own loses the success message and Undo. A `PanelAction` that posts
 without a form can name the same partial as its `trigger_template_name`.
 
 `ConfirmAction` is the confirm dialog: `confirm_label`, `confirm_variant`, `loading_text`, and the
@@ -921,6 +922,44 @@ List it first in the bases. An action with its own submit overrides `handle_conf
 refuses an empty reason. A `reason_choices` list of `(value, label)` pairs adds a required choice
 ahead of the text, and `get_reason_choices(ctx)` supplies it per request. The submit reads
 `ctx.reason` and `ctx.reason_choice`.
+
+### Success messages and Undo
+
+An action says what it did by queueing a Django message, never by building a toast.
+`panel_framework_view` shows the messages an htmx request queues as toasts, with no host middleware,
+and with JavaScript off they show on the next page. `attach_queued_toasts` in
+[`panel_framework/toasts.py`](../panel_framework/toasts.py) holds which responses keep them queued
+instead. A host middleware that attaches queued messages of its own leaves alone a storage already
+marked `used`, and a response with `HX-Location`, whose messages wait for the navigation.
+
+`PostOnClickAction`, `ConfirmAction` and `EditAction` take `success_message`, or override
+`get_success_message(ctx, changed)` to name the record. `DeleteAction` and
+`EditableListRemoveAction` name it by default. A `ConfirmAction` subclass ends `handle_submit` with
+`return self.success_response(ctx, changed)`, and another action gets the same by listing
+`SuccessMessageMixin`. An override of `success_response` that navigates calls `super()` first, to
+queue the message.
+
+A reversible change happens on click and offers Undo; a hard delete or a costly action confirms.
+Removing from a list offers Undo only where the host has a service that puts the thing back. A
+change with Undo can also be reversed from the page (Restore, add it again), because the toast goes
+away (WCAG 2.2.1).
+
+Only a `PostOnClickAction` offers Undo:
+
+- Set `undo_action` to the `action_name` of an action listed beside it, and give the first action a
+  success message: Undo is a button on its toast, so a response that navigates has none.
+- The undo action is an ordinary action with its own permission, service call and history. Its
+  `get_row_queryset` includes the row in its changed state (the archived rows, for a restore): a
+  queryset of only the visible rows answers 404.
+- Any change to a watched record since the action, by anyone, refuses the undo.
+- Override `get_undo` to return a [`panel_framework.undo.Undo`](../panel_framework/undo.py) when the
+  undo acts on another row or none. `perform` reads what it is about to overwrite through
+  `ctx.once`, and locks (`select_for_update`) a watched record it does not write.
+- `Undo.data` is untrusted request input, since a POST can be made by hand: the undo action
+  validates it and narrows it to what the request may reach.
+
+`StubArchiveAction`, `StubMakePrimaryAction` and `StubRemoveEntryAction` in
+[`tests/stub_panels.py`](../tests/stub_panels.py) are the worked examples.
 
 ### Permissions
 
@@ -1157,8 +1196,10 @@ The header close control and Esc call `requestClose()`, which goes through the d
 a dirty form. A dialog's loading text ends in the ellipsis character, and its `hx-disabled-elt` is
 `find button[type='submit']`.
 
-A confirm that deletes, or makes a change that cannot be undone, is `error`; one that flips a
-reversible state is `primary`. The action's `confirm_variant` sets it.
+A reversible change to one record gets no confirm
+([Success messages and Undo](#success-messages-and-undo)). A confirm that deletes, or makes a change
+that cannot be undone, is `error`; one for a reversible change that still confirms (a costly one, or
+a bulk one, which has no Undo) is `primary`. The action's `confirm_variant` sets it.
 
 The callout component depends on where the message sits: see
 [Callouts by place](../panel_framework/CUSTOMISING.md#callouts-by-place). A message a script fills
@@ -1183,7 +1224,8 @@ wrappers have no effect.
 
 - A request whose target is `#app-modal-body` clears the previous fragment and records its
   trigger. When the fragment lands, `appModal` calls `showModal()`. A `closeModal` event on
-  `<body>` closes it, which is how a 204 success is seen.
+  `<body>` closes it, which is how a success is seen: it swaps nothing, whether it answers 204 or,
+  to carry a toast, 200 with `HX-Reswap: none`.
 - A response with `HX-Reswap: none` never opens the dialog, so a save that sends `closeModal` and a
   toast out of band leaves it closed.
 - Closing returns focus to the trigger, or to `#main-content` when a swap removed it. When a refresh
@@ -1393,6 +1435,7 @@ that names an unregistered `x-data` stays inert.
 | `tabStrip` | scrolls the tab strip so the active, clicked or keyboard-focused tab is in view, clear of the edge fades | `panel_framework/panels/_tab_nav.html` |
 | `filePreview` | gives a PDF frame its address when the browser has a PDF viewer; shows the cannot-show callout for an image that fails to load or a browser without a viewer | `cotton/panel-file-preview.html` |
 | `entryStream` | fits an entry stream's box to the window, keeps the reader's place and what they opened through swaps, offers and announces new entries, and shows the toast for a failed "Load older" | `panel_framework/panels/_entry_stream_base.html` |
+| `panelToast` | closes a toast card: a success or info card on a timer or when a later one arrives, a warning or error only by hand; F8 reaches it | `panel_framework/partials/toast_card.html` |
 | `lazyRegion` | tracks its region's `aria-busy` and shows the callout when the region's own request fails | `cotton/panel-lazy-region.html` |
 | `liveForm` | drives a live `FormPanel`: debounces typing, fires `liveSave`, tracks the save state for the footer status, and guards navigation while a save is pending or failed | `panel_framework/panels/form_panel.html`, when `live` is true |
 
