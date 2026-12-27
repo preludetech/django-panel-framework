@@ -13,6 +13,7 @@ from playwright.sync_api import Page, expect
 
 from django.contrib.sites.models import Site
 
+from tests.helpers import make_stub_sortable
 from tests.playwright.helpers import (
     QA_VIEWPORTS,
     HeldRoutes,
@@ -42,8 +43,8 @@ def test_undo_flow(
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
-    apple = StubSortable.objects.create(name="Apple", position=1)
-    StubSortable.objects.create(name="Banana", position=2)
+    apple = make_stub_sortable("Apple", 1)
+    make_stub_sortable("Banana", 2)
     sign_in_as_staff(page, live_server)
     page.clock.install()
     url = f"{live_server.url}{panel_path('undo', 'undo-stubs')}"

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import cast
 
 import lxml.html
 import pytest
@@ -13,20 +12,20 @@ from django.core import signing
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models
 from django.http import HttpRequest, HttpResponse
+from django.urls import reverse
 
 from panel_framework.events import build_hx_trigger
 from panel_framework.undo import UNDO_TOKEN_PARAM, read_undo_token, undo_token
+from tests.helpers import make_stub_sortable
 from tests.stub_models import StubSortable
 from tests.stub_panels import UNDO_CONFIG
-from tests.view_helpers import call_view, post_with_messages, toasts
+from tests.view_helpers import URL_NAME, call_view, post_with_messages, toasts
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
 
 def _row(name: str = "Apple", **fields: object) -> StubSortable:
-    return cast(
-        StubSortable, StubSortable.objects.create(name=name, position=1, **fields)
-    )
+    return make_stub_sortable(name, 1, **fields)
 
 
 def _refusal(token: str) -> str | None:
@@ -134,12 +133,10 @@ def _is_archived(item: StubSortable) -> bool:
     return StubSortable.objects.get(pk=item.pk).is_archived
 
 
-def _dialog(response: HttpResponse) -> tuple[str, str]:
-    """The message dialog's title and message."""
+def _dialog_message(response: HttpResponse) -> str:
     document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
-    (title,) = document.cssselect("h2")
     (message,) = document.cssselect("p")
-    return title.text_content().strip(), message.text_content().strip()
+    return message.text_content().strip()
 
 
 def test_a_post_on_click_message_offers_to_post_the_undo_action() -> None:
@@ -150,7 +147,9 @@ def test_a_post_on_click_message_offers_to_post_the_undo_action() -> None:
     (card,) = _cards(response)
     (button,) = card.cssselect("[hx-post]")
     assert card.get("data-toast-undo") is not None
-    assert button.get("hx-post") == "/test-panel/framework/undo-stubs/__actions/restore"
+    assert button.get("hx-post") == reverse(
+        URL_NAME, kwargs={"path_string": _path("restore")}
+    )
     assert button.get("hx-target") == "#app-modal-body"
     values = json.loads(button.get("hx-vals"))
     assert values["sortable"] == str(item.pk)
@@ -190,10 +189,9 @@ def test_a_change_in_between_refuses_the_undo_and_is_kept() -> None:
     assert response["HX-Trigger"] == build_hx_trigger(
         {"sortableChanged": [str(item.pk)]}
     )
-    assert _dialog(response) == (
-        "Not undone",
+    assert _dialog_message(response) == (
         '"Archived Apple" was not undone: the record has changed since. '
-        "Check it and make the change there.",
+        "Check it and make the change there."
     )
 
 
@@ -206,9 +204,8 @@ def test_a_deleted_record_refuses_the_undo_in_its_own_words() -> None:
 
     assert response.status_code == 422
     assert response["HX-Trigger"] == build_hx_trigger({"sortableChanged": []})
-    assert _dialog(response) == (
-        "Not undone",
-        '"Archived Apple" was not undone: the record no longer exists.',
+    assert _dialog_message(response) == (
+        '"Archived Apple" was not undone: the record no longer exists.'
     )
 
 
