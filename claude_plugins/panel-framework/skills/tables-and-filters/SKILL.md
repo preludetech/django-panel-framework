@@ -33,7 +33,9 @@ the quick view a row opens is in `panel-framework:dialogs-and-quick-view`.
   who is asking. Every request-time read (sort, filter parsing, the toolbar, chips, the column
   span) uses them; the system checks keep reading the static `get_columns()` / `get_filters()`, so
   keep the static sets valid. A request filter key that breaks the filter-key rules raises
-  `ImproperlyConfigured`.
+  `ImproperlyConfigured`. When filters depend on the panel's `instance`, which a classmethod
+  cannot reach, override `get_table_filters()` on the panel instead. The same key rules apply,
+  and the system checks never see that list.
 - A link column whose `text_attr` is a date or date-time shows it through `<c-panel-date>` or
   `<c-panel-datetime>`; never rebuild the link cell to format one.
 - A time-since column is `template_name="cotton/data-table-cells/time_since.html"` with `attr`
@@ -57,7 +59,8 @@ characters, so a table never cleans it. Build a link to another state of a table
 
 A table keeps its own state through an event refresh (`refresh_events`): the same search, sort,
 page and filters, the address bar's query unchanged and no history entry added. Only the table's
-own links change its state; "Clear filters" still returns it to the default.
+own links change its state; its reset link ("Clear filters", or "Clear all" on an entry stream)
+still returns it to the default.
 
 Content above the table that describes its rows (totals, a warning) goes in the panel's
 `header_template_name`. It renders inside the card, above the toolbar, with the panel's
@@ -179,9 +182,9 @@ return a list of row objects. A list section's tab sets `ListTab.row_sequence` i
 `[]` from `ListTab.bulk_actions` when the section has bulk actions. `get_queryset` stays a `QuerySet` for every other table. Such a
 table pages, shows its empty state and may declare filters, nothing more: no `search_fields`, no
 sortable column and no export columns, and `noun` and `noun_singular` must be set because there is
-no model to name them. The panel class checks this when it is defined. A sequence table has no
-bulk actions either; that, like child rows with bulk actions, raises on render whether or not the
-user may run them.
+no model to name them. An entry stream may also have a search box ("Entry streams"). The panel
+class checks this when it is defined. A sequence table has no bulk actions either; that, like child
+rows with bulk actions, raises on render whether or not the user may run them.
 
 Filters on a sequence table show in the toolbar like any other, but the framework has no queryset
 to narrow, so a filter's `apply` is never called. `get_row_sequence` reads the validated selection
@@ -209,12 +212,15 @@ bulk actions. The section has no `model`.
 ## Entry streams
 
 `EntryStreamPanel` shows computed rows as entries in time order, the oldest at the top, in a box that
-opens at its end. Its `data_table` is an `EntryStream`, which has no columns, and
-`entry_template_name` draws each row (`object`, with `entry.label`).
+opens at its end, or at a target entry. Its `data_table` is an `EntryStream`, which has no
+columns, and `entry_template_name` draws each row (`object`, with `entry.label`).
 
 - It is a sequence table (above): `get_row_sequence` returns the rows newest first and applies the
   filters. The panel takes its `len()` and front slices, so make `len()` a count; a queryset's
   loads every row.
+- Give a history people look things up in a search box with `searchable = True` on the
+  `EntryStream`, never `search_fields`. `get_row_sequence` must then narrow its rows by
+  `self.table_query.search`, or the box does nothing.
 - `get_entry_time(row)` returns the aware datetime the rows are sorted on. Each row needs a `pk` or
   is a model instance, since the row key names its element.
 - Set `get_row_label`, the entry's accessible name, and `get_poll_row_marker` for anything that
@@ -229,9 +235,21 @@ It departs from the table rules on purpose: entries are boxed, "Load older" repl
 pager (the count reads "Showing the newest N of M"), and every poll swaps in place, so there is no
 prompt above the card. A project adds none of these back.
 
+Use a target entry to let a reader go from a narrowed stream, or from a link, to one entry with
+its neighbours around it. The address names it by row key as `<table_key>-entry`.
+
+- Override `get_row_position(row_key)` on the panel, or the stream opens at its end as if no
+  target were named. It returns how many rows of `get_row_sequence`, under the same search and
+  filters, are newer than that one. It counts them without loading them.
+- The key comes from the address. Return `None`, never raise, for one that is malformed, gone or
+  outside what the request may see.
+- Offer the link by including `panel_framework/partials/entry_target_link.html` in the entry
+  template, with `text` and `label=entry.label`. It clears the search and filters. A hand-written
+  link would lose its progress state, its failure toast and the return by Back.
+
 A poll, a refresh and "Load older" send `X-Panel-Oldest-Entry`, naming the oldest entry showing, so
-the server keeps it on screen as new ones arrive. A request without it, a page load or a filter
-change, starts a new view; `continues_view` tells them apart.
+the server keeps it on screen as new ones arrive. A request without it (a page load, a search or
+filter change, a target link) starts a new view; `continues_view` tells them apart.
 
 The `entryStream` component keeps the reader's place and what they opened through swaps and offers
 new entries with a button. An override keeps the hooks in `panel_framework/CUSTOMISING.md`,
@@ -253,9 +271,11 @@ An entry stream has its own paging and boxes (see "Entry streams").
   that button, so a table gets it by setting `creates_record` on the action. "No results" states
   draw no create button, and an `empty_state_template_name` replaces the whole state, button
   included.
-  When a search or filter leaves no rows, the reset link reads "Clear filters" on a table that
-  declares filters and "Clear search" on one that has only `search_fields`. The table's context
-  carries `has_filters` for this, so a custom empty-state template reads it, never the request.
+  When a search or filter leaves no rows, the reset link reads "Clear filters" on a data table
+  that declares filters and "Clear search" on one that has only `search_fields`. On an entry
+  stream it reads "Clear all" and clears the search and the filters together, as the stream's
+  toolbar "Clear all" does. The table's context carries `clears_search` and `has_filters` for
+  this, so a custom empty-state template reads them, never the request.
 - Every empty message is `<c-panel-empty-state>`: full size where it stands in for a whole panel
   body or table, `size="compact"` for a line inside a panel that holds other content. No template
   writes its own muted "No … yet" paragraph. The component owns its padding, and the row or card
@@ -291,8 +311,8 @@ An entry stream has its own paging and boxes (see "Entry streams").
 ## Filters
 
 `filters.py` holds the declared filters. Each is a `TableFilter` with a `key`, a `label` and a
-`lookup`. `children` and `all` are reserved keys, as `q`, `sort`, `page` and `export` are: each
-names one of the table's own query parameters.
+`lookup`. `children`, `all` and `entry` are reserved keys, as `q`, `sort`, `page` and `export`
+are: each names one of the table's own query parameters.
 
 - `ChoiceFilter`: a fixed, or per-request, set of choices. Each value is read as the lookup field's own
   type, so a boolean field takes `"true"` and `"false"`; never subclass it to convert values.
@@ -307,8 +327,9 @@ names one of the table's own query parameters.
 - `NumberRangeFilter` and `DateRangeFilter`: rows whose field lies between a typed From and To,
   either end optional. The ends travel as `from:<v>` and `to:<v>` values of one parameter, because
   blank values are dropped before `validate` and a lone To would otherwise read as a From. A From
-  after the To drops the filter, and a number end too large for a float is dropped. The ORM gets
-  an `int` or `float` (never a `Decimal`) or a `YYYY-MM-DD` string.
+  later or larger than the To is refused in the browser before it is sent, with a message under
+  To. One written into the address drops the filter, and a number end too large for a float is
+  dropped. The ORM gets an `int` or `float` (never a `Decimal`) or a `YYYY-MM-DD` string.
 
 `widget` picks the control: `"chips"`, `"select"` or `"grouped_checklist"` (checkboxes under the
 headings `get_groups` returns, for a filter with many values), or `"text"` and `"range"` for free

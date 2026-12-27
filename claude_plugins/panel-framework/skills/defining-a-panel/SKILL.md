@@ -23,9 +23,11 @@ and the instance is what renders, so a definition holds no request state.
   with no label.
 - `EditorLayout`: up to three children as a rail, a main area and a pane, named by the keys `rail`, `main` and `pane`. They sit side by side when the layout itself is wide enough (a container query: three areas from `@6xl`, two from `@4xl`) and stack in that order otherwise. Without a shown `main` the layout is hidden, and a rail or pane that is not shown leaves its area out. A key other than those three, or no `main`, fails `panel_framework.E011`. Each child is addressed under `__areas/<name>`. Put the layout in `<c-panel-page width="full">`: the default page width leaves too little room for three areas. See "Editor pages" below.
 - `DataTablePanel`: a data table in a card. Its table, columns, filters and selection bar are in
-  `panel-framework:tables-and-filters`.
-- `EntryStreamPanel`: computed rows as entries in time order, opened at the newest, such as a
-  conversation. See "Entry streams" in `panel-framework:tables-and-filters`.
+  `panel-framework:tables-and-filters`. Filters that depend on the page's record come from the
+  panel's `get_table_filters`, described there.
+- `EntryStreamPanel`: computed rows as entries in time order, opened at the newest or at a target
+  entry the address names, such as a conversation. A search box, and `get_row_position` for the
+  target entry, are in "Entry streams" in `panel-framework:tables-and-filters`.
 - `InstanceDetailsPanel`: the `fields` of the bound instance, read-only, or editable with
   `editable = True` and a `form_class`. `InstanceDetailsPanel.detail_row(label, value, kind)`
   builds one row. `kind` is `"text"` (default, an already formatted value), `"boolean"`,
