@@ -1004,6 +1004,22 @@ A field whose widget sets `use_fieldset`, such as radios or a checkbox group, is
 `<fieldset>` whose `<legend>` is that marked label and whose `aria-describedby` names its help text
 and error. Focus sent to such a field goes to its picked control, else its first one.
 
+### Errors that go as a field changes
+
+`FormPanelAction.clear_errors_on_change: Mapping[str, tuple[str, ...]]` maps a field to the fields
+whose change removes its error at once, without a request. Name the field itself, and any other its
+check reads:
+
+```python
+class AddNumberAction(FormPanelAction):
+    clear_errors_on_change = {"number": ("number", "country")}
+```
+
+The input loses `aria-invalid` and the error's id from `aria-describedby`. The error summary counts
+the errors still shown and goes with the last one, unless it also holds an error of the whole form.
+The server checks the value again only when the form is submitted. A field not named keeps its error
+until then, which is the default.
+
 ### Forms that refresh as a field changes
 
 A `FormPanelAction` lists the fields whose change refreshes the dialog in `refresh_on_change`, and

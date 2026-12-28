@@ -407,6 +407,11 @@ rule that no two buttons in a row share a bare verb.
   (`"after_fields"`). The default is each `refresh_on_change` name with `refresh_scope`. The scope
   that applies to a refresh GET is that of the field named in `HX-Trigger-Name`, and `refresh_scope`
   without the header.
+- `FormPanelAction.clear_errors_on_change` maps a field to the fields whose change removes its error
+  at once, in the browser (`{"number": ("number", "country")}`). Set it when something else on the
+  form answers a change as it is made, so an old error never stands beside a new answer. The error
+  summary counts the errors still shown and goes with the last one. The default, `{}`, keeps every
+  error until the next submit.
 - An inline form in a panel shows a field error as one line under its field: the message alone,
   never prefixed with the field's label, with `role="alert"`. The input names it with
   `aria-describedby` and carries `aria-invalid`. It gets no notice box and no error summary.

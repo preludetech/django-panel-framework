@@ -1630,13 +1630,43 @@ class StubMixedScopeAction(StubCountAction):
         return fields
 
 
+class _StubMeasureForm(forms.Form):
+    label = forms.CharField()
+    unit = forms.ChoiceField(choices=[("cm", "Centimetres"), ("in", "Inches")])
+    size = forms.IntegerField(
+        help_text="A whole number.", widget=forms.TextInput, required=False
+    )
+    note = forms.CharField(required=False)
+
+    def clean(self) -> dict[str, object]:
+        if self.cleaned_data.get("note") == "refuse":
+            raise forms.ValidationError("This stub cannot be measured.")
+        return self.cleaned_data
+
+
+class StubMeasureAction(FormPanelAction):
+    """A dialog form whose size error goes when the size or its unit changes."""
+
+    label = "Measure"
+    action_name = "measure"
+    form_class = _StubMeasureForm
+    form_title = "Measure stub"
+    clear_errors_on_change = {"size": ("size", "unit")}
+
+    def has_permission(self, ctx: PanelContext) -> bool:
+        return True
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        return changed_response({})
+
+
 class StubCountPanel(Panel):
-    """A panel holding the dialog whose refresh swaps only its after-fields region."""
+    """A panel holding the dialogs that react as one of their fields changes."""
 
     title = "Count"
 
     def get_actions(self) -> list[PanelAction]:
-        return [StubCountAction()]
+        return [StubCountAction(), StubMeasureAction()]
 
 
 class StubHiddenPanel(Panel):

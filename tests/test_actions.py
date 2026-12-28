@@ -85,6 +85,7 @@ from tests.stub_panels import (
     RecordingCapabilityConfig,
     StubCappedEditableListPanel,
     StubEditableListPanel,
+    StubMeasureAction,
     StubReadOnlyAction,
     StubReorderAction,
 )
@@ -935,6 +936,36 @@ def test_a_refresh_on_change_field_carries_the_refresh_attributes() -> None:
     assert attrs["hx-get"] == "/test/__actions/plain"
     assert attrs["hx-target"] == "#app-modal-body"
     assert "hx-get" not in form.fields["name"].widget.attrs
+
+
+def test_a_field_names_the_fields_whose_change_clears_its_error() -> None:
+    ctx = _ctx(RequestFactory().get("/"), base_url="/test")
+
+    for form in (
+        StubMeasureAction().get_form(ctx),
+        StubMeasureAction().get_unbound_form(ctx),
+    ):
+        assert form.fields["size"].widget.attrs["data-clear-error-on"] == "size unit"
+        assert "data-clear-error-on" not in form.fields["label"].widget.attrs
+
+
+def test_the_fields_that_clear_an_error_are_named_with_the_form_prefix() -> None:
+    class PrefixedAction(StubMeasureAction):
+        def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+            return {**super().get_form_kwargs(ctx), "prefix": "first"}
+
+    form = PrefixedAction().get_form(_ctx(RequestFactory().get("/")))
+
+    attrs = form.fields["size"].widget.attrs
+    assert attrs["data-clear-error-on"] == "first-size first-unit"
+
+
+def test_clearing_an_error_on_a_field_the_form_lacks_is_an_error() -> None:
+    class MisspeltAction(StubMeasureAction):
+        clear_errors_on_change = {"size": ("units",)}
+
+    with pytest.raises(KeyError, match="units"):
+        MisspeltAction().get_form(_ctx(RequestFactory().get("/")))
 
 
 def test_a_get_carrying_a_refresh_field_renders_the_form_bound_without_errors() -> None:

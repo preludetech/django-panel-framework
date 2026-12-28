@@ -1,4 +1,4 @@
 {% if field_error_count %}
-    <p>{{ field_error_count }} field{{ field_error_count|pluralize }} to fix.</p>
+    <p data-field-error-count="{{ field_error_count }}">{{ field_error_count }} field{{ field_error_count|pluralize }} to fix.</p>
 {% endif %}
 {{ form.non_field_errors }}

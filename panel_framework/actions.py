@@ -760,6 +760,10 @@ class FormPanelAction(ModalPanelAction):
     #: fields, so the fields keep their values and the focus; it needs an
     #: `after_fields_template`.
     refresh_scope: RefreshScope = "dialog"
+    #: A field to the fields whose change removes its error at once, without a
+    #: request: the field itself, and any other its check reads. The error
+    #: summary then counts only the errors still shown.
+    clear_errors_on_change: Mapping[str, tuple[str, ...]] = {}
     #: A template rendered in the dialog body after the fields, in a region with the
     #: id `AFTER_FIELDS_ID` and `aria-live="polite"`. It renders with the dialog's
     #: context plus `get_after_fields_context`.
@@ -842,6 +846,7 @@ class FormPanelAction(ModalPanelAction):
         self._mark_refresh_fields(ctx, form)
         self._mark_search_fields(ctx, form)
         self._use_framework_file_widgets(form)
+        self._mark_clearing_fields(form)
         return form
 
     def get_after_fields_context(
@@ -859,6 +864,7 @@ class FormPanelAction(ModalPanelAction):
         self._mark_refresh_fields(ctx, form)
         self._mark_search_fields(ctx, form)
         self._use_framework_file_widgets(form)
+        self._mark_clearing_fields(form)
         return form
 
     def _use_framework_file_widgets(self, form: forms.BaseForm) -> None:
@@ -919,6 +925,14 @@ class FormPanelAction(ModalPanelAction):
                 widget.value_attrs = attrs
             else:
                 widget.attrs.update(attrs)
+
+    def _mark_clearing_fields(self, form: forms.BaseForm) -> None:
+        """Name, on each field of `clear_errors_on_change`, the inputs whose
+        change removes its error."""
+        for name, sources in self.clear_errors_on_change.items():
+            form.fields[name].widget.attrs["data-clear-error-on"] = " ".join(
+                form[source].html_name for source in sources
+            )
 
     def _mark_search_fields(self, ctx: PanelContext, form: forms.BaseForm) -> None:
         """Point each search field's text box at this action's URL, with the

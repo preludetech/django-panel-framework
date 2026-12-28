@@ -53,6 +53,58 @@ function focusFirstInvalid(root) {
     return target;
 }
 
+// Takes the error off a field in error. Returns whether its message was on
+// show: the controls of a group share one, which goes with the first of them.
+function clearFieldError(field) {
+    // A group's error is named after the group, and described on its fieldset
+    // rather than on each control.
+    const group = field.closest("[data-field-group]");
+    const errorId = `${group ? group.dataset.fieldGroup : field.id}_error`;
+    const holder = group || field;
+    const error = document.getElementById(errorId);
+    error?.remove();
+    field.removeAttribute("aria-invalid");
+    const described = (holder.getAttribute("aria-describedby") || "")
+        .split(" ")
+        .filter((id) => id && id !== errorId);
+    if (described.length) {
+        holder.setAttribute("aria-describedby", described.join(" "));
+    } else {
+        holder.removeAttribute("aria-describedby");
+    }
+    return Boolean(error);
+}
+
+// Takes one field off the count in a form's error summary, and the summary
+// away once it has nothing left to say.
+function countOneErrorLess(form) {
+    const count = form.querySelector("[data-error-summary] [data-field-error-count]");
+    if (!count) return;
+    const left = Number(count.dataset.fieldErrorCount) - 1;
+    if (left > 0) {
+        count.dataset.fieldErrorCount = left;
+        count.textContent = `${left} ${left === 1 ? "field" : "fields"} to fix.`;
+        return;
+    }
+    const summary = count.closest("[data-error-summary]");
+    count.remove();
+    if (!summary.textContent.trim()) summary.remove();
+}
+
+// A field's error goes as soon as a field named in its data-clear-error-on
+// changes (`clear_errors_on_change`), so it never stands beside an answer
+// about the new value.
+for (const type of ["input", "change"]) {
+    document.addEventListener(type, ({ target }) => {
+        const form = target.form;
+        if (!form || !target.name) return;
+        form.querySelectorAll('[data-clear-error-on][aria-invalid="true"]').forEach((field) => {
+            if (!field.dataset.clearErrorOn.split(" ").includes(target.name)) return;
+            if (clearFieldError(field)) countOneErrorLess(form);
+        });
+    });
+}
+
 // Setting a value from a script fires nothing, so what listens for `change`,
 // such as a live form, is told.
 function sendChange(input) {
@@ -3271,23 +3323,7 @@ document.addEventListener("alpine:init", () => {
         // would stay on screen beside "Saved". The server accepted every
         // field, so none is still in error.
         clearFieldErrors() {
-            this.form()?.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
-                // A group's error is named after the group, and described on
-                // its fieldset rather than on each control.
-                const group = field.closest("[data-field-group]");
-                const errorId = `${group ? group.dataset.fieldGroup : field.id}_error`;
-                const holder = group || field;
-                document.getElementById(errorId)?.remove();
-                field.removeAttribute("aria-invalid");
-                const described = (holder.getAttribute("aria-describedby") || "")
-                    .split(" ")
-                    .filter((id) => id && id !== errorId);
-                if (described.length) {
-                    holder.setAttribute("aria-describedby", described.join(" "));
-                } else {
-                    holder.removeAttribute("aria-describedby");
-                }
-            });
+            this.form()?.querySelectorAll('[aria-invalid="true"]').forEach(clearFieldError);
         },
         // The swapped-in form is a new element, so it only takes focus when
         // nothing in the form has it: htmx keeps focus on the control that had it.

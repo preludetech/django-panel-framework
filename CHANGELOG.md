@@ -7,6 +7,23 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/partials/error_summary_body.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Added
+
+- `FormPanelAction.clear_errors_on_change` maps a field to the fields whose change removes its error at once, without a request. The error summary counts the errors still shown, and goes with the last one.
+
+A host changes nothing. One that overrides `panel_framework/partials/error_summary_body.html` and sets the option puts `data-field-error-count="{{ field_error_count }}"` on the element that holds the count.
+
 ## [0.52.1] - 2026-12-28
 
 ```yaml
