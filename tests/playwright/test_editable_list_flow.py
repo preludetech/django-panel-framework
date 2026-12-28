@@ -70,8 +70,8 @@ def _is_move(response: Response) -> bool:
 
 
 def _is_marked_as_refresh(request: Request) -> bool:
-    """Whether the request says the user did not start it, which is what keeps
-    its answer from changing the address."""
+    """Whether the request says the user did not start it, which a table needs so
+    that its answer leaves the address alone."""
     return request.headers.get("x-panel-event-refresh") == "true"
 
 
@@ -85,7 +85,8 @@ def test_editable_list_reorder_flow(
     saved and focus returns to the moved entry's handle; while one move saves
     no second one starts and a refresh of the panel neither aborts it nor
     leaves the old order on show; a move that fails goes back, with the list
-    saying so; and the list's own fetch after either is marked as a refresh."""
+    saying so; and the fetch after a refused move, or after one saved while a
+    refresh replaced the list, is marked as a refresh."""
     parent = make_stub(name="Ordered parent")
     for position, title in enumerate(("Alpha", "Bravo", "Charlie")):
         make_stub_entry(parent, title, position=position)
