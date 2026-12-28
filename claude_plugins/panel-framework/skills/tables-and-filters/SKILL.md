@@ -58,9 +58,9 @@ characters, so a table never cleans it. Build a link to another state of a table
 `*_changes` methods, never from a hand-written query string.
 
 A table keeps its own state through an event refresh (`refresh_events`): the same search, sort,
-page and filters, the address bar's query unchanged and no history entry added. Only the table's
-own links change its state; its reset link ("Clear filters", or "Clear all" on an entry stream)
-still returns it to the default.
+page and filters. A refresh or a poll never changes the address, even when the user has already gone
+Back. Only the table's own links change its state; its reset link ("Clear filters", or "Clear all"
+on an entry stream) still returns it to the default.
 
 Content above the table that describes its rows (totals, a warning) goes in the panel's
 `header_template_name`. It renders inside the card, above the toolbar, with the panel's
