@@ -7,6 +7,27 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: true
+changed_template_paths:
+  - panel_framework/panels/_panel_base.html
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- A refresh or poll no longer changes the address. Nor does a page load after a save the user has left.
+- The phone navigation sheet stays open until the user taps, goes Back or closes it.
+- A list's search box matches the list after Back.
+- A poll that answers after the user left the page logs no script error.
+- The "New items" prompt keeps a gap from the panel below it.
+
+A host that overrides `_panel_base.html` and polls copies the new classes: `space-y-6` on a polled panel's section and `empty:hidden` on the prompt slot, which stays empty, with no whitespace inside. Any other host changes nothing.
+
 ## [0.52.0] - 2026-12-28
 
 ```yaml
