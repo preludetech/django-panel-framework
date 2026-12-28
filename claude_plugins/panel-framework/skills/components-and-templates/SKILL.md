@@ -338,6 +338,8 @@ mounts each:
 - `sidePanel`: owns the navigation dialog, its toggle and the mobile sheet's open state, and
   declares `running` (always false) for the shared close control. Mounted by the shell wrapper in
   `panel_framework/shell/base.html`, and by `cotton/panel-toolbar.html` when `sheet_key` is set.
+  A request from inside the sheet closes it only when a tap started it, so a poll leaves it open.
+  A host control there that calls `htmx.ajax` passes its `event` in the options to close the sheet.
 - `refreshTimer`: polls its own `hx-get` while the browser tab is visible, every
   `data-poll-seconds`, through the global `visibilityPoller` helper in `shell-components.js`. When
   the session has ended (a 401, an `HX-Redirect` or a redirect to another path) it drops the
