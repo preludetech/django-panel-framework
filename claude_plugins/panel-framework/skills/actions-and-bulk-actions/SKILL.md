@@ -82,32 +82,15 @@ An action queues a Django message and never builds a toast: the view shows it as
 and with JavaScript off it shows on the next page. `PostOnClickAction`, `ConfirmAction`, `EditAction`
 and any action listing `SuccessMessageMixin` take `success_message`, or override
 `get_success_message` to name the record (`DeleteAction` and `EditableListRemoveAction` name it by
-default). Word it in the past tense, naming the record, as one sentence: "Archived Ada Lovelace." A
-`ConfirmAction` subclass ends `handle_submit` with `return self.success_response(ctx, changed)`. An
-override of `success_response` that navigates instead calls `super()` first, to queue the message.
+default). Word it in the past tense, naming the record, as one sentence: "Archived Ada Lovelace."
 
 A reversible change happens on click and offers Undo; a hard delete or a costly action confirms.
 Removing from a list offers Undo only where the host has a service that puts the thing back, so
 `EditableListRemoveAction`, which deletes the row, confirms. A change with Undo can also be reversed
 from the page (Restore, add it again), because the toast goes away (WCAG 2.2.1).
 
-Only a `PostOnClickAction` offers Undo:
-
-- Set `undo_action` to the `action_name` of an action listed beside it, and give the first action a
-  success message: Undo is a button on its toast, so a response that navigates has none.
-- The undo action is an ordinary action with its own permission, service call and history. Its
-  `get_row_queryset` includes the row in its changed state (the archived rows, for a restore): a
-  queryset of only the visible rows answers 404.
-- Any change to a watched record since the action, by anyone, refuses the undo.
-- A `perform` that found nothing to change returns `None`, and its message has no Undo.
-- Override `get_undo` to return a `panel_framework.undo.Undo` when the undo acts on another row or
-  none. `perform` reads what it is about to overwrite through `ctx.once`, and locks
-  (`select_for_update`) a watched record it does not write.
-- `Undo.data` is untrusted request input, since a POST can be made by hand: the undo action
-  validates it and narrows it to what the request may reach.
-
-`StubArchiveAction`, `StubMakePrimaryAction` and `StubRemoveEntryAction` in `tests/stub_panels.py`
-are the worked examples.
+Only a `PostOnClickAction` offers Undo. Before declaring an Undo, or writing a `handle_submit` or
+`success_response` of your own, read `resources/undo.md`.
 
 ### The confirm dialog
 
