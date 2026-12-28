@@ -606,6 +606,39 @@ def test_only_the_callout_and_the_field_error_draw_an_alert() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ('<c-panel-callout role="alert">A</c-panel-callout>', False),
+        ('<c-panel-callout-form role="alert">A</c-panel-callout-form>', False),
+        ('<c-panel-callout-page role="alert">A</c-panel-callout-page>', False),
+        ('<c-panel-callout-text role="alert">A</c-panel-callout-text>', False),
+        ('<c-panel-callout title="a > b" role="alert">A</c-panel-callout>', False),
+        ('<div role="alert">A</div>', True),
+        ('<c-panel-callout class="text-error">A</c-panel-callout>', True),
+        ('<c-panel-callout><p role="alert">A</p></c-panel-callout>', True),
+    ],
+    ids=[
+        "callout",
+        "form",
+        "page",
+        "text",
+        "quoted-angle-bracket",
+        "div",
+        "error-text-on-a-callout",
+        "alert-in-a-slot",
+    ],
+)
+def test_an_alert_role_is_allowed_only_on_a_callout_tag(
+    tmp_path: Path, source: str, reported: bool
+) -> None:
+    _write(tmp_path, "notice.html", source)
+
+    offenders = template_rules.hand_drawn_alerts(tmp_path, frozenset())
+
+    assert offenders == (["notice.html"] if reported else [])
+
+
 def test_every_request_error_holder_is_the_shared_partial() -> None:
     offenders = template_rules.request_error_holders(
         TEMPLATES_DIR, frozenset({REQUEST_ERROR_PARTIAL})

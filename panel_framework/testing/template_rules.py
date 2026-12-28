@@ -427,6 +427,10 @@ TEMPLATE_COMMENT = re.compile(
 ICON_TAG = re.compile(r"<c-(?:panel-)?icon\b[^>]*>")
 HAND_DRAWN_ALERT = re.compile(r'role="alert"|\btext-error\b|\bbg-error/|\bbg-warning/')
 REQUEST_ERROR_HOLDER = re.compile(r"data-request-error(?![\w-])")
+# Attribute values are matched whole, so a `>` inside one does not end the tag.
+CALLOUT_OPENING = re.compile(
+    r"""<c-panel-callout(?:-(?:form|page|text))?(?![\w-])(?:"[^"]*"|'[^']*'|[^"'>])*>"""
+)
 
 
 HTMX_FORM_OPENING = re.compile(r"<form\b(?=[^>]*\shx-post=)[^>]*>", re.DOTALL)
@@ -440,19 +444,30 @@ def _markup(path: Path) -> str:
     return TEMPLATE_COMMENT.sub("", path.read_text())
 
 
+def _without_callout_roles(markup: str) -> str:
+    """`markup` with the alert role taken off callout tags, where it is a
+    documented attribute and not a hand-drawn alert."""
+    return CALLOUT_OPENING.sub(
+        lambda tag: tag.group(0).replace('role="alert"', ""), markup
+    )
+
+
 def hand_drawn_alerts(root: Path, allowed: frozenset[str]) -> list[str]:
     """Templates under `root` that draw an error or warning themselves.
 
     An alert role, error-coloured text or an error or warning tint belongs to
     the callout and the field-error partial. An icon may take the error
-    colour, so icon tags are left out. `allowed` names, relative to `root`,
-    the components that own one of these.
+    colour, so icon tags are left out. A role passed to a callout tag is
+    allowed. `allowed` names, relative to `root`, the components that own one
+    of these.
     """
     return [
         _relative(path, root)
         for path in _html_files(root)
         if _relative(path, root) not in allowed
-        and HAND_DRAWN_ALERT.search(ICON_TAG.sub("", _markup(path)))
+        and HAND_DRAWN_ALERT.search(
+            _without_callout_roles(ICON_TAG.sub("", _markup(path)))
+        )
     ]
 
 

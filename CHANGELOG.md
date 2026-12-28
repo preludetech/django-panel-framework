@@ -7,6 +7,19 @@ emits a `DeprecationWarning` subclass with `stacklevel=2`. The next tag removes 
 
 Each entry opens with a flag block that says what the upgrade asks of a host.
 
+## [Unreleased]
+
+```yaml
+requires_migrations: false
+requires_template_review: false
+requires_settings_change: false
+requires_tailwind_rebuild: false
+```
+
+### Fixed
+
+- `panel_framework.testing.template_rules.hand_drawn_alerts` no longer reports `role="alert"` passed to a callout tag.
+
 ## [0.52.1] - 2026-12-28
 
 ```yaml
