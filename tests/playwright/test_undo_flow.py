@@ -230,6 +230,7 @@ def test_a_toast_is_used_from_the_keyboard(
     expect(anchor).to_be_focused()
 
     archive_apple.press("Enter")
+    expect(archive_apple).to_have_count(0)
     expect(offered).to_have_count(1)
     page.get_by_role("button", name="Lock: Banana").press("Enter")
     expect(dialog).to_be_visible()
