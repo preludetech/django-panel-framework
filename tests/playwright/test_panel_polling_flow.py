@@ -251,7 +251,8 @@ def test_a_poll_answered_after_back_left_the_list_is_ignored_flow(
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
-    """It used to raise a script error: the list it was for was gone."""
+    """The answer raises no script error and changes nothing, although the list
+    it is for has gone."""
     make_stub(name="Row 1")
     sign_in_as_staff(page, live_server)
     errors: list[str] = []

@@ -445,13 +445,14 @@ def test_data_table_flow(
     """The stub data table from sort to layout.
 
     Proves sorting, paging, search, the search box after Back and Forward,
-    two tables on one page, the header checkbox, the bulk-action modal, tab history, the phone navigation toggle
-    and, at each viewport: no overflow, the filter sheet, phone cards and
-    touch targets, the sticky selection bar, the bulk-action fieldset drawing
-    no box, the More actions menu staying on screen, the bar taking the
-    toolbar's place without moving the table, focus returning to the page
-    checkbox after Clear, the list's refresh host taking no space, and four
-    non-destructive actions needing no More actions menu on a desktop.
+    two tables on one page, the header checkbox, the bulk-action modal, tab
+    history, the phone navigation toggle and, at each viewport: no overflow,
+    the filter sheet, phone cards and touch targets, the sticky selection bar,
+    the bulk-action fieldset drawing no box, the More actions menu staying on
+    screen, the bar taking the toolbar's place without moving the table, focus
+    returning to the page checkbox after Clear, the list's refresh host taking
+    no space, and four non-destructive actions needing no More actions menu on
+    a desktop.
     """
     stubs = [make_stub(name=f"row-{i:02d}") for i in range(PAGE_SIZE + 5)]
     list_url = f"{live_server.url}{_LIST_PATH}"

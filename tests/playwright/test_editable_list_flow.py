@@ -14,6 +14,7 @@ from playwright.sync_api import (
     APIResponse,
     Locator,
     Page,
+    Request,
     Response,
     Route,
     expect,
@@ -68,6 +69,12 @@ def _is_move(response: Response) -> bool:
     return "__actions/reorder_entry" in response.url
 
 
+def _is_marked_as_refresh(request: Request) -> bool:
+    """Whether the request says the user did not start it, which is what keeps
+    its answer from changing the address."""
+    return request.headers.get("x-panel-event-refresh") == "true"
+
+
 def test_editable_list_reorder_flow(
     page: Page,
     live_server: pytest_django.live_server_helper.LiveServer,
@@ -77,8 +84,8 @@ def test_editable_list_reorder_flow(
     """One flow over a reorderable list: a move by keyboard, button and drag is
     saved and focus returns to the moved entry's handle; while one move saves
     no second one starts and a refresh of the panel neither aborts it nor
-    leaves the old order on show; and a move that fails goes back, with the
-    list saying so."""
+    leaves the old order on show; a move that fails goes back, with the list
+    saying so; and the list's own fetch after either is marked as a refresh."""
     parent = make_stub(name="Ordered parent")
     for position, title in enumerate(("Alpha", "Bravo", "Charlie")):
         make_stub_entry(parent, title, position=position)
@@ -160,9 +167,13 @@ def test_editable_list_reorder_flow(
         page.evaluate("htmx.trigger(document.body, 'entryChanged')")
     shows("Alpha", "Bravo", "Charlie")
     assert len(held.held) == 1
-    with page.expect_response(_is_move) as saved:
+    with (
+        page.expect_response(_is_move) as saved,
+        page.expect_response(lambda r: r.request.method == "GET") as after_save,
+    ):
         held.release_all_and_stop_holding()
     assert saved.value.status == 204
+    assert _is_marked_as_refresh(after_save.value.request)
     shows("Bravo", "Alpha", "Charlie")
     assert stored() == ["Bravo", "Alpha", "Charlie"]
 
@@ -170,8 +181,9 @@ def test_editable_list_reorder_flow(
     page.goto(f"{live_server.url}{url}")
     page.evaluate("window.pageLoadMarker = 'still here'")
     page.route(_MOVES, lambda route: route.fulfill(status=422, body=""))
-    with page.expect_response(lambda r: r.request.method == "GET"):
+    with page.expect_response(lambda r: r.request.method == "GET") as after_refusal:
         button("Move Bravo down").click()
+    assert _is_marked_as_refresh(after_refusal.value.request)
     shows("Bravo", "Alpha", "Charlie")
     expect(panel.get_by_role("alert")).not_to_be_empty()
     expect(button("Reorder Bravo")).to_be_focused()
